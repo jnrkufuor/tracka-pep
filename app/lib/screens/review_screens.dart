@@ -167,7 +167,6 @@ class _LinkRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final a = context.accent;
     return InkWell(
       onTap: onTap,
       child: Padding(

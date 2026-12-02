@@ -751,16 +751,13 @@ Future<void> openUpload(BuildContext context, {String? drill, String? challenge,
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => UploadScreen(drill: drill, challenge: challenge, title: title)));
 
 class _Label extends StatelessWidget {
-  const _Label(this.text, {this.trailing});
+  const _Label(this.text);
 
   final String text;
-  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) => Row(children: [
         Text(text, style: const TextStyle(fontFamily: TType.display, fontSize: 16, fontWeight: FontWeight.w600, color: Tk.ink)),
-        const Spacer(),
-        if (trailing != null) trailing!,
       ]);
 }
 
