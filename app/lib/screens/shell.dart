@@ -1,3 +1,5 @@
+import 'dart:ui' show ImageFilter;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -68,6 +70,8 @@ class ShellState extends State<Shell> with SingleTickerProviderStateMixin {
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
     final scaffold = Scaffold(
+      // The tab bar is frosted glass, so the screens scroll on under it.
+      extendBody: true,
       body: FadeTransition(
         opacity: CurvedAnimation(parent: _fade, curve: Curves.easeOut),
         child: IndexedStack(index: index, children: [
@@ -85,8 +89,10 @@ class ShellState extends State<Shell> with SingleTickerProviderStateMixin {
   }
 }
 
-/// The bottom bar from the canvas ("Bottom tabs" board): four labelled tabs and
-/// a main-colour + button in the middle.
+/// The bottom bar (canvas "Navbar"): full width, fixed, frosted glass with
+/// the screen showing through. Four labelled tabs and a round + in the middle.
+/// The open tab and the + are white; Pep's tab is white too when open, and he
+/// wakes up (asleep with a drifting z while you're elsewhere).
 class TabBarT extends StatelessWidget {
   const TabBarT({super.key, required this.index, required this.onTab, required this.onAdd});
 
@@ -96,98 +102,97 @@ class TabBarT extends StatelessWidget {
 
   static const _tabs = [('home', 'Home'), ('clip', 'Pitchside'), ('pep', 'Pep'), ('you', 'Me')];
 
+  /// Tabs not open: the canvas's #A7AC9C.
+  static const _off = Tk.muted;
+
   @override
   Widget build(BuildContext context) {
-    final a = context.accent;
     Widget tab(int i) {
       final on = index == i;
-      // Pep's tab is purple when open (Pep's colour); the others use your main colour.
-      // Canvas "Bottom tabs": white when not open; open = your main colour (Pep: purple).
-      final colour = !on ? Colors.white : (i == 2 ? Tk.pep : a.main);
+      final colour = on ? Colors.white : _off;
       return Expanded(
         child: KeyedSubtree(
           key: i == 2 ? TourKeys.pepTab : null,
           child: Semantics(
-          selected: on,
-          button: true,
-          label: _tabs[i].$2,
-          excludeSemantics: true,
-          child: Pressable(
-            onTap: () => onTab(i),
-            child: ConstrainedBox(
-              // At least 52 tall for the thumb; taller when the text is big, so labels never get cut.
-              constraints: const BoxConstraints(minHeight: 52),
-              child: Column(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
-                // Pep's own tab (canvas "Bottom tabs"): asleep with a drifting Z
-                // while you're elsewhere; he wakes up when you open his tab.
-                if (i == 2)
-                  PepFace(on ? PepMood.justHere : PepMood.asleep, key: ValueKey(on), size: 22, color: colour, wake: on)
-                else
-                  TIcon(_tabs[i].$1, size: 20, color: colour, stroke: 3),
-                const SizedBox(height: 2),
-                AnimatedDefaultTextStyle(
-                  duration: Motion.of(context, Motion.select),
-                  style: TextStyle(fontFamily: TType.text, fontSize: 10, letterSpacing: .2, fontWeight: on ? FontWeight.w700 : FontWeight.w500, color: colour),
-                  child: Text(_tabs[i].$2, maxLines: 1, overflow: TextOverflow.ellipsis),
-                ),
-              ]),
+            selected: on,
+            button: true,
+            label: _tabs[i].$2,
+            excludeSemantics: true,
+            child: Pressable(
+              onTap: () => onTab(i),
+              child: ConstrainedBox(
+                // At least 52 tall for the thumb; taller when the text is big, so labels never get cut.
+                constraints: const BoxConstraints(minHeight: 52),
+                child: Column(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
+                  if (i == 2)
+                    PepFace(on ? PepMood.justHere : PepMood.asleep, key: ValueKey(on), size: 22, color: colour, wake: on)
+                  else
+                    TIcon(_tabs[i].$1, size: 22, color: colour, stroke: 3.4),
+                  const SizedBox(height: 3),
+                  AnimatedDefaultTextStyle(
+                    duration: Motion.of(context, Motion.select),
+                    style: TextStyle(fontFamily: TType.text, fontSize: 11, fontWeight: FontWeight.w400, color: colour),
+                    child: Text(_tabs[i].$2, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  ),
+                ]),
+              ),
             ),
           ),
-        ),
         ),
       );
     }
 
-    return Container(
-      color: Tk.card2,
-      child: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
-          child: Row(children: [
-            tab(0),
-            tab(1),
-            Expanded(
-              // heightFactor 1: as tall as the button, not the whole screen. A plain
-              // Center grows to fill all the height the bottom bar is offered.
-              child: Center(
-                heightFactor: 1,
-                child: Semantics(
-                  button: true,
-                  label: 'Add a clip',
-                  excludeSemantics: true,
-                  child: Pressable(
-                    key: TourKeys.plus,
-                    onTap: onAdd,
-                    child: Container(
-                      width: 38,
-                      height: 38,
-                      decoration: BoxDecoration(color: a.main, borderRadius: BorderRadius.circular(12)),
-                      alignment: Alignment.center,
-                      child: TIcon('plus', size: 20, color: a.on, stroke: 7),
+    return ClipRect(
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 26, sigmaY: 26),
+        child: Container(
+          color: const Color(0x8C0C0C0C),
+          child: SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(10, 6, 10, 6),
+              child: Row(children: [
+                tab(0),
+                tab(1),
+                Expanded(
+                  // heightFactor 1: as tall as the button, not the whole screen.
+                  child: Center(
+                    heightFactor: 1,
+                    child: Semantics(
+                      button: true,
+                      label: 'Add',
+                      excludeSemantics: true,
+                      child: Pressable(
+                        key: TourKeys.plus,
+                        onTap: onAdd,
+                        child: Container(
+                          width: 48,
+                          height: 48,
+                          decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+                          alignment: Alignment.center,
+                          child: const TIcon('plus', size: 22, color: Tk.bg, stroke: 6),
+                        ),
+                      ),
                     ),
                   ),
                 ),
-              ),
+                tab(2),
+                tab(3),
+              ]),
             ),
-            tab(2),
-            tab(3),
-          ]),
+          ),
         ),
       ),
     );
   }
 }
 
-
-/// What do you want to do? Film a clip, this week's challenge, an event, or log a session.
+/// The + sheet (canvas "The + button"): dark pill rows, each icon in its job colour.
 Future<void> showPlusSheet(BuildContext context) {
   final s = context.read<AppState>();
-  Widget row(BuildContext ctx, String icon, String title, String sub, Future<void> Function() go) => ListTile(
-        contentPadding: EdgeInsets.zero,
-        leading: IconTile(icon: icon, color: ctx.accent.main, background: ctx.accent.tile, size: 40),
-        title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
-        subtitle: Text(sub),
+  Widget row(BuildContext ctx, String icon, String title, Future<void> Function() go) => PillRow(
+        icon: icon,
+        title: title,
         onTap: () async {
           Navigator.of(ctx).pop();
           await go();
@@ -198,9 +203,8 @@ Future<void> showPlusSheet(BuildContext context) {
     title: 'What do you want to do?',
     child: Builder(
       builder: (ctx) => Column(children: [
-        row(ctx, 'camera', 'Film a clip', 'Pep watches it and sends you tips',
-            () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const UploadScreen()))),
-        row(ctx, 'trophy', "Try this week's challenge", 'Film your go. It stays private unless you post it', () async {
+        row(ctx, 'camera', 'Film a clip', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const UploadScreen()))),
+        row(ctx, 'trophy', "Try this week's challenge", () async {
           try {
             final c = await s.api.challenges();
             if (context.mounted) {
@@ -208,8 +212,8 @@ Future<void> showPlusSheet(BuildContext context) {
             }
           } catch (_) {}
         }),
-        row(ctx, 'calendar', 'Create an event', 'A match, a casual game or training', () => showEventSheet(context)),
-        row(ctx, 'check', 'Log a session', 'Something you did without filming', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const WeekScreen()))),
+        row(ctx, 'calendar', 'Create an event', () => showEventSheet(context)),
+        row(ctx, 'cone', 'Log a session', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const WeekScreen()))),
       ]),
     ),
   );

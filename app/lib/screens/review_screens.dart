@@ -42,7 +42,7 @@ class _TimeTag extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
         decoration: BoxDecoration(color: background, borderRadius: BorderRadius.circular(6)),
-        child: Text(clipTime(seconds), style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: ink)),
+        child: Text(clipTime(seconds), style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: ink)),
       );
 }
 
@@ -64,7 +64,7 @@ class ReviewView extends StatelessWidget {
         const SizedBox(width: 12),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(r.title, style: const TextStyle(fontFamily: TType.display, fontSize: 18, fontWeight: FontWeight.w700, color: Tk.ink)),
+            Text(r.title, style: const TextStyle(fontFamily: TType.display, fontSize: 18, fontWeight: FontWeight.w600, color: Tk.ink)),
             if (r.text.isNotEmpty) ...[
               const SizedBox(height: 4),
               Text(r.text, style: const TextStyle(fontSize: 14, height: 1.45, color: Tk.inkSoft)),
@@ -173,15 +173,14 @@ class _LinkRow extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 12),
         child: Row(children: [
-          IconTile(icon: icon, color: a.main, background: a.tile, size: 38),
+          IconTile(icon: icon, size: 38),
           const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(title, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: Tk.ink)),
+              Text(title, style: TType.rowTitle.copyWith(fontSize: 15, color: Tk.ink)),
               Text(sub, style: const TextStyle(fontSize: 12.5, color: Tk.muted)),
             ]),
           ),
-          if (onTap != null) const TIcon('chevron', size: 14, color: Tk.faint),
         ]),
       ),
     );
@@ -234,10 +233,9 @@ class TipCard extends StatelessWidget {
                 top: 10,
                 child: Row(children: [
                   if (tip.atSeconds != null) ...[_TimeTag(tip.atSeconds!, background: Tk.pep), const SizedBox(width: 6)],
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-                    decoration: BoxDecoration(color: const Color(0x99000000), borderRadius: BorderRadius.circular(999)),
-                    child: Text(tip.group, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Tk.ink)),
+                  Glass(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    child: Text(tip.group, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w500, color: Colors.white)),
                   ),
                 ]),
               ),
@@ -302,7 +300,7 @@ Future<void> showTipDrill(BuildContext context, ReviewTip tip) {
           const SizedBox(width: 10),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('Why', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Tk.pep)),
+              const Text('Why', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Tk.pep)),
               const SizedBox(height: 2),
               Text(tip.text, style: const TextStyle(fontSize: 14, height: 1.45, color: Tk.ink)),
             ]),
@@ -382,13 +380,7 @@ class _ReviewRow extends StatelessWidget {
                   Positioned(
                     left: 8,
                     bottom: 8,
-                    child: Container(
-                      width: 28,
-                      height: 28,
-                      alignment: Alignment.center,
-                      decoration: const BoxDecoration(color: Color(0x99000000), shape: BoxShape.circle),
-                      child: const TIcon('play', size: 10, color: Colors.white),
-                    ),
+                    child: const Glass(child: SizedBox(width: 30, height: 30, child: Center(child: TIcon('play', size: 10, color: Colors.white)))),
                   ),
                 ]),
               ),
@@ -399,7 +391,7 @@ class _ReviewRow extends StatelessWidget {
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
                   Wrap(spacing: 6, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
                     Text(clipKind(v.clipType).toUpperCase(),
-                        style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: Tk.pep, letterSpacing: 0.6)),
+                        style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: Tk.pep, letterSpacing: 0.6)),
                     if (fresh) BChip('New', color: context.accent.on, background: context.accent.main, caps: true),
                   ]),
                   const SizedBox(height: 4),

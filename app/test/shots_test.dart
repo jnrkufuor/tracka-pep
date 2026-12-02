@@ -27,13 +27,12 @@ import 'screens_test.dart' show readyState;
 
 Future<void> _loadFonts() async {
   for (final (family, files) in [
-    ('Figtree', ['Light', 'Regular', 'Medium', 'SemiBold', 'Bold']),
-    ('Bricolage', ['Medium', 'SemiBold', 'Bold', 'ExtraBold']),
+    ('General Sans', ['GeneralSans-Regular', 'GeneralSans-Medium', 'GeneralSans-Semibold']),
+    ('Clash Display', ['ClashDisplay-Semibold']),
   ]) {
     final loader = FontLoader(family);
     for (final f in files) {
-      final name = family == 'Bricolage' ? 'BricolageGrotesque-$f' : 'Figtree-$f';
-      loader.addFont(rootBundle.load('assets/fonts/$name.ttf'));
+      loader.addFont(rootBundle.load('assets/fonts/$f.ttf'));
     }
     await loader.load();
   }

@@ -46,13 +46,13 @@ class PlayerCardView extends StatelessWidget {
               alignment: Alignment.center,
               decoration: BoxDecoration(color: a.tile, borderRadius: BorderRadius.circular(18)),
               child: Text(c.shirtNumber?.toString() ?? c.initials,
-                  style: TextStyle(fontFamily: TType.display, fontSize: 28, fontWeight: FontWeight.w800, color: a.main)),
+                  style: TextStyle(fontFamily: TType.display, fontSize: 28, fontWeight: FontWeight.w600, color: a.main)),
             ),
             const SizedBox(width: 14),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text([c.shirtName, if (c.shirtNumber != null) '${c.shirtNumber}'].join(' · '),
-                    style: const TextStyle(fontFamily: TType.display, fontSize: 18, fontWeight: FontWeight.w800, color: Tk.ink)),
+                    style: const TextStyle(fontFamily: TType.display, fontSize: 18, fontWeight: FontWeight.w600, color: Tk.ink)),
                 if (c.positionName != null) Text(c.positionName!, style: const TextStyle(fontSize: 14, color: Tk.inkSoft)),
                 if (c.line.isNotEmpty) Text(c.line, style: const TextStyle(fontSize: 12.5, color: Tk.muted)),
               ]),
@@ -72,7 +72,7 @@ class PlayerCardView extends StatelessWidget {
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text('${b.value}${b.unit.isEmpty ? '' : ' ${b.unit}'}',
-                        style: const TextStyle(fontFamily: TType.display, fontSize: 20, fontWeight: FontWeight.w800, color: Tk.ink)),
+                        style: const TextStyle(fontFamily: TType.display, fontSize: 20, fontWeight: FontWeight.w600, color: Tk.ink)),
                     Text(b.label, style: const TextStyle(fontSize: 12, color: Tk.muted)),
                   ]),
                 ),
@@ -141,7 +141,7 @@ class _Tag extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-        decoration: BoxDecoration(border: Border.all(color: color.withValues(alpha: 0.45)), borderRadius: BorderRadius.circular(999)),
+        decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(999)),
         child: Text(text, style: TextStyle(fontSize: 12.5, color: color, fontWeight: FontWeight.w600)),
       );
 }
@@ -339,19 +339,72 @@ class _ShareCardScreenState extends State<ShareCardScreen> {
               style: TextStyle(fontSize: 13.5, color: Tk.muted)),
           const SizedBox(height: 10),
           if (ready.isEmpty) const Text('Send Pep a clip first.', style: TextStyle(color: Tk.inkSoft)),
-          for (final x in ready)
-            CheckboxListTile(
-              contentPadding: EdgeInsets.zero,
-              value: picked.contains(x.id),
-              title: Text(x.displayTitle),
-              onChanged: (on) {
-                setSheet(() {
-                  if (on == true && picked.length < 6) picked.add(x.id);
-                  if (on == false) picked.remove(x.id);
-                });
-                _do(() => s.api.updateCard(portfolio: picked));
-              },
-            ),
+          // Canvas "Portfolio": a grid of your clips. Not picked: dimmed. Picked:
+          // full colour, a frosted number (the order) and a faint white outline.
+          GridView.count(
+            crossAxisCount: 3,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            mainAxisSpacing: 6,
+            crossAxisSpacing: 6,
+            childAspectRatio: 3 / 4,
+            children: [
+              for (final x in ready)
+                Builder(builder: (_) {
+                  final at = picked.indexOf(x.id);
+                  final on = at >= 0;
+                  return Semantics(
+                    button: true,
+                    selected: on,
+                    label: on ? '${x.displayTitle}, picked ${at + 1}' : x.displayTitle,
+                    excludeSemantics: true,
+                    child: Pressable(
+                      onTap: () {
+                        setSheet(() {
+                          if (on) {
+                            picked.remove(x.id);
+                          } else if (picked.length < 6) {
+                            picked.add(x.id);
+                          }
+                        });
+                        _do(() => s.api.updateCard(portfolio: picked));
+                      },
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(14),
+                        child: Stack(fit: StackFit.expand, children: [
+                          Opacity(
+                            opacity: on ? 1 : .45,
+                            child: x.thumbnailUrl == null
+                                ? const ColoredBox(color: Tk.card2)
+                                : Image.network(x.thumbnailUrl!, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const ColoredBox(color: Tk.card2)),
+                          ),
+                          if (on)
+                            DecoratedBox(
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(color: const Color(0x73FFFFFF), width: 1.5),
+                              ),
+                            ),
+                          Positioned(
+                            right: 6,
+                            top: 6,
+                            child: Glass(
+                              child: SizedBox(
+                                width: 24,
+                                height: 24,
+                                child: Center(
+                                  child: on ? Text('${at + 1}', style: const TextStyle(fontFamily: TType.display, fontSize: 12, fontWeight: FontWeight.w600, color: Colors.white)) : null,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ]),
+                      ),
+                    ),
+                  );
+                }),
+            ],
+          ),
         ]),
       ),
     );
@@ -438,7 +491,6 @@ class _PrivacyScreenState extends State<PrivacyScreen> {
               decoration: BoxDecoration(
                 color: on ? a.main : Tk.field,
                 borderRadius: BorderRadius.circular(999),
-                border: Border.all(color: on ? a.main : const Color(0xFF262626)),
               ),
               child: Row(children: [
                 if (on) ...[TIcon('check', size: 14, color: a.on, stroke: 6), const SizedBox(width: 8)],

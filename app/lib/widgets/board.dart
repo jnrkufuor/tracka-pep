@@ -29,8 +29,8 @@ class BHead extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-        if (eyebrow != null)
-          Text(eyebrow!, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: eyebrowColor ?? context.accent.main)),
+        // Canvas .v-lab: a small uppercase label in grey (or Pep's violet) over the title.
+        if (eyebrow != null) Text(eyebrow!.toUpperCase(), style: TType.eyebrow.copyWith(color: eyebrowColor ?? Tk.faint)),
         if (eyebrow != null) const SizedBox(height: 4),
         Text(title, style: Theme.of(context).textTheme.headlineLarge?.copyWith(fontSize: size, height: 1.1)),
         if (sub != null) ...[const SizedBox(height: 3), Text(sub!, style: bNote.copyWith(fontSize: 13))],
@@ -48,24 +48,17 @@ class BLab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(top: 4),
-        child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-          Expanded(child: Text(text, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Tk.lab))),
+        padding: const EdgeInsets.only(top: 10),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+          // Canvas .v-sec: a white Clash title; a grey link on the right, never lime, no chevron.
+          Expanded(child: Text(text, style: const TextStyle(fontFamily: TType.display, fontSize: 18, fontWeight: FontWeight.w600, color: Tk.ink))),
           if (note != null) Flexible(child: Text(note!, textAlign: TextAlign.right, style: bNote)),
-          if (link != null)
-            Pressable(
-              onTap: onLink,
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                Text(link!, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: Tk.muted)),
-                const SizedBox(width: 4),
-                const TIcon('chevron', size: 12, color: Tk.muted),
-              ]),
-            ),
+          if (link != null) SeeAll(link!, onTap: onLink ?? () {}),
         ]),
       );
 }
 
-/// A card (#111, #222 edge, corners 20).
+/// A card (#0F0F0F, corners 28).
 class BCard extends StatelessWidget {
   const BCard({super.key, required this.child, this.padding = const EdgeInsets.all(16), this.onTap});
 
@@ -94,7 +87,7 @@ class BDashed extends StatelessWidget {
 class _DashPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
-    final r = RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(20)).deflate(.75);
+    final r = RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(Tk.rCard)).deflate(.75);
     final path = Path()..addRRect(r);
     final paint = Paint()
       ..color = const Color(0xFF2E2E2E)
@@ -111,7 +104,7 @@ class _DashPainter extends CustomPainter {
   bool shouldRepaint(_DashPainter old) => false;
 }
 
-/// Pep's note (canvas `.pepnote`): his face beside a bold line and his words.
+/// Pep's note: a violet aura card (Pep's colour) with his face, a line and his words.
 class BPepNote extends StatelessWidget {
   const BPepNote({super.key, required this.mood, this.title, required this.text, this.onTap, this.chip});
 
@@ -126,20 +119,20 @@ class BPepNote extends StatelessWidget {
     final box = Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      decoration: BoxDecoration(color: const Color(0xFF160C33), borderRadius: BorderRadius.circular(16)),
+      decoration: BoxDecoration(gradient: Aura.pep.gradient, borderRadius: BorderRadius.circular(Tk.rCard)),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Padding(padding: const EdgeInsets.only(top: 2), child: PepFace(mood, size: 24)),
+        Padding(padding: const EdgeInsets.only(top: 2), child: PepFace(mood, size: 24, color: Colors.white)),
         const SizedBox(width: 12),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             if (title != null) ...[
-              Text(title!, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Color(0xFFEDE4FF))),
+              Text(title!, style: const TextStyle(fontFamily: TType.display, fontSize: 16, fontWeight: FontWeight.w600, color: Colors.white)),
               const SizedBox(height: 2),
             ],
-            Text(text, style: const TextStyle(fontSize: 13, height: 1.45, color: Color(0xFFD9CCF7))),
+            Text(text, style: const TextStyle(fontSize: 14, height: 1.45, color: Color(0xFFEDE6FF))),
             if (chip != null) ...[
               const SizedBox(height: 8),
-              BChip(chip!, color: Tk.pep, background: Tk.pepTile),
+              BChip(chip!, color: Colors.white, background: const Color(0x33FFFFFF)),
             ],
           ]),
         ),
@@ -163,47 +156,64 @@ class BChip extends StatelessWidget {
         padding: EdgeInsets.symmetric(horizontal: caps ? 9 : 10, vertical: caps ? 3 : 5),
         decoration: BoxDecoration(color: background, borderRadius: BorderRadius.circular(999)),
         child: Text(caps ? text.toUpperCase() : text,
-            style: TextStyle(fontSize: caps ? 10.5 : 12, fontWeight: caps ? FontWeight.w700 : FontWeight.w600, letterSpacing: caps ? .6 : 0, color: color)),
+            style: TextStyle(fontSize: caps ? 10.5 : 12, fontWeight: caps ? FontWeight.w600 : FontWeight.w600, letterSpacing: caps ? .6 : 0, color: color)),
       );
 }
 
-/// The round 44 px button at the top of a screen (customise, bell, share).
+/// The round button at the top of a screen (settings, bell, share).
+/// [count] puts a small number on it (the bell): hidden at 0, "9+" from 10.
 class BRoundButton extends StatelessWidget {
-  const BRoundButton({super.key, required this.icon, required this.label, required this.onTap, this.dot = false});
+  const BRoundButton({super.key, required this.icon, required this.label, required this.onTap, this.dot = false, this.count = 0, this.glass = false});
 
   final String icon;
   final String label;
   final VoidCallback onTap;
+
+  /// A plain dot when there's something new but no number to show.
   final bool dot;
+  final int count;
+
+  /// On a photo or a coloured card: frosted glass instead of the dark fill.
+  final bool glass;
 
   @override
-  Widget build(BuildContext context) => Semantics(
-        button: true,
-        label: label,
-        excludeSemantics: true,
-        child: Pressable(
-          onTap: onTap,
-          child: Container(
-            width: 40,
-            height: 40,
-            alignment: Alignment.center,
-            decoration: const BoxDecoration(color: Tk.field, shape: BoxShape.circle),
-            child: Stack(clipBehavior: Clip.none, children: [
-              TIcon(icon, size: 18, color: Tk.ink),
-              if (dot)
-                Positioned(
-                  right: -3,
-                  top: -3,
-                  child: Container(
-                    width: 9,
-                    height: 9,
-                    decoration: BoxDecoration(shape: BoxShape.circle, color: context.accent.main, border: Border.all(color: Tk.field, width: 2)),
-                  ),
-                ),
-            ]),
-          ),
-        ),
-      );
+  Widget build(BuildContext context) {
+    final face = SizedBox(width: 44, height: 44, child: Center(child: TIcon(icon, size: 18, color: Tk.ink)));
+    return Semantics(
+      button: true,
+      label: label,
+      excludeSemantics: true,
+      child: Pressable(
+        onTap: onTap,
+        child: Stack(clipBehavior: Clip.none, children: [
+          if (glass) Glass(child: face) else DecoratedBox(decoration: const BoxDecoration(color: Tk.field, shape: BoxShape.circle), child: face),
+          if (count > 0)
+            Positioned(
+              right: -4,
+              top: -4,
+              child: Container(
+                constraints: const BoxConstraints(minWidth: 20),
+                height: 20,
+                padding: const EdgeInsets.symmetric(horizontal: 5),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(color: context.accent.main, borderRadius: BorderRadius.circular(999), border: Border.all(color: Tk.bg, width: 2)),
+                child: Text(count > 9 ? '9+' : '$count', style: TextStyle(fontFamily: TType.display, fontSize: 10.5, fontWeight: FontWeight.w600, color: context.accent.on)),
+              ),
+            )
+          else if (dot)
+            Positioned(
+              right: 1,
+              top: 1,
+              child: Container(
+                width: 10,
+                height: 10,
+                decoration: BoxDecoration(shape: BoxShape.circle, color: context.accent.main, border: Border.all(color: Tk.bg, width: 2)),
+              ),
+            ),
+        ]),
+      ),
+    );
+  }
 }
 
 /// The big round button (canvas `.cta`): main colour, or ghost.
@@ -233,16 +243,15 @@ class BCta extends StatelessWidget {
             alignment: Alignment.center,
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
             decoration: BoxDecoration(
-              color: ghost ? Tk.field : a.main,
+              color: ghost ? Tk.pill : a.main,
               borderRadius: BorderRadius.circular(999),
-              border: ghost ? Border.all(color: const Color(0xFF262626)) : null,
             ),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               if (icon != null) ...[TIcon(icon!, size: 16, color: fg), const SizedBox(width: 8)],
               Flexible(
                 child: Text(label,
                     textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: height < Tk.btnMain ? 14.5 : 15, fontWeight: FontWeight.w600, color: fg)),
+                    style: TextStyle(fontFamily: TType.display, fontSize: height < Tk.btnMain ? 15 : 16, fontWeight: FontWeight.w600, color: fg)),
               ),
             ]),
           ),
@@ -304,15 +313,15 @@ class BRow extends StatelessWidget {
                     color: tileColor,
                     border: tileColor == null ? Border.all(color: const Color(0xFF333333), width: 2) : null,
                   )
-                : BoxDecoration(color: tileColor ?? Tk.field, borderRadius: BorderRadius.circular(tile * 0.3)),
+                : BoxDecoration(color: tileColor ?? Tk.bg, shape: BoxShape.circle),
             child: leading,
           )
         else
-          IconTile(icon: icon, color: iconColor ?? Tk.ink, background: tileColor ?? Tk.field, size: tile),
+          IconTile(icon: icon, color: iconColor, size: tile),
         const SizedBox(width: 12),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(title, style: TextStyle(fontSize: titleSize, fontWeight: FontWeight.w600, color: Tk.ink)),
+            Text(title, style: TextStyle(fontFamily: TType.display, fontSize: titleSize + .5, fontWeight: FontWeight.w600, color: Tk.ink)),
             if (sub != null) ...[const SizedBox(height: 2), Text(sub!, style: bNote)],
           ]),
         ),
@@ -325,7 +334,7 @@ class BRow extends StatelessWidget {
 
 /// A picture tile: photo (or a dark placeholder), dark fade at the bottom.
 class BThumb extends StatelessWidget {
-  const BThumb({super.key, this.url, required this.height, this.radius = 14, this.children = const []});
+  const BThumb({super.key, this.url, required this.height, this.radius = Tk.rClip, this.children = const []});
 
   final String? url;
   final double height;
@@ -420,7 +429,7 @@ class BPage extends StatelessWidget {
               height: 40,
               alignment: Alignment.center,
               decoration: const BoxDecoration(color: Tk.field, shape: BoxShape.circle),
-              child: const TIcon('back', size: 16, color: Tk.ink),
+              child: const TIcon('back', size: 18, color: Tk.ink),
             ),
           ),
         ),
@@ -430,7 +439,7 @@ class BPage extends StatelessWidget {
       if (title != null)
         Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           if (eyebrow != null) ...[
-            Text(eyebrow!, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: eyebrowColor ?? Tk.pep)),
+            Text(eyebrow!.toUpperCase(), style: TType.eyebrow.copyWith(color: eyebrowColor ?? Tk.faint)),
             const SizedBox(height: 6),
           ],
           Text(title!, style: Theme.of(context).textTheme.headlineLarge),
@@ -494,7 +503,6 @@ class BBlock extends StatelessWidget {
             ]),
           ),
           if (done) TIcon('check', size: 14, color: context.accent.main, stroke: 6),
-          if (onTap != null && !done) const TIcon('chevron', size: 11, color: Tk.muted),
         ]),
       ),
     );
@@ -502,7 +510,7 @@ class BBlock extends StatelessWidget {
   }
 }
 
-/// A small ghost chip with an icon ("+ School", "Team training").
+/// A small dark chip with an icon ("+ School", "Team training").
 class BGhostChip extends StatelessWidget {
   const BGhostChip({super.key, required this.icon, required this.label, required this.onTap});
 
@@ -516,7 +524,7 @@ class BGhostChip extends StatelessWidget {
         child: Container(
           constraints: const BoxConstraints(minHeight: Tk.btnSmall),
           padding: const EdgeInsets.symmetric(horizontal: 14),
-          decoration: BoxDecoration(color: Tk.field, borderRadius: BorderRadius.circular(999), border: Border.all(color: const Color(0xFF262626))),
+          decoration: BoxDecoration(color: Tk.pill, borderRadius: BorderRadius.circular(999)),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             TIcon(icon, size: 14, color: Tk.ink),
             const SizedBox(width: 6),
@@ -617,7 +625,7 @@ class BSwitch extends StatelessWidget {
   }
 }
 
-/// One settings row: title, a note, and a switch, a value with a chevron,
+/// One settings row: title, a note, and a switch, a value,
 /// or an "Always on" lock (canvas: Settings sections).
 class BSettingRow extends StatelessWidget {
   const BSettingRow({super.key, required this.title, this.sub, this.toggle, this.onToggle, this.value, this.onTap, this.always = false, this.divider = true, this.danger = false});
@@ -641,7 +649,7 @@ class BSettingRow extends StatelessWidget {
       child: Row(children: [
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-            Text(title, style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: danger ? Tk.gold : Tk.ink)),
+            Text(title, style: TextStyle(fontFamily: TType.display, fontSize: 15, fontWeight: FontWeight.w600, color: danger ? Tk.gold : Tk.ink)),
             if (sub != null) ...[const SizedBox(height: 2), Text(sub!, style: bNote)],
           ]),
         ),
@@ -654,7 +662,6 @@ class BSettingRow extends StatelessWidget {
             Text('Always on', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Tk.muted)),
           ]),
         if (value != null) Flexible(child: Text(value!, textAlign: TextAlign.right, style: const TextStyle(fontSize: 13, color: Tk.muted))),
-        if (onTap != null && toggle == null) ...[const SizedBox(width: 6), const TIcon('chevron', size: 12, color: Tk.faint)],
       ]),
     );
     return onTap == null ? row : Pressable(onTap: onTap, child: row);

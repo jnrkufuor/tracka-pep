@@ -7,23 +7,33 @@ import 'tokens.dart';
 export 'tokens.dart';
 export 'motion.dart';
 
-/// Type: Bricolage Grotesque (extra bold) for headings and big numbers,
-/// Figtree for everything you read.
+/// Type (canvas "Visual identity"): Clash Display for titles, buttons and
+/// numbers; General Sans for everything you read, the details next to icons
+/// and the tab labels.
 class TType {
-  static const display = 'Bricolage';
-  static const text = 'Figtree';
+  static const display = 'Clash Display';
+  static const text = 'General Sans';
 
-  /// Small uppercase labels above a section.
+  /// Small uppercase labels on cards and above a section ("CHALLENGE OF THE WEEK").
   static const eyebrow = TextStyle(
-    fontFamily: text,
-    fontSize: 11,
-    fontWeight: FontWeight.w700,
-    letterSpacing: 0.9,
+    fontFamily: display,
+    fontSize: 11.5,
+    fontWeight: FontWeight.w600,
+    letterSpacing: 1.1,
     color: Tk.faint,
   );
 
+  /// A card's title (Clash, 20).
+  static const cardTitle = TextStyle(fontFamily: display, fontSize: 20, fontWeight: FontWeight.w600, height: 1.05, letterSpacing: -0.2);
+
+  /// A row's title in lists and pill rows (Clash, 16).
+  static const rowTitle = TextStyle(fontFamily: display, fontSize: 16, fontWeight: FontWeight.w600, letterSpacing: -0.1);
+
+  /// Details next to an icon ("Sat 29 Nov, 4:00 pm"): General Sans Regular.
+  static const detail = TextStyle(fontFamily: text, fontSize: 13, fontWeight: FontWeight.w400);
+
   /// A big measured number (4.6 s, 19 passes).
-  static const stat = TextStyle(fontFamily: display, fontSize: 34, fontWeight: FontWeight.w800, letterSpacing: -1, height: 1);
+  static const stat = TextStyle(fontFamily: display, fontSize: 34, fontWeight: FontWeight.w600, letterSpacing: -0.5, height: 1);
 }
 
 /// The app theme, coloured with the player's main colour.
@@ -36,19 +46,18 @@ ThemeData trackaTheme({MainColour colour = MainColour.volt}) {
   final a = Accent(colour);
   const d = TType.display;
   const t = TextTheme(
-    displayLarge: TextStyle(fontFamily: d, fontSize: 46, fontWeight: FontWeight.w800, letterSpacing: -1.8, height: 1.0),
-    // Weights and spacing from the canvas (.h1 is Bricolage 600, -0.025em):
-    // headings are confident, not heavy. 800 is kept for the one big number.
+    displayLarge: TextStyle(fontFamily: d, fontSize: 46, fontWeight: FontWeight.w600, letterSpacing: -1.8, height: 1.0),
+    // Clash Display 600 with slightly tight tracking, like the canvas's .v-h1.
     displayMedium: TextStyle(fontFamily: d, fontSize: 38, fontWeight: FontWeight.w600, letterSpacing: -0.95, height: 1.04),
     headlineLarge: TextStyle(fontFamily: d, fontSize: 30, fontWeight: FontWeight.w600, letterSpacing: -0.75, height: 1.1),
-    headlineMedium: TextStyle(fontFamily: d, fontSize: 26, fontWeight: FontWeight.w700, letterSpacing: -0.65, height: 1.1),
+    headlineMedium: TextStyle(fontFamily: d, fontSize: 26, fontWeight: FontWeight.w600, letterSpacing: -0.65, height: 1.1),
     titleLarge: TextStyle(fontFamily: d, fontSize: 20, fontWeight: FontWeight.w600, letterSpacing: -0.4),
-    titleMedium: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w600),
-    titleSmall: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
-    bodyLarge: TextStyle(fontSize: 15.5, height: 1.45),
+    titleMedium: TextStyle(fontFamily: d, fontSize: 16, fontWeight: FontWeight.w600),
+    titleSmall: TextStyle(fontFamily: d, fontSize: 14.5, fontWeight: FontWeight.w600),
+    bodyLarge: TextStyle(fontSize: 15.5, height: 1.45, fontWeight: FontWeight.w400),
     bodyMedium: TextStyle(fontSize: 14, height: 1.45),
     bodySmall: TextStyle(fontSize: 12.5, height: 1.4, color: Tk.muted),
-    labelLarge: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+    labelLarge: TextStyle(fontFamily: d, fontSize: 15, fontWeight: FontWeight.w600),
   );
   final scheme = ColorScheme.dark(
     primary: a.main,
@@ -84,7 +93,7 @@ ThemeData trackaTheme({MainColour colour = MainColour.volt}) {
         statusBarIconBrightness: Brightness.light,
         systemNavigationBarColor: Tk.bg,
       ),
-      titleTextStyle: TextStyle(fontFamily: d, fontSize: 20, fontWeight: FontWeight.w800, color: Tk.ink),
+      titleTextStyle: TextStyle(fontFamily: d, fontSize: 20, fontWeight: FontWeight.w600, color: Tk.ink),
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
@@ -108,17 +117,19 @@ ThemeData trackaTheme({MainColour colour = MainColour.volt}) {
         minimumSize: const Size(64, Tk.btnMain),
         padding: const EdgeInsets.symmetric(horizontal: 20),
         shape: const StadiumBorder(),
-        textStyle: const TextStyle(fontFamily: TType.text, fontSize: 15, fontWeight: FontWeight.w600),
+        textStyle: const TextStyle(fontFamily: TType.display, fontSize: 16, fontWeight: FontWeight.w600),
       ),
     ),
+    // Secondary buttons are dark pills (no outline), like the canvas's .v-ghost.
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
         foregroundColor: Tk.ink,
-        side: const BorderSide(color: Color(0xFF262626)),
+        backgroundColor: Tk.pill,
+        side: BorderSide.none,
         minimumSize: const Size(64, Tk.btnInCard),
         padding: const EdgeInsets.symmetric(horizontal: 18),
         shape: const StadiumBorder(),
-        textStyle: const TextStyle(fontFamily: TType.text, fontSize: 14.5, fontWeight: FontWeight.w600),
+        textStyle: const TextStyle(fontFamily: TType.display, fontSize: 15, fontWeight: FontWeight.w600),
       ),
     ),
     textButtonTheme: TextButtonThemeData(
@@ -134,8 +145,8 @@ ThemeData trackaTheme({MainColour colour = MainColour.volt}) {
       contentTextStyle: const TextStyle(fontFamily: TType.text, color: Tk.ink, fontWeight: FontWeight.w600, fontSize: 14),
       actionTextColor: a.main,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18),
-        side: const BorderSide(color: Color(0xFF2E2E2E)),
+        borderRadius: BorderRadius.circular(Tk.rTile),
+        side: BorderSide.none,
       ),
     ),
     bottomSheetTheme: const BottomSheetThemeData(

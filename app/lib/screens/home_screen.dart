@@ -12,7 +12,7 @@ import 'feed_screens.dart';
 import 'guardian_screens.dart' show GuardianCard;
 import 'notifications_screen.dart' show NotificationsScreen;
 import 'pep_screen.dart' show FocusScreen;
-import 'pitchside_screen.dart' show ChallengeRecordScreen;
+import 'pitchside_screen.dart' show ChallengeAura, ChallengeRecordScreen;
 import 'profile_screen.dart' show EditProfileScreen;
 import 'training_screens.dart';
 import 'upload_screen.dart';
@@ -130,7 +130,7 @@ class _HomeScreenState extends State<HomeScreen> {
         BRoundButton(
           icon: 'bell',
           label: s.unread > 0 ? 'Notifications, ${s.unread} new' : 'Notifications',
-          dot: s.unread > 0,
+          count: s.unread,
           onTap: () async {
             await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NotificationsScreen()));
             await s.loadUnread();
@@ -151,6 +151,13 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
         ]),
       ),
+      // Casual players (canvas "Home for casual players"): two quick actions as
+      // pills, Warm-up in lime, Plan a game in black with a lime icon and text.
+      if (me?.profile.goal == 'fun')
+        ActionPills(
+          first: ('pace', 'Warm-up', () => _go(const SessionsScreen())),
+          second: ('calendar', 'Plan a game', () => showEventSheet(context, initialKind: 'game')),
+        ),
       if (dayOne)
         BPepNote(
           mood: PepMood.excited,
@@ -169,7 +176,7 @@ class _HomeScreenState extends State<HomeScreen> {
           onTap: () => openUpload(context),
           child: const BDashed(
             child: Row(children: [
-              IconTile(icon: 'clip', color: Tk.muted, background: Tk.field, size: 40),
+              IconTile(icon: 'clip', size: 40),
               SizedBox(width: 14),
               Expanded(child: Text('Film any game or drill with the + button. Pep analyses every clip and sends you tips.', style: TextStyle(fontSize: 13, height: 1.45, color: Tk.muted))),
             ]),
@@ -235,7 +242,6 @@ const _progressPages = {'progress', 'challenge', 'readiness', 'streak'};
 
 extension on _HomeScreenState {
   List<Widget> _explorer(AppState s, String name) {
-    final a = context.accent;
     final top = feed?.firstOrNull;
     final w = challenges?.thisWeek;
     return [
@@ -245,7 +251,7 @@ extension on _HomeScreenState {
         BRoundButton(
           icon: 'bell',
           label: s.unread > 0 ? 'Notifications, ${s.unread} new' : 'Notifications',
-          dot: s.unread > 0,
+          count: s.unread,
           onTap: () => _go(const NotificationsScreen()),
         ),
       ]),
@@ -254,7 +260,7 @@ extension on _HomeScreenState {
         BLab('Top clip near you this week', link: 'Pitchside', onLink: () => widget.onOpenTab(1)),
         Pressable(
           onTap: () => _go(FeedScreen(posts: feed!, startAt: 0)),
-          child: BThumb(url: top.thumbnailUrl, height: 220, radius: 20, children: [
+          child: BThumb(url: top.thumbnailUrl, height: 220, children: [
             Positioned(
               left: 14,
               right: 14,
@@ -267,13 +273,8 @@ extension on _HomeScreenState {
                     Text([top.author.shirtName, top.author.line].where((x) => x.isNotEmpty).join(' · '), style: const TextStyle(fontSize: 12, color: Color(0xCCFFFFFF))),
                   ]),
                 ),
-                Container(
-                  width: 44,
-                  height: 44,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(color: a.main, shape: BoxShape.circle),
-                  child: TIcon('play', size: 15, color: a.on),
-                ),
+                // Frosted, never lime, on a photo.
+                GlassButton(icon: 'play', label: 'Watch', size: 48, onTap: () => _go(FeedScreen(posts: feed!, startAt: 0))),
               ]),
             ),
           ]),
@@ -283,18 +284,7 @@ extension on _HomeScreenState {
         BLab('Worth a watch', link: 'Pitchside', onLink: () => widget.onOpenTab(1)),
         _WorthAWatch(posts: feed!.skip(1).toList()),
       ],
-      if (w != null)
-        Panel(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('CHALLENGE OF THE WEEK', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: .66, color: a.main)),
-            const SizedBox(height: 6),
-            Text(w.name, style: const TextStyle(fontFamily: TType.display, fontSize: 19, height: 1.2, fontWeight: FontWeight.w700, color: Tk.ink)),
-            const SizedBox(height: 6),
-            const Text('Film a go and see how you compare with players near you. No pressure.', style: TextStyle(fontSize: 13.5, height: 1.45, color: Tk.inkSoft)),
-            const SizedBox(height: 12),
-            BCta('Give it a go', ghost: true, height: Tk.btnInCard, onTap: () => _go(ChallengeRecordScreen(challenge: w))),
-          ]),
-        ),
+      if (w != null) ChallengeAura(challenge: w, label: 'Challenge of the week', onTap: () => _go(ChallengeRecordScreen(challenge: w))),
       BPepNote(
         mood: PepMood.asking,
         title: 'Want a plan?',
@@ -317,7 +307,7 @@ class _GoalPill extends StatelessWidget {
         onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const EditProfileScreen())),
         child: Container(
           padding: const EdgeInsets.fromLTRB(8, 5, 11, 5),
-          decoration: BoxDecoration(color: Tk.field, borderRadius: BorderRadius.circular(999), border: Border.all(color: const Color(0xFF262626))),
+          decoration: BoxDecoration(color: Tk.field, borderRadius: BorderRadius.circular(999)),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             TIcon('flag', size: 14, color: context.accent.main),
             const SizedBox(width: 7),
@@ -371,18 +361,15 @@ class _WeekStrip extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 4),
             child: Row(children: [
-              Expanded(child: Text(firstWeek ? 'Your first week' : 'This week', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Tk.lab))),
+              Expanded(child: Text(firstWeek ? 'Your first week' : 'This week', style: const TextStyle(fontFamily: TType.display, fontSize: 18, fontWeight: FontWeight.w600, color: Tk.ink))),
+              // A plain count, never "2 of 4" (canvas: counts read as a number).
               Flexible(
                 child: Text(
-                  firstWeek
-                      ? 'Schedule'
-                      : '$done of ${pep.length} sessions${match == null ? '' : ' · match ${match.weekday.substring(0, 3)}'}',
+                  firstWeek ? 'Schedule' : '$done done${match == null ? '' : ' · match ${match.weekday.substring(0, 3)}'}',
                   textAlign: TextAlign.right,
-                  style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500, color: Tk.muted),
+                  style: const TextStyle(fontFamily: TType.display, fontSize: 14, fontWeight: FontWeight.w600, color: Tk.muted),
                 ),
               ),
-              const SizedBox(width: 4),
-              const TIcon('chevron', size: 11, color: Tk.muted),
             ]),
           ),
         ),
@@ -398,14 +385,14 @@ class _WeekStrip extends StatelessWidget {
                 final cell = Container(
                   margin: const EdgeInsets.symmetric(horizontal: 1),
                   padding: const EdgeInsets.symmetric(vertical: 8),
+                  // Today is lime (you, now); a day you picked is a dark tile.
                   decoration: BoxDecoration(
-                    color: on ? a.tile : null,
-                    borderRadius: BorderRadius.circular(12),
-                    border: on ? Border.all(color: a.main, width: 1.5) : null,
+                    color: d.isToday ? a.main : on ? const Color(0xFF1F1F1F) : null,
+                    borderRadius: BorderRadius.circular(14),
                   ),
                   child: Column(children: [
                     Text(d.weekday.isEmpty ? '' : d.weekday.substring(0, 1),
-                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: on ? Tk.ink : Tk.faint)),
+                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: d.isToday ? a.on : on ? Tk.ink : Tk.faint)),
                     const SizedBox(height: 6),
                     if (allDone)
                       Container(
@@ -423,7 +410,7 @@ class _WeekStrip extends StatelessWidget {
                     const SizedBox(height: 6),
                     FittedBox(
                       fit: BoxFit.scaleDown,
-                      child: Text(word, maxLines: 1, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w500, color: on ? Tk.ink : Tk.faint)),
+                      child: Text(word, maxLines: 1, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w500, color: d.isToday ? a.on : on ? Tk.ink : Tk.faint)),
                     ),
                   ]),
                 );
@@ -452,16 +439,16 @@ class _DayCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final a = context.accent;
     final day = week.days.where((d) => DateUtils.isSameDay(d.date, picked ?? week.today)).firstOrNull ?? week.todayDay ?? week.days.first;
     final item = day.items.where((i) => i.isPep && i.mode != 'rest').firstOrNull ?? day.items.where((i) => i.kind == 'match').firstOrNull ?? day.items.firstOrNull;
-    final (word, colour, _) = _dayKind(context, day);
+    final (word, _, _) = _dayKind(context, day);
     final kind = item?.kind ?? 'rest';
-    final (icon, tile) = switch (kind) {
-      'pep' || 'test' => ('pep', Tk.pepTile),
-      'match' => ('trophy', Tk.goldTile),
-      'rest' => ('clock', Tk.stoneTile),
-      _ => ('ball', a.tile),
+    final icon = switch (kind) {
+      'pep' => 'cone',
+      'test' => 'target',
+      'match' => 'calendar',
+      'rest' => 'clock',
+      _ => 'users',
     };
     final label = day.isToday ? 'Today' : day.weekday;
     final title = item?.title ?? 'Rest day';
@@ -477,11 +464,11 @@ class _DayCard extends StatelessWidget {
     return Panel(
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          IconTile(icon: icon, color: colour, background: tile, size: 44),
+          IconTile(icon: icon, size: 44),
           const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('$label · $word'.toUpperCase(), style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: .6, color: colour)),
+              Text('$label · $word'.toUpperCase(), style: TType.eyebrow),
               const SizedBox(height: 2),
               Text(title, style: const TextStyle(fontFamily: TType.display, fontSize: 20, fontWeight: FontWeight.w600, height: 1.15, color: Tk.ink)),
               if (sub.isNotEmpty) Text(sub, style: bNote),
@@ -529,8 +516,8 @@ class _StartHere extends StatelessWidget {
     return Panel(
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          const Expanded(child: Text('Start here', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Tk.lab))),
-          Text('$n of ${items.length} done', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: Tk.muted)),
+          const Expanded(child: Text('Start here', style: TextStyle(fontFamily: TType.display, fontSize: 18, fontWeight: FontWeight.w600, color: Tk.ink))),
+          Text('$n done', style: const TextStyle(fontSize: 12.5, color: Tk.muted)),
         ]),
         const SizedBox(height: 8),
         ClipRRect(
@@ -562,14 +549,15 @@ class _StartHere extends StatelessWidget {
                   ),
                   child: x.done
                       ? TIcon('check', size: 14, color: a.on, stroke: 6)
-                      : Text('${i + 1}', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: x == next ? a.main : Tk.faint)),
+                      : Text('${i + 1}', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: x == next ? a.main : Tk.faint)),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text(x.title,
                         style: TextStyle(
-                          fontSize: 15,
+                          fontFamily: TType.display,
+                          fontSize: 15.5,
                           fontWeight: FontWeight.w600,
                           color: x.done ? Tk.faint : Tk.ink,
                           decoration: x.done ? TextDecoration.lineThrough : null,
@@ -597,11 +585,11 @@ class _ProgressSoon extends StatelessWidget {
     const items = [
       ('chart', 'Getting better', 'After 2 tests'),
       ('trophy', 'Challenges', 'Every Monday'),
-      ('you', 'Profile', '0 of 5'),
+      ('you', 'Profile', 'Not started'),
       ('streak', 'Streak', 'After week 1'),
     ];
     Widget cell((String, String, String) x) => Row(children: [
-          IconTile(icon: x.$1, color: Tk.muted, background: Tk.field, size: 34),
+          IconTile(icon: x.$1, size: 34),
           const SizedBox(width: 10),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -640,7 +628,7 @@ class _ProgressPagerState extends State<_ProgressPager> {
     final at = i.clamp(0, n - 1);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Row(children: [
-        const Expanded(child: Text('Your progress', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Tk.lab))),
+        const Expanded(child: Text('Your progress', style: TextStyle(fontFamily: TType.display, fontSize: 18, fontWeight: FontWeight.w600, color: Tk.ink))),
         if (n > 1)
           for (var k = 0; k < n; k++)
             Semantics(
@@ -685,15 +673,15 @@ class _LatestClips extends StatelessWidget {
     Widget tile(Video v) => Pressable(
           onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => VideoScreen(videoId: v.id))),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            BThumb(url: v.thumbnailUrl, height: 120, children: [
+            BThumb(url: v.thumbnailUrl, height: 150, children: [
               Positioned(
                 left: 8,
                 bottom: 8,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  decoration: BoxDecoration(color: const Color(0x99000000), borderRadius: BorderRadius.circular(999)),
+                // Labels on photos are frosted glass (never lime, never black).
+                child: Glass(
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
                   child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    PepFace(v.processing ? PepMood.watching : PepMood.justHere, size: 14),
+                    PepFace(v.processing ? PepMood.watching : PepMood.justHere, size: 14, color: Colors.white),
                     const SizedBox(width: 5),
                     Text(v.processing ? 'Pep is watching' : v.status == 'FAILED' ? "Couldn't read" : 'Analysed',
                         style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Colors.white)),
@@ -702,7 +690,7 @@ class _LatestClips extends StatelessWidget {
               ),
             ]),
             const SizedBox(height: 6),
-            Text(v.displayTitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: Tk.ink)),
+            Text(v.displayTitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: TType.rowTitle.copyWith(fontSize: 14.5, color: Tk.ink)),
             Text(v.processing ? 'Ready in about 10 min' : (v.reviewNote ?? 'Tips ready'), maxLines: 1, overflow: TextOverflow.ellipsis, style: bNote),
           ]),
         );
@@ -745,17 +733,11 @@ class _WorthAWatch extends StatelessWidget {
                     Positioned(
                       right: 7,
                       top: 7,
-                      child: Container(
-                        width: 24,
-                        height: 24,
-                        alignment: Alignment.center,
-                        decoration: const BoxDecoration(color: Color(0x99000000), shape: BoxShape.circle),
-                        child: const TIcon('play', size: 10, color: Colors.white),
-                      ),
+                      child: Glass(child: const SizedBox(width: 26, height: 26, child: Center(child: TIcon('play', size: 10, color: Colors.white)))),
                     ),
                   ]),
                   const SizedBox(height: 6),
-                  Text(p.author.shirtName, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Tk.ink)),
+                  Text(p.author.shirtName, maxLines: 1, overflow: TextOverflow.ellipsis, style: TType.rowTitle.copyWith(fontSize: 13.5, color: Tk.ink)),
                   Text(p.author.line, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: Tk.muted)),
                 ]),
               ),
@@ -776,7 +758,7 @@ class _Label extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Row(children: [
-        Text(text, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Tk.lab)),
+        Text(text, style: const TextStyle(fontFamily: TType.display, fontSize: 16, fontWeight: FontWeight.w600, color: Tk.ink)),
         const Spacer(),
         if (trailing != null) trailing!,
       ]);
@@ -812,7 +794,7 @@ class _RoadCard extends StatelessWidget {
             if (here.isNotEmpty) Text("You're here: $here", style: const TextStyle(fontSize: 12.5, color: Tk.muted)),
           ]),
         ),
-        const IconTile(icon: 'flag', color: Tk.gold, background: Tk.goldTile, size: 40),
+        const IconTile(icon: 'flag', size: 40),
       ]),
     );
   }
@@ -838,7 +820,7 @@ class _ProgressCard extends StatelessWidget {
         ] else ...[
           Text(x.label, style: const TextStyle(fontSize: 13, color: Tk.muted)),
           Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            Text(fmt(x.latest, x.unit), style: const TextStyle(fontFamily: TType.display, fontSize: 32, fontWeight: FontWeight.w800, color: Tk.ink)),
+            Text(fmt(x.latest, x.unit), style: const TextStyle(fontFamily: TType.display, fontSize: 32, fontWeight: FontWeight.w600, color: Tk.ink)),
             const SizedBox(width: 10),
             Flexible(
               child: Padding(
@@ -868,18 +850,10 @@ class _ChallengeCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final w = c?.thisWeek;
     if (w == null) return const SizedBox.shrink();
-    final days = w.endsOn.difference(DateTime.now()).inDays + 1;
-    return Panel(
+    return ChallengeAura(
+      challenge: w,
+      label: 'Challenge of the week',
       onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ChallengeRecordScreen(challenge: w))),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        _Label('Challenge of the week',
-            trailing: Text(days <= 1 ? 'Ends today' : 'Ends in $days days', style: const TextStyle(fontSize: 12, color: Tk.muted))),
-        const SizedBox(height: 6),
-        Text(w.name, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Tk.ink)),
-        const SizedBox(height: 6),
-        Text(w.best == null ? '${w.playersIn} players in. Film your go.' : 'Your best: ${w.best} · ${w.playersIn} players in',
-            style: const TextStyle(fontSize: 13, color: Tk.inkSoft)),
-      ]),
     );
   }
 }
@@ -897,7 +871,7 @@ class _ReadinessCard extends StatelessWidget {
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         const _Label('Academy-ready profile'),
         const SizedBox(height: 6),
-        Text('${x.readyDone} of ${x.readyTotal} done.${x.readyNext == null ? '' : ' Next: ${x.readyNext!.toLowerCase()}.'}',
+        Text('${x.readyDone} done.${x.readyNext == null ? '' : ' Next: ${x.readyNext!.toLowerCase()}.'}',
             style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Tk.ink)),
         const SizedBox(height: 10),
         Row(children: [
@@ -930,7 +904,7 @@ class _StreakCard extends StatelessWidget {
         const _Label('Training streak'),
         const SizedBox(height: 6),
         Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-          Text('${x.streakWeeks}', style: const TextStyle(fontFamily: TType.display, fontSize: 32, fontWeight: FontWeight.w800, color: Tk.ink)),
+          Text('${x.streakWeeks}', style: const TextStyle(fontFamily: TType.display, fontSize: 32, fontWeight: FontWeight.w600, color: Tk.ink)),
           const SizedBox(width: 8),
           Flexible(
             child: Padding(

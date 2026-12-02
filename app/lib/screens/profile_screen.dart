@@ -133,7 +133,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final initials = p.displayName.split(' ').where((x) => x.isNotEmpty).take(2).map((x) => x[0]).join().toUpperCase();
     Widget stat(String n, String label) => Expanded(
           child: Column(children: [
-            Text(n, style: const TextStyle(fontFamily: TType.display, fontSize: 22, fontWeight: FontWeight.w700, color: Tk.ink)),
+            Text(n, style: const TextStyle(fontFamily: TType.display, fontSize: 22, fontWeight: FontWeight.w600, color: Tk.ink)),
             Text(label, textAlign: TextAlign.center, style: bNote),
           ]),
         );
@@ -147,7 +147,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         const SizedBox(width: 14),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(p.firstName, style: const TextStyle(fontFamily: TType.display, fontSize: 24, fontWeight: FontWeight.w700, color: Tk.ink)),
+            Text(p.firstName, style: const TextStyle(fontFamily: TType.display, fontSize: 24, fontWeight: FontWeight.w600, color: Tk.ink)),
             Text(['Just looking around', if (p.region != null) p.region!].join(' · '), style: bNote),
           ]),
         ),
@@ -164,7 +164,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       BPepNote(
         mood: PepMood.asking,
         title: 'Want your own player card?',
-        text: "Pick a goal and I'll start coaching you. Your card, skills and portfolio show up here.",
+        text: "Pick a goal and I'll start guiding you. Your card, skills and portfolio show up here.",
         onTap: () => _go(const EditProfileScreen()),
       ),
       BCta('Pick a goal', ghost: true, onTap: () => _go(const EditProfileScreen())),
@@ -186,28 +186,45 @@ class _ProfileScreenState extends State<ProfileScreen> {
   List<Widget> _growth(SkillAreas? areas) {
     final bests = focus?.bests ?? const [];
     return [
-      if (areas != null) SkillAreasView(areas: areas, onOpen: (i) => _openSkill(areas, i)),
+      if (areas != null) ...[
+        SkillAreasView(areas: areas, onOpen: (i) => _openSkill(areas, i)),
+        // One small grey line (canvas Me): your position decides which skills count most.
+        Pressable(
+          onTap: () => _go(const EditProfileScreen()),
+          child: Text.rich(
+            const TextSpan(children: [
+              TextSpan(text: 'Change your main position to change which skills Pep rates. '),
+              TextSpan(text: 'Change', style: TextStyle(fontWeight: FontWeight.w600, color: Tk.ink)),
+            ]),
+            style: bNote.copyWith(fontSize: 12.5),
+          ),
+        ),
+      ],
       if (bests.isNotEmpty) ...[
-        const BLab('Your bests'),
-        LayoutBuilder(builder: (context, box) {
-          final w = (box.maxWidth - 10) / 2;
-          return Wrap(spacing: 10, runSpacing: 10, children: [
-            for (final b in bests)
-              SizedBox(
-                width: w,
-                child: Panel(
-                  padding: const EdgeInsets.all(14),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('${b.value}${b.unit.isEmpty ? '' : ' ${b.unit}'}',
-                        style: const TextStyle(fontFamily: TType.display, fontSize: 26, fontWeight: FontWeight.w700, color: Tk.ink)),
-                    const SizedBox(height: 2),
-                    Text(b.label, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: Tk.lab)),
-                    Text(b.unit == 's' ? 'Timed by Pep' : 'Counted by Pep', style: bNote),
-                  ]),
-                ),
+        BLab('Your bests', link: 'See all', onLink: () => _go(const FocusScreen())),
+        // One list card (canvas: Bests), opening Focus and tests.
+        Panel(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+          onTap: () => _go(const FocusScreen()),
+          child: Column(children: [
+            for (final (i, b) in bests.indexed)
+              Container(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                decoration: i == bests.length - 1 ? null : const BoxDecoration(border: Border(bottom: BorderSide(color: Tk.line))),
+                child: Row(children: [
+                  IconTile(icon: b.unit == 's' ? 'clock' : 'target', size: 38),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(b.label, style: TType.rowTitle.copyWith(fontSize: 15, color: Tk.ink)),
+                      Text(b.unit == 's' ? 'Pep timed this from your video' : 'Pep counted this from your video', style: bNote),
+                    ]),
+                  ),
+                  Text('${b.value}${b.unit.isEmpty ? '' : ' ${b.unit}'}', style: TType.stat.copyWith(fontSize: 22, color: Tk.ink)),
+                ]),
               ),
-          ]);
-        }),
+          ]),
+        ),
       ],
     ];
   }
@@ -234,7 +251,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           decoration: last ? null : const BoxDecoration(border: Border(bottom: BorderSide(color: Tk.line))),
           child: Row(children: [
             Expanded(child: Text(k, style: const TextStyle(fontSize: 14, color: Tk.muted))),
-            Flexible(child: Text(v, textAlign: TextAlign.right, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Tk.ink))),
+            Flexible(child: Text(v, textAlign: TextAlign.right, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: Tk.ink))),
           ]),
         );
     final rows = <(String, String)>[
@@ -252,9 +269,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
       Panel(
         onTap: () => _go(const EditProfileScreen()),
         child: Row(children: [
-          const IconTile(icon: 'flag', color: Tk.gold, background: Tk.goldTile, size: 38),
+          const IconTile(icon: 'flag', size: 38),
           const SizedBox(width: 12),
-          Expanded(child: Text(_goals[p.goal] ?? 'Pick a goal', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Tk.ink))),
+          Expanded(child: Text(_goals[p.goal] ?? 'Pick a goal', style: TType.rowTitle.copyWith(fontSize: 15.5, color: Tk.ink))),
           const Text('Change', style: TextStyle(fontSize: 13, color: Tk.muted)),
         ]),
       ),
@@ -285,18 +302,14 @@ class _GlassButton extends StatelessWidget {
         child: Pressable(
           onTap: onTap,
           child: Container(
-            height: 36,
-            constraints: const BoxConstraints(minWidth: 36),
-            padding: EdgeInsets.symmetric(horizontal: label == null ? 0 : 14),
+            height: 44,
+            constraints: const BoxConstraints(minWidth: 44),
+            padding: EdgeInsets.symmetric(horizontal: label == null ? 0 : 16),
             alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: const Color(0x14FFFFFF),
-              borderRadius: BorderRadius.circular(999),
-              border: Border.all(color: const Color(0x24FFFFFF)),
-            ),
+            decoration: BoxDecoration(color: Tk.field, borderRadius: BorderRadius.circular(999)),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
-              TIcon(icon, size: 15, color: Tk.ink),
-              if (label != null) ...[const SizedBox(width: 7), Text(label!, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Tk.ink))],
+              TIcon(icon, size: 16, color: Tk.ink),
+              if (label != null) ...[const SizedBox(width: 7), Text(label!, style: TType.rowTitle.copyWith(fontSize: 14, color: Tk.ink))],
             ]),
           ),
         ),
@@ -331,13 +344,12 @@ class _MeCard extends StatelessWidget {
     final sees = c?.pepSees ?? const <String>[];
     return Container(
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: Color.alphaBlend(a.main.withValues(alpha: .14), const Color(0xFF111111))),
+        borderRadius: BorderRadius.circular(Tk.rCard),
         gradient: LinearGradient(
           begin: const Alignment(-.8, -1),
           end: const Alignment(.8, 1),
           stops: const [0, .55],
-          colors: [Color.alphaBlend(a.main.withValues(alpha: .10), const Color(0xFF111111)), const Color(0xFF111111)],
+          colors: [Color.alphaBlend(a.main.withValues(alpha: .10), Tk.card), Tk.card],
         ),
       ),
       clipBehavior: Clip.antiAlias,
@@ -348,7 +360,7 @@ class _MeCard extends StatelessWidget {
             top: -22,
             child: ExcludeSemantics(
               child: Text('$number',
-                  style: TextStyle(fontFamily: TType.display, fontSize: 150, height: 1, fontWeight: FontWeight.w800, color: a.main.withValues(alpha: .10))),
+                  style: TextStyle(fontFamily: TType.display, fontSize: 150, height: 1, fontWeight: FontWeight.w600, color: a.main.withValues(alpha: .10))),
             ),
           ),
         Padding(
@@ -360,9 +372,9 @@ class _MeCard extends StatelessWidget {
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text([shirt.toUpperCase(), if (number != null) '$number'].join(' · '),
-                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: .9, color: a.main)),
+                      style: TType.eyebrow.copyWith(color: Tk.muted)),
                   const SizedBox(height: 3),
-                  Text(position, style: const TextStyle(fontFamily: TType.display, fontSize: 24, height: 1.05, fontWeight: FontWeight.w700, color: Tk.ink)),
+                  Text(position, style: const TextStyle(fontFamily: TType.display, fontSize: 24, height: 1.05, fontWeight: FontWeight.w600, color: Tk.ink)),
                   if (line.isNotEmpty) ...[const SizedBox(height: 3), Text(line, style: bNote)],
                 ]),
               ),
@@ -385,16 +397,15 @@ class _MeCard extends StatelessWidget {
             ),
             if (sees.length > 1) ...[
               const SizedBox(height: 12),
-              const Row(children: [
-                PepFace(PepMood.justHere, size: 16),
-                SizedBox(width: 6),
-                Text('PEP SEES', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, letterSpacing: .6, color: Tk.pep)),
+              Row(children: [
+                const PepFace(PepMood.justHere, size: 16),
+                const SizedBox(width: 6),
+                Text('PEP SEES', style: TType.eyebrow.copyWith(color: Tk.pep)),
               ]),
               const SizedBox(height: 8),
-              Wrap(spacing: 6, runSpacing: 6, children: [
-                // What Pep saw you do well in your colour; plain facts in grey (canvas Me).
-                for (final (i, x) in sees.skip(1).indexed)
-                  i < 2 ? BChip(x, color: a.main, background: a.tile) : BChip(x, color: Tk.lab, background: const Color(0xFF1A1A1A)),
+              // Details as icon and text, never pills.
+              Wrap(spacing: 14, runSpacing: 6, children: [
+                for (final (i, x) in sees.skip(1).indexed) IconDetail('check', x, color: i < 2 ? a.main : Tk.lab),
               ]),
             ],
             const SizedBox(height: 14),
@@ -408,25 +419,19 @@ class _MeCard extends StatelessWidget {
                   excludeSemantics: true,
                   child: Pressable(
                     onTap: onPrivacy,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                      decoration: BoxDecoration(color: Tk.field, borderRadius: BorderRadius.circular(999), border: Border.all(color: const Color(0xFF262626))),
-                      child: Row(mainAxisSize: MainAxisSize.min, children: [
-                        TIcon(linkOn ? 'globe' : 'lock', size: 12, color: Tk.muted),
-                        const SizedBox(width: 5),
-                        Text(linkOn ? 'Shared by link' : 'Private', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Tk.muted)),
-                      ]),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 6),
+                      child: IconDetail(linkOn ? 'globe' : 'lock', linkOn ? 'Shared by link' : 'Private'),
                     ),
                   ),
                 ),
                 const Spacer(),
                 Pressable(
                   onTap: onEdit,
-                  child: const Row(children: [
-                    Text('Edit profile', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Tk.lab)),
-                    SizedBox(width: 4),
-                    TIcon('chevron', size: 12, color: Tk.lab),
-                  ]),
+                  child: const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 6),
+                    child: Text('Edit profile', style: TextStyle(fontFamily: TType.display, fontSize: 14, fontWeight: FontWeight.w600, color: Tk.muted)),
+                  ),
                 ),
               ]),
             ),
@@ -451,9 +456,9 @@ class _Half extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
-        decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(12)),
+        decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(Tk.rTile)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(label.toUpperCase(), style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: .6, color: labelColor)),
+          Text(label.toUpperCase(), style: TType.eyebrow.copyWith(fontSize: 10.5, color: labelColor)),
           const SizedBox(height: 3),
           Text(value,
               style: TextStyle(fontSize: dim ? 13 : 14, height: 1.25, fontWeight: dim ? FontWeight.w500 : FontWeight.w600, color: dim ? Tk.faint : Tk.ink)),
@@ -478,9 +483,9 @@ class _Avatar extends StatelessWidget {
         decoration: BoxDecoration(shape: BoxShape.circle, color: const Color(0xFF1A1A1A), border: Border.all(color: ring, width: 2.5)),
         clipBehavior: Clip.antiAlias,
         child: url == null
-            ? Text(initials, style: TextStyle(fontFamily: TType.display, fontSize: size * .36, fontWeight: FontWeight.w700, color: Tk.ink))
+            ? Text(initials, style: TextStyle(fontFamily: TType.display, fontSize: size * .36, fontWeight: FontWeight.w600, color: Tk.ink))
             : Image.network(url!, width: size, height: size, fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => Text(initials, style: TextStyle(fontFamily: TType.display, fontSize: size * .36, fontWeight: FontWeight.w700, color: Tk.ink))),
+                errorBuilder: (_, __, ___) => Text(initials, style: TextStyle(fontFamily: TType.display, fontSize: size * .36, fontWeight: FontWeight.w600, color: Tk.ink))),
       );
 }
 
@@ -564,7 +569,7 @@ class _ClipStrip extends StatelessWidget {
           return InkWell(
             onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => VideoScreen(videoId: v.id))),
             child: ClipRRect(
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(Tk.rTile),
               child: SizedBox(
                 width: 88,
                 child: Stack(fit: StackFit.expand, children: [
@@ -834,7 +839,7 @@ class MainColourPicker extends StatelessWidget {
                   const SizedBox(height: 8),
                   Text(c.label,
                       textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 11.5, color: c == current ? Tk.ink : Tk.muted, fontWeight: c == current ? FontWeight.w700 : FontWeight.w500)),
+                      style: TextStyle(fontSize: 11.5, color: c == current ? Tk.ink : Tk.muted, fontWeight: c == current ? FontWeight.w600 : FontWeight.w500)),
                 ]),
               ),
             ),

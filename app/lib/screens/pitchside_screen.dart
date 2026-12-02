@@ -71,7 +71,6 @@ class _PitchsideScreenState extends State<PitchsideScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final a = context.accent;
     return Scaffold(
       body: SafeArea(
         bottom: false,
@@ -101,10 +100,17 @@ class _PitchsideScreenState extends State<PitchsideScreen> {
                     child: BThumb(
                       url: feedThumb,
                       height: 340,
-                      radius: 24,
+                      radius: Tk.rCard,
                       children: [
                         if (feedCount > 0)
-                          Positioned(left: 14, top: 14, child: BChip('$feedCount new', color: a.on, background: a.main)),
+                          Positioned(
+                            left: 14,
+                            top: 14,
+                            child: Glass(
+                              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+                              child: Text('$feedCount new clips', style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500, color: Colors.white)),
+                            ),
+                          ),
                         Positioned(
                           left: 16,
                           right: 16,
@@ -112,20 +118,14 @@ class _PitchsideScreenState extends State<PitchsideScreen> {
                           child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
                             const Expanded(
                               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                                Text('Feed', style: TextStyle(fontFamily: TType.display, fontSize: 26, fontWeight: FontWeight.w700, color: Colors.white)),
+                                Text('Feed', style: TextStyle(fontFamily: TType.display, fontSize: 26, fontWeight: FontWeight.w600, color: Colors.white)),
                                 SizedBox(height: 4),
                                 Text('Clips from players your age and the ones you follow',
                                     style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: Color(0xCCFFFFFF))),
                               ]),
                             ),
                             const SizedBox(width: 12),
-                            Container(
-                              width: 52,
-                              height: 52,
-                              alignment: Alignment.center,
-                              decoration: BoxDecoration(color: a.main, shape: BoxShape.circle),
-                              child: TIcon('play', size: 18, color: a.on),
-                            ),
+                            GlassButton(icon: 'play', label: 'Open the feed', onTap: _feed),
                           ]),
                         ),
                       ],
@@ -165,7 +165,8 @@ class _PitchsideScreenState extends State<PitchsideScreen> {
               ]),
             ),
           ),
-          Positioned(right: 16, bottom: 16, child: _FeedButton(folded: scrolled, thumb: feedThumb, onTap: _feed)),
+          // Above the frosted tab bar, which the screen scrolls under.
+          Positioned(right: 16, bottom: 16 + MediaQuery.paddingOf(context).bottom, child: _FeedButton(folded: scrolled, thumb: feedThumb, onTap: _feed)),
         ]),
       ),
     );
@@ -184,7 +185,6 @@ class _FeedButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final a = context.accent;
     final d = Motion.of(context, Motion.morph);
     const curve = Cubic(.45, 0, .2, 1);
     return Semantics(
@@ -244,8 +244,9 @@ class _FeedButton extends StatelessWidget {
                           aspectRatio: 1,
                           child: Container(
                             alignment: Alignment.center,
-                            decoration: BoxDecoration(color: a.main, shape: BoxShape.circle),
-                            child: FittedBox(child: Padding(padding: const EdgeInsets.all(6), child: TIcon('play', size: 12, color: a.on))),
+                            // Frosted white on the photo, never lime.
+                            decoration: const BoxDecoration(color: Color(0x59FFFFFF), shape: BoxShape.circle),
+                            child: const FittedBox(child: Padding(padding: EdgeInsets.all(6), child: TIcon('play', size: 12, color: Colors.white))),
                           ),
                         ),
                       ),
@@ -270,7 +271,7 @@ class _FeedButton extends StatelessWidget {
                   borderRadius: BorderRadius.circular(999),
                   border: Border.all(color: folded ? const Color(0x00FFFFFF) : const Color(0x33FFFFFF)),
                 ),
-                child: const Text('Feed', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Tk.ink)),
+                child: const Text('Feed', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Tk.ink)),
               ),
             ),
           ]),
@@ -302,83 +303,29 @@ class _Challenges extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = state;
-    final a = context.accent;
     if (c == null) return const Column(children: [Skeleton(height: 150), SizedBox(height: 12), Skeleton(height: 110)]);
     final w = c.thisWeek;
     final days = w.endsOn.difference(DateTime.now()).inDays + 1;
     String count(int n) => n >= 1000 ? '${(n / 1000).toStringAsFixed(1)}k' : '$n';
     Band? band(String? label) => Band.values.where((b) => b.label == label).firstOrNull;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      // This week's challenge: the big one, in your main colour.
-      Pressable(
+      // This week's challenge: the big aura card, a frosted camera to film your go.
+      ChallengeAura(
+        challenge: w,
+        big: true,
+        label: days <= 1 ? 'This week · ends today' : 'This week · ${w.group}',
         onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ChallengeRecordScreen(challenge: w))).then((_) => reload()),
-        child: Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(22),
-            border: Border.all(color: Color.alphaBlend(a.main.withValues(alpha: .14), const Color(0xFF111111))),
-            gradient: LinearGradient(
-              begin: const Alignment(-.8, -1),
-              end: const Alignment(.8, 1),
-              stops: const [0, .6],
-              colors: [Color.alphaBlend(a.main.withValues(alpha: .10), const Color(0xFF111111)), const Color(0xFF111111)],
-            ),
-          ),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              TIcon('trophy', size: 13, color: a.main),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text('THIS WEEK · ${w.group.toUpperCase()}', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, letterSpacing: .63, color: a.main)),
-              ),
-              Text(days <= 1 ? 'Ends today' : 'Ends Sunday', style: bNote),
-            ]),
-            const SizedBox(height: 8),
-            Text(w.name, style: const TextStyle(fontFamily: TType.display, fontSize: 19, height: 1.2, fontWeight: FontWeight.w700, color: Tk.ink)),
-            const SizedBox(height: 12),
-            Row(children: [
-              Expanded(child: Text(['${count(w.playersIn)} players in', if (w.best != null) 'your best ${w.best}'].join(' · '), style: bNote)),
-              const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                decoration: BoxDecoration(color: a.main, borderRadius: BorderRadius.circular(999)),
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  TIcon('camera', size: 14, color: a.on),
-                  const SizedBox(width: 6),
-                  Text('Film your go', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: a.on)),
-                ]),
-              ),
-            ]),
-          ]),
-        ),
       ),
-      if (c.fun.isNotEmpty) ...[
-        const SizedBox(height: 14),
-        SizedBox(
-          height: 128,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            clipBehavior: Clip.none,
-            itemCount: c.fun.length,
-            separatorBuilder: (_, __) => const SizedBox(width: 10),
-            itemBuilder: (_, i) {
-              final f = c.fun[i];
-              return SizedBox(
-                width: 150,
-                child: Panel(
-                  padding: const EdgeInsets.all(12),
-                  onTap: () => openUpload(context, challenge: f.id, title: f.name).then((_) => reload()),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    const IconTile(icon: 'star', color: Tk.gold, background: Tk.goldTile, size: 34),
-                    const SizedBox(height: 8),
-                    Text(f.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13.5, height: 1.3, fontWeight: FontWeight.w600, color: Tk.ink)),
-                    const Spacer(),
-                    Text('${count(f.playersIn)} in', style: bNote.copyWith(fontSize: 11.5)),
-                  ]),
-                ),
-              );
-            },
-          ),
+      // The other challenges, fun or not: the compact aura card.
+      for (final f in c.fun) ...[
+        const SizedBox(height: 10),
+        AuraCard(
+          aura: Modules.challenge(f.name),
+          icon: 'trophy',
+          label: 'Fun challenge',
+          title: f.name,
+          details: [('users', count(f.playersIn))],
+          onTap: () => openUpload(context, challenge: f.id, title: f.name).then((_) => reload()),
         ),
       ],
       if (c.past.isNotEmpty) ...[
@@ -395,7 +342,7 @@ class _Challenges extends StatelessWidget {
                 child: Row(children: [
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(p.name, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: Tk.ink)),
+                      Text(p.name, style: TType.rowTitle.copyWith(fontSize: 15, color: Tk.ink)),
                       const SizedBox(height: 2),
                       Text(p.group, style: bNote),
                     ]),
@@ -412,7 +359,7 @@ class _Challenges extends StatelessWidget {
       const SizedBox(height: 14),
       Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        decoration: BoxDecoration(color: Tk.field, borderRadius: BorderRadius.circular(16)),
+        decoration: BoxDecoration(color: Tk.card, borderRadius: BorderRadius.circular(Tk.rTile)),
         child: Text('Your results count on your skill areas in Me, compared with ${c.comparedWith}. Your attempts stay private unless you post them.',
             style: const TextStyle(fontSize: 13, height: 1.4, color: Tk.inkSoft)),
       ),
@@ -420,51 +367,100 @@ class _Challenges extends StatelessWidget {
   }
 }
 
-/// Film an attempt: the steps, then the usual upload (marked as this challenge).
+/// Before you try (canvas "8 · Before you try"): the challenge card, what to
+/// do in numbered steps, a safety note, then Start. Pep counts your try from
+/// the video; it stays private unless you post it.
 class ChallengeRecordScreen extends StatelessWidget {
   const ChallengeRecordScreen({super.key, required this.challenge});
 
   final WeeklyChallenge challenge;
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(),
-        body: ListView(padding: const EdgeInsets.fromLTRB(20, 0, 20, 32), children: [
-          Text('This week', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: context.accent.main)),
-          const SizedBox(height: 4),
-          Text(challenge.name, style: Theme.of(context).textTheme.headlineLarge),
-          const SizedBox(height: 18),
+  Widget build(BuildContext context) => BPage(
+        children: [
+          ChallengeAura(challenge: challenge, big: true, label: 'Challenge of the week'),
+          if (challenge.best != null || challenge.tries > 0)
+            Panel(
+              child: Row(children: [
+                Expanded(child: _Num(challenge.best ?? '–', 'Your best', 'trophy')),
+                Expanded(child: _Num('${challenge.tries}', 'Your tries', 'camera')),
+                Expanded(child: _Num('${challenge.playersIn}', 'Players', 'users')),
+              ]),
+            ),
+          const BLab('What to do'),
           Panel(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
             child: Column(children: [
               for (final (i, s) in challenge.steps.indexed)
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 12),
-                  child: Row(children: [
+                  child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Container(
-                      width: 26,
-                      height: 26,
+                      width: 30,
+                      height: 30,
                       alignment: Alignment.center,
-                      decoration: BoxDecoration(shape: BoxShape.circle, color: context.accent.tile),
-                      child: Text('${i + 1}', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: context.accent.main)),
+                      decoration: const BoxDecoration(shape: BoxShape.circle, color: Tk.bg),
+                      child: Text('${i + 1}', style: TType.rowTitle.copyWith(fontSize: 13, color: context.accent.main)),
                     ),
                     const SizedBox(width: 12),
-                    Expanded(child: Text(s, style: const TextStyle(fontSize: 14.5, color: Tk.ink))),
+                    Expanded(child: Padding(padding: const EdgeInsets.only(top: 5), child: Text(s, style: const TextStyle(fontSize: 14.5, height: 1.4, color: Tk.ink)))),
                   ]),
                 ),
             ]),
           ),
-          const SizedBox(height: 14),
           const SafetyNote(SafetyNote.drill),
-          const SizedBox(height: 18),
-          FilledButton(
-            onPressed: () => openUpload(context, drill: challenge.drill, challenge: challenge.id, title: challenge.name),
-            child: const Text('Choose or record the clip'),
-          ),
-          const SizedBox(height: 10),
-          const InfoNote('Pep counts your attempt. It stays private unless you post it.'),
-        ]),
+          const InfoNote('Pep counts your try from your video. It stays private unless you post it.'),
+        ],
+        bottom: BCta('Start', onTap: () => openUpload(context, drill: challenge.drill, challenge: challenge.id, title: challenge.name)),
       );
+}
+
+/// One number with its icon and label (Your best, Your tries, Players).
+class _Num extends StatelessWidget {
+  const _Num(this.value, this.label, this.icon);
+
+  final String value;
+  final String label;
+  final String icon;
+
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(value, style: TType.stat.copyWith(fontSize: 26, color: Tk.ink)),
+        const SizedBox(height: 4),
+        IconDetail(icon, label, size: 12),
+      ]);
+}
+
+/// A challenge as an aura card, coloured from the one source ([Modules]),
+/// so it looks the same on Home, Pitchside and its own page.
+class ChallengeAura extends StatelessWidget {
+  const ChallengeAura({super.key, required this.challenge, required this.label, this.big = false, this.onTap});
+
+  final WeeklyChallenge challenge;
+  final String label;
+  final bool big;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final w = challenge;
+    final days = w.endsOn.difference(DateTime.now()).inDays + 1;
+    String count(int n) => n >= 1000 ? '${(n / 1000).toStringAsFixed(1)}k' : '$n';
+    return AuraCard(
+      aura: Modules.challenge(w.name),
+      icon: 'trophy',
+      big: big,
+      label: label,
+      title: w.name,
+      details: [
+        if (w.best != null) ('trophy', 'Your best ${w.best}'),
+        ('users', count(w.playersIn)),
+        ('clock', days <= 1 ? 'Ends today' : 'Ends in $days days'),
+      ],
+      trailing: onTap == null ? null : GlassButton(icon: 'camera', label: 'Film your go', size: 48, onTap: onTap),
+      onTap: onTap,
+    );
+  }
 }
 
 // ---------------------------------------------------------------- near you
@@ -489,14 +485,22 @@ class _Near extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.only(bottom: 8),
           child: Panel(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            radius: Tk.rTile,
+            padding: const EdgeInsets.fromLTRB(12, 12, 14, 12),
             child: Row(children: [
-              IconTile(icon: 'pin', color: x.confirmed ? context.accent.main : Tk.stone, background: x.confirmed ? context.accent.tile : Tk.stoneTile, size: 38),
+              const IconTile(icon: 'pin', size: 40),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(x.name, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Tk.ink)),
-                  Text('${x.surface[0].toUpperCase()}${x.surface.substring(1)} · ${x.size} · ${x.town}', style: const TextStyle(fontSize: 12.5, color: Tk.muted)),
+                  Text(x.name, style: TType.rowTitle.copyWith(fontSize: 15.5, color: Tk.ink)),
+                  const SizedBox(height: 4),
+                  // Details as icon and text, never pills.
+                  Wrap(spacing: 14, runSpacing: 4, children: [
+                    IconDetail('ball', '${x.surface[0].toUpperCase()}${x.surface.substring(1)}'),
+                    IconDetail('users', x.size),
+                    IconDetail('pin', x.town),
+                  ]),
+                  const SizedBox(height: 4),
                   Text(
                     x.confirmed ? 'Confirmed by ${x.confirmations} players' : 'Needs ${x.needs} more player${x.needs == 1 ? '' : 's'} to confirm',
                     style: TextStyle(fontSize: 12, color: x.confirmed ? Tk.faint : Tk.gold),
@@ -577,7 +581,7 @@ class _Opportunities extends StatelessWidget {
     final s = context.watch<AppState>();
     return Panel(
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('Trials, academy open days and school trials', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Tk.ink)),
+        Text('Trials, academy open days and school trials', style: TType.rowTitle.copyWith(color: Tk.ink)),
         const SizedBox(height: 6),
         const Text("Coming later. They'll show here when they're near you. Only real, checked opportunities.",
             style: TextStyle(fontSize: 13.5, height: 1.45, color: Tk.muted)),

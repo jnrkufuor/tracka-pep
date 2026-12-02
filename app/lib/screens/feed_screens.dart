@@ -6,6 +6,7 @@ import '../api/models.dart';
 import '../state/app_state.dart';
 import '../theme/theme.dart';
 import '../widgets/ds.dart';
+import '../widgets/pep.dart';
 import 'guardian_screens.dart';
 
 /// Pitchside's Feed, a player's page, search, and posting your own clip
@@ -100,7 +101,7 @@ class _FeedScreenState extends State<FeedScreen> {
                       _load();
                     },
                     child: Text(label,
-                        style: TextStyle(fontSize: 15.5, fontWeight: tab == k ? FontWeight.w700 : FontWeight.w500, color: tab == k ? Tk.ink : Tk.muted)),
+                        style: TextStyle(fontSize: 15.5, fontWeight: tab == k ? FontWeight.w600 : FontWeight.w500, color: tab == k ? Tk.ink : Tk.muted)),
                   ),
               const Spacer(),
               IconButton(
@@ -199,7 +200,6 @@ class _FeedPageState extends State<FeedPage> {
   Widget build(BuildContext context) {
     final p = widget.post;
     final c = _c;
-    final a = context.accent;
     return Stack(fit: StackFit.expand, children: [
       GestureDetector(
         onTap: () => c == null ? null : (c.value.isPlaying ? c.pause() : c.play()),
@@ -218,8 +218,9 @@ class _FeedPageState extends State<FeedPage> {
         right: 10,
         bottom: 110,
         child: Column(children: [
-          _Side(icon: 'heart', label: '${p.respect}', on: p.respected, colour: a.main, onTap: p.mine ? null : _respect, semantic: 'Respect'),
-          _Side(icon: 'download', label: 'Save', on: p.saved, colour: a.main, onTap: _save, semantic: 'Save'),
+          // On a photo: white, or the icon's job colour when on. Never lime.
+          _Side(icon: 'heart', label: '${p.respect}', on: p.respected, colour: Tk.red, onTap: p.mine ? null : _respect, semantic: 'Respect'),
+          _Side(icon: 'download', label: 'Save', on: p.saved, colour: Tk.gold, onTap: _save, semantic: 'Save'),
           _Side(icon: 'settings', label: 'More', onTap: () => showPostMenu(context, p), semantic: 'More'),
         ]),
       ),
@@ -235,7 +236,7 @@ class _FeedPageState extends State<FeedPage> {
               const SizedBox(width: 10),
               Flexible(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(p.author.shirtName, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: Colors.white)),
+                  Text(p.author.shirtName, style: TType.rowTitle.copyWith(color: Colors.white)),
                   Text(p.author.line, style: const TextStyle(fontSize: 12.5, color: Tk.inkSoft)),
                 ]),
               ),
@@ -247,10 +248,13 @@ class _FeedPageState extends State<FeedPage> {
           ],
           if (p.challenge != null) ...[
             const SizedBox(height: 8),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              decoration: BoxDecoration(color: const Color(0x99000000), borderRadius: BorderRadius.circular(999)),
-              child: Text(p.challenge!, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Tk.ink)),
+            Glass(
+              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                const TIcon('trophy', size: 13, color: Colors.white),
+                const SizedBox(width: 6),
+                Text(p.challenge!, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500, color: Colors.white)),
+              ]),
             ),
           ],
         ]),
@@ -270,8 +274,8 @@ class _Avatar extends StatelessWidget {
         width: size,
         height: size,
         alignment: Alignment.center,
-        decoration: BoxDecoration(shape: BoxShape.circle, color: context.accent.tile, border: Border.all(color: context.accent.main, width: 1.5)),
-        child: Text(initials, style: TextStyle(fontSize: size * 0.34, fontWeight: FontWeight.w700, color: context.accent.main)),
+        decoration: const BoxDecoration(shape: BoxShape.circle, color: Tk.field),
+        child: Text(initials, style: TextStyle(fontFamily: TType.display, fontSize: size * 0.34, fontWeight: FontWeight.w600, color: Tk.ink)),
       );
 }
 
@@ -323,7 +327,27 @@ Future<void> showPostMenu(BuildContext context, FeedPost p) {
             child: const Text('Take it down'),
           )
         else ...[
-          const SectionLabel('Report it'),
+          // Dark pill rows with coloured icons (canvas: a clip's more menu).
+          PillRow(
+            icon: 'users',
+            title: "Go to ${p.author.shirtName}'s profile",
+            onTap: () {
+              Navigator.of(ctx).pop();
+              Navigator.of(context).push(MaterialPageRoute(builder: (_) => PlayerScreen(id: p.author.id)));
+            },
+          ),
+          PillRow(
+            icon: 'close',
+            color: Tk.amber,
+            title: 'Hide clips from this player',
+            onTap: () async {
+              await s.api.block(p.author.id, true);
+              if (ctx.mounted) Navigator.of(ctx).pop();
+              if (context.mounted) showToast(context, 'Blocked ${p.author.shirtName}', detail: "You won't see each other. Undo it in Settings.", aboveTabs: false);
+            },
+          ),
+          const SectionLabel('Report this clip'),
+          const SizedBox(height: 8),
           for (final (k, t) in const [
             ('unsafe', 'Someone could get hurt'),
             ('bullying', 'Bullying or mean'),
@@ -331,24 +355,15 @@ Future<void> showPostMenu(BuildContext context, FeedPost p) {
             ('fake', 'Fake or not theirs'),
             ('other', 'Something else'),
           ])
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(t),
+            PillRow(
+              icon: 'flag',
+              title: t,
               onTap: () async {
                 await s.api.report(p.id, k);
                 if (ctx.mounted) Navigator.of(ctx).pop();
                 if (context.mounted) showToast(context, 'Thanks for telling us', detail: "You won't see this clip again.", aboveTabs: false);
               },
             ),
-          const SizedBox(height: 8),
-          OutlinedButton(
-            onPressed: () async {
-              await s.api.block(p.author.id, true);
-              if (ctx.mounted) Navigator.of(ctx).pop();
-              if (context.mounted) showToast(context, 'Blocked ${p.author.shirtName}', detail: "You won't see each other.", aboveTabs: false);
-            },
-            child: Text('Block ${p.author.shirtName}'),
-          ),
         ],
       ]),
     ),
@@ -402,7 +417,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     if (v == null) return Scaffold(appBar: AppBar(), body: const Center(child: CircularProgressIndicator()));
     Widget stat(int n, String label) => Expanded(
           child: Column(children: [
-            Text('$n', style: const TextStyle(fontFamily: TType.display, fontSize: 20, fontWeight: FontWeight.w800, color: Tk.ink)),
+            Text('$n', style: const TextStyle(fontFamily: TType.display, fontSize: 20, fontWeight: FontWeight.w600, color: Tk.ink)),
             Text(label, style: const TextStyle(fontSize: 12, color: Tk.muted)),
           ]),
         );
@@ -414,7 +429,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
           const SizedBox(width: 14),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(v.player.shirtName, style: const TextStyle(fontFamily: TType.display, fontSize: 20, fontWeight: FontWeight.w800, color: Tk.ink)),
+              Text(v.player.shirtName, style: const TextStyle(fontFamily: TType.display, fontSize: 20, fontWeight: FontWeight.w600, color: Tk.ink)),
               Text([v.player.line, if (v.level != null) v.level!].join(' · '), style: const TextStyle(fontSize: 13, color: Tk.muted)),
               if (v.style != null) Text('Style: ${v.style}', style: const TextStyle(fontSize: 13, color: Tk.inkSoft)),
             ]),
@@ -507,7 +522,18 @@ class _SearchScreenState extends State<SearchScreen> {
       body: ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 32), children: [
         if (v != null && q.trim().isNotEmpty) ...[
           const SectionLabel('Players'),
-          if (v.players.isEmpty) const Text('Nobody by that name.', style: TextStyle(color: Tk.muted)),
+          if (v.players.isEmpty)
+            // No results: sad Pep (canvas moods), and what to try instead.
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 18),
+              child: Column(children: [
+                PepFace(PepMood.sorry, size: 56),
+                SizedBox(height: 10),
+                Text('Nobody by that name.', style: TextStyle(fontFamily: TType.display, fontSize: 18, fontWeight: FontWeight.w600, color: Tk.ink)),
+                SizedBox(height: 4),
+                Text('Check the spelling, or try their shirt name.', style: TextStyle(fontSize: 13.5, color: Tk.muted)),
+              ]),
+            ),
           for (final a in v.players) row(a),
           const SizedBox(height: 14),
         ],

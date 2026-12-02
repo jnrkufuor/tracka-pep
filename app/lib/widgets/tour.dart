@@ -99,11 +99,11 @@ class _TourOverlayState extends State<TourOverlay> {
             const SizedBox(width: 8),
             Flexible(
               child: Text("Pep's tour · ${step + 1} of ${tourSteps.length}",
-                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Tk.pep)),
+                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Tk.pep)),
             ),
           ]),
           const SizedBox(height: 8),
-          Text(s.title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: Tk.ink)),
+          Text(s.title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: Tk.ink)),
           const SizedBox(height: 4),
           Text(s.body, style: const TextStyle(fontSize: 14, height: 1.45, color: Tk.inkSoft)),
           const SizedBox(height: 12),

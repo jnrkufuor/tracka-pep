@@ -1,4 +1,6 @@
 import 'package:material_ui/material_ui.dart';
+import 'dart:ui' show ImageFilter;
+
 import 'package:flutter_svg/flutter_svg.dart';
 
 import '../theme/theme.dart';
@@ -146,15 +148,21 @@ class _PressableState extends State<Pressable> {
 
 // ───────────────────────────── containers
 
-/// A dark card: the basic box everything sits in.
+/// A dark card: the basic box everything sits in (canvas: #0F0F0F, corners 28,
+/// no edge line).
 class Panel extends StatelessWidget {
-  const Panel({super.key, required this.child, this.padding = const EdgeInsets.all(16), this.onTap, this.color, this.border});
+  const Panel({super.key, required this.child, this.padding = const EdgeInsets.all(16), this.onTap, this.color, this.border, this.radius});
 
   final Widget child;
   final EdgeInsets padding;
   final VoidCallback? onTap;
   final Color? color;
+
+  /// An edge line, only for a selected card (the lime outline on a picked pitch).
   final Color? border;
+
+  /// Corners: [Tk.rCard] by default; [Tk.rTile] for tiles inside a card.
+  final double? radius;
 
   @override
   Widget build(BuildContext context) {
@@ -162,10 +170,9 @@ class Panel extends StatelessWidget {
       width: double.infinity,
       padding: padding,
       decoration: BoxDecoration(
-        // The canvas's card: #111 with a #222 edge, corners 20.
-        color: color ?? const Color(0xFF111111),
-        borderRadius: BorderRadius.circular(Tk.rCard),
-        border: Border.all(color: border ?? const Color(0xFF1A1A1A), width: .5),
+        color: color ?? Tk.card,
+        borderRadius: BorderRadius.circular(radius ?? Tk.rCard),
+        border: border == null ? null : Border.all(color: border!, width: 1.5),
       ),
       // A see-through Material inside the card, so list rows and buttons in it
       // draw their tap ripple on the card instead of underneath it.
@@ -175,23 +182,304 @@ class Panel extends StatelessWidget {
   }
 }
 
-/// A rounded square with an icon in it. Its colour says whose it is:
-/// accent = you, purple = Pep, gold = watch out, stone = neutral.
+/// The colour job of an icon: the same icon means the same thing, so it gets
+/// the same colour on every screen (canvas "Icon colours").
+///
+/// Concept: a *lookup table* instead of a choice at each call. Screens ask
+/// "what colour is a trophy?" and all get orange, so they can't drift apart.
+class IconJobs {
+  IconJobs._();
+
+  static Color of(BuildContext context, String icon) => switch (icon) {
+        // You: your clips and filming, your progress, the next action.
+        'camera' || 'clip' || 'play' || 'upload' || 'trim' || 'crop' || 'slowmo' || 'star' || 'streak' || 'up' || 'you' || 'home' || 'check' =>
+          context.accent.main,
+        'trophy' => Tk.orange, // challenges
+        'calendar' || 'pin' || 'users' || 'target' || 'globe' || 'mail' || 'clock' => Tk.blue, // events, places, people, tests
+        'cone' || 'pace' || 'stamina' || 'agility' || 'burst' || 'jump' || 'strength' => Tk.green, // training
+        'pep' || 'mind' || 'vision' || 'eye2' => Tk.pep, // Pep, and what he sees
+        'flag' || 'hurt' || 'info' || 'bell' => Tk.gold, // needs attention
+        'shield' => Tk.teal, // privacy and safety
+        'heart' => Tk.red,
+        _ => Tk.grey, // settings, data, help, everything else
+      };
+}
+
+/// An icon in a round black circle, coloured by its job ([IconJobs]).
+/// Used at the start of rows, in sheets and on empty states.
 class IconTile extends StatelessWidget {
-  const IconTile({super.key, required this.icon, required this.color, required this.background, this.size = 40});
+  const IconTile({super.key, required this.icon, this.color, this.background, this.size = 40});
 
   final String icon;
-  final Color color;
-  final Color background;
+
+  /// Only to override the job colour (a picked option, a confirmed pitch).
+  final Color? color;
+
+  /// The circle: black on dark cards, frosted glass on photos ([Glass]).
+  final Color? background;
   final double size;
 
   @override
   Widget build(BuildContext context) => Container(
         width: size,
         height: size,
-        decoration: BoxDecoration(color: background, borderRadius: BorderRadius.circular(size * 0.3)),
+        decoration: BoxDecoration(color: background ?? Tk.bg, shape: BoxShape.circle),
         alignment: Alignment.center,
-        child: TIcon(icon, size: size * 0.5, color: color),
+        child: TIcon(icon, size: size * 0.5, color: color ?? IconJobs.of(context, icon)),
+      );
+}
+
+/// Frosted glass: anything sitting on a photo or a coloured card (labels,
+/// likes, clip length, back and action buttons). Never lime on a photo.
+///
+/// Concept: a *backdrop filter* blurs whatever is drawn behind the widget, so
+/// the label stays readable on any picture. It costs GPU time, so keep glass
+/// to small pieces, never a whole screen of it (the tab bar is the exception).
+class Glass extends StatelessWidget {
+  const Glass({super.key, required this.child, this.radius = 999, this.padding = EdgeInsets.zero, this.strong = false});
+
+  final Widget child;
+  final double radius;
+  final EdgeInsets padding;
+
+  /// A little brighter, for buttons on coloured cards.
+  final bool strong;
+
+  @override
+  Widget build(BuildContext context) => ClipRRect(
+        borderRadius: BorderRadius.circular(radius),
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
+          child: Container(
+            padding: padding,
+            decoration: BoxDecoration(
+              color: const Color(0x57181818),
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: strong ? const [Color(0x57FFFFFF), Color(0x1AFFFFFF)] : const [Color(0x42FFFFFF), Color(0x14FFFFFF)],
+              ),
+            ),
+            child: child,
+          ),
+        ),
+      );
+}
+
+/// A round frosted button with only an icon (play, camera, arrow), for photos
+/// and coloured cards.
+class GlassButton extends StatelessWidget {
+  const GlassButton({super.key, required this.icon, required this.label, this.onTap, this.size = 52});
+
+  final String icon;
+
+  /// Read out by screen readers: the button has no words of its own.
+  final String label;
+  final VoidCallback? onTap;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Pressable(
+        onTap: onTap,
+        semanticLabel: label,
+        child: Glass(
+          strong: true,
+          child: SizedBox(width: size, height: size, child: Center(child: TIcon(icon, size: size * .38, color: Colors.white, stroke: 4.5))),
+        ),
+      );
+}
+
+/// One detail on a card: a small icon and General Sans text ("10 players",
+/// "Sat 29 Nov, 4:00 pm"). Details are never pills.
+class IconDetail extends StatelessWidget {
+  const IconDetail(this.icon, this.text, {super.key, this.color = Tk.muted, this.size = 13});
+
+  final String icon;
+  final String text;
+  final Color color;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
+        TIcon(icon, size: size + 1, color: color, stroke: 4),
+        const SizedBox(width: 5),
+        Flexible(child: Text(text, style: TType.detail.copyWith(fontSize: size, color: color))),
+      ]);
+}
+
+/// The one coloured-card layout used everywhere (challenges, events, skills,
+/// the next Pep test): round photo or icon, small label, Clash title, then
+/// details as icon and text. No pills and no chevrons; the whole card is the
+/// button. [trailing] is for one frosted round action ([GlassButton]).
+class AuraCard extends StatelessWidget {
+  const AuraCard({
+    super.key,
+    required this.aura,
+    required this.label,
+    required this.title,
+    this.image,
+    this.icon,
+    this.details = const [],
+    this.body,
+    this.trailing,
+    this.onTap,
+    this.big = false,
+  });
+
+  final Aura aura;
+  final String label;
+  final String title;
+
+  /// A network photo (round). Falls back to [icon] in a frosted circle.
+  final String? image;
+  final String? icon;
+
+  /// (icon, text) pairs.
+  final List<(String, String)> details;
+
+  /// Anything extra under the details (a day strip, a short sentence).
+  final Widget? body;
+  final Widget? trailing;
+  final VoidCallback? onTap;
+
+  /// The big version (challenge of the week, next Pep test): photo 88, title 26.
+  final bool big;
+
+  @override
+  Widget build(BuildContext context) {
+    final photo = big ? 88.0 : 64.0;
+    final round = ClipOval(
+      child: SizedBox(
+        width: photo,
+        height: photo,
+        child: image != null
+            ? Image.network(image!, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Glass(child: Center(child: TIcon(icon ?? 'ball', size: photo * .42, color: Colors.white))))
+            : Glass(child: Center(child: TIcon(icon ?? 'ball', size: photo * .42, color: Colors.white))),
+      ),
+    );
+    final text = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+      Text(label.toUpperCase(), style: TType.eyebrow.copyWith(color: aura.label)),
+      const SizedBox(height: 4),
+      Text(title, style: TType.cardTitle.copyWith(fontSize: big ? 26 : 20, color: Colors.white)),
+      if (details.isNotEmpty) ...[
+        const SizedBox(height: 6),
+        Wrap(spacing: 14, runSpacing: 6, children: [for (final d in details) IconDetail(d.$1, d.$2, color: aura.detail)]),
+      ],
+    ]);
+    final card = Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(gradient: aura.gradient, borderRadius: BorderRadius.circular(Tk.rCard)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          round,
+          const SizedBox(width: 14),
+          Expanded(child: text),
+          if (trailing != null) ...[const SizedBox(width: 10), trailing!],
+        ]),
+        if (body != null) ...[const SizedBox(height: 14), DefaultTextStyle.merge(style: TextStyle(color: aura.detail), child: body!)],
+      ]),
+    );
+    return Semantics(
+      button: onTap != null,
+      label: '$label. $title',
+      child: onTap == null ? card : Pressable(onTap: onTap, child: card),
+    );
+  }
+}
+
+/// A dark pill row with a coloured icon and a name: the + sheet, a clip's
+/// more menu, the New clip choices. One look for every "pick one" list.
+class PillRow extends StatelessWidget {
+  const PillRow({super.key, required this.icon, required this.title, required this.onTap, this.color, this.titleColor});
+
+  final String icon;
+  final String title;
+  final VoidCallback? onTap;
+
+  /// Overrides the icon's job colour ([IconJobs]).
+  final Color? color;
+  final Color? titleColor;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Semantics(
+          button: true,
+          label: title,
+          excludeSemantics: true,
+          child: Pressable(
+            onTap: onTap,
+            child: Container(
+              constraints: const BoxConstraints(minHeight: Tk.pillRow),
+              padding: const EdgeInsets.fromLTRB(7, 7, 18, 7),
+              decoration: BoxDecoration(color: Tk.pill, borderRadius: BorderRadius.circular(999)),
+              child: Row(children: [
+                IconTile(icon: icon, color: color, size: 42),
+                const SizedBox(width: 12),
+                Expanded(child: Text(title, style: TType.rowTitle.copyWith(color: titleColor ?? Colors.white))),
+              ]),
+            ),
+          ),
+        ),
+      );
+}
+
+/// Two actions side by side as pills (Warm-up / Plan a game, Film now / From
+/// your phone). The first is the main action (lime); the second is black
+/// with a lime icon and text.
+class ActionPills extends StatelessWidget {
+  const ActionPills({super.key, required this.first, required this.second});
+
+  final (String icon, String label, VoidCallback? onTap) first;
+  final (String icon, String label, VoidCallback? onTap) second;
+
+  @override
+  Widget build(BuildContext context) {
+    final a = context.accent;
+    Widget pill((String, String, VoidCallback?) x, bool main) => Expanded(
+          child: Semantics(
+            button: true,
+            label: x.$2,
+            excludeSemantics: true,
+            child: Pressable(
+              onTap: x.$3,
+              child: Container(
+                height: Tk.btnInCard + 4,
+                decoration: BoxDecoration(color: main ? a.main : Tk.pill, borderRadius: BorderRadius.circular(999)),
+                child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  TIcon(x.$1, size: 18, color: main ? a.on : a.main, stroke: 4.5),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(x.$2,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TType.rowTitle.copyWith(fontSize: 15, color: main ? a.on : a.main)),
+                  ),
+                ]),
+              ),
+            ),
+          ),
+        );
+    return Row(children: [pill(first, true), const SizedBox(width: 8), pill(second, false)]);
+  }
+}
+
+/// A grey section link ("See all", "Schedule"). Never lime.
+class SeeAll extends StatelessWidget {
+  const SeeAll(this.label, {super.key, required this.onTap});
+
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Pressable(
+        onTap: onTap,
+        semanticLabel: label,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Text(label, style: const TextStyle(fontFamily: TType.display, fontSize: 14, fontWeight: FontWeight.w600, color: Tk.muted)),
+        ),
       );
 }
 
@@ -204,9 +492,10 @@ class SectionLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(top: 6, bottom: 2),
+        padding: const EdgeInsets.only(top: 14, bottom: 4),
         child: Row(children: [
-          Expanded(child: Text(text, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Tk.lab))),
+          // Canvas .v-sec: a Clash title, white, with a grey link on the right.
+          Expanded(child: Text(text, style: const TextStyle(fontFamily: TType.display, fontSize: 18, fontWeight: FontWeight.w600, color: Tk.ink))),
           if (trailing != null) trailing!,
         ]),
       );
@@ -293,7 +582,7 @@ class _Chip extends StatelessWidget {
           decoration: BoxDecoration(
             color: selected ? a.main : Tk.field,
             borderRadius: BorderRadius.circular(999),
-            border: Border.all(color: selected ? a.main : const Color(0xFF262626)),
+            
           ),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             if (check && selected) ...[TIcon('check', size: 14, color: a.on, stroke: 5), const SizedBox(width: 6)],
@@ -330,7 +619,7 @@ class BandPill extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
       decoration: BoxDecoration(color: band.bg(a), borderRadius: BorderRadius.circular(999)),
-      child: Text(band.label, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: band.fg(a))),
+      child: Text(band.label, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: band.fg(a))),
     );
   }
 }
@@ -523,7 +812,7 @@ class _Note extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         width: double.infinity,
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        decoration: BoxDecoration(color: background, borderRadius: BorderRadius.circular(14), border: Border.all(color: border)),
+        decoration: BoxDecoration(color: background, borderRadius: BorderRadius.circular(Tk.rTile)),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Padding(padding: const EdgeInsets.only(top: 1), child: TIcon(icon, size: 16, color: iconColor)),
           const SizedBox(width: 10),
@@ -625,7 +914,7 @@ void showToast(BuildContext context, String title,
         Container(
           width: 36,
           height: 36,
-          decoration: BoxDecoration(color: ok ? a.tile : Tk.goldTile, borderRadius: BorderRadius.circular(11)),
+          decoration: const BoxDecoration(color: Tk.bg, shape: BoxShape.circle),
           alignment: Alignment.center,
           child: ok ? TIcon('check', size: 18, color: a.main, stroke: 5) : const TIcon('info', size: 18, color: Tk.gold),
         ),
@@ -710,7 +999,7 @@ class StateView extends StatelessWidget {
             Container(
               width: 76,
               height: 76,
-              decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(24)),
+              decoration: BoxDecoration(color: bg, shape: BoxShape.circle),
               alignment: Alignment.center,
               child: TIcon(icon, size: 34, color: fg),
             ),
@@ -742,7 +1031,7 @@ class OfflineBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        decoration: BoxDecoration(color: Tk.field, borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFF262626))),
+        decoration: BoxDecoration(color: Tk.field, borderRadius: BorderRadius.circular(Tk.rTile)),
         child: const Row(children: [
           TIcon('nosignal', size: 16, color: Tk.stone),
           SizedBox(width: 10),

@@ -131,7 +131,7 @@ class _Hero extends StatelessWidget {
           Positioned(
             right: math.max(w * 0.02, w / 2 - 186),
             top: y(232),
-            child: _Chip(icon: 'check', tile: a.main, iconColour: a.on, round: true, small: 'This week', text: '3 of 4 sessions', size: 12),
+            child: _Chip(icon: 'check', tile: a.main, iconColour: a.on, round: true, small: 'This week', text: '3 sessions done', size: 12),
           ),
           Positioned(
             left: math.max(w * 0.03, w / 2 - 178),
@@ -231,7 +231,7 @@ class _PlayerCard extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
               decoration: BoxDecoration(color: accent, borderRadius: BorderRadius.circular(999)),
-              child: Text('CM', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: onAccent)),
+              child: Text('CM', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: onAccent)),
             ),
             const Spacer(),
             const Text('#8', style: TextStyle(fontFamily: TType.display, fontSize: 18, fontWeight: FontWeight.w600, color: Tk.ink)),
@@ -340,9 +340,8 @@ class _Cta extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: ghost ? Tk.field : (onTap == null ? a.main.withValues(alpha: 0.45) : a.main),
+            color: ghost ? Tk.pill : (onTap == null ? a.main.withValues(alpha: 0.45) : a.main),
             borderRadius: BorderRadius.circular(999),
-            border: ghost ? Border.all(color: const Color(0xFF333333), width: 1.5) : null,
           ),
           child: busy
               ? SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: fg))

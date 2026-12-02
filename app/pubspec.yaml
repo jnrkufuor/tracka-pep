@@ -36,25 +36,17 @@ flutter:
   assets:
     - assets/brand/
   fonts:
-    - family: Figtree             # body text (free, Open Font License)
+    # Fontshare fonts (Indian Type Foundry Free Font License: free for apps,
+    # see assets/fonts/FONTSHARE-LICENSE.md). Same fonts as the design canvas.
+    - family: General Sans        # body text, icon details, nav labels
       fonts:
-        - asset: assets/fonts/Figtree-Light.ttf
-          weight: 300
-        - asset: assets/fonts/Figtree-Regular.ttf
+        - asset: assets/fonts/GeneralSans-Regular.ttf
           weight: 400
-        - asset: assets/fonts/Figtree-Medium.ttf
+        - asset: assets/fonts/GeneralSans-Medium.ttf
           weight: 500
-        - asset: assets/fonts/Figtree-SemiBold.ttf
+        - asset: assets/fonts/GeneralSans-Semibold.ttf
           weight: 600
-        - asset: assets/fonts/Figtree-Bold.ttf
-          weight: 700
-    - family: Bricolage           # headings and big numbers
+    - family: Clash Display       # titles, buttons and numbers
       fonts:
-        - asset: assets/fonts/BricolageGrotesque-Medium.ttf
-          weight: 500
-        - asset: assets/fonts/BricolageGrotesque-SemiBold.ttf
+        - asset: assets/fonts/ClashDisplay-Semibold.ttf
           weight: 600
-        - asset: assets/fonts/BricolageGrotesque-Bold.ttf
-          weight: 700
-        - asset: assets/fonts/BricolageGrotesque-ExtraBold.ttf
-          weight: 800

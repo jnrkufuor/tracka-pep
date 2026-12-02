@@ -137,30 +137,31 @@ class _VideoScreenState extends State<VideoScreen> {
         context,
         title: v.displayTitle,
         child: Builder(
+          // Dark pill rows with coloured icons, like every sheet of choices.
           builder: (ctx) => Column(children: [
             if (v.status == 'READY')
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const TIcon('share', size: 20, color: Tk.ink),
-                title: const Text('Post on Pitchside'),
+              PillRow(
+                icon: 'share',
+                color: context.accent.main,
+                title: 'Post on Pitchside',
                 onTap: () {
                   Navigator.of(ctx).pop();
                   showPostSheet(context, widget.videoId);
                 },
               ),
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: const TIcon('pencil', size: 20, color: Tk.ink),
-              title: const Text('Rename'),
+            PillRow(
+              icon: 'pencil',
+              title: 'Rename',
               onTap: () {
                 Navigator.of(ctx).pop();
                 _rename();
               },
             ),
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: const TIcon('trash', size: 20, color: Tk.gold),
-              title: const Text('Delete', style: TextStyle(color: Tk.gold)),
+            PillRow(
+              icon: 'trash',
+              color: Tk.gold,
+              titleColor: Tk.gold,
+              title: 'Delete',
               onTap: () {
                 Navigator.of(ctx).pop();
                 _delete();
@@ -247,13 +248,7 @@ class _Player extends StatelessWidget {
                 builder: (_, v, __) => v.isPlaying
                     ? const SizedBox.shrink()
                     : Center(
-                        child: Container(
-                          width: 58,
-                          height: 58,
-                          decoration: const BoxDecoration(shape: BoxShape.circle, color: Color(0x99000000)),
-                          alignment: Alignment.center,
-                          child: const TIcon('play', size: 22, color: Colors.white),
-                        ),
+                        child: const Glass(strong: true, child: SizedBox(width: 62, height: 62, child: Center(child: TIcon('play', size: 22, color: Colors.white)))),
                       ),
               ),
             ]),

@@ -62,17 +62,15 @@ class SettingsScreen extends StatelessWidget {
                 icon: r.icon,
                 title: r.title,
                 sub: r.sub,
-                iconColor: r.iconColor,
-                tileColor: r.tileColor,
                 leading: r.leading,
                 onTap: r.onTap,
-                trailing: r.trailing ?? const TIcon('chevron', size: 14, color: Tk.faint),
+                trailing: r.trailing,
                 divider: i < rows.length - 1,
               ),
           ]),
         );
     BRow mine(String icon, String title, String sub, VoidCallback onTap, {Widget? trailing}) =>
-        BRow(icon: icon, title: title, sub: sub, iconColor: a.main, tileColor: a.tile, onTap: onTap, trailing: trailing);
+        BRow(icon: icon, title: title, sub: sub, onTap: onTap, trailing: trailing);
     final children = <Widget>[
       Center(child: Container(width: 40, height: 5, decoration: BoxDecoration(color: const Color(0xFF333333), borderRadius: BorderRadius.circular(9)))),
       Row(children: [
@@ -102,12 +100,12 @@ class SettingsScreen extends StatelessWidget {
             height: 52,
             alignment: Alignment.center,
             decoration: BoxDecoration(shape: BoxShape.circle, color: const Color(0xFF1A1A1A), border: Border.all(color: a.main, width: 2.5)),
-            child: Text(initials, style: const TextStyle(fontFamily: TType.display, fontSize: 18, fontWeight: FontWeight.w700, color: Tk.ink)),
+            child: Text(initials, style: const TextStyle(fontFamily: TType.display, fontSize: 18, fontWeight: FontWeight.w600, color: Tk.ink)),
           ),
           const SizedBox(width: 14),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(p?.displayName ?? '', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Tk.ink)),
+              Text(p?.displayName ?? '', style: TType.rowTitle.copyWith(fontSize: 17, color: Tk.ink)),
               const SizedBox(height: 2),
               Text(
                 minor ? 'Player account · ${me?.guardianStatus == 'approved' ? 'guardian approved' : 'waiting for your guardian'}' : 'Player account',
@@ -115,7 +113,6 @@ class SettingsScreen extends StatelessWidget {
               ),
             ]),
           ),
-          const TIcon('chevron', size: 14, color: Tk.faint),
         ]),
       ),
       const BLab('Your app'),
@@ -126,8 +123,6 @@ class SettingsScreen extends StatelessWidget {
           icon: 'spot',
           title: 'Main colour',
           sub: colour.label,
-          tileColor: a.tile,
-          iconColor: colour.main,
           leading: const BColourWheel(),
           onTap: () => showEditSheet<void>(context, title: 'Main colour', child: const MainColourPicker()),
           trailing: Container(width: 20, height: 20, decoration: BoxDecoration(shape: BoxShape.circle, color: colour.main)),
@@ -138,35 +133,29 @@ class SettingsScreen extends StatelessWidget {
           icon: 'pep',
           title: 'How Pep talks to you',
           sub: '${st.pepVoice == 'street' ? 'Street talk' : 'Coach talk'} · English · ${st.units == 'mph' ? 'mph' : 'metres, km/h'}',
-          iconColor: Tk.pep,
-          tileColor: Tk.pepTile,
           onTap: () => _go(context, const VoiceScreen()),
         ),
       ]),
       const BLab('Privacy and data'),
       group([
-        BRow(icon: 'shield', title: 'Privacy and safety', sub: 'Who can see your profile', iconColor: Tk.stone, tileColor: Tk.stoneTile, onTap: () => _go(context, const PrivacyScreen())),
+        BRow(icon: 'shield', title: 'Privacy and safety', sub: 'Who can see your profile', onTap: () => _go(context, const PrivacyScreen())),
         if (minor)
           BRow(
             icon: 'users',
             title: 'Your guardian',
             sub: me?.guardianStatus == 'approved' ? 'Approved · can change these settings' : 'Waiting for their yes',
-            iconColor: Tk.stone,
-            tileColor: Tk.stoneTile,
             onTap: () => _go(context, const GuardianScreen()),
           ),
         BRow(
           icon: 'download',
           title: 'Your data',
           sub: '${s.videos.length} clip${s.videos.length == 1 ? '' : 's'} · download or delete',
-          iconColor: Tk.stone,
-          tileColor: Tk.stoneTile,
           onTap: () => _go(context, const DataScreen()),
         ),
       ]),
       const BLab('Help and legal'),
       group([
-        BRow(icon: 'help', title: 'Help and legal', sub: 'Report a problem, terms, privacy policy', iconColor: Tk.stone, tileColor: Tk.stoneTile, onTap: () => _go(context, const HelpScreen())),
+        BRow(icon: 'help', title: 'Help and legal', sub: 'Report a problem, terms, privacy policy', onTap: () => _go(context, const HelpScreen())),
       ]),
       BCta('Sign out', ghost: true, onTap: () {
         Navigator.of(context).maybePop();

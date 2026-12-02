@@ -8,20 +8,25 @@ import 'package:material_ui/material_ui.dart';
 /// screen follows, so the app can't drift into fifty slightly different greys.
 /// See docs/handbook/09-mobile-and-web-apps.md, "Design tokens".
 ///
-/// Colours have JOBS, not just names (the canvas's "Colour jobs" note):
-///   main colour (lime by default) = you: your progress, your main action
-///   purple                        = Pep speaking (tips, AI notes)
-///   gold                          = watch out (dips, warnings, safety)
-///   stone                         = calm extras (neutral, offline, loading)
-///   black and greys               = everything else
+/// Colours have JOBS, not just names. The same thing has the same colour on
+/// every screen (canvas "Visual identity" and "UI features to build"):
+///   main colour (lime by default) = you: your clips, progress, the next action
+///   violet = Pep            orange = challenges     blue = events, places, people, tests
+///   green  = sessions       gold   = needs attention grey = settings and extras
+/// A colour that means one thing can't be borrowed for decoration, or players
+/// stop being able to read it. See docs/handbook/09-mobile-and-web-apps.md,
+/// "Colour with a job".
 class Tk {
   Tk._();
 
   // Surfaces: pure black, then cards a step lighter.
   static const bg = Color(0xFF000000);
-  static const card = Color(0xFF0E0E0E);
+  static const card = Color(0xFF0F0F0F);
   static const card2 = Color(0xFF121212);
-  static const field = Color(0xFF161616);
+  static const field = Color(0xFF151515);
+
+  /// Dark pill rows (the + sheet, a clip's more menu, New clip).
+  static const pill = Color(0xFF141414);
   static const line = Color(0xFF1E1E1E);
   static const lineStrong = Color(0xFF2A2A2A);
 
@@ -33,8 +38,8 @@ class Tk {
   static const lab = Color(0xFFD5D9CE); // section labels (canvas .lab)
   static const body = Color(0xFFE4E7DE); // card body text
 
-  // Pep (purple). Pep's colour never changes, whatever main colour you pick.
-  static const pep = Color(0xFFB98CFF);
+  // Pep (violet). Pep's colour never changes, whatever main colour you pick.
+  static const pep = Color(0xFFC9A8FF);
   static const pepTile = Color(0xFF1D1240);
 
   // Watch out (gold). Also the "Below average" band.
@@ -45,6 +50,15 @@ class Tk {
   // Calm extras (stone). Also the "Average" band.
   static const stone = Color(0xFFC8CCC2);
   static const stoneTile = Color(0xFF23251F);
+
+  // The other jobs (icon colours on black circles).
+  static const blue = Color(0xFF5AA8E8); // events, places, people, tests
+  static const orange = Color(0xFFFF7034); // challenges
+  static const green = Color(0xFF3FD58A); // training sessions
+  static const red = Color(0xFFFF6B81); // "not interested", stop
+  static const amber = Color(0xFFFFB547); // hide
+  static const teal = Color(0xFF3FD6C0); // privacy and safety
+  static const grey = Color(0xFFD5D8CF); // settings, data, help
 
   // Shapes.
   // Button heights: one scale everywhere, like iOS and Material apps.
@@ -57,10 +71,83 @@ class Tk {
   static const btnInCard = 44.0;
   static const btnSmall = 36.0;
 
-  static const rCard = 20.0;
-  static const rTile = 12.0;
-  static const rField = 14.0;
-  static const rSheet = 26.0;
+  /// Pill rows in sheets: one height so every sheet lines up.
+  static const pillRow = 56.0;
+
+  // Corners (canvas): cards 28, clip cards 22, tiles inside cards 20,
+  // small photos and icons fully round.
+  static const rCard = 28.0;
+  static const rClip = 22.0;
+  static const rTile = 20.0;
+  static const rField = 16.0;
+  static const rSheet = 28.0;
+}
+
+/// Aura colours: the coloured cards (challenges, events, Pep, skills). Each is
+/// a radial gradient from a bright corner to a deeper shade of the same colour,
+/// with two light tints for the label and the details on top of it.
+///
+/// Concept: *one source of truth*. A challenge or skill picks its aura once
+/// (in [Modules]) and every screen draws it from there, so "Crossbar" is teal
+/// on Home, Pitchside, search and its result page alike.
+enum Aura {
+  orange(Color(0xFFFF7034), Color(0xFFE04A12), Color(0xFF9C3009), Color(0xFFFFE3D4), Color(0xFFFFF1EA)),
+  pep(Color(0xFF9468FF), Color(0xFF6436E0), Color(0xFF33197D), Color(0xFFE6DAFF), Color(0xFFF6F1FF)),
+  teal(Color(0xFF2BC9AC), Color(0xFF11927C), Color(0xFF075C4F), Color(0xFFD6FFF6), Color(0xFFEFFFFB)),
+  red(Color(0xFFFF6A4D), Color(0xFFD9402A), Color(0xFF8E1E10), Color(0xFFFFE0DA), Color(0xFFFFF0EC)),
+  blue(Color(0xFF5AB0F5), Color(0xFF2A78C0), Color(0xFF123E6B), Color(0xFFDCEEFF), Color(0xFFF0F8FF)),
+  green(Color(0xFF3FD58A), Color(0xFF1E9E5E), Color(0xFF0C5A34), Color(0xFFD9FFEA), Color(0xFFF0FFF6)),
+  amber(Color(0xFFFFB547), Color(0xFFE0861A), Color(0xFF8A4A06), Color(0xFFFFF0D6), Color(0xFFFFF8EC));
+
+  const Aura(this.bright, this.mid, this.deep, this.label, this.detail);
+
+  final Color bright;
+  final Color mid;
+  final Color deep;
+
+  /// Small uppercase label on the card.
+  final Color label;
+
+  /// Details (icon and text) on the card.
+  final Color detail;
+
+  /// The card's background: bright top-left corner to a deeper shade.
+  Gradient get gradient => RadialGradient(
+        center: const Alignment(-1, -1),
+        radius: 1.6,
+        colors: [bright, mid, deep],
+        stops: const [0, .42, 1],
+      );
+}
+
+/// The single source for every challenge and skill: its aura and photo.
+///
+/// Screens look a module up by name; a name we don't know gets a stable
+/// colour picked from its name, so a new challenge from the server still
+/// looks the same everywhere without an app update.
+class Modules {
+  Modules._();
+
+  static const _challenges = {
+    'Weak-foot wall passes': Aura.orange,
+    'Crossbar challenge': Aura.teal,
+    'Crossbar': Aura.teal,
+    'Keepy-uppies': Aura.red,
+  };
+  static const _skills = {
+    'Passing forward': Aura.green,
+    'Weaker foot': Aura.amber,
+    'Looking around': Aura.pep,
+  };
+
+  /// Challenges: any bright aura except Pep's violet (that's Pep's job).
+  static const _challengePool = [Aura.orange, Aura.teal, Aura.red, Aura.amber, Aura.green];
+
+  static Aura challenge(String name) => _challenges[name] ?? _challengePool[_hash(name) % _challengePool.length];
+  static Aura skill(String name) => _skills[name] ?? Aura.values[_hash(name) % Aura.values.length];
+
+  // A small, stable string hash (String.hashCode can change between runs on web).
+  static int _hash(String s) => s.codeUnits.fold(7, (h, c) => (h * 31 + c) & 0x7fffffff);
 }
 
 /// The five main colours a player can pick in Settings › Main colour.
