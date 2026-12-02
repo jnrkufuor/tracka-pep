@@ -353,7 +353,9 @@ class AuraCard extends StatelessWidget {
         width: photo,
         height: photo,
         child: image != null
-            ? Image.network(image!, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Glass(child: Center(child: TIcon(icon ?? 'ball', size: photo * .42, color: Colors.white))))
+            ? (image!.startsWith('assets/')
+                ? Image.asset(image!, fit: BoxFit.cover)
+                : Image.network(image!, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Glass(child: Center(child: TIcon(icon ?? 'ball', size: photo * .42, color: Colors.white)))))
             : Glass(child: Center(child: TIcon(icon ?? 'ball', size: photo * .42, color: Colors.white))),
       ),
     );

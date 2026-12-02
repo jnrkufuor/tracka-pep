@@ -324,6 +324,7 @@ class _Challenges extends StatelessWidget {
         AuraCard(
           aura: Modules.challenge(f.name),
           icon: 'trophy',
+          image: Modules.photoFor(f.name),
           label: 'Fun challenge',
           title: f.name,
           details: [('users', count(f.playersIn))],
@@ -451,7 +452,7 @@ class ChallengeAura extends StatelessWidget {
     return AuraCard(
       aura: Modules.challenge(w.name),
       icon: 'trophy',
-      image: w.image,
+      image: w.image ?? Modules.photoFor(w.name),
       big: big,
       label: label,
       title: w.name,
@@ -708,9 +709,7 @@ class _ChallengeResultScreenState extends State<ChallengeResultScreen> {
             child: SizedBox(
               width: 64,
               height: 64,
-              child: isThisWeek && week.image != null
-                  ? Image.network(week.image!, fit: BoxFit.cover)
-                  : const Glass(child: Center(child: TIcon('trophy', size: 26, color: Colors.white))),
+              child: isThisWeek && week.image != null ? Image.network(week.image!, fit: BoxFit.cover) : Image.asset(Modules.photoFor(x.name), fit: BoxFit.cover),
             ),
           ),
           const SizedBox(width: 14),

@@ -143,6 +143,29 @@ class Modules {
   /// Challenges: any bright aura except Pep's violet (that's Pep's job).
   static const _challengePool = [Aura.orange, Aura.teal, Aura.red, Aura.amber, Aura.green];
 
+  /// Photos (placeholders from Unsplash, see assets/PHOTOS-CREDITS.md). A
+  /// challenge or card without its own photo gets one by its name, the same
+  /// one every time.
+  static const photos = {
+    'wall': 'assets/photos/wall-passes.jpg',
+    'keepy': 'assets/photos/keepy-ups.jpg',
+    'training': 'assets/photos/training.jpg',
+    'match': 'assets/photos/match.jpg',
+    'shooting': 'assets/photos/shooting.jpg',
+    'pitch': 'assets/photos/pitch.jpg',
+    'team': 'assets/photos/team.jpg',
+  };
+
+  static String photoFor(String name) {
+    final n = name.toLowerCase();
+    if (n.contains('wall') || n.contains('pass')) return photos['wall']!;
+    if (n.contains('keepy') || n.contains('juggl')) return photos['keepy']!;
+    if (n.contains('crossbar') || n.contains('shot') || n.contains('bin')) return photos['shooting']!;
+    if (n.contains('sprint') || n.contains('shuttle') || n.contains('speed')) return photos['training']!;
+    final all = photos.values.toList();
+    return all[_hash(n) % all.length];
+  }
+
   static Aura challenge(String name) => _challenges[name] ?? _challengePool[_hash(name) % _challengePool.length];
   static Aura skill(String name) => _skills[name] ?? Aura.values[_hash(name) % Aura.values.length];
 

@@ -862,6 +862,7 @@ class TrainingCard extends StatelessWidget {
     return AuraCard(
       aura: Aura.green,
       icon: 'cone',
+      image: Modules.photos['training'],
       label: next == null ? 'This week' : (next.$1.isToday ? "Today's training" : 'Next · ${next.$1.weekday}'),
       title: next?.$2.title ?? 'All sessions done',
       details: [

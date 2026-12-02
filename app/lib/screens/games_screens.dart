@@ -43,6 +43,7 @@ class GameCard extends StatelessWidget {
     return AuraCard(
       aura: Aura.blue,
       icon: 'calendar',
+      image: g.kind == 'training' ? Modules.photos['training'] : Modules.photos['match'],
       big: big,
       label: [_kinds[g.kind] ?? 'Game', if (g.pitch?.size.isNotEmpty ?? false) g.pitch!.size].join(' · '),
       title: g.title,
@@ -122,6 +123,7 @@ class _GameScreenState extends State<GameScreen> {
           AuraCard(
             aura: Aura.blue,
             icon: 'calendar',
+            image: Modules.photos['pitch'],
             big: true,
             label: _kinds[g.kind] ?? 'Game',
             title: g.title,
@@ -413,6 +415,7 @@ class GameCreatedScreen extends StatelessWidget {
         AuraCard(
           aura: Aura.blue,
           icon: 'calendar',
+          image: Modules.photos['match'],
           label: _kinds[game.kind] ?? 'Game',
           title: game.title,
           details: [('calendar', gameWhen(game.startsAt)), ('users', '${game.players} players')],

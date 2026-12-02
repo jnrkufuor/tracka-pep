@@ -698,6 +698,7 @@ class NextTestCard extends StatelessWidget {
       aura: Aura.blue,
       big: true,
       icon: 'target',
+      image: Modules.photos['training'],
       label: 'Next Pep test',
       title: test.name,
       details: [('calendar', when), ('clock', '20 min')],

@@ -35,6 +35,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/brand/
+    - assets/photos/
   fonts:
     # Fontshare fonts (Indian Type Foundry Free Font License: free for apps,
     # see assets/fonts/FONTSHARE-LICENSE.md). Same fonts as the design canvas.
