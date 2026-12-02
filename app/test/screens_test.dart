@@ -113,6 +113,18 @@ final Map<String, Object> fixtures = {
   },
   '/v1/health': {'status': 'fine'},
   '/v1/progress': {
+    'rings': [
+      {'kind': 'train', 'label': 'Train', 'planned': 3, 'done': 2},
+      {'kind': 'tests', 'label': 'Pep tests', 'planned': 1, 'done': 1},
+      {'kind': 'matches', 'label': 'Matches', 'planned': 1, 'done': 0},
+    ],
+    'countdown': {
+      'title': 'School team trials',
+      'kind': 'school',
+      'date': _d(12),
+      'daysLeft': 12,
+      'days': [for (var i = 0; i <= 12; i++) {'date': _d(i), 'plan': i == 12 ? 'day' : i >= 10 ? 'easy' : 'train', 'isToday': i == 0}],
+    },
     'tests': [
       {'label': '30 m sprint', 'unit': 's', 'first': 4.9, 'latest': 4.6, 'change': 0.3, 'better': true, 'weeks': 4, 'line': 'Over a 30 m race, that puts you about 2 metres ahead of where you were.'},
     ],
@@ -216,6 +228,54 @@ final Map<String, Object> fixtures = {
       {'id': 'x1', 'name': 'Bantama community field', 'surface': 'grass', 'size': 'full size', 'town': 'Kumasi', 'confirmations': 6, 'confirmed': true},
       {'id': 'x2', 'name': 'Suame park pitch', 'surface': 'dirt', 'size': '7-a-side', 'town': 'Kumasi', 'needs': 2},
     ],
+  },
+  '/v1/games': {
+    'canJoin': true,
+    'games': [
+      {
+        'id': 'g1',
+        'title': 'Saturday 5-a-side',
+        'kind': 'match',
+        'startsAt': '${_d(2)}T16:00:00Z',
+        'players': 10,
+        'interested': 7,
+        'pitch': {'id': 'x1', 'name': 'Bantama community field', 'surface': 'grass', 'size': '5-a-side', 'town': 'Kumasi'},
+        'host': {'shirtName': 'A. MENSAH', 'line': 'CM · U17 · Ashanti'},
+      },
+    ],
+    'places': [
+      {'id': 'x1', 'name': 'Bantama community field', 'surface': 'grass', 'size': '5-a-side', 'town': 'Kumasi', 'games': 3, 'comingUp': 1},
+    ],
+  },
+  '/v1/pitches/x1/games': {
+    'pitch': {'id': 'x1', 'name': 'Bantama community field', 'surface': 'grass', 'size': '5-a-side', 'town': 'Kumasi'},
+    'games': [
+      {
+        'id': 'g1',
+        'title': 'Saturday 5-a-side',
+        'kind': 'match',
+        'startsAt': '${_d(2)}T16:00:00Z',
+        'players': 10,
+        'interested': 7,
+        'pitch': {'id': 'x1', 'name': 'Bantama community field', 'surface': 'grass', 'size': '5-a-side', 'town': 'Kumasi'},
+        'host': {'shirtName': 'A. MENSAH', 'line': 'CM · U17 · Ashanti'},
+      },
+    ],
+    'canJoin': true,
+  },
+  '/v1/challenges/tries/v2': {
+    'challengeId': 'wall_passes_weak',
+    'name': 'Weak-foot wall passes',
+    'videoId': 'v2',
+    'counting': false,
+    'unit': '',
+    'lower': false,
+    'thisTry': 19,
+    'lastBest': 15,
+    'newBest': true,
+    'average': 14,
+    'best': 24,
+    'players': 312,
   },
   '/v1/notifications': {
     'items': [

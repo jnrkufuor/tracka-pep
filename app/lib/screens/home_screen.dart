@@ -1,3 +1,4 @@
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -9,6 +10,7 @@ import '../widgets/ds.dart';
 import '../widgets/pep.dart';
 import '../widgets/tour.dart' show TourKeys;
 import 'feed_screens.dart';
+import 'games_screens.dart' show CreateGameScreen;
 import 'guardian_screens.dart' show GuardianCard;
 import 'notifications_screen.dart' show NotificationsScreen;
 import 'pep_screen.dart' show FocusScreen;
@@ -156,7 +158,7 @@ class _HomeScreenState extends State<HomeScreen> {
       if (me?.profile.goal == 'fun')
         ActionPills(
           first: ('pace', 'Warm-up', () => _go(const SessionsScreen())),
-          second: ('calendar', 'Plan a game', () => showEventSheet(context, initialKind: 'game')),
+          second: ('calendar', 'Plan a game', () => _go(const CreateGameScreen())),
         ),
       if (dayOne)
         BPepNote(
@@ -183,10 +185,13 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
       ] else ...[
-        if (cards.any(_progressPages.contains))
+        if (p?.countdown != null) CountdownCard(c: p!.countdown!),
+        if (cards.any(_progressPages.contains) || (p?.rings.isNotEmpty ?? false))
           KeyedSubtree(
             key: startOpen ? null : TourKeys.progress,
             child: _ProgressPager(pages: [
+              // Rings first: this week against the week you planned.
+              if (p != null && p.rings.isNotEmpty) RingsCard(rings: p.rings),
               for (final c in cards)
                 if (_progressPages.contains(c))
                   switch (c) {
@@ -973,8 +978,223 @@ class CustomiseHomeScreen extends StatelessWidget {
           Panel(padding: const EdgeInsets.symmetric(vertical: 4), child: Column(children: [for (final id in off) row(id, isOn: false)])),
         ],
         const SizedBox(height: 16),
+        const SectionLabel('Countdown'),
+        Panel(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+          child: BRow(
+            icon: 'flag',
+            title: (s.settings.countdown?['title'] as String? ?? '').isEmpty ? 'Count down to a day' : s.settings.countdown!['title'] as String,
+            sub: 'Trials, an open day or a big match. Pep plans the days before it.',
+            divider: false,
+            onTap: () => showCountdownSheet(context),
+          ),
+        ),
+        const SizedBox(height: 16),
         OutlinedButton(onPressed: () => save(defaultHomeCards(goal)), child: const Text("Reset to Pep's suggestion")),
       ]),
     );
   }
+}
+
+
+/// "Your progress" rings (canvas: Home): one small ring per kind you planned
+/// this week, Train (green, sessions), Pep tests (violet, Pep) and Matches
+/// (blue, events). The goal is the week you planned. Do more and the ring
+/// keeps going for a second lap, drawn a little brighter on top.
+class RingsCard extends StatelessWidget {
+  const RingsCard({super.key, required this.rings});
+
+  final List<Ring> rings;
+
+  static Color colourOf(String kind) => switch (kind) {
+        'train' => Tk.green,
+        'tests' => Tk.pep,
+        _ => Tk.blue,
+      };
+
+  @override
+  Widget build(BuildContext context) => Panel(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('THIS WEEK', style: TType.eyebrow),
+          const SizedBox(height: 14),
+          Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
+            for (final r in rings)
+              Semantics(
+                label: '${r.label}: ${r.done} done, ${r.planned} planned',
+                excludeSemantics: true,
+                child: Column(children: [
+                  SizedBox.square(
+                    dimension: 72,
+                    child: CustomPaint(
+                      painter: _RingPainter(colour: colourOf(r.kind), value: r.planned == 0 ? 0 : r.done / r.planned),
+                      child: Center(child: Text('${r.done}', style: TType.stat.copyWith(fontSize: 22, color: Tk.ink))),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(r.label, style: TType.rowTitle.copyWith(fontSize: 13.5, color: Tk.ink)),
+                  Text('${r.planned} planned', style: bNote),
+                ]),
+              ),
+          ]),
+        ]),
+      );
+}
+
+class _RingPainter extends CustomPainter {
+  _RingPainter({required this.colour, required this.value});
+
+  final Color colour;
+  final double value;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const w = 7.0;
+    final rect = (Offset.zero & size).deflate(w / 2);
+    final track = Paint()
+      ..color = colour.withValues(alpha: .18)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = w;
+    canvas.drawArc(rect, 0, 6.2832, false, track);
+    final arc = Paint()
+      ..color = colour
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeWidth = w;
+    final first = value.clamp(0.0, 1.0);
+    if (first > 0) canvas.drawArc(rect, -1.5708, 6.2832 * first, false, arc);
+    final second = (value - 1).clamp(0.0, 1.0);
+    if (second > 0) canvas.drawArc(rect, -1.5708, 6.2832 * second, false, arc..color = Color.lerp(colour, Colors.white, .45)!);
+  }
+
+  @override
+  bool shouldRepaint(_RingPainter old) => old.value != value || old.colour != colour;
+}
+
+/// The countdown card (canvas: "Countdown card: one card for any date"): the
+/// day you're working towards, how many days to go, and a strip of the days
+/// ahead. Train days are neon, the last easy days grey, today a bigger neon pill.
+class CountdownCard extends StatelessWidget {
+  const CountdownCard({super.key, required this.c});
+
+  final Countdown c;
+
+  static const _icons = {'school': 'users', 'academy': 'shield', 'trial': 'target', 'match': 'calendar', 'other': 'flag'};
+
+  @override
+  Widget build(BuildContext context) {
+    final a = context.accent;
+    final easy = c.days.where((d) => d.plan == 'easy').length;
+    return Panel(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          IconTile(icon: _icons[c.kind] ?? 'flag', size: 44),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(c.title, style: TType.rowTitle.copyWith(fontSize: 17, color: Tk.ink)),
+              Text(DateFormat('EEE d MMM').format(c.date), style: bNote.copyWith(fontSize: 13)),
+            ]),
+          ),
+          SeeAll('Change', onTap: () => showCountdownSheet(context)),
+        ]),
+        const SizedBox(height: 12),
+        Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+          Text('${c.daysLeft}', style: TType.stat.copyWith(fontSize: 56, color: Tk.ink)),
+          const SizedBox(width: 8),
+          Text(c.daysLeft == 0 ? "It's today" : c.daysLeft == 1 ? 'day to go' : 'days to go', style: const TextStyle(fontSize: 15, color: Tk.inkSoft)),
+        ]),
+        const SizedBox(height: 12),
+        Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+          for (final d in c.days.take(21))
+            Expanded(
+              child: Container(
+                height: d.isToday ? 18 : 10,
+                margin: const EdgeInsets.symmetric(horizontal: 1.5),
+                decoration: BoxDecoration(
+                  color: d.isToday || d.plan == 'train' ? a.main : d.plan == 'day' ? Tk.gold : const Color(0xFF5A5A5A),
+                  borderRadius: BorderRadius.circular(9),
+                ),
+              ),
+            ),
+        ]),
+        const SizedBox(height: 10),
+        Wrap(spacing: 14, children: [
+          _Legend(colour: a.main, label: 'Train'),
+          const _Legend(colour: Color(0xFF5A5A5A), label: 'Go easy'),
+        ]),
+        const SizedBox(height: 10),
+        Text(
+          easy == 0 ? "Rest well and enjoy it." : 'Train hard now. Go easy the last $easy days, so your legs feel fresh.',
+          style: const TextStyle(fontSize: 13.5, height: 1.45, color: Tk.muted),
+        ),
+      ]),
+    );
+  }
+}
+
+class _Legend extends StatelessWidget {
+  const _Legend({required this.colour, required this.label});
+
+  final Color colour;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
+        Container(width: 10, height: 10, decoration: BoxDecoration(color: colour, shape: BoxShape.circle)),
+        const SizedBox(width: 6),
+        Text(label, style: const TextStyle(fontSize: 12.5, color: Tk.muted)),
+      ]);
+}
+
+/// Set (or clear) the day the countdown card counts down to.
+Future<void> showCountdownSheet(BuildContext context) {
+  final s = context.read<AppState>();
+  final cur = (s.settings.countdown ?? const {});
+  final title = TextEditingController(text: cur['title'] as String? ?? '');
+  var kind = cur['kind'] as String? ?? 'school';
+  var day = DateTime.tryParse(cur['date'] as String? ?? '') ?? DateUtils.dateOnly(DateTime.now()).add(const Duration(days: 14));
+  return showEditSheet<void>(
+    context,
+    title: 'Count down to a day',
+    child: StatefulBuilder(
+      builder: (ctx, set) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        TextField(controller: title, maxLength: 60, decoration: const InputDecoration(labelText: 'What is it?', hintText: 'School team trials')),
+        SingleChips<String>(
+          options: const {'school': 'School team', 'academy': 'Academy', 'trial': 'Trial', 'match': 'Big match', 'other': 'Other'},
+          value: kind,
+          onChanged: (v) => set(() => kind = v),
+          scroll: false,
+        ),
+        const SizedBox(height: 14),
+        Pressable(
+          onTap: () async {
+            final d = await showDatePicker(context: ctx, initialDate: day, firstDate: DateUtils.dateOnly(DateTime.now()), lastDate: DateTime.now().add(const Duration(days: 365)));
+            if (d != null) set(() => day = d);
+          },
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            decoration: BoxDecoration(color: Tk.field, borderRadius: BorderRadius.circular(Tk.rTile)),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('Day', style: TextStyle(fontSize: 12.5, color: Tk.muted)),
+              Text(DateFormat('EEEE d MMMM').format(day), style: const TextStyle(fontSize: 16, color: Tk.ink)),
+            ]),
+          ),
+        ),
+        const SizedBox(height: 18),
+        BCta('Save', onTap: () async {
+          final t = title.text.trim();
+          await s.saveSettings({'countdown': {'title': t, 'date': DateFormat('yyyy-MM-dd').format(day), 'kind': kind}});
+          if (ctx.mounted) Navigator.of(ctx).pop();
+        }),
+        if ((cur['title'] as String? ?? '').isNotEmpty)
+          TextButton(
+            onPressed: () async {
+              await s.saveSettings({'countdown': {'title': '', 'kind': 'other'}});
+              if (ctx.mounted) Navigator.of(ctx).pop();
+            },
+            child: const Text('Remove the countdown'),
+          ),
+      ]),
+    ),
+  );
 }

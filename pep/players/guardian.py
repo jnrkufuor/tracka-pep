@@ -48,7 +48,7 @@ from . import sms
 
 # Things a guardian decides. "account" first; the others are asked for later.
 # "delete" isn't a permission: it's a one-off yes to deleting an under-18's account.
-KINDS = ("account", "post", "share_card", "search")
+KINDS = ("account", "post", "share_card", "search", "games")
 ASK_KINDS = (*KINDS, "delete")
 ANSWER_DAYS = 7
 CODE_MINUTES = 10
@@ -167,7 +167,7 @@ def status(uid: str) -> str:
 
 def allowed(uid: str, kind: str, age: int | None, self_confirmed: bool = False) -> bool:
     """
-    May this player do `kind` (account, post, share_card, search)?
+    May this player do `kind` (account, post, share_card, search, games)?
     Adults decide for themselves (their own settings); under-18s need their guardian.
     `self_confirmed`: the interim "they've already said yes" tick, honoured only
     while texts can't reach guardians (sms.py placeholder).
@@ -290,6 +290,7 @@ def text_guardian(uid: str, child_first: str, sex: str | None, kind: str = "acco
         "post": f"{child_first} is asking to post clips on Tracka for other players to see.",
         "share_card": f"{child_first} is asking to share {his} player card with a link.",
         "search": f"{child_first} is asking to let other players {his} age find {his} profile.",
+        "games": f"{child_first} is asking to join and put on football games with other players near {his} home.",
         "delete": f"{child_first} has asked to delete {his} Tracka account. Everything is deleted for good: "
         "profile, clips and training.",
     }[kind]

@@ -15,6 +15,7 @@ import '../widgets/pitch_picker.dart';
 import '../widgets/profile_fields.dart';
 import '../widgets/skill_areas_view.dart';
 import 'card_screens.dart';
+import 'games_screens.dart' show WhereYouPlay;
 import 'pep_screen.dart' show FocusScreen, TestScreen;
 import 'settings_screen.dart';
 import 'video_screen.dart';
@@ -35,6 +36,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
   CardState? card;
   FocusState? focus;
 
+  /// Where you play: the pitches of your games (canvas: Me for casual players).
+  List<Place> places = const [];
+
   /// Growth · Clips · About (canvas Me: "tap Growth, Clips, About").
   String tab = 'growth';
 
@@ -53,6 +57,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
     try {
       final f = await api.focus();
       if (mounted) setState(() => focus = f);
+    } catch (_) {}
+    try {
+      final g = await api.games();
+      if (mounted) setState(() => places = g.places);
     } catch (_) {}
   }
 
@@ -161,6 +169,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ),
       BLab('Your clips', link: 'See all', onLink: () => _go(const VideosScreen())),
       _ClipStrip(videos: s.videos.take(8).toList(), empty: 'No clips yet.'),
+      WhereYouPlay(places: places),
       BPepNote(
         mood: PepMood.asking,
         title: 'Want your own player card?',
@@ -265,6 +274,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ('Born', p.birthDate == null ? '–' : DateFormat.yMMMd().format(p.birthDate!)),
     ];
     return [
+      if (places.isNotEmpty) WhereYouPlay(places: places),
       const BLab('Working towards'),
       Panel(
         onTap: () => _go(const EditProfileScreen()),

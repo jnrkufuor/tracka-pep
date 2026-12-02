@@ -46,7 +46,7 @@ class ApiClient {
   /// True while the last call couldn't reach Tracka and a saved copy was shown.
   final ValueNotifier<bool> offline = ValueNotifier(false);
 
-  static const _cached = ['/v1/me', '/v1/meta', '/v1/videos', '/v1/coach', '/v1/week', '/v1/health', '/v1/tips', '/v1/card', '/v1/guardian', '/v1/challenges', '/v1/pitches', '/v1/notifications', '/v1/focus', '/v1/progress'];
+  static const _cached = ['/v1/me', '/v1/meta', '/v1/videos', '/v1/coach', '/v1/week', '/v1/health', '/v1/tips', '/v1/card', '/v1/guardian', '/v1/challenges', '/v1/pitches', '/v1/notifications', '/v1/focus', '/v1/progress', '/v1/games'];
   static bool _cacheable(String method, String path) => method == 'GET' && _cached.any((p) => path == p || path.startsWith('$p?'));
   String? _access;
   String? _refresh;
@@ -314,6 +314,38 @@ class ApiClient {
 
   Future<List<Pitch>> confirmPitch(String id) async =>
       [for (final p in ((await _send('PUT', '/v1/pitches/$id/confirm') as Map)['pitches'] as List)) Pitch.fromJson(p as Map<String, dynamic>)];
+
+  /// "Pep counted it": one challenge try compared with your last best and everyone this week.
+  Future<TryResult> challengeTry(String videoId) async =>
+      TryResult.fromJson(await _send('GET', '/v1/challenges/tries/$videoId') as Map<String, dynamic>);
+
+  // ------------------------------------------------------------- games
+
+  Future<GamesState> games() async => GamesState.fromJson(await _send('GET', '/v1/games') as Map<String, dynamic>);
+
+  Future<(Place, List<Game>)> pitchGames(String pitchId) async {
+    final j = await _send('GET', '/v1/pitches/$pitchId/games') as Map<String, dynamic>;
+    return (
+      Place.fromJson(j['pitch'] as Map<String, dynamic>),
+      [for (final g in (j['games'] as List? ?? const [])) Game.fromJson(g as Map<String, dynamic>)],
+    );
+  }
+
+  Future<Game> game(String id) async => Game.fromJson(await _send('GET', '/v1/games/$id') as Map<String, dynamic>);
+
+  Future<Game> createGame({required String title, required String kind, required String pitchId, required DateTime startsAt, required int players}) async =>
+      Game.fromJson(await _send('POST', '/v1/games', body: {
+        'title': title,
+        'kind': kind,
+        'pitchId': pitchId,
+        'startsAt': startsAt.toUtc().toIso8601String(),
+        'players': players,
+      }) as Map<String, dynamic>);
+
+  Future<Game> setInterest(String id, bool on) async =>
+      Game.fromJson(await _send(on ? 'PUT' : 'DELETE', '/v1/games/$id/interest') as Map<String, dynamic>);
+
+  Future<void> cancelGame(String id) => _send('DELETE', '/v1/games/$id');
 
   // ------------------------------------------------------------- card
 

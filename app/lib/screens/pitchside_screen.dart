@@ -8,7 +8,9 @@ import '../state/app_state.dart';
 import '../theme/theme.dart';
 import '../widgets/board.dart';
 import '../widgets/ds.dart';
+import '../widgets/pep.dart';
 import 'feed_screens.dart';
+import 'games_screens.dart' show GamesNearYou, PitchGamesScreen;
 import 'home_screen.dart' show openUpload;
 
 /// Pitchside: the Feed, weekly challenges, places to play near you, and
@@ -449,6 +451,7 @@ class ChallengeAura extends StatelessWidget {
     return AuraCard(
       aura: Modules.challenge(w.name),
       icon: 'trophy',
+      image: w.image,
       big: big,
       label: label,
       title: w.name,
@@ -478,6 +481,7 @@ class _Near extends StatelessWidget {
     if (p == null) return const Skeleton(height: 200);
     final region = s.me?.profile.region;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      const GamesNearYou(),
       SectionLabel(region == null ? 'Places to play' : 'Places to play · $region'),
       if (p.isEmpty)
         const Panel(child: Text('No pitches added near you yet. Add the one you play on.', style: TextStyle(color: Tk.inkSoft))),
@@ -487,6 +491,7 @@ class _Near extends StatelessWidget {
           child: Panel(
             radius: Tk.rTile,
             padding: const EdgeInsets.fromLTRB(12, 12, 14, 12),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => PitchGamesScreen(pitchId: x.id))),
             child: Row(children: [
               const IconTile(icon: 'pin', size: 40),
               const SizedBox(width: 12),
@@ -524,11 +529,22 @@ class _Near extends StatelessWidget {
       const SizedBox(height: 6),
       const Text('Pitches players add show here once 2 other players confirm them.', style: TextStyle(fontSize: 12, color: Tk.faint)),
       const SizedBox(height: 12),
-      OutlinedButton(onPressed: () => _addPitch(context), child: const Text('Add a pitch')),
+      OutlinedButton(
+        onPressed: () async {
+          final p = await showAddPitchSheet(context);
+          if (p != null) onChanged(p);
+        },
+        child: const Text('Add a pitch'),
+      ),
     ]);
   }
 
-  Future<void> _addPitch(BuildContext context) async {
+}
+
+/// Add a pitch (Near you, and the pitch picker when you plan a game). Returns
+/// the pitches near you afterwards, or null if you closed the sheet.
+Future<List<Pitch>?> showAddPitchSheet(BuildContext context) async {
+    List<Pitch>? out;
     final s = context.read<AppState>();
     var name = '', town = '', surface = 'grass', size = '5-a-side';
     await showEditSheet<void>(
@@ -557,7 +573,7 @@ class _Near extends StatelessWidget {
                 ? null
                 : () async {
                     try {
-                      onChanged(await s.api.addPitch(name: name.trim(), surface: surface, size: size, town: town.trim()));
+                      out = await s.api.addPitch(name: name.trim(), surface: surface, size: size, town: town.trim());
                       if (ctx.mounted) Navigator.of(ctx).pop();
                     } catch (e) {
                       if (ctx.mounted) showToast(ctx, "Couldn't add it", detail: '$e', ok: false, aboveTabs: false);
@@ -568,7 +584,7 @@ class _Near extends StatelessWidget {
         ]),
       ),
     );
-  }
+    return out;
 }
 
 // ---------------------------------------------------------------- opportunities
@@ -593,6 +609,187 @@ class _Opportunities extends StatelessWidget {
           onChanged: (v) => s.saveSettings({'notifyOpportunities': v}),
         ),
       ]),
+    );
+  }
+}
+
+// ---------------------------------------------------------------- one try
+
+/// Pep counted it (canvas: "10 · Pep counted it"): the challenge card with
+/// what Pep measured under the name ("19 Counted · New best"), a frosted
+/// "Watch your try", then how it compares: this try, your last best and the
+/// challenge average, with the challenge best in a small note. Then Try again.
+/// While Pep is still watching the clip, he says so (watching mood).
+class ChallengeResultScreen extends StatefulWidget {
+  const ChallengeResultScreen({super.key, required this.videoId});
+
+  final String videoId;
+
+  @override
+  State<ChallengeResultScreen> createState() => _ChallengeResultScreenState();
+}
+
+class _ChallengeResultScreenState extends State<ChallengeResultScreen> {
+  TryResult? r;
+  ChallengesState? ch;
+  bool failed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final api = context.read<AppState>().api;
+    try {
+      final x = await api.challengeTry(widget.videoId);
+      ChallengesState? c;
+      try {
+        c = await api.challenges();
+      } catch (_) {}
+      if (mounted) {
+        setState(() {
+          r = x;
+          ch = c;
+          failed = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) setState(() => failed = true);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final x = r;
+    if (failed) return BPage(children: [StateView.error(onRetry: _load)]);
+    if (x == null) return const BPage(children: [Skeleton(height: 170), Skeleton(height: 200)]);
+    final aura = Modules.challenge(x.name);
+    final week = ch?.thisWeek;
+    final isThisWeek = week != null && week.id == x.challengeId;
+    // Bars are scaled so the best number is the longest (for a time, the shortest time).
+    final values = [x.thisTry, x.lastBest, x.average].whereType<double>().toList();
+    double frac(double? v) {
+      if (v == null || values.isEmpty) return 0;
+      final top = values.reduce((a, b) => a > b ? a : b);
+      final low = values.reduce((a, b) => a < b ? a : b);
+      if (!x.lower) return top == 0 ? 0 : v / top;
+      return v == 0 ? 0 : (low / v).clamp(0, 1);
+    }
+
+    Widget bar(String label, double? v, {bool mine = false}) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              Expanded(child: Text(label, style: TextStyle(fontSize: 13.5, color: mine ? Tk.ink : Tk.muted))),
+              Text(x.show(v), style: TType.rowTitle.copyWith(fontSize: 15, color: Tk.ink)),
+            ]),
+            const SizedBox(height: 6),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(9),
+              child: SizedBox(
+                height: 10,
+                child: Stack(children: [
+                  const Positioned.fill(child: ColoredBox(color: Color(0xFF1E1E1E))),
+                  FractionallySizedBox(widthFactor: frac(v).toDouble(), heightFactor: 1, child: ColoredBox(color: mine ? context.accent.main : const Color(0xFF4A4A4A))),
+                ]),
+              ),
+            ),
+          ]),
+        );
+
+    final head = Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(gradient: aura.gradient, borderRadius: BorderRadius.circular(Tk.rCard)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          ClipOval(
+            child: SizedBox(
+              width: 64,
+              height: 64,
+              child: isThisWeek && week.image != null
+                  ? Image.network(week.image!, fit: BoxFit.cover)
+                  : const Glass(child: Center(child: TIcon('trophy', size: 26, color: Colors.white))),
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('YOUR TRY', style: TType.eyebrow.copyWith(color: aura.label)),
+              const SizedBox(height: 4),
+              Text(x.name, style: TType.cardTitle.copyWith(color: Colors.white)),
+              const SizedBox(height: 6),
+              if (x.counting)
+                Row(children: [
+                  const PepFace(PepMood.counting, size: 18, color: Colors.white),
+                  const SizedBox(width: 8),
+                  Text(x.timed ? 'Pep is timing it…' : 'Pep is counting…', style: TextStyle(fontSize: 14, color: aura.detail)),
+                ])
+              else
+                Text.rich(
+                  TextSpan(children: [
+                    TextSpan(
+                      text: x.show(x.thisTry),
+                      style: const TextStyle(fontFamily: TType.display, fontSize: 22, fontWeight: FontWeight.w600, color: Colors.white),
+                    ),
+                    TextSpan(text: x.timed ? '  Timed' : '  Counted', style: TextStyle(fontSize: 14, color: aura.detail)),
+                    if (x.newBest) ...[
+                      const TextSpan(text: '   '),
+                      const WidgetSpan(alignment: PlaceholderAlignment.middle, child: TIcon('trophy', size: 14, color: Colors.white)),
+                      const TextSpan(text: ' New best', style: TextStyle(fontSize: 14, color: Colors.white)),
+                    ],
+                  ]),
+                ),
+            ]),
+          ),
+        ]),
+        const SizedBox(height: 16),
+        Pressable(
+          onTap: () => Navigator.of(context).maybePop(),
+          semanticLabel: 'Watch your try',
+          child: const Glass(
+            strong: true,
+            child: SizedBox(
+              height: 50,
+              child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                TIcon('play', size: 14, color: Colors.white),
+                SizedBox(width: 8),
+                Text('Watch your try', style: TextStyle(fontFamily: TType.display, fontSize: 15.5, fontWeight: FontWeight.w600, color: Colors.white)),
+              ]),
+            ),
+          ),
+        ),
+      ]),
+    );
+    return BPage(
+      children: [
+        head,
+        if (x.counting)
+          const BPepNote(mood: PepMood.watching, text: "I'm watching your clip. Your number and how it compares show here in a few minutes.")
+        else ...[
+          const BLab('How it compares'),
+          Panel(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              bar('This try', x.thisTry, mine: true),
+              bar('Your last best', x.lastBest),
+              bar('Challenge average', x.average),
+              if (x.best != null) ...[
+                const SizedBox(height: 6),
+                IconDetail('trophy', 'Challenge best: ${x.show(x.best)} · ${x.players} player${x.players == 1 ? '' : 's'} this week', size: 12.5),
+              ],
+            ]),
+          ),
+          BPepNote(
+            mood: x.newBest ? PepMood.happy : PepMood.reading,
+            text: x.newBest
+                ? 'A new best. Same set-up next time, so the numbers compare fairly.'
+                : 'Not your best this time. Film from the same spot next time, so the numbers compare fairly.',
+          ),
+          const InfoNote('Pep measured this from your video. Video can be off if the camera is far away or shaky.'),
+        ],
+      ],
+      bottom: isThisWeek ? BCta('Try again', onTap: () => openUpload(context, drill: week.drill, challenge: week.id, title: week.name)) : null,
     );
   }
 }

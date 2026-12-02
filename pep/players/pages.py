@@ -98,7 +98,8 @@ function page(d) {
   if (d.status === 'approved') {
     nodes.push($('h2', {textContent: 'What ' + first + ' can do'}), $('div', {className: 'card'},
       ...[['post', 'Post clips', 'Other players can see what ' + first + ' posts'], ['shareCard', 'Share the player card', 'Only people with the link'],
-          ['search', 'Show up in search', 'Other players the same age can find the profile']].map(([k, t, s]) =>
+          ['search', 'Show up in search', 'Other players the same age can find the profile'],
+          ['games', 'Join football games', 'Say they are interested in, or put on, games at pitches nearby']].map(([k, t, s]) =>
         $('div', {className: 'row'}, $('div', {}, $('div', {textContent: t}), $('div', {className: 'muted', textContent: s})),
           switchEl(d.permissions[k], () => decide(k === 'shareCard' ? 'share_card' : k, !d.permissions[k]))))));
   }

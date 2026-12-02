@@ -9,7 +9,9 @@ import '../api/models.dart';
 import '../state/app_state.dart';
 import '../theme/theme.dart';
 import '../widgets/ds.dart';
+import '../widgets/board.dart' show BCta;
 import 'feed_screens.dart' show showPostSheet;
+import 'pitchside_screen.dart' show ChallengeResultScreen;
 import 'home_screen.dart' show openUpload;
 import 'review_screens.dart' show ReviewView;
 
@@ -201,6 +203,11 @@ class _VideoScreenState extends State<VideoScreen> {
               Text('${_kinds[v.clipType] ?? 'Clip'} · ${DateFormat.yMMMd().add_jm().format(v.createdAt)}',
                   style: const TextStyle(fontSize: 13, color: Tk.faint)),
               const SizedBox(height: 14),
+              // A challenge try: "Pep counted it" shows how it compares.
+              if (v.challengeId != null) ...[
+                BCta('See how it compares', icon: 'trophy', onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ChallengeResultScreen(videoId: v.id)))),
+                const SizedBox(height: 14),
+              ],
               if (v.processing) const _Watching(),
               if (v.status == 'FAILED')
                 StateView(

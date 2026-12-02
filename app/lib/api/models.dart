@@ -112,6 +112,7 @@ class AppSettings {
     this.notifications = const {},
     this.quietHours = true,
     this.homeCards,
+    this.countdown,
     this.textSize = 'm',
     this.pepVoice = 'coach',
     this.highContrast = false,
@@ -146,6 +147,9 @@ class AppSettings {
   /// Home: the cards shown, in order. Null = Pep's suggestion (Customise home).
   final List<String>? homeCards;
 
+  /// Home's countdown card: {title, date, kind}. Empty title = none.
+  final Map<String, dynamic>? countdown;
+
   /// Settings › Accessibility: s | m | l | xl.
   final String textSize;
 
@@ -172,6 +176,7 @@ class AppSettings {
         notifications: (j['notifications'] as Map<String, dynamic>? ?? const {}).map((k, v) => MapEntry(k, v as bool)),
         quietHours: j['quietHours'] as bool? ?? true,
         homeCards: (j['homeCards'] as List?)?.cast<String>(),
+        countdown: j['countdown'] as Map<String, dynamic>?,
         textSize: j['textSize'] as String? ?? 'm',
         pepVoice: j['pepVoice'] as String? ?? 'coach',
         highContrast: j['highContrast'] as bool? ?? false,
@@ -432,6 +437,7 @@ class Video {
     this.analysis,
     this.review,
     this.reviewNote,
+    this.challengeId,
   });
 
   final String id;
@@ -454,6 +460,9 @@ class Video {
   /// The one line under the clip in Pep › Reviews ("2 things went well, 1 to work on.").
   final String? reviewNote;
 
+  /// A Pitchside challenge try: "Pep counted it" shows how it compares.
+  final String? challengeId;
+
   bool get processing => status == 'QUEUED' || status == 'RUNNING';
   String get displayTitle => title.isEmpty ? (clipType == 'drill' ? 'Drill' : 'Clip') : title;
 
@@ -473,6 +482,7 @@ class Video {
         analysis: j['analysis'] == null ? null : Analysis.fromJson(j['analysis'] as Map<String, dynamic>),
         review: j['review'] == null ? null : Review.fromJson(j['review'] as Map<String, dynamic>),
         reviewNote: j['reviewNote'] as String?,
+        challengeId: j['challengeId'] as String?,
       );
 }
 
@@ -1177,6 +1187,7 @@ class WeeklyChallenge {
     this.band,
     this.tries = 0,
     this.playersIn = 0,
+    this.image,
   });
 
   final String id;
@@ -1191,6 +1202,9 @@ class WeeklyChallenge {
   final int tries;
   final int playersIn;
 
+  /// An optional photo (challenges.json); a frosted trophy when there's none.
+  final String? image;
+
   factory WeeklyChallenge.fromJson(Map<String, dynamic> j) => WeeklyChallenge(
         id: j['id'] as String,
         name: j['name'] as String,
@@ -1203,6 +1217,7 @@ class WeeklyChallenge {
         band: j['band'] as String?,
         tries: _i(j['tries']) ?? 0,
         playersIn: _i(j['playersIn']) ?? 0,
+        image: j['image'] as String?,
       );
 }
 
@@ -1351,7 +1366,13 @@ class FocusState {
 
 /// GET /v1/progress: Home's progress cards (pep/players/progress.py).
 class ProgressState {
-  ProgressState({this.tests = const [], this.streakWeeks = 0, this.bestStreak = 0, this.weekDone = 0, this.weekPlanned = 0, this.readyDone = 0, this.readyTotal = 5, this.readyNext, this.readySteps = const [], this.nextRetest});
+  ProgressState({this.rings = const [], this.countdown, this.tests = const [], this.streakWeeks = 0, this.bestStreak = 0, this.weekDone = 0, this.weekPlanned = 0, this.readyDone = 0, this.readyTotal = 5, this.readyNext, this.readySteps = const [], this.nextRetest});
+
+  /// "Your progress" rings: one per kind the player planned (Train, Pep tests, Matches).
+  final List<Ring> rings;
+
+  /// The countdown card, when the player set a day to work towards.
+  final Countdown? countdown;
 
   final List<({String label, String unit, double first, double latest, double change, bool better, int weeks, String? line})> tests;
   final int streakWeeks;
@@ -1369,6 +1390,8 @@ class ProgressState {
     final w = s['thisWeek'] as Map<String, dynamic>?;
     final r = j['readiness'] as Map<String, dynamic>? ?? const {};
     return ProgressState(
+      rings: [for (final x in (j['rings'] as List? ?? const [])) Ring.fromJson(x as Map<String, dynamic>)],
+      countdown: j['countdown'] == null ? null : Countdown.fromJson(j['countdown'] as Map<String, dynamic>),
       tests: [
         for (final t in (j['tests'] as List? ?? const []))
           (
@@ -1391,6 +1414,187 @@ class ProgressState {
       readyNext: r['next'] as String?,
       readySteps: [for (final x in (r['steps'] as List? ?? const [])) (name: (x as Map)['name'] as String, done: x['done'] as bool? ?? false)],
       nextRetest: j['nextRetest'] as String?,
+    );
+  }
+}
+
+
+/// One ring on Home: how much of a kind of thing you planned this week is done.
+/// `done` can pass `planned`: the ring goes round a second lap.
+class Ring {
+  Ring({required this.kind, required this.label, required this.planned, required this.done});
+
+  final String kind; // train | tests | matches
+  final String label;
+  final int planned;
+  final int done;
+
+  factory Ring.fromJson(Map<String, dynamic> j) =>
+      Ring(kind: j['kind'] as String, label: j['label'] as String? ?? '', planned: _i(j['planned']) ?? 0, done: _i(j['done']) ?? 0);
+}
+
+/// Home's countdown card: days left to a day you're working towards, and what
+/// each day is for (train, easy, the day itself).
+class Countdown {
+  Countdown({required this.title, required this.kind, required this.date, required this.daysLeft, this.days = const []});
+
+  final String title;
+  final String kind;
+  final DateTime date;
+  final int daysLeft;
+  final List<({DateTime date, String plan, bool isToday})> days;
+
+  factory Countdown.fromJson(Map<String, dynamic> j) => Countdown(
+        title: j['title'] as String,
+        kind: j['kind'] as String? ?? 'other',
+        date: DateTime.parse(j['date'] as String),
+        daysLeft: _i(j['daysLeft']) ?? 0,
+        days: [
+          for (final d in (j['days'] as List? ?? const []))
+            (date: DateTime.parse((d as Map)['date'] as String), plan: d['plan'] as String? ?? 'train', isToday: d['isToday'] as bool? ?? false),
+        ],
+      );
+}
+
+/// A game at a pitch (Pitchside › Near you): who put it on, when, and a plain
+/// count of players interested. Never who they are.
+class Game {
+  Game({
+    required this.id,
+    required this.title,
+    required this.kind,
+    required this.startsAt,
+    required this.players,
+    this.interested = 0,
+    this.interestedByMe = false,
+    this.mine = false,
+    this.pitch,
+    this.hostName = '',
+    this.hostLine = '',
+  });
+
+  final String id;
+  final String title;
+  final String kind; // match | casual | training | other
+  final DateTime startsAt;
+  final int players;
+  final int interested;
+  final bool interestedByMe;
+  final bool mine;
+  final Place? pitch;
+  final String hostName;
+  final String hostLine;
+
+  factory Game.fromJson(Map<String, dynamic> j) {
+    final h = j['host'] as Map<String, dynamic>? ?? const {};
+    return Game(
+      id: j['id'] as String,
+      title: j['title'] as String? ?? '',
+      kind: j['kind'] as String? ?? 'casual',
+      startsAt: DateTime.parse(j['startsAt'] as String).toLocal(),
+      players: _i(j['players']) ?? 0,
+      interested: _i(j['interested']) ?? 0,
+      interestedByMe: j['interestedByMe'] as bool? ?? false,
+      mine: j['mine'] as bool? ?? false,
+      pitch: j['pitch'] == null ? null : Place.fromJson(j['pitch'] as Map<String, dynamic>),
+      hostName: h['shirtName'] as String? ?? '',
+      hostLine: h['line'] as String? ?? '',
+    );
+  }
+}
+
+/// A pitch as games show it, and as "where you play" lists it.
+class Place {
+  Place({required this.id, required this.name, this.surface = '', this.size = '', this.town = '', this.games = 0, this.comingUp = 0});
+
+  final String id;
+  final String name;
+  final String surface;
+  final String size;
+  final String town;
+
+  /// Where you play: how many of your games were here, and how many are coming up.
+  final int games;
+  final int comingUp;
+
+  factory Place.fromJson(Map<String, dynamic> j) => Place(
+        id: j['id'] as String,
+        name: j['name'] as String? ?? '',
+        surface: j['surface'] as String? ?? '',
+        size: j['size'] as String? ?? '',
+        town: j['town'] as String? ?? '',
+        games: _i(j['games']) ?? 0,
+        comingUp: _i(j['comingUp']) ?? 0,
+      );
+}
+
+class GamesState {
+  GamesState({this.games = const [], this.places = const [], this.canJoin = true});
+
+  final List<Game> games;
+  final List<Place> places;
+
+  /// Under 18 without the guardian's `games` yes: false.
+  final bool canJoin;
+
+  factory GamesState.fromJson(Map<String, dynamic> j) => GamesState(
+        games: [for (final g in (j['games'] as List? ?? const [])) Game.fromJson(g as Map<String, dynamic>)],
+        places: [for (final p in (j['places'] as List? ?? const [])) Place.fromJson(p as Map<String, dynamic>)],
+        canJoin: j['canJoin'] as bool? ?? true,
+      );
+}
+
+/// "Pep counted it": one challenge try and how it compares. Numbers from measurement only.
+class TryResult {
+  TryResult({
+    required this.challengeId,
+    required this.name,
+    required this.videoId,
+    required this.counting,
+    required this.unit,
+    required this.lower,
+    this.thisTry,
+    this.lastBest,
+    this.newBest = false,
+    this.average,
+    this.best,
+    this.players = 0,
+  });
+
+  final String challengeId;
+  final String name;
+  final String videoId;
+
+  /// Pep is still watching the clip.
+  final bool counting;
+  final String unit; // "" for a count, "s" for a time
+  final bool lower; // a time: lower is better
+  final double? thisTry;
+  final double? lastBest;
+  final bool newBest;
+  final double? average;
+  final double? best;
+  final int players;
+
+  bool get timed => unit == 's';
+
+  String show(double? x) => x == null ? '–' : (timed ? '${x.toStringAsFixed(1)} s' : x.toStringAsFixed(0));
+
+  factory TryResult.fromJson(Map<String, dynamic> j) {
+    double? d(Object? x) => (x as num?)?.toDouble();
+    return TryResult(
+      challengeId: j['challengeId'] as String,
+      name: j['name'] as String? ?? '',
+      videoId: j['videoId'] as String,
+      counting: j['counting'] as bool? ?? false,
+      unit: j['unit'] as String? ?? '',
+      lower: j['lower'] as bool? ?? false,
+      thisTry: d(j['thisTry']),
+      lastBest: d(j['lastBest']),
+      newBest: j['newBest'] as bool? ?? false,
+      average: d(j['average']),
+      best: d(j['best']),
+      players: _i(j['players']) ?? 0,
     );
   }
 }

@@ -236,6 +236,7 @@ def guardian_answered(uid: str, kind: str, yes: bool) -> None:
         "post": "posting clips",
         "share_card": "sharing your card",
         "search": "showing up in search",
+        "games": "joining football games",
     }[kind]
     notify(
         uid,

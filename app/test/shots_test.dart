@@ -17,6 +17,9 @@ import 'package:tracka/screens/auth_screen.dart';
 import 'package:tracka/screens/onboarding_screen.dart';
 import 'package:tracka/screens/review_screens.dart';
 import 'package:tracka/screens/settings_screen.dart';
+import 'package:tracka/api/models.dart';
+import 'package:tracka/screens/games_screens.dart';
+import 'package:tracka/screens/pitchside_screen.dart' show ChallengeRecordScreen, ChallengeResultScreen;
 import 'package:tracka/screens/training_screens.dart';
 import 'package:tracka/screens/shell.dart';
 import 'package:tracka/state/app_state.dart';
@@ -90,6 +93,26 @@ void main() {
     '23-health': () => const HealthScreen(),
     '24-reviews': () => const ReviewsScreen(),
     '25-tips': () => const TipsScreen(),
+    '26-plan-a-game': () => const CreateGameScreen(),
+    '27-game-created': () => GameCreatedScreen(
+          game: Game(id: 'g1', title: 'Saturday 5-a-side', kind: 'match', startsAt: DateTime.now().add(const Duration(days: 2)), players: 10),
+        ),
+    '28-games-at-a-pitch': () => const PitchGamesScreen(pitchId: 'x1'),
+    '29-pep-counted-it': () => const ChallengeResultScreen(videoId: 'v2'),
+    '30-before-you-try': () => ChallengeRecordScreen(
+          challenge: WeeklyChallenge(
+            id: 'wall_passes_weak',
+            name: 'Weak-foot wall passes',
+            group: 'Skills',
+            how: '',
+            drill: 'wall_passes',
+            endsOn: DateTime.now().add(const Duration(days: 3)),
+            steps: const ['Stand 2 big steps from a wall', 'Phone 3 to 4 steps back, on its side', 'Pass for 30 seconds, weaker foot only'],
+            best: '15',
+            tries: 2,
+            playersIn: 312,
+          ),
+        ),
   };
 
   for (final MapEntry(key: name, value: make) in shots.entries) {

@@ -9,11 +9,12 @@ import '../theme/theme.dart';
 import '../widgets/ds.dart';
 import '../widgets/pep.dart';
 import '../widgets/tour.dart';
+import 'games_screens.dart' show CreateGameScreen;
 import 'home_screen.dart';
 import 'pep_screen.dart';
 import 'pitchside_screen.dart';
 import 'profile_screen.dart';
-import 'training_screens.dart' show WeekScreen, showEventSheet;
+import 'training_screens.dart' show WeekScreen;
 import 'upload_screen.dart';
 import 'video_screen.dart';
 
@@ -212,7 +213,7 @@ Future<void> showPlusSheet(BuildContext context) {
             }
           } catch (_) {}
         }),
-        row(ctx, 'calendar', 'Create an event', () => showEventSheet(context)),
+        row(ctx, 'calendar', 'Create an event', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CreateGameScreen()))),
         row(ctx, 'cone', 'Log a session', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const WeekScreen()))),
       ]),
     ),

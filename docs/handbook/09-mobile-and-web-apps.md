@@ -140,3 +140,9 @@ Exercises added as features were built. Each one points at real code.
    *Answer:* the blur is recomputed every frame for every pixel under the
    glass. Small labels and the tab bar are cheap; a whole screen of glass
    can drop frames on low-end GPUs.
+17. **A screen built from three endpoints.** "Pep counted it"
+   (`ChallengeResultScreen`) reads `/v1/challenges/tries/{videoId}`; Home's
+   rings and countdown come from `/v1/progress`; Near you's games from
+   `/v1/games`. Open `test/screens_test.dart` and find the fixtures that
+   stand in for them. Change the countdown's `daysLeft` to 0 and run the
+   screen pictures: what does the card say, and which line decides?

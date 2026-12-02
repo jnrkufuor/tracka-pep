@@ -68,7 +68,8 @@ tracka-pep/
 │   │   ├── app_errors.py         crash reports from the app (/v1/app-errors), grouped in Lab › App errors
 │   │   ├── push.py               Firebase Cloud Messaging: service-account token, send, drop dead tokens
 │   │   ├── notifications.py      the bell: events (review ready, respect, guardian) + sweep (sessions, games); push placeholder
-│   │   ├── pitchside.py          Feed, posts, respect, follow, block, report, search, challenges, pitches
+│   │   ├── pitchside.py          Feed, posts, respect, follow, block, report, search, challenges, pitches, a try compared
+│   │   ├── games.py              Games at pitches, interest as a count, where you play
 │   │   ├── card.py               player card + share link (/v1/card, /v1/c/{token}); only safe fields
 │   │   ├── review.py             Pep's review of a clip: headline, moments, tips + kit-aware drills (/v1/tips)
 │   │   ├── details.py            onboarding v2 details (shirt, town, level, goal, style, weaker foot, guardian phone)
@@ -124,6 +125,7 @@ tracka-pep/
 | Pep tab, focus and tests | `app/lib/screens/pep_screen.dart`, `GET /v1/focus` in `pep/players/training_routes.py` |
 | notifications | `pep/players/notifications.py`, `app/lib/screens/notifications_screen.dart` |
 | Pitchside (feed, challenges, near you) | `pep/players/pitchside.py`, `pep/data/challenges.json`, `app/lib/screens/pitchside_screen.dart`, `feed_screens.dart` |
+| Games at pitches (plan a game, interested, where you play) | `pep/players/games.py`, `app/lib/screens/games_screens.dart` |
 | upload queue, offline | `app/lib/state/upload_queue.dart`, `app/lib/api/cache.dart`, `app/lib/screens/uploads_screen.dart`, `upload_keys` in `pep/players/store.py` |
 | player card, share link, privacy | `pep/players/card.py`, `app/lib/screens/card_screens.dart`, page `/c/{token}` in `pages.py` |
 | Pep's reviews and tips | `pep/players/review.py`, `app/lib/screens/review_screens.dart` |
