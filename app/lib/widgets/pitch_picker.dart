@@ -99,21 +99,18 @@ class PitchPicker extends StatelessWidget {
                             ? a.main
                             : positions.contains(s.$1)
                                 ? a.tile
-                                : const Color(0xFF101010),
-                        border: Border.all(
-                          color: positions.contains(s.$1) ? a.main : const Color(0xFF3A3A3A),
-                          width: 1.5,
-                        ),
+                                // Frosted (see-through white) on the pitch, like glass.
+                                : const Color(0x2EFFFFFF),
                       ),
                       child: Text(s.$2,
                           style: TextStyle(
                             fontSize: 12.5,
-                            fontWeight: FontWeight.w700,
+                            fontWeight: FontWeight.w600,
                             color: positions.isNotEmpty && positions.first == s.$1
                                 ? a.on
                                 : positions.contains(s.$1)
                                     ? a.main
-                                    : Tk.inkSoft,
+                                    : Colors.white,
                           )),
                     ),
                   ),
@@ -147,7 +144,7 @@ class _Tag extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(color: main ? a.tile : Tk.field, borderRadius: BorderRadius.circular(999)),
-      child: Text(text, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: main ? a.main : Tk.inkSoft)),
+      child: Text(text, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: main ? a.main : Tk.inkSoft)),
     );
   }
 }
@@ -156,7 +153,7 @@ class _Tag extends StatelessWidget {
 class _PitchPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
-    final r = RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(18));
+    final r = RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(Tk.rCard));
     canvas.drawRRect(r, Paint()..color = const Color(0xFF0B140C));
     final line = Paint()
       ..color = const Color(0xFF26382A)

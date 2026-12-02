@@ -30,7 +30,7 @@ class SkillAreasView extends StatelessWidget {
     final a = context.accent;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-        const Expanded(child: Text('What scouts look for', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Tk.lab))),
+        const Expanded(child: Text('What scouts look for', style: TextStyle(fontFamily: TType.display, fontSize: 18, fontWeight: FontWeight.w600, color: Tk.ink))),
         Text('vs ${areas.comparedWith}', style: const TextStyle(fontSize: 12, color: Tk.muted)),
       ]),
       const SizedBox(height: 6),
@@ -50,7 +50,7 @@ class SkillAreasView extends StatelessWidget {
               child: Row(children: [
                 TIcon(_groupIcon(g.name), size: 14, color: Tk.muted),
                 const SizedBox(width: 8),
-                Text(g.name.toUpperCase(), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: .66, color: Tk.muted)),
+                Text(g.name.toUpperCase(), style: TType.eyebrow),
               ]),
             ),
             for (var i = 0; i < g.items.length; i++) ...[

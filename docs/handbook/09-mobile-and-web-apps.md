@@ -121,3 +121,28 @@ Exercises added as features were built. Each one points at real code.
    fast blink make him feel nervous rather than alive? Then turn on
    "Remove animations": what does Pep look like, and why is standing still
    at full size the right fallback?
+15. **Colour with a job, and one source of truth.** Open `IconJobs` in
+   `lib/widgets/ds.dart` and `Modules` in `lib/theme/tokens.dart`. Change
+   the colour of `'trophy'` to blue and run the app: which screens change?
+   Now add a challenge called "Rabona" that `Modules` doesn't know. What
+   colour does it get, and why is it the same every time you open the app
+   (hint: `_hash`, and why not `String.hashCode` on the web)?
+
+   *Answer:* every trophy icon turns blue at once (the + sheet, challenge
+   cards, Pitchside), because screens ask `IconJobs` instead of picking a
+   colour themselves. "Rabona" gets an aura from the challenge pool chosen
+   by a small hash of its name, so it is stable across runs and devices;
+   Dart's `hashCode` for strings may differ between runs on the web.
+16. **Frosted glass.** `Glass` uses a `BackdropFilter` to blur what is
+   behind it. Put a `Glass` label on a clip thumbnail, then wrap a whole
+   list in one. Why is the second a bad idea on a cheap Android phone?
+
+   *Answer:* the blur is recomputed every frame for every pixel under the
+   glass. Small labels and the tab bar are cheap; a whole screen of glass
+   can drop frames on low-end GPUs.
+17. **A screen built from three endpoints.** "Pep counted it"
+   (`ChallengeResultScreen`) reads `/v1/challenges/tries/{videoId}`; Home's
+   rings and countdown come from `/v1/progress`; Near you's games from
+   `/v1/games`. Open `test/screens_test.dart` and find the fixtures that
+   stand in for them. Change the countdown's `daysLeft` to 0 and run the
+   screen pictures: what does the card say, and which line decides?

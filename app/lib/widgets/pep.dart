@@ -5,6 +5,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/motion.dart';
+import '../theme/theme.dart' show TType;
 import '../theme/tokens.dart';
 
 /// Pep's 20 moods (canvas: Pep › "Pep's 20 moods").
@@ -463,7 +464,8 @@ class _PepFaceState extends State<PepFace> with SingleTickerProviderStateMixin {
   }
 }
 
-/// Pep in his purple tile (the same shape as [IconTile]), for cards and lists.
+/// Pep in a round black circle (the same shape as [IconTile]), for cards and lists.
+/// His eye stays see-through: nothing is drawn behind it.
 class PepTile extends StatelessWidget {
   const PepTile(this.mood, {super.key, this.size = 40});
 
@@ -475,8 +477,8 @@ class PepTile extends StatelessWidget {
         width: size,
         height: size,
         alignment: Alignment.center,
-        decoration: BoxDecoration(color: Tk.pepTile, borderRadius: BorderRadius.circular(size * 0.3)),
-        child: PepFace(mood, size: size * 0.62),
+        decoration: const BoxDecoration(color: Tk.bg, shape: BoxShape.circle),
+        child: PepFace(mood, size: size * 0.6),
       );
 }
 
@@ -487,7 +489,7 @@ PepMood pepIdleMood([DateTime? now]) {
 }
 
 /// Pep saying something, with his face beside it (the canvas's "pepnote").
-/// Used where Pep explains a step: why your age matters, how he'll coach you.
+/// Used where Pep explains a step: why your age matters, how he'll guide you.
 class PepNote extends StatelessWidget {
   const PepNote({super.key, required this.mood, required this.child, this.title});
 
@@ -497,18 +499,19 @@ class PepNote extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(color: Tk.pepTile, borderRadius: BorderRadius.circular(Tk.rCard)),
+        padding: const EdgeInsets.all(16),
+        // Pep's violet aura card (same as BPepNote).
+        decoration: BoxDecoration(gradient: Aura.pep.gradient, borderRadius: BorderRadius.circular(Tk.rCard)),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          PepFace(mood, size: 30),
+          PepFace(mood, size: 30, color: Colors.white),
           const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               if (title != null) ...[
-                Text(title!, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: Tk.pep)),
+                Text(title!.toUpperCase(), style: TType.eyebrow.copyWith(color: Aura.pep.label)),
                 const SizedBox(height: 4),
               ],
-              DefaultTextStyle.merge(style: const TextStyle(fontSize: 14, height: 1.45, color: Tk.ink), child: child),
+              DefaultTextStyle.merge(style: const TextStyle(fontSize: 14, height: 1.45, color: Color(0xFFEDE6FF)), child: child),
             ]),
           ),
         ]),

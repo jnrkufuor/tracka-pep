@@ -34,6 +34,6 @@ class TrackaLogo extends StatelessWidget {
   Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
         TrackaMark(size: size),
         SizedBox(width: size * 0.3),
-        Text('Tracka', style: TextStyle(fontFamily: TType.display, fontWeight: FontWeight.w800, fontSize: size * 0.72, letterSpacing: -0.5, color: Tk.ink)),
+        Text('Tracka', style: TextStyle(fontFamily: TType.display, fontWeight: FontWeight.w600, fontSize: size * 0.72, letterSpacing: -0.5, color: Tk.ink)),
       ]);
 }

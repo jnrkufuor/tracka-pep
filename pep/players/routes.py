@@ -29,6 +29,7 @@ may do), as opposed to AUTHENTICATION (who you are).
 
 from __future__ import annotations
 
+import datetime as _dt
 import json
 import re
 import tempfile
@@ -127,6 +128,12 @@ def logout(body: RefreshIn) -> None:
 # ---------------------------------------------------------------- profile
 
 
+class CountdownIn(Body):
+    title: str = Field("", max_length=60)
+    date: _dt.date | None = None  # module-qualified: the field's own name hides `date`
+    kind: Literal["school", "academy", "trial", "match", "other"] = "other"
+
+
 class SettingsIn(Body):
     units: Literal["kmh", "mph"] | None = None
     coach_notes: bool | None = None
@@ -154,6 +161,9 @@ class SettingsIn(Body):
     text_size: Literal["s", "m", "l", "xl"] | None = None
     high_contrast: bool | None = None
     tour_seen: bool | None = None  # Pep's tour ("Show me around") was shown
+    # Home's countdown card: a day you're working towards (trials, an open day).
+    # An empty title clears it.
+    countdown: CountdownIn | None = None
 
 
 class ProfileIn(Body):
@@ -251,7 +261,9 @@ def update_me(body: ProfileIn, user: dict = Depends(auth.current_user)) -> dict:
         details.save(user["id"], extra)
     if body.settings is not None:
         current = store.get_profile(user["id"])["settings"]
-        changes = {to_camel(k): v for k, v in body.settings.model_dump(exclude_unset=True).items()}
+        changes = {
+            to_camel(k): v for k, v in body.settings.model_dump(mode="json", exclude_unset=True).items()
+        }
         if "notifications" in changes:  # one switch at a time: keep the others
             changes["notifications"] = {
                 **(current.get("notifications") or {}),
@@ -342,6 +354,8 @@ def _video_view(v: dict, base: str, full: bool = False, kit: list[str] | None = 
             "analysis": r if v.get("status") == "READY" else None,
             # Pep's review as a story: headline, moments, tips with drills (pep/players/review.py)
             "review": rv,
+            # A Pitchside challenge try: the app opens "Pep counted it" for it.
+            "challengeId": pitchside.challenge_of(v["id"]),
         }
     return view
 
@@ -513,6 +527,11 @@ from .card import router as card_router  # noqa: E402
 
 router.include_router(card_router)
 router.include_router(pitchside.router)
+
+# Games at pitches, and who's interested (a count): pep/players/games.py
+from .games import router as games_router  # noqa: E402
+
+router.include_router(games_router)
 
 from .notifications import router as notifications_router  # noqa: E402
 

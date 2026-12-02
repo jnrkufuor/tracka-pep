@@ -144,14 +144,12 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           IconTile(
             icon: pep ? 'pep' : (n.kind == 'respect' ? 'heart' : n.kind == 'guardian' ? 'shield' : n.kind == 'pitch' ? 'pin' : 'bell'),
-            color: pep ? Tk.pep : Tk.stone,
-            background: pep ? Tk.pepTile : Tk.stoneTile,
-            size: 36,
+            size: 40,
           ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(n.title, style: TextStyle(fontSize: 14.5, fontWeight: n.read ? FontWeight.w500 : FontWeight.w700, color: Tk.ink)),
+              Text(n.title, style: TextStyle(fontFamily: n.read ? TType.text : TType.display, fontSize: 15, fontWeight: n.read ? FontWeight.w500 : FontWeight.w600, color: Tk.ink)),
               if (n.body.isNotEmpty) Text(n.body, style: const TextStyle(fontSize: 12.5, color: Tk.muted)),
             ]),
           ),

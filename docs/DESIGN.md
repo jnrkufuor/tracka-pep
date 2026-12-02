@@ -1,22 +1,36 @@
 # Tracka design (app and Lab)
 
-## Player app: design system v2 (November 2026)
+## Player app: design system v3 (December 2026)
 
 The player app is built from the design canvas ("Tracka player app:
-screen concepts v2"). The sections further down describe the first version
-and apply only to the Lab (staff console).
+screen concepts v2", board "UI features to build"). The sections further
+down describe the first version and apply only to the Lab (staff console).
 
-- **Colours have jobs** (`app/lib/theme/tokens.dart`, class `Tk`):
-  - **main colour** = you: your buttons, progress, "Strong" and "Standout".
-    Volt `#E5FF00` by default; players can pick Electric blue `#1A8CFF`,
-    Electric pink `#FF1AA6`, Ice `#00E5FF` or Aqua `#00FFB3` in Settings ›
-    Main colour (`MainColour`, saved as the `mainColour` setting);
-  - **purple** `#B98CFF` = Pep speaking; **gold** `#FFC21A` = watch out;
-    **stone** `#C8CCC2` = calm extras; pure black `#000` behind everything.
-  - Never offered as a main colour: purple, gold/orange, red, plain green.
-    There is **no red** anywhere in the app.
-- **Type**: Bricolage Grotesque ExtraBold for headings and big numbers,
-  Figtree for text (both SIL Open Font License, in `app/assets/fonts`).
+- **Colours have jobs** (`app/lib/theme/tokens.dart`, class `Tk`). The same
+  thing has the same colour on every screen; icons get theirs from
+  `IconJobs` in `app/lib/widgets/ds.dart`:
+  - **main colour** = you: your clips, progress, the next action. Volt
+    `#E5FF00` by default; players can pick Electric blue, Electric pink,
+    Ice or Aqua in Settings › Main colour;
+  - **violet** `#C9A8FF` = Pep; **orange** = challenges; **blue** = events,
+    places, people and tests; **green** = training sessions; **gold**
+    `#FFC21A` = needs attention; **grey** = settings, data and help.
+  - Never lime on a photo: anything on a photo or a coloured card is
+    **frosted glass** (`Glass`, `GlassButton`).
+- **Aura cards** (`AuraCard`, `Aura`): a radial gradient from a bright
+  corner to a deeper shade. One layout everywhere: round photo or icon,
+  small uppercase label, Clash title, details as icon and text. No pills
+  for details and no chevrons. Each challenge and skill has one aura, set
+  once in `Modules`.
+- **Shapes**: cards 28, clip cards 22, tiles inside cards 20, small photos
+  and icons fully round. Icons sit in round black circles (`IconTile`).
+- **Sheets of choices** are dark pill rows with a coloured icon (`PillRow`).
+  Two actions side by side are `ActionPills` (lime first, black second).
+- **Counts** read as a plain number ("10 players"), never "6 of 10".
+- **Navbar**: full width, frosted, fixed; the open tab, Pep and the + are white.
+- **Type**: Clash Display for titles, buttons and numbers; General Sans for
+  text, details and tab labels (Fontshare, ITF Free Font License, in
+  `app/assets/fonts`).
 - **Ratings**: no overall score and no numbers out of 100. Each measured
   skill gets a band (Below average · Average · Above average · Strong ·
   Standout), its measured average, confidence dots and a trend tag.

@@ -85,7 +85,7 @@ class ClipTile extends StatelessWidget {
       child: InkWell(
         onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => VideoScreen(videoId: v.id))),
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(Tk.rClip),
           child: Stack(fit: StackFit.expand, children: [
             if (v.thumbnailUrl != null)
               Image.network(v.thumbnailUrl!, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const ColoredBox(color: Tk.card2))
@@ -99,8 +99,13 @@ class ClipTile extends StatelessWidget {
               right: 8,
               bottom: 8,
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(v.displayTitle, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Colors.white)),
-                Text(label, style: TextStyle(fontSize: 10.5, color: colour)),
+                Text(v.displayTitle, maxLines: 2, overflow: TextOverflow.ellipsis, style: TType.rowTitle.copyWith(fontSize: 12.5, color: Colors.white)),
+                const SizedBox(height: 4),
+                // The status on the photo is frosted glass, never a coloured pill.
+                Glass(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  child: Text(label, style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w500, color: colour == Tk.inkSoft ? Colors.white : colour)),
+                ),
               ]),
             ),
           ]),

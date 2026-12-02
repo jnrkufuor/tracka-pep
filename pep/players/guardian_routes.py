@@ -120,7 +120,7 @@ def resend(user: dict = Depends(auth.current_user)) -> dict:
 
 
 class AskIn(Body):
-    kind: Literal["post", "share_card", "search", "delete"]
+    kind: Literal["post", "share_card", "search", "games", "delete"]
 
 
 @router.delete("/guardian/requests/delete", status_code=200)
@@ -247,7 +247,7 @@ def verify(code: str, body: CodeIn) -> dict:
 
 
 class DecideIn(Body):
-    kind: Literal["account", "post", "share_card", "search", "delete"]
+    kind: Literal["account", "post", "share_card", "search", "games", "delete"]
     yes: bool
     relation: Literal["parent", "guardian", "coach"] | None = None
     agree: bool = False  # agreed to the terms and privacy policy for the child

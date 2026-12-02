@@ -47,17 +47,15 @@ class TodayCard extends StatelessWidget {
     final w = s.week;
     if (w == null) return const SizedBox.shrink();
     final next = w.nextSession;
-    final a = context.accent;
     return Panel(
       padding: const EdgeInsets.all(16),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          Text(next == null ? 'This week' : (next.$1.isToday ? 'Today' : 'Next up · ${next.$1.weekday}'),
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: a.main, letterSpacing: 0.4)),
+          Text((next == null ? 'This week' : (next.$1.isToday ? 'Today' : 'Next up · ${next.$1.weekday}')).toUpperCase(), style: TType.eyebrow),
           const Spacer(),
           Pressable(
             onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const WeekScreen())),
-            child: const Text('Your week', style: TextStyle(fontSize: 13, color: Tk.muted, fontWeight: FontWeight.w500)),
+            child: const Text('Your week', style: TextStyle(fontFamily: TType.display, fontSize: 14, color: Tk.muted, fontWeight: FontWeight.w600)),
           ),
         ]),
         const SizedBox(height: 8),
@@ -451,13 +449,12 @@ class _SessionScreenState extends State<SessionScreen> {
                   Container(
                     padding: const EdgeInsets.all(18),
                     decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(22),
-                      border: Border.all(color: const Color(0xFF222222)),
+                      borderRadius: BorderRadius.circular(Tk.rCard),
                       gradient: LinearGradient(
                         begin: const Alignment(-.6, -1),
                         end: const Alignment(.6, 1),
                         stops: const [0, .7],
-                        colors: [Color.alphaBlend(a.main.withValues(alpha: .08), const Color(0xFF111111)), const Color(0xFF111111)],
+                        colors: [Color.alphaBlend(a.main.withValues(alpha: .08), Tk.card), Tk.card],
                       ),
                     ),
                     child: Column(children: [
@@ -466,10 +463,10 @@ class _SessionScreenState extends State<SessionScreen> {
                         if (p.focus.isNotEmpty) BChip(p.focus.first, color: Tk.ink, background: const Color(0xFF1C1C1C), caps: true),
                       ]),
                       const SizedBox(height: 10),
-                      Text(step.name, textAlign: TextAlign.center, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600, color: Tk.ink)),
+                      Text(step.name, textAlign: TextAlign.center, style: TType.cardTitle.copyWith(fontSize: 22, color: Tk.ink)),
                       const SizedBox(height: 10),
                       Text(_clock(left),
-                          style: TextStyle(fontFamily: TType.display, fontSize: 60, height: 1, fontWeight: FontWeight.w800, color: a.main, fontFeatures: const [FontFeature.tabularFigures()])),
+                          style: TextStyle(fontFamily: TType.display, fontSize: 60, height: 1, fontWeight: FontWeight.w600, color: a.main, fontFeatures: const [FontFeature.tabularFigures()])),
                       const SizedBox(height: 10),
                       Text(step.how, textAlign: TextAlign.center, style: bNote.copyWith(fontSize: 13)),
                       const SizedBox(height: 14),
@@ -558,7 +555,7 @@ class _StepMark extends StatelessWidget {
       ),
       child: done
           ? TIcon('check', size: 13, color: a.on, stroke: 6)
-          : Text('$n', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: now ? a.main : Tk.faint)),
+          : Text('$n', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: now ? a.main : Tk.faint)),
     );
   }
 }
@@ -656,7 +653,6 @@ class _SessionDoneScreenState extends State<SessionDoneScreen> {
                     tile: 40,
                     title: 'Filmed it?',
                     sub: "Send it and I'll review it with you.",
-                    trailing: const TIcon('chevron', size: 12, color: Tk.faint),
                     divider: false,
                     onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const UploadScreen())),
                   ),
@@ -679,7 +675,7 @@ class _SessionDoneScreenState extends State<SessionDoneScreen> {
 Future<void> showHealthSheet(BuildContext context) =>
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => const HealthScreen()));
 
-/// Pep › Health (canvas: "Health: guide and refer"). Pep is a football coach,
+/// Pep › Health (canvas: "Health: guide and refer"). Pep is an AI football guide,
 /// not a doctor: he says what to do and who can help, and changes the plan
 /// (keep it, make it easier, pause it). No food plans, no diagnosis.
 class HealthScreen extends StatelessWidget {
@@ -707,7 +703,7 @@ class HealthScreen extends StatelessWidget {
               height: 24,
               alignment: Alignment.center,
               decoration: const BoxDecoration(color: Color(0xFF2A2205), shape: BoxShape.circle),
-              child: Text('$n', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Tk.gold)),
+              child: Text('$n', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Tk.gold)),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -722,11 +718,11 @@ class HealthScreen extends StatelessWidget {
     return BPage(
       eyebrow: 'Pep',
       title: 'Health',
-      sub: "I'm a football coach, not a doctor. Here's what to do, and who can help.",
+      sub: "I'm an AI guide for football, not a doctor. Here's what to do, and who can help.",
       children: [
         Container(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
-          decoration: BoxDecoration(color: Tk.goldTile, borderRadius: BorderRadius.circular(20), border: Border.all(color: const Color(0xFF5A4512), width: 1.5)),
+          decoration: BoxDecoration(color: Tk.goldTile, borderRadius: BorderRadius.circular(Tk.rCard)),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             const Padding(
               padding: EdgeInsets.fromLTRB(0, 12, 0, 6),
@@ -808,12 +804,10 @@ class SessionsScreen extends StatelessWidget {
             child: Column(children: [
               for (final (k, (d, i)) in coming.indexed)
                 BRow(
-                  icon: i.kind == 'test' ? 'clock' : 'pace',
-                  leading: TIcon(i.kind == 'test' ? 'clock' : 'pace', size: 16, color: Tk.inkSoft),
-                  round: true,
+                  // Sessions are green, tests blue (IconJobs).
+                  icon: i.kind == 'test' ? 'target' : 'cone',
                   title: i.title,
                   sub: [d.weekday, if ((i.durationMin ?? 0) > 0) '${i.durationMin} min', if (i.mode == 'light') 'easy before the match', if (i.kind == 'test') "I'll time you"].join(' · '),
-                  trailing: const TIcon('chevron', size: 12, color: Tk.faint),
                   divider: k < coming.length - 1,
                   onTap: () => open(i),
                 ),
@@ -861,52 +855,26 @@ class TrainingCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
-    final a = context.accent;
     final next = s.week?.nextSession;
     void go(Widget p) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => p));
-    return Panel(
-      onTap: next == null ? () => go(const WeekScreen()) : () => go(SessionScreen(sessionKey: next.$2.id)),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          Container(
-            width: 44,
-            height: 44,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(color: a.tile, borderRadius: BorderRadius.circular(14)),
-            child: TIcon('cone', size: 20, color: a.main),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(next == null ? 'THIS WEEK' : (next.$1.isToday ? "TODAY'S TRAINING" : 'NEXT · ${next.$1.weekday.toUpperCase()}'),
-                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: .66, color: a.main)),
-              const SizedBox(height: 2),
-              Text(next?.$2.title ?? 'All sessions done',
-                  style: const TextStyle(fontFamily: TType.display, fontSize: 20, fontWeight: FontWeight.w600, height: 1.15, color: Tk.ink)),
-            ]),
-          ),
-          if (next != null)
-            Semantics(
-              label: 'Start training',
-              child: Container(
-                width: 46,
-                height: 46,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(color: a.main, shape: BoxShape.circle),
-                child: TIcon('play', size: 16, color: a.on),
-              ),
-            ),
-        ]),
-        const SizedBox(height: 12),
-        Text(
-          next == null ? "You've done this week's sessions. Rest well, and I'll plan next week." : 'I picked this from your goal and your latest clips.',
-          style: const TextStyle(fontSize: 13.5, height: 1.45, color: Tk.lab),
-        ),
-        if (next != null) ...[
-          const SizedBox(height: 4),
-          Text([if ((next.$2.durationMin ?? 0) > 0) '${next.$2.durationMin} minutes', if (next.$2.mode == 'light') 'easy, before your match'].join(' · '), style: bNote),
-        ],
-      ]),
+    final open = next == null ? () => go(const WeekScreen()) : () => go(SessionScreen(sessionKey: next.$2.id));
+    // Sessions are green (colour jobs): the same aura card as challenges and tests.
+    return AuraCard(
+      aura: Aura.green,
+      icon: 'cone',
+      image: Modules.photos['training'],
+      label: next == null ? 'This week' : (next.$1.isToday ? "Today's training" : 'Next · ${next.$1.weekday}'),
+      title: next?.$2.title ?? 'All sessions done',
+      details: [
+        if (next != null && (next.$2.durationMin ?? 0) > 0) ('clock', '${next.$2.durationMin} min'),
+        if (next != null && next.$2.mode == 'light') ('info', 'Easy, before your match'),
+      ],
+      body: Text(
+        next == null ? "You've done this week's sessions. Rest well, and I'll plan next week." : 'I picked this from your goal and your latest clips.',
+        style: const TextStyle(fontSize: 14, height: 1.45),
+      ),
+      trailing: next == null ? null : GlassButton(icon: 'play', label: 'Start training', size: 48, onTap: open),
+      onTap: open,
     );
   }
 }

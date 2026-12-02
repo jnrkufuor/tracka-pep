@@ -49,7 +49,7 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
             FadeTransition(
               opacity: word,
               child: const Text('Tracka',
-                  style: TextStyle(fontFamily: TType.display, fontSize: 46, fontWeight: FontWeight.w800, letterSpacing: -1.6, color: Tk.ink)),
+                  style: TextStyle(fontFamily: TType.display, fontSize: 46, fontWeight: FontWeight.w600, letterSpacing: -1.6, color: Tk.ink)),
             ),
             const SizedBox(height: 40),
           ]),

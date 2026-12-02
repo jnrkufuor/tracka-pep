@@ -8,6 +8,7 @@ import '../api/models.dart';
 import '../state/app_state.dart';
 import '../theme/theme.dart';
 import '../util/local_video.dart';
+import '../widgets/board.dart' show BCta;
 import '../widgets/ds.dart';
 import '../widgets/profile_fields.dart' show FieldLabel;
 import 'uploads_screen.dart';
@@ -151,31 +152,15 @@ class _UploadScreenState extends State<UploadScreen> {
             const Text('3 seconds to 3 minutes. Daylight, camera on you, and the whole of you in shot works best.',
                 style: TextStyle(fontSize: 13.5, color: Tk.muted)),
             const SizedBox(height: 16),
-            Row(children: [
-              if (!kIsWeb) ...[
-                Expanded(
-                  child: Panel(
-                    onTap: () => _pick(ImageSource.camera),
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      IconTile(icon: 'camera', color: context.accent.main, background: context.accent.tile, size: 40),
-                      const SizedBox(height: 10),
-                      const Text('Film now', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Tk.ink)),
-                    ]),
-                  ),
-                ),
-                const SizedBox(width: 10),
-              ],
-              Expanded(
-                child: Panel(
-                  onTap: () => _pick(ImageSource.gallery),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    const IconTile(icon: 'clip', color: Tk.stone, background: Tk.stoneTile, size: 40),
-                    const SizedBox(height: 10),
-                    const Text(kIsWeb ? 'Choose a video' : 'From your phone', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Tk.ink)),
-                  ]),
-                ),
+            // Two pills side by side, like Warm-up / Plan a game on Home:
+            // Film now is the main action (lime), From your phone is black and lime.
+            if (kIsWeb)
+              BCta('Choose a video', icon: 'clip', onTap: () => _pick(ImageSource.gallery))
+            else
+              ActionPills(
+                first: ('camera', 'Film now', () => _pick(ImageSource.camera)),
+                second: ('clip', 'From your phone', () => _pick(ImageSource.gallery)),
               ),
-            ]),
           ] else ...[
             _Preview(video: _video!, target: _target, cones: _cones, hint: _hint, onTap: _tap),
             Align(
@@ -235,7 +220,7 @@ class _UploadScreenState extends State<UploadScreen> {
           ),
           const SizedBox(height: 8),
           if (_progress != null) ...[
-            const Text('Saving your clip…', style: TextStyle(fontWeight: FontWeight.w700)),
+            const Text('Saving your clip…', style: TextStyle(fontWeight: FontWeight.w600)),
             const SizedBox(height: 8),
             const LinearProgressIndicator(minHeight: 4),
             const SizedBox(height: 12),
@@ -286,7 +271,7 @@ class _Preview extends StatelessWidget {
                     ),
                     child: label == null
                         ? null
-                        : Text(label, style: TextStyle(color: context.accent.on, fontWeight: FontWeight.w700, fontSize: 11)),
+                        : Text(label, style: TextStyle(color: context.accent.on, fontWeight: FontWeight.w600, fontSize: 11)),
                   ),
                 );
             return GestureDetector(

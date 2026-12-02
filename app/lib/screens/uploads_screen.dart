@@ -83,7 +83,7 @@ class UploadRow extends StatelessWidget {
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           Expanded(child: Text(it.title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Tk.ink))),
-          Text(tag, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: colour)),
+          Text(tag, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: colour)),
         ]),
         const SizedBox(height: 4),
         Text(sub, style: const TextStyle(fontSize: 13, color: Tk.muted)),
@@ -118,7 +118,7 @@ class UploadsCard extends StatelessWidget {
       child: Panel(
         onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const UploadsScreen())),
         child: Row(children: [
-          IconTile(icon: 'upload', color: context.accent.main, background: context.accent.tile, size: 40),
+          IconTile(icon: 'upload', size: 40),
           const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

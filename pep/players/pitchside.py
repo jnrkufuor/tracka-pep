@@ -391,12 +391,112 @@ def challenges_view(uid: str) -> dict:
             "best": show(best, cur["unit"]),
             "band": band(cur["metric"], best),
             "tries": len([a for a in attempts if a["challenge_id"] == cur["id"] and a["week"] == wk]),
+            "image": cur.get("image"),  # optional photo URL, set in challenges.json
             "playersIn": players_in,
         },
         "fun": [c | {"playersIn": fun_counts.get(c["id"], 0)} for c in catalogue()["fun"]],
         "past": past,
         "comparedWith": f"{AGE_LABEL[age_band(age)]} players",
     }
+
+
+def _metric(result: dict | None, metric: str) -> float | None:
+    m = ((result or {}).get("metrics") or {}).get(metric)
+    return None if m is None else float(m)
+
+
+def attempt_result(uid: str, video_id: str) -> dict | None:
+    """
+    "Pep counted it" (canvas: Pitchside › Pep counted it): one try at a
+    challenge, and how it compares with your last best and with everyone who
+    tried it this week.
+
+        thisTry      what Pep measured on this clip (None while he's watching)
+        lastBest     your best before this try (None on your first)
+        newBest      this try beat it (or it's your first)
+        average      the average of each player's best this week
+        best         the best anyone did this week
+
+    Numbers come from measurement only. Other players' numbers are summed up,
+    never shown one by one, so nobody's result is visible to others.
+    """
+    rows = _rows(
+        select(challenge_attempts).where(
+            challenge_attempts.c.video_id == video_id, challenge_attempts.c.user_id == uid
+        )
+    )
+    if not rows:
+        return None
+    a = rows[0]
+    found = challenge(a["challenge_id"])
+    if found is None:
+        return None
+    _, c = found
+    metric, lower, unit = c["metric"], c["lower"], c["unit"]
+    v = store.get_video(uid, video_id)
+    this = _metric((v or {}).get("result"), metric) if v and v.get("status") == "READY" else None
+
+    # Everyone's tries at this challenge this week, with what Pep measured on each.
+    q = (
+        select(challenge_attempts.c.user_id, db.jobs.c.result)
+        .select_from(
+            challenge_attempts.join(store.videos, store.videos.c.id == challenge_attempts.c.video_id).join(
+                db.jobs, store.videos.c.job_id == db.jobs.c.id
+            )
+        )
+        .where(challenge_attempts.c.challenge_id == a["challenge_id"], challenge_attempts.c.week == a["week"])
+    )
+    per_player: dict[str, list[float]] = {}
+    for r in _rows(q):
+        x = _metric(r["result"], metric)
+        if x is not None:
+            per_player.setdefault(r["user_id"], []).append(x)
+    # Your last best counts every week, not just this one.
+    mine = _rows(
+        select(challenge_attempts.c.video_id, challenge_attempts.c.created_at, db.jobs.c.result)
+        .select_from(
+            challenge_attempts.join(store.videos, store.videos.c.id == challenge_attempts.c.video_id).join(
+                db.jobs, store.videos.c.job_id == db.jobs.c.id
+            )
+        )
+        .where(challenge_attempts.c.user_id == uid, challenge_attempts.c.challenge_id == a["challenge_id"])
+    )
+    before = [
+        x
+        for r in mine
+        if r["video_id"] != video_id and r["created_at"] <= a["created_at"]
+        for x in [_metric(r["result"], metric)]
+        if x is not None
+    ]
+    last_best = _best(before, lower)
+    new_best = this is not None and (last_best is None or (this < last_best if lower else this > last_best))
+    everyone = [b for xs in per_player.values() if (b := _best(xs, lower)) is not None]
+
+    def show(x: float | None) -> str | None:
+        return None if x is None else (f"{x:.1f} s" if unit == "s" else f"{x:.0f}")
+
+    return {
+        "challengeId": a["challenge_id"],
+        "name": c["short"],
+        "videoId": video_id,
+        "counting": this is None,
+        "unit": unit,
+        "measured": "timed" if unit == "s" else "counted",
+        "lower": lower,
+        "thisTry": this,
+        "lastBest": last_best,
+        "newBest": new_best,
+        "average": round(sum(everyone) / len(everyone), 1) if everyone else None,
+        "best": _best(everyone, lower),
+        "players": len(everyone),
+        "shown": {"thisTry": show(this), "lastBest": show(last_best), "best": show(_best(everyone, lower))},
+    }
+
+
+def challenge_of(video_id: str) -> str | None:
+    """The challenge this clip was a try at, if any."""
+    rows = _rows(select(challenge_attempts.c.challenge_id).where(challenge_attempts.c.video_id == video_id))
+    return rows[0]["challenge_id"] if rows else None
 
 
 def record_attempt(uid: str, video_id: str, cid: str) -> None:
@@ -693,6 +793,14 @@ def unblock(uid: str, user: dict = Depends(auth.current_user)) -> None:
 @router.get("/challenges")
 def get_challenges(user: dict = Depends(auth.current_user)) -> dict:
     return challenges_view(user["id"])
+
+
+@router.get("/challenges/tries/{video_id}")
+def get_try(video_id: str, user: dict = Depends(auth.current_user)) -> dict:
+    r = attempt_result(user["id"], video_id)
+    if r is None:
+        raise HTTPException(404, "That clip isn't a challenge try.")
+    return r
 
 
 @router.get("/pitches")

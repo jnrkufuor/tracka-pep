@@ -22,6 +22,7 @@ const _kindWords = {
   'post': ('Posting clips', 'Other players can see what you post.'),
   'share_card': ('Sharing your player card', 'Only people with your link can open it.'),
   'search': ('Showing up in search', 'Other players your age can find your profile.'),
+  'games': ('Joining football games', 'Say you are interested in, or put on, games at pitches near you.'),
 };
 
 /// The card on Home while the guardian hasn't said yes.
@@ -46,15 +47,14 @@ class GuardianCard extends StatelessWidget {
         border: const Color(0x38FFC21A),
         onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const GuardianScreen())),
         child: Row(children: [
-          const IconTile(icon: 'shield', color: Tk.gold, background: Color(0x22FFC21A), size: 40),
+          const IconTile(icon: 'shield', color: Tk.gold, size: 40),
           const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Tk.ink)),
+              Text(title, style: TType.rowTitle.copyWith(fontSize: 15.5, color: Tk.ink)),
               Text(sub, style: const TextStyle(fontSize: 13, color: Tk.goldInk)),
             ]),
           ),
-          const TIcon('chevron', size: 14, color: Tk.goldInk),
         ]),
       ),
     );

@@ -290,7 +290,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     Widget row(String ic, String t, String sub) => Padding(
           padding: const EdgeInsets.only(bottom: 14),
           child: Row(children: [
-            IconTile(icon: ic, color: Tk.pep, background: Tk.pepTile, size: 40),
+            IconTile(icon: ic, size: 40),
             const SizedBox(width: 14),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -307,7 +307,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         height: top,
         child: Center(child: EnterFade(child: PepFace(PepMood.justHere, size: (top * 0.42).clamp(110.0, 170.0)))),
       ),
-      const Center(child: Text('YOUR COACH', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Tk.pep, letterSpacing: 0.8))),
+      const Center(child: Text('YOUR AI GUIDE', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Tk.pep, letterSpacing: 0.8))),
       const SizedBox(height: 6),
       Center(child: Text('Meet Pep.', style: Theme.of(context).textTheme.displayMedium?.copyWith(fontSize: 36))),
       const SizedBox(height: 24),
@@ -474,14 +474,15 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 duration: Motion.of(context, Motion.select),
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                 decoration: BoxDecoration(
-                  color: voice == k ? context.accent.tile : const Color(0xFF111111),
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: voice == k ? context.accent.main : const Color(0xFF222222), width: voice == k ? 1.5 : 1),
+                  // The picked one: a lime outline and a lime tick (like the pitch picker).
+                  color: Tk.card,
+                  borderRadius: BorderRadius.circular(Tk.rTile),
+                  border: voice == k ? Border.all(color: context.accent.main, width: 1.5) : null,
                 ),
                 child: Row(children: [
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(t, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Tk.ink)),
+                      Text(t, style: TType.rowTitle.copyWith(fontSize: 15.5, color: Tk.ink)),
                       const SizedBox(height: 2),
                       Text(q, style: const TextStyle(fontSize: 13, fontStyle: FontStyle.italic, color: Tk.muted)),
                     ]),
@@ -493,7 +494,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       color: voice == k ? context.accent.main : null,
-                      border: voice == k ? null : Border.all(color: const Color(0xFF3A3D36), width: 2),
+                      border: voice == k ? null : Border.all(color: const Color(0xFF3A3A3A), width: 1.5),
                     ),
                     child: voice == k ? TIcon('check', size: 12, color: context.accent.on, stroke: 6) : null,
                   ),
@@ -553,7 +554,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             child: Semantics(
               selected: d.goal == g.$1,
               child: Row(children: [
-                IconTile(icon: g.$2, color: d.goal == g.$1 ? a.main : Tk.stone, background: d.goal == g.$1 ? a.tile : Tk.stoneTile, size: 38),
+                IconTile(icon: g.$2, color: d.goal == g.$1 ? a.main : Tk.stone, size: 38),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -567,7 +568,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         ),
       if (d.goal != null) ...[
         const SizedBox(height: 10),
-        PepNote(mood: PepMood.excited, title: 'How Pep will coach you · ${_mode.$1}', child: Text(_mode.$2)),
+        PepNote(mood: PepMood.excited, title: 'How Pep will guide you · ${_mode.$1}', child: Text(_mode.$2)),
       ],
     ]);
   }
@@ -867,7 +868,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 height: 30,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(shape: BoxShape.circle, color: Tk.bg, border: Border.all(color: a.main, width: 2)),
-                child: Text('1', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: a.main)),
+                child: Text('1', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: a.main)),
               ),
               d.goal == 'fun' ? 'Keep playing' : d.goal == 'looking' ? 'Look around' : 'Put in the work',
               'Grow, work, have fun',
@@ -911,7 +912,7 @@ Future<void> showHowPepWorks(BuildContext context) {
   Widget row(String ic, Color c, Color bg, String t, String d) => Padding(
         padding: const EdgeInsets.only(bottom: 16),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          IconTile(icon: ic, color: c, background: bg, size: 40),
+          IconTile(icon: ic, size: 40),
           const SizedBox(width: 14),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -927,7 +928,7 @@ Future<void> showHowPepWorks(BuildContext context) {
     title: 'How Pep works',
     child: Builder(
       builder: (ctx) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        row('pep', Tk.pep, Tk.pepTile, 'Pep is an AI coach', 'It can get things wrong or miss things in a clip. Its tips are a guide, not orders.'),
+        row('pep', Tk.pep, Tk.pepTile, 'Pep is an AI guide', 'It can get things wrong or miss things in a clip. Its tips are a guide, not orders.'),
         row('chart', ctx.accent.main, ctx.accent.tile, 'Numbers come from your clips',
             'Times and counts are measured from video, not guessed. A far or shaky camera can throw them off.'),
         row('hurt', Tk.gold, Tk.goldTile, 'Pep is not a doctor',

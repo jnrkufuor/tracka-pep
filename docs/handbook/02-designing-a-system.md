@@ -115,3 +115,18 @@ Exercises added as features were built. Each one points at real code.
   does `/v1/me` hand the app a link that stops working after an hour,
   instead of a permanent one? (Hint: who else could use a permanent link to
   a child's photo?)
+- **Games and a count you can't drift.** Games players put on at a pitch
+  live in `pep/players/games.py`: a `games` table, and a `game_interest`
+  table with one row per (game, player). The "10 interested" on a card is
+  counted from those rows every time it's read. Why not keep an
+  `interested` number column on `games` and add 1 when someone taps? (Hint:
+  two taps at once, a retry after a dropped connection, a player deleting
+  their account.) And why does the API return the count but never the list
+  of who is interested?
+
+  *Answer:* a stored counter can drift: two requests read 9 and both write
+  10, a retried request adds twice, a deleted account leaves its +1 behind.
+  Counting rows can't disagree with the rows, and the primary key
+  (game, player) makes a second tap a no-op (an idempotent PUT). The list
+  of who stays private because players are often children: an adult could
+  otherwise see which kids are going to which pitch, when.

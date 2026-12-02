@@ -102,6 +102,76 @@ def streak(uid: str, today: date, per_week: int, videos: list[dict]) -> dict:
     }
 
 
+def rings(uid: str, today: date, per_week: int, videos: list[dict]) -> list[dict]:
+    """
+    "Your progress" rings (canvas: Home): one ring per kind of thing in the
+    week the player planned, Train, Pep tests and Matches. The goal is the
+    plan, not a number we picked. A kind with nothing planned is left out, so
+    there are three rings at most. Doing more than planned is fine: `done`
+    can pass `planned` and the app draws a second lap.
+    """
+    monday = training.monday_of(today)
+    wk = training.week(uid, monday, today, per_week, videos)
+    items = [(date.fromisoformat(d["date"]), it) for d in wk["days"] for it in d["items"]]
+    pep = [it for _, it in items if it["kind"] == "pep"]
+    tests = [it for _, it in items if it["kind"] == "test"]
+    tested = [
+        v
+        for v in videos
+        if v.get("clip_type") == "drill"
+        and v.get("drill") in training.library()["tests"]
+        and training.monday_of(v["created_at"].date()) == monday
+    ]
+    matches = [d for d, it in items if it["kind"] == "match"]
+    out = [
+        {
+            "kind": "train",
+            "label": "Train",
+            "planned": len(pep),
+            "done": sum(it["status"] == "done" for it in pep),
+        },
+        {"kind": "tests", "label": "Pep tests", "planned": max(len(tests), len(tested)), "done": len(tested)},
+        {
+            "kind": "matches",
+            "label": "Matches",
+            "planned": len(matches),
+            "done": sum(d <= today for d in matches),
+        },
+    ]
+    return [r for r in out if r["planned"] > 0]
+
+
+EASY_DAYS = 2  # rest your legs before the day
+
+
+def countdown(settings: dict, today: date) -> dict | None:
+    """
+    The countdown card (canvas: Home, "Countdown card: one card for any
+    date"): days left to a day you're working towards, and what each day is
+    for. Train hard until the last two days, then go easy so your legs are
+    fresh. Gone once the day has passed.
+    """
+    c = settings.get("countdown") or {}
+    if not c.get("title") or not c.get("date"):
+        return None
+    day = date.fromisoformat(str(c["date"]))
+    left = (day - today).days
+    if left < 0:
+        return None
+    days = []
+    for i in range(left + 1):
+        d = today + timedelta(days=i)
+        plan = "day" if d == day else "easy" if (day - d).days <= EASY_DAYS else "train"
+        days.append({"date": d.isoformat(), "plan": plan, "isToday": d == today})
+    return {
+        "title": c["title"],
+        "kind": c.get("kind", "other"),
+        "date": day.isoformat(),
+        "daysLeft": left,
+        "days": days,
+    }
+
+
 def readiness(uid: str, videos: list[dict]) -> dict:
     """Academy-ready profile: five things, each ticked from the player's own data."""
     from .pitchside import challenge_attempts
@@ -141,9 +211,12 @@ router = APIRouter(tags=["player app: home"])
 def progress(user: dict = Depends(auth.current_user)) -> dict:
     uid = user["id"]
     videos = store.list_videos(uid)
-    per_week = int(store.get_profile(uid)["settings"].get("sessionsPerWeek", 3))
+    settings = store.get_profile(uid)["settings"]
+    per_week = int(settings.get("sessionsPerWeek", 3))
     today = date.today()
     return {
+        "rings": rings(uid, today, per_week, videos),
+        "countdown": countdown(settings, today),
         "tests": test_progress(videos),
         "streak": streak(uid, today, per_week, videos),
         "readiness": readiness(uid, videos),
