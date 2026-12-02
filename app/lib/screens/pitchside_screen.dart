@@ -108,7 +108,7 @@ class _PitchsideScreenState extends State<PitchsideScreen> {
                             top: 14,
                             child: Glass(
                               padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
-                              child: Text('$feedCount new clips', style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500, color: Colors.white)),
+                              child: Text(feedCount == 1 ? '1 new clip' : '$feedCount new clips', style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500, color: Colors.white)),
                             ),
                           ),
                         Positioned(

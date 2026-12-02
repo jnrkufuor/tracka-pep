@@ -307,7 +307,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         height: top,
         child: Center(child: EnterFade(child: PepFace(PepMood.justHere, size: (top * 0.42).clamp(110.0, 170.0)))),
       ),
-      const Center(child: Text('YOUR COACH', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Tk.pep, letterSpacing: 0.8))),
+      const Center(child: Text('YOUR AI GUIDE', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Tk.pep, letterSpacing: 0.8))),
       const SizedBox(height: 6),
       Center(child: Text('Meet Pep.', style: Theme.of(context).textTheme.displayMedium?.copyWith(fontSize: 36))),
       const SizedBox(height: 24),
