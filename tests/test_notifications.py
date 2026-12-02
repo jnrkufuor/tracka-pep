@@ -85,10 +85,14 @@ def test_sweep_makes_session_and_event_reminders_once():
         )
         uid = client.get("/v1/me", headers=headers(h)).json()["id"]
         notifications.sweep(uid, monday)
+        once = [i["title"] for i in _bell(client, h)["items"]]
         notifications.sweep(uid, monday)
         titles = [i["title"] for i in _bell(client, h)["items"]]
         assert "Saturday 5-a-side is tomorrow at 16:00" in titles
-        assert sum(t.startswith("New challenge") for t in titles) == 1
+        assert any(t.startswith("New challenge") for t in titles)
+        # The same sweep twice adds nothing. (Comparing with the first sweep, not
+        # with a fixed number: opening the app also sweeps today's real week.)
+        assert sorted(titles) == sorted(once)
 
 
 def test_quiet_hours_always_on_for_under_18s():

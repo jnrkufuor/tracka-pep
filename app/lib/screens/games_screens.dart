@@ -245,7 +245,10 @@ class _CreateGameScreenState extends State<CreateGameScreen> {
               height: 48,
               alignment: Alignment.center,
               decoration: BoxDecoration(color: main ? a.main : const Color(0xFF262626), shape: BoxShape.circle),
-              child: TIcon(icon, size: 18, color: main ? a.on : Tk.ink, stroke: 5),
+              // The line pack has no minus, so "fewer" is a short bar.
+              child: icon == 'minus'
+                  ? Container(width: 14, height: 2.5, color: Tk.ink)
+                  : TIcon(icon, size: 18, color: main ? a.on : Tk.ink, stroke: 5),
             ),
           ),
         );
@@ -282,7 +285,7 @@ class _CreateGameScreenState extends State<CreateGameScreen> {
                 Text('$players players', style: const TextStyle(fontSize: 16, color: Tk.ink)),
               ]),
             ),
-            round('close', 'Fewer players', false, players > 2 ? () => setState(() => players--) : null),
+            round('minus', 'Fewer players', false, players > 2 ? () => setState(() => players--) : null),
             const SizedBox(width: 8),
             round('plus', 'More players', true, players < 40 ? () => setState(() => players++) : null),
           ]),
