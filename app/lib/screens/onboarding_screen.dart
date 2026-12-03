@@ -432,6 +432,15 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         const SizedBox(height: 8),
         Text("You're $age · $group age group", style: TextStyle(fontSize: 13, color: context.accent.main, fontWeight: FontWeight.w600)),
       ],
+      // Under-18 sign-up is closed until guardians can approve by text (D1).
+      // The stop sits right under the date so it's seen without scrolling.
+      if (_minorBlocked) ...[
+        const SizedBox(height: 12),
+        const SafetyNote(
+          "Tracka isn't open to players under 18 yet. We'll open it once a parent or guardian can approve accounts by text. Nothing you typed has been saved.",
+          icon: 'shield',
+        ),
+      ],
       const SizedBox(height: 10),
       const PepNote(
         mood: PepMood.listening,
@@ -446,14 +455,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         onChanged: (v) => setState(() => d.sex = v),
         scroll: false,
       ),
-      if (_minorBlocked) ...[
-        const SizedBox(height: 22),
-        // Under-18 sign-up is closed until guardians can approve by text (D1).
-        const SafetyNote(
-          "Tracka isn't open to players under 18 yet. We'll open it once a parent or guardian can approve accounts by text. Nothing you typed has been saved.",
-          icon: 'shield',
-        ),
-      ] else if (d.minor && d.birthDate != null) ...[
+      if (!_minorBlocked && d.minor && d.birthDate != null) ...[
         const SizedBox(height: 22),
         Panel(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -944,7 +946,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 child: Text('1', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: a.main)),
               ),
               d.goal == 'fun' ? 'Keep playing' : d.goal == 'looking' ? 'Look around' : 'Put in the work',
-              'Grow, work, have fun',
+              d.goal == 'fun'
+                  ? 'Games, pitches, staying fit'
+                  : d.goal == 'looking'
+                      ? 'Watch, save, follow players'
+                      : 'Small steps, every week',
               Tk.ink,
             ),
             const SizedBox(height: 24),
