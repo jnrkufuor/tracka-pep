@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../api/models.dart';
 import '../state/app_state.dart';
+import '../state/goal_config.dart';
 import '../theme/theme.dart';
 import '../widgets/board.dart';
 import '../widgets/ds.dart';
@@ -59,15 +60,9 @@ const homeCardInfo = <String, (String, String)>{
 
 /// Pep's suggested Home for each goal: what matters for that player comes
 /// first. Changing your goal sets this layout (you can still move cards).
-List<String> defaultHomeCards(String? goal) => switch (goal) {
-      'fun' => ['games', 'week', 'events', 'challenge', 'pitchside', 'clips'],
-      'looking' => ['pitchside', 'challenge', 'games', 'events', 'clips'],
-      'academy' => ['road', 'start', 'week', 'noticed', 'progress', 'numbers', 'reviews', 'challenge', 'clips', 'pitchside'],
-      'school' => ['road', 'start', 'week', 'progress', 'noticed', 'challenge', 'numbers', 'clips', 'games'],
-      'standout' => ['start', 'week', 'noticed', 'reviews', 'numbers', 'road', 'challenge', 'clips', 'pitchside'],
-      'better' => ['start', 'week', 'progress', 'numbers', 'noticed', 'challenge', 'clips'],
-      _ => ['road', 'start', 'week', 'noticed', 'progress', 'challenge', 'clips', 'pitchside'],
-    };
+List<String> defaultHomeCards(String? goal) =>
+    // From the goal configuration (state/goal_config.dart); no goal yet: the general layout.
+    goalConfigs[goal]?.homeDefaults ?? const ['road', 'start', 'week', 'noticed', 'progress', 'challenge', 'clips', 'pitchside'];
 
 List<String> homeCardsFor(AppSettings s, String? goal) {
   // Older saved layouts used other names for two cards.

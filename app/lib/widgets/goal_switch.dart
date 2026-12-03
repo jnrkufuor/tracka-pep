@@ -6,37 +6,29 @@ import 'package:provider/provider.dart';
 
 import '../screens/home_screen.dart' show defaultHomeCards, homeCardInfo;
 import '../state/app_state.dart';
+import '../state/goal_config.dart';
 import '../theme/theme.dart';
 import 'ds.dart';
 import 'pep.dart';
 
 /// Goals: what each one is, and how Pep works with you for it. The same words
 /// in onboarding, the goal dropdown and the "switch goal?" question, so the
-/// player always knows what changing it does (feedback 8).
+/// player always knows what changing it does (feedback 8). Since Stage 1
+/// the words live in one place, the goal configuration
+/// (state/goal_config.dart); this class just reads them.
 class Goals {
   Goals._();
 
   /// id -> (name, one line, icon, colour)
-  static const all = <String, (String, String, String, Color)>{
-    'fun': ('Play more, have fun', 'Find games, stay fit, enjoy it', 'users', Tk.green),
-    'school': ('Make my school team', 'Get picked when trials come round', 'flag', Tk.blue),
-    'academy': ('Get into an academy', 'Build a profile academies trust', 'trophy', Tk.red),
-    'standout': ('Stand out where I play', 'More minutes, move up a level', 'up', Tk.gold),
-    'better': ('Just get better', 'No big target, steady progress', 'target', Tk.green),
-    'looking': ('Just looking around', 'See what players are posting', 'eye2', Tk.pep),
+  static final all = <String, (String, String, String, Color)>{
+    for (final g in goalConfigs.values) g.id: (g.label, g.line, g.icon, g.colour),
   };
 
   /// How Pep works with you for this goal: (mode name, what Pep does).
-  static (String, String) mode(String? goal, {String? level}) => switch (goal) {
-        'fun' => ('Casual mode', "I'll find pitches and games near you and keep you fit for your next match. No filming needed unless you want to."),
-        'school' => ('Trial-ready', 'I learn what school coaches pick for in your position and build a plan around it.'),
-        'academy' when level == 'academy' => ('Academy mode', "You're already in. I go deep on your position and compare you with your age group, honestly."),
-        'academy' => ('Pathway mode', 'I help you build a profile academies can trust: timed tests and full-match videos.'),
-        'standout' => ('Push mode', 'I compare you with players at your level and tell you straight what will get you more minutes.'),
-        'better' => ('Steady mode', 'Small goals each week that fit around your football.'),
-        'looking' => ('Explore mode', 'Look around Pitchside. Whenever you want a plan, tell me your goal.'),
-        _ => ('', ''),
-      };
+  static (String, String) mode(String? goal, {String? level}) {
+    final c = goalConfig(goal, level: level);
+    return c == null ? ('', '') : (c.mode, c.modeText);
+  }
 }
 
 /// Tap your goal on Home: a dropdown opens under it with every goal. Pick

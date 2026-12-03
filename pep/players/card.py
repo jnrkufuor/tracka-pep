@@ -76,6 +76,8 @@ portfolio = Table(
     Column("position", Integer, nullable=False, default=0),
 )
 
+# Clip states a portfolio may hold: watched by Pep, or saved without Pep.
+PORTFOLIO_OK = ("READY", "SAVED")
 MAX_CLIPS = 6
 DEFAULT_SHOW = {"bests": True, "skills": True, "clips": True, "photo": True}
 
@@ -182,8 +184,16 @@ def clips(uid: str) -> list[str]:
 
 
 def set_clips(uid: str, video_ids: list[str]) -> None:
+    """
+    Save the portfolio: the player's own clips, in their order, at most six.
+    Any clip they saved counts, whether or not Pep watched it (READY or
+    SAVED), the same rule the card uses when it shows them. Before Stage 1
+    this kept READY only, so a saved clip was silently dropped.
+    """
     mine = {v["id"]: v for v in store.list_videos(uid)}
-    keep = [v for v in dict.fromkeys(video_ids) if v in mine and mine[v].get("status") == "READY"][:MAX_CLIPS]
+    keep = [v for v in dict.fromkeys(video_ids) if v in mine and store.video_status(mine[v]) in PORTFOLIO_OK][
+        :MAX_CLIPS
+    ]
     with db.engine().begin() as c:
         c.execute(delete(portfolio).where(portfolio.c.user_id == uid))
         for i, vid in enumerate(keep):
@@ -265,7 +275,7 @@ def card_data(uid: str, base: str = "") -> dict:
     portfolio_clips = []
     for vid in clips(uid):
         v = by_id.get(vid)
-        if v is None or v.get("status") not in ("READY", "SAVED"):
+        if v is None or store.video_status(v) not in PORTFOLIO_OK:
             continue
         portfolio_clips.append(
             {

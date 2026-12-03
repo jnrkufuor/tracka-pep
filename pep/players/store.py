@@ -262,6 +262,15 @@ def remember_client_id(uid: str, client_id: str, video_id: str) -> None:
         c.execute(insert(upload_keys).values(user_id=uid, client_id=client_id, video_id=video_id))
 
 
+def video_status(v: dict) -> str:
+    """
+    A clip's status as the player sees it. The stored row only has the
+    analysis job's status, so a clip saved without Pep (no job) has none:
+    that's SAVED. A clip with a job that hasn't reported yet is QUEUED.
+    """
+    return v.get("status") or ("QUEUED" if v.get("job_id") else "SAVED")
+
+
 def list_videos(uid: str, limit: int = 200) -> list[dict]:
     """The player's videos, newest first, each joined with its analysis job."""
     q = (

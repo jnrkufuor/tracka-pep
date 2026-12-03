@@ -346,7 +346,7 @@ def _video_view(v: dict, base: str, full: bool = False, kit: list[str] | None = 
         "clipType": v["clip_type"],
         "drill": v.get("drill"),
         "createdAt": v["created_at"].isoformat(),
-        "status": v.get("status") or ("QUEUED" if v.get("job_id") else "SAVED"),
+        "status": store.video_status(v),
         "overallScore": r.get("overallScore"),
         "confidence": r.get("confidence"),
         "thumbnailUrl": link(v["thumb_key"]) if v.get("thumb_key") else None,

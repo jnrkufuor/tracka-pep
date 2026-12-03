@@ -319,6 +319,30 @@ def feed(viewer: str, tab: str, base: str, before: str | None = None) -> list[di
     return _post_views(rows[:PAGE], viewer, base)
 
 
+def saved_posts(viewer: str, base: str) -> list[dict]:
+    """
+    The posts this player saved (Me › Activity, Home's saved card; UX spec
+    v1.1 Stage 1). The same rules as the feed, checked now, not when they
+    saved it: a post that was hidden or taken down, whose author they
+    blocked or reported, or whose guardian has since said no to posting, is
+    left out. The save itself stays, so it comes back if the post does.
+    Newest post first (saves don't record when they were made).
+    """
+    q = (
+        select(posts)
+        .select_from(posts.join(saves, saves.c.post_id == posts.c.id))
+        .where(saves.c.user_id == viewer, posts.c.hidden.is_(False))
+        .order_by(posts.c.created_at.desc())
+        .limit(PAGE)
+    )
+    rows = _rows(q)
+    hide = blocked_between(viewer)
+    reported = {r["post_id"] for r in _rows(select(reports.c.post_id).where(reports.c.user_id == viewer))}
+    rows = [r for r in rows if r["user_id"] not in hide and r["id"] not in reported]
+    allowed = {u: can_post(u) for u in {r["user_id"] for r in rows}}
+    return _post_views([r for r in rows if allowed[r["user_id"]]], viewer, base)
+
+
 # ---------------------------------------------------------------- challenges
 
 
@@ -668,6 +692,11 @@ def give_respect(pid: str, user: dict = Depends(auth.current_user)) -> None:
 @router.delete("/posts/{pid}/respect", status_code=204)
 def take_respect(pid: str, user: dict = Depends(auth.current_user)) -> None:
     _toggle(respect, pid, user["id"], False)
+
+
+@router.get("/saved")
+def get_saved(req: Request, user: dict = Depends(auth.current_user)) -> dict:
+    return {"posts": saved_posts(user["id"], str(req.base_url))}
 
 
 @router.put("/posts/{pid}/save", status_code=204)
