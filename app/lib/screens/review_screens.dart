@@ -206,78 +206,60 @@ class TipCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Canvas "Tips from your clips": a time pill and the area, then the clip
+    // it came from (with Watch), the tip, and a lime text link to the drill.
     final drill = tip.drill;
+    final a = context.accent;
     return Panel(
-      padding: EdgeInsets.zero,
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        if (showClip)
-          SizedBox(
-            height: 110,
-            child: Stack(fit: StackFit.expand, children: [
-              if (tip.thumbnailUrl != null)
-                Image.network(tip.thumbnailUrl!, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const ColoredBox(color: Tk.card2))
-              else
-                const ColoredBox(color: Tk.card2),
-              const DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [Color(0x1A000000), Color(0xF2111111)],
-                  ),
-                ),
-              ),
-              Positioned(
-                left: 12,
-                top: 10,
-                child: Row(children: [
-                  if (tip.atSeconds != null) ...[_TimeTag(tip.atSeconds!, background: Tk.pep), const SizedBox(width: 6)],
-                  Glass(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    child: Text(tip.group, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w500, color: Colors.white)),
-                  ),
-                ]),
-              ),
-            ]),
-          ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            if (showClip && (tip.videoTitle ?? '').isNotEmpty) ...[
-              Text(tip.videoTitle!, style: const TextStyle(fontSize: 12.5, color: Tk.faint)),
-              const SizedBox(height: 6),
-            ],
-            if (!showClip)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 6),
-                child: Row(children: [
-                  if (tip.atSeconds != null) ...[_TimeTag(tip.atSeconds!, background: Tk.pep), const SizedBox(width: 8)],
-                  Text(tip.areaName, style: const TextStyle(fontSize: 12, color: Tk.pep, fontWeight: FontWeight.w600)),
-                ]),
-              ),
-            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Padding(padding: EdgeInsets.only(top: 2), child: PepFace(PepMood.cheeky, size: 20)),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(tip.title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Tk.ink)),
-                  const SizedBox(height: 3),
-                  Text(tip.text, style: const TextStyle(fontSize: 13.5, height: 1.45, color: Tk.inkSoft)),
-                ]),
-              ),
-            ]),
-            const SizedBox(height: 12),
-            BCta(
-              drill != null ? 'Try the drill · ${drill.minutes} min' : 'See the moment',
-              ghost: true,
-              height: 44,
-              onTap: drill != null ? () => showTipDrill(context, tip) : () => _seeMoment(context),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          if (tip.atSeconds != null) ...[
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(999)),
+              child: Text(_clock(tip.atSeconds!), style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Colors.black)),
             ),
-          ]),
+            const SizedBox(width: 8),
+          ],
+          Flexible(child: Text(showClip ? tip.group : tip.areaName, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Tk.inkSoft))),
+        ]),
+        if (showClip && (tip.videoTitle ?? '').isNotEmpty) ...[
+          const SizedBox(height: 12),
+          Pressable(
+            onTap: () => _seeMoment(context),
+            semanticLabel: 'Watch the moment in ${tip.videoTitle}',
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+              decoration: BoxDecoration(color: Tk.field, borderRadius: BorderRadius.circular(999)),
+              child: Row(children: [
+                TIcon('play', size: 12, color: a.main),
+                const SizedBox(width: 10),
+                Expanded(child: Text(tip.videoTitle!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, color: Tk.inkSoft))),
+                const Text('Watch', style: TextStyle(fontSize: 12.5, color: Tk.muted)),
+              ]),
+            ),
+          ),
+        ],
+        const SizedBox(height: 12),
+        Text(tip.title, style: TType.rowTitle.copyWith(fontSize: 17, color: Tk.ink)),
+        const SizedBox(height: 6),
+        Text(tip.text, style: const TextStyle(fontSize: 13.5, height: 1.45, color: Tk.muted)),
+        const SizedBox(height: 12),
+        Pressable(
+          onTap: drill != null ? () => showTipDrill(context, tip) : () => _seeMoment(context),
+          semanticLabel: drill != null ? 'Try the drill, ${drill.minutes} minutes' : 'See the moment',
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Text(drill != null ? 'Try the drill, ${drill.minutes} min' : 'See the moment',
+                style: TType.rowTitle.copyWith(fontSize: 14, color: drill != null ? a.main : Tk.ink)),
+          ),
         ),
       ]),
     );
   }
+
+  static String _clock(double s) => '${s ~/ 60}:${(s.round() % 60).toString().padLeft(2, '0')}';
 }
 
 /// The drill behind a tip (canvas: Tip drill): why, how, kit, and the safety line.
@@ -352,7 +334,7 @@ class ReviewsScreen extends StatelessWidget {
           ),
         if (ready.isNotEmpty) const BLab('Ready'),
         for (final (i, v) in ready.indexed) _ReviewRow(v, fresh: i == 0),
-        BCta('Send Pep a clip', ghost: true, icon: 'camera', onTap: () => openUpload(context)),
+        BCta('Send Pep a clip', onTap: () => openUpload(context)),
         const InfoNote(InfoNote.pep),
       ],
     );
@@ -366,45 +348,37 @@ class _ReviewRow extends StatelessWidget {
   final bool fresh;
 
   @override
-  Widget build(BuildContext context) => Panel(
-        padding: EdgeInsets.zero,
-        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => VideoScreen(videoId: v.id))),
-        child: IntrinsicHeight(
-          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            ClipRRect(
-              borderRadius: const BorderRadius.horizontal(left: Radius.circular(Tk.rCard)),
-              child: SizedBox(
-                width: 100,
-                child: BThumb(url: v.thumbnailUrl, height: 100, radius: 0, children: [
-                  Positioned(
-                    left: 8,
-                    bottom: 8,
-                    child: const Glass(child: SizedBox(width: 30, height: 30, child: Center(child: TIcon('play', size: 10, color: Colors.white)))),
-                  ),
-                ]),
-              ),
-            ),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
-                  Wrap(spacing: 6, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                    Text(clipKind(v.clipType).toUpperCase(),
-                        style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: Tk.pep, letterSpacing: 0.6)),
-                    if (fresh) BChip('New', color: context.accent.on, background: context.accent.main, caps: true),
-                  ]),
-                  const SizedBox(height: 4),
-                  Text(v.displayTitle, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Tk.ink)),
-                  if (v.reviewNote != null) ...[
-                    const SizedBox(height: 2),
-                    Text(v.reviewNote!, style: const TextStyle(fontSize: 12.5, color: Tk.muted)),
-                  ],
-                ]),
-              ),
-            ),
-          ]),
+  Widget build(BuildContext context) {
+    // Canvas "Reviews": a violet card per review (violet = Pep), a round
+    // thumbnail, the kind, the title and what Pep found.
+    final kind = clipKind(v.clipType).toUpperCase();
+    return Pressable(
+      onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => VideoScreen(videoId: v.id))),
+      semanticLabel: 'Review: ${v.displayTitle}',
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(Tk.rCard),
+          gradient: const LinearGradient(colors: [Color(0xFF6A3BF5), Color(0xFF8B5CF6)], begin: Alignment.centerLeft, end: Alignment.centerRight),
         ),
-      );
+        child: Row(children: [
+          ClipOval(child: SizedBox(width: 58, height: 58, child: BThumb(url: v.thumbnailUrl, height: 58, radius: 0))),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(fresh ? '$kind, NEW' : kind, style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: Color(0xCCFFFFFF), letterSpacing: 0.8)),
+              const SizedBox(height: 2),
+              Text(v.displayTitle, style: TType.rowTitle.copyWith(fontSize: 18, color: Colors.white)),
+              if (v.reviewNote != null) ...[
+                const SizedBox(height: 4),
+                Text(v.reviewNote!, style: const TextStyle(fontSize: 12.5, color: Color(0xE6FFFFFF))),
+              ],
+            ]),
+          ),
+        ]),
+      ),
+    );
+  }
 }
 
 /// Pep › Tips: every tip from your clips, newest first, filtered by skill group.

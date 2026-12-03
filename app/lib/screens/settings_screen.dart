@@ -54,6 +54,8 @@ class SettingsScreen extends StatelessWidget {
     final minor = p?.age != null && p!.age! < 18;
     final initials = (p?.displayName ?? '?').split(' ').where((w) => w.isNotEmpty).map((w) => w[0]).take(2).join().toUpperCase();
     final colour = MainColour.fromName(st.mainColour);
+    // Canvas "Settings": a page; you first, then rows that say what's set
+    // now on the right, with a chevron to open them.
     Widget group(List<BRow> rows) => Panel(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
           child: Column(children: [
@@ -61,115 +63,88 @@ class SettingsScreen extends StatelessWidget {
               BRow(
                 icon: r.icon,
                 title: r.title,
-                sub: r.sub,
+                value: r.value,
                 leading: r.leading,
                 onTap: r.onTap,
                 trailing: r.trailing,
+                chevron: true,
                 divider: i < rows.length - 1,
               ),
           ]),
         );
-    BRow mine(String icon, String title, String sub, VoidCallback onTap, {Widget? trailing}) =>
-        BRow(icon: icon, title: title, sub: sub, onTap: onTap, trailing: trailing);
-    final children = <Widget>[
-      Center(child: Container(width: 40, height: 5, decoration: BoxDecoration(color: const Color(0xFF333333), borderRadius: BorderRadius.circular(9)))),
-      Row(children: [
-        Expanded(child: Text('Settings', style: Theme.of(context).textTheme.headlineLarge)),
-        Semantics(
-          button: true,
-          label: 'Close',
-          excludeSemantics: true,
-          child: Pressable(
-            onTap: () => Navigator.of(context).maybePop(),
-            child: Container(
-              width: 40,
-              height: 40,
+    Widget pill(String t, Color fg, Color bg) => Container(
+          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+          decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(999)),
+          child: Text(t, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: fg)),
+        );
+    final quiet = me?.settings.quietHours ?? true;
+    return BPage(
+      title: 'Settings',
+      children: [
+        Panel(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          onTap: () => _go(context, const EditProfileScreen()),
+          child: Row(children: [
+            Container(
+              width: 52,
+              height: 52,
               alignment: Alignment.center,
-              decoration: const BoxDecoration(color: Tk.field, shape: BoxShape.circle),
-              child: const TIcon('close', size: 16, color: Tk.ink),
+              decoration: BoxDecoration(shape: BoxShape.circle, color: a.main),
+              child: Text(initials, style: TextStyle(fontFamily: TType.display, fontSize: 18, fontWeight: FontWeight.w600, color: a.on)),
             ),
-          ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(p?.displayName ?? '', style: TType.rowTitle.copyWith(fontSize: 17, color: Tk.ink)),
+                const SizedBox(height: 6),
+                Wrap(spacing: 6, runSpacing: 4, children: [
+                  pill('Player', Tk.ink, Tk.pill),
+                  if (minor)
+                    me?.guardianStatus == 'approved'
+                        ? pill('Guardian approved', Colors.black, Tk.gold)
+                        : pill('Waiting for your guardian', Tk.gold, Tk.goldTile),
+                ]),
+              ]),
+            ),
+            const TIcon('chevron', size: 12, color: Tk.faint),
+          ]),
         ),
-      ]),
-      Panel(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        onTap: () => _go(context, const EditProfileScreen()),
-        child: Row(children: [
-          Container(
-            width: 52,
-            height: 52,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(shape: BoxShape.circle, color: const Color(0xFF1A1A1A), border: Border.all(color: a.main, width: 2.5)),
-            child: Text(initials, style: const TextStyle(fontFamily: TType.display, fontSize: 18, fontWeight: FontWeight.w600, color: Tk.ink)),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(p?.displayName ?? '', style: TType.rowTitle.copyWith(fontSize: 17, color: Tk.ink)),
-              const SizedBox(height: 2),
-              Text(
-                minor ? 'Player account · ${me?.guardianStatus == 'approved' ? 'guardian approved' : 'waiting for your guardian'}' : 'Player account',
-                style: bNote,
-              ),
-            ]),
-          ),
-        ]),
-      ),
-      const BLab('Your app'),
-      group([
-        mine('home', 'Home screen', 'Pick your cards and their order', () => _go(context, const CustomiseHomeScreen())),
-        mine('bell', 'Notifications', 'Pep, reviews, reminders · quiet 9 pm to 7 am', () => _go(context, const NotificationSettingsScreen())),
-        BRow(
-          icon: 'spot',
-          title: 'Main colour',
-          sub: colour.label,
-          leading: const BColourWheel(),
-          onTap: () => showEditSheet<void>(context, title: 'Main colour', child: const MainColourPicker()),
-          trailing: Container(width: 20, height: 20, decoration: BoxDecoration(shape: BoxShape.circle, color: colour.main)),
-        ),
-        mine('text', 'Accessibility', 'Text ${st.textSize.toUpperCase()} · ${st.highContrast ? 'higher contrast · ' : ''}${st.reduceMotion ? 'less motion' : 'full motion'}',
-            () => _go(context, const AccessibilityScreen())),
-        BRow(
-          icon: 'pep',
-          title: 'How Pep talks to you',
-          sub: '${st.pepVoice == 'street' ? 'Street talk' : 'Coach talk'} · English · ${st.units == 'mph' ? 'mph' : 'metres, km/h'}',
-          onTap: () => _go(context, const VoiceScreen()),
-        ),
-      ]),
-      const BLab('Privacy and data'),
-      group([
-        BRow(icon: 'shield', title: 'Privacy and safety', sub: 'Who can see your profile', onTap: () => _go(context, const PrivacyScreen())),
-        if (minor)
+        const BLab('Your app'),
+        group([
+          BRow(icon: 'home', title: 'Home screen', value: 'Your cards', onTap: () => _go(context, const CustomiseHomeScreen())),
+          BRow(icon: 'bell', title: 'Notifications', value: quiet ? 'Quiet 9 pm' : 'On', onTap: () => _go(context, const NotificationSettingsScreen())),
           BRow(
-            icon: 'users',
-            title: 'Your guardian',
-            sub: me?.guardianStatus == 'approved' ? 'Approved · can change these settings' : 'Waiting for their yes',
-            onTap: () => _go(context, const GuardianScreen()),
+            icon: 'spot',
+            title: 'Main colour',
+            value: colour.label,
+            leading: const BColourWheel(),
+            onTap: () => showEditSheet<void>(context, title: 'Main colour', child: const MainColourPicker()),
           ),
-        BRow(
-          icon: 'download',
-          title: 'Your data',
-          sub: '${s.videos.length} clip${s.videos.length == 1 ? '' : 's'} · download or delete',
-          onTap: () => _go(context, const DataScreen()),
-        ),
-      ]),
-      const BLab('Help and legal'),
-      group([
-        BRow(icon: 'help', title: 'Help and legal', sub: 'Report a problem, terms, privacy policy', onTap: () => _go(context, const HelpScreen())),
-      ]),
-      BCta('Sign out', ghost: true, onTap: () {
-        Navigator.of(context).maybePop();
-        s.logOut();
-      }),
-      const Center(child: Text('Tracka $version', style: TextStyle(fontSize: 12, color: Tk.faint))),
-    ];
-    return Scaffold(
-      backgroundColor: Tk.bg,
-      body: SafeArea(
-        child: ListView(padding: const EdgeInsets.fromLTRB(20, 10, 20, 32), children: [
-          for (final (i, w) in children.indexed) ...[if (i > 0) const SizedBox(height: 16), w],
+          BRow(icon: 'text', title: 'Accessibility', value: 'Text ${st.textSize.toUpperCase()}', onTap: () => _go(context, const AccessibilityScreen())),
+          BRow(icon: 'pep', title: 'How Pep talks to you', value: st.pepVoice == 'street' ? 'Street talk' : 'Plain words', onTap: () => _go(context, const VoiceScreen())),
         ]),
-      ),
+        const BLab('Privacy and data'),
+        group([
+          BRow(icon: 'shield', title: 'Privacy and safety', value: st.shareWithScouts ? 'Scouts can see' : 'Link only', onTap: () => _go(context, const PrivacyScreen())),
+          if (minor)
+            BRow(
+              icon: 'users',
+              title: 'Your guardian',
+              value: me?.guardianStatus == 'approved' ? 'Approved' : 'Waiting',
+              onTap: () => _go(context, const GuardianScreen()),
+            ),
+          BRow(icon: 'download', title: 'Your data', value: '${s.videos.length} clip${s.videos.length == 1 ? '' : 's'}', onTap: () => _go(context, const DataScreen())),
+        ]),
+        const BLab('Help'),
+        group([
+          BRow(icon: 'help', title: 'Help and legal', onTap: () => _go(context, const HelpScreen())),
+        ]),
+        BCta('Sign out', ghost: true, icon: 'signout', onTap: () {
+          Navigator.of(context).maybePop();
+          s.logOut();
+        }),
+        const Center(child: Text('Tracka $version', style: TextStyle(fontSize: 12, color: Tk.faint))),
+      ],
     );
   }
 }
@@ -388,28 +363,53 @@ class DataScreen extends StatelessWidget {
     final s = context.watch<AppState>();
     final minor = s.me?.profile.age != null && s.me!.profile.age! < 18;
     return BPage(
+      eyebrow: 'Settings',
       title: 'Your data',
       children: [
+        // Canvas "Your data": how much you have, big, then what you can do with it.
+        Panel(
+          child: Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+            Text('${s.videos.length}', style: TType.stat.copyWith(fontSize: 40, color: Tk.ink)),
+            const SizedBox(width: 8),
+            Text(s.videos.length == 1 ? 'clip' : 'clips', style: const TextStyle(fontSize: 15, color: Tk.muted)),
+          ]),
+        ),
+        Panel(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+          child: Column(children: [
+            BRow(icon: 'download', title: 'Download your data', value: 'One file', chevron: true, onTap: () => _download(context)),
+            BRow(icon: 'trash', title: 'Delete clips', value: 'Choose', chevron: true, divider: false, onTap: () => _deleteClips(context)),
+          ]),
+        ),
         BGroup([
-          BSettingRow(title: 'Clips on Tracka', value: '${s.videos.length}'),
           BSettingRow(
             title: 'Upload on Wi-Fi only',
             sub: 'Clips wait on your phone until Wi-Fi',
             toggle: s.settings.uploadOnWifiOnly,
             onToggle: (v) => s.saveSettings({'uploadOnWifiOnly': v}),
-          ),
-          BSettingRow(title: 'Download your data', sub: 'Everything Tracka holds about you, in one file', onTap: () => _download(context)),
-          BSettingRow(title: 'Delete clips', sub: 'Choose clips', onTap: () => _deleteClips(context), divider: false),
-        ]),
-        BGroup([
-          BSettingRow(
-            title: 'Delete account',
-            sub: minor ? "Your guardian has to agree. You can't undo this." : "You can't undo this.",
-            danger: true,
-            onTap: () => _deleteAccount(context),
             divider: false,
           ),
         ]),
+        // Attention is gold (colour jobs).
+        Pressable(
+          onTap: () => _deleteAccount(context),
+          semanticLabel: 'Delete account',
+          child: Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(color: Tk.goldTile, borderRadius: BorderRadius.circular(20), border: Border.all(color: const Color(0x38FFC21A))),
+            child: Row(children: [
+              const TIcon('trash', size: 18, color: Tk.gold),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('Delete account', style: TType.rowTitle.copyWith(fontSize: 15, color: Tk.gold)),
+                  const SizedBox(height: 2),
+                  Text(minor ? "Your guardian has to agree. You can't undo this." : "You can't undo this.", style: const TextStyle(fontSize: 12.5, color: Tk.goldInk)),
+                ]),
+              ),
+            ]),
+          ),
+        ),
         const InfoNote('Tracka never sells your data. Only your region is ever shown to others.'),
       ],
     );

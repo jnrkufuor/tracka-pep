@@ -101,47 +101,48 @@ class _Hero extends StatelessWidget {
       child: Builder(builder: (context) {
         final k = height / 460; // board positions are for a 460-tall picture
         double y(double v) => topInset + v * k;
-        final cardW = math.min(w * 0.43, 168.0) * (0.85 + 0.15 * k);
+        // Canvas "Welcome": a pitch under floodlights, with what Tracka does
+        // floating over it in its colours: orange challenge, violet Pep,
+        // blue test, lime streak.
         return Stack(clipBehavior: Clip.hardEdge, children: [
-          const Positioned.fill(child: CustomPaint(painter: PitchPainter())),
+          Positioned.fill(
+            child: Image.asset('assets/photos/pitch.jpg', fit: BoxFit.cover, errorBuilder: (_, __, ___) => const CustomPaint(painter: PitchPainter())),
+          ),
           const Positioned.fill(
             child: DecoratedBox(
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  stops: [0, 0.45, 1],
-                  colors: [Color(0x99000000), Color(0x40000000), Tk.bg],
+                  stops: [0, 0.5, 1],
+                  colors: [Color(0x80000000), Color(0x66000000), Tk.bg],
                 ),
               ),
             ),
           ),
           Positioned(left: 24, top: topInset + 16, child: const TrackaLogo(size: 30)),
-          // The player card, tilted, in the middle.
           Positioned(
-            left: (w - cardW) / 2,
-            top: y(194),
-            child: Transform.rotate(angle: -3 * math.pi / 180, child: _PlayerCard(size: cardW, accent: a.main, onAccent: a.on)),
+            left: w * 0.05,
+            top: y(130),
+            child: Transform.rotate(
+              angle: -8 * math.pi / 180,
+              child: _FloatChip(aura: Aura.orange, photo: 'assets/photos/keepy-ups.jpg', small: 'Challenge of the week', text: 'Weak foot juggle'),
+            ),
           ),
           Positioned(
-            left: math.max(w * 0.03, w / 2 - 170),
-            top: y(150),
-            child: _Chip(icon: 'cone', tile: a.tile, iconColour: a.main, small: "Today's drill", text: 'Scan before you receive', size: 13),
+            right: w * 0.05,
+            top: y(200),
+            child: Transform.rotate(angle: 5 * math.pi / 180, child: _FloatChip(aura: Aura.pep, icon: 'eye2', small: 'Pep noticed', text: 'Scanning is sharper')),
           ),
           Positioned(
-            right: math.max(w * 0.02, w / 2 - 186),
-            top: y(232),
-            child: _Chip(icon: 'check', tile: a.main, iconColour: a.on, round: true, small: 'This week', text: '3 sessions done', size: 12),
-          ),
-          Positioned(
-            left: math.max(w * 0.03, w / 2 - 178),
+            left: w * 0.08,
             top: y(292),
-            child: _Chip(icon: 'up', tile: a.tile, iconColour: a.main, small: 'Sprint test', text: 'New PB', size: 10.5),
+            child: Transform.rotate(angle: -4 * math.pi / 180, child: _FloatChip(aura: Aura.blue, photo: 'assets/photos/training.jpg', small: 'Pep test', text: '30 m in 4.6 s')),
           ),
           Positioned(
-            right: math.max(w * 0.03, w / 2 - 164),
-            top: y(358),
-            child: _Chip(icon: 'trophy', tile: Tk.goldTile, iconColour: Tk.gold, small: 'Juggling', text: '42 in a row', size: 12.5),
+            right: w * 0.08,
+            top: y(310),
+            child: Transform.rotate(angle: -6 * math.pi / 180, child: _Streak(colour: a.main, on: a.on)),
           ),
         ]);
       }),
@@ -197,121 +198,6 @@ class PitchPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
-}
-
-class _PlayerCard extends StatelessWidget {
-  const _PlayerCard({required this.size, required this.accent, required this.onAccent});
-
-  final double size;
-  final Color accent;
-  final Color onAccent;
-
-  @override
-  Widget build(BuildContext context) => Container(
-        width: size,
-        height: size,
-        padding: const EdgeInsets.all(9),
-        decoration: BoxDecoration(
-          color: Tk.card2,
-          borderRadius: BorderRadius.circular(12),
-          boxShadow: const [BoxShadow(color: Color(0x99000000), blurRadius: 60, offset: Offset(0, 24))],
-        ),
-        child: Column(children: [
-          Expanded(
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(7),
-              child: const ColoredBox(
-                color: Color(0xFF1E1E1E),
-                child: SizedBox.expand(child: CustomPaint(painter: _SilhouettePainter())),
-              ),
-            ),
-          ),
-          const SizedBox(height: 9),
-          Row(children: [
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-              decoration: BoxDecoration(color: accent, borderRadius: BorderRadius.circular(999)),
-              child: Text('CM', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: onAccent)),
-            ),
-            const Spacer(),
-            const Text('#8', style: TextStyle(fontFamily: TType.display, fontSize: 18, fontWeight: FontWeight.w600, color: Tk.ink)),
-          ]),
-        ]),
-      );
-}
-
-/// A head and shoulders, like the board's placeholder photo.
-class _SilhouettePainter extends CustomPainter {
-  const _SilhouettePainter();
-
-  @override
-  void paint(Canvas canvas, Size s) {
-    final p = Paint()..color = const Color(0xFF2C2C2C);
-    final u = s.width / 108;
-    final bottom = s.height;
-    canvas.drawCircle(Offset(s.width / 2, bottom - 52 * u), 16 * u, p);
-    final body = Path()
-      ..moveTo(s.width / 2 - 32 * u, bottom)
-      ..cubicTo(s.width / 2 - 29 * u, bottom - 22 * u, s.width / 2 - 17 * u, bottom - 34 * u, s.width / 2, bottom - 34 * u)
-      ..cubicTo(s.width / 2 + 17 * u, bottom - 34 * u, s.width / 2 + 29 * u, bottom - 22 * u, s.width / 2 + 32 * u, bottom)
-      ..close();
-    canvas.drawPath(body, p);
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
-}
-
-/// A floating chip on the Welcome picture: a small icon, a label, a line.
-class _Chip extends StatelessWidget {
-  const _Chip({
-    required this.icon,
-    required this.tile,
-    required this.iconColour,
-    required this.small,
-    required this.text,
-    required this.size,
-    this.round = false,
-  });
-
-  final String icon;
-  final Color tile;
-  final Color iconColour;
-  final String small;
-  final String text;
-  final double size;
-  final bool round;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = size * 1.75;
-    return MediaQuery.withNoTextScaling(
-      // Decoration: keeps its size so it can't cover the headline with big text.
-      child: Container(
-        padding: EdgeInsets.symmetric(horizontal: size * 0.85, vertical: size * 0.6),
-        decoration: BoxDecoration(
-          color: const Color(0xF0121212),
-          border: Border.all(color: Tk.lineStrong, width: 1.5),
-          borderRadius: BorderRadius.circular(14),
-          boxShadow: const [BoxShadow(color: Color(0x80000000), blurRadius: 34, offset: Offset(0, 14))],
-        ),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Container(
-            width: t,
-            height: t,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(color: tile, borderRadius: BorderRadius.circular(round ? 999 : 7)),
-            child: TIcon(icon, size: t * 0.55, color: iconColour, stroke: 4),
-          ),
-          SizedBox(width: size * 0.55),
-          Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-            Text(small, style: TextStyle(fontSize: size * 0.82, fontWeight: FontWeight.w500, color: Tk.muted)),
-            Text(text, style: TextStyle(fontSize: size, fontWeight: FontWeight.w600, color: Tk.ink)),
-          ]),
-        ]),
-      ),
-    );
-  }
 }
 
 // ─────────────────────────────────────────── shared pieces
@@ -603,4 +489,60 @@ class _AuthScreenState extends State<AuthScreen> {
       ),
     );
   }
+}
+
+
+/// A small tilted card on Welcome, in the colour of its job.
+class _FloatChip extends StatelessWidget {
+  const _FloatChip({required this.aura, required this.small, required this.text, this.photo, this.icon});
+
+  final Aura aura;
+  final String small;
+  final String text;
+  final String? photo;
+  final String? icon;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.fromLTRB(8, 8, 16, 8),
+        decoration: BoxDecoration(
+          gradient: aura.gradient,
+          borderRadius: BorderRadius.circular(16),
+          boxShadow: const [BoxShadow(color: Color(0x66000000), blurRadius: 18, offset: Offset(0, 8))],
+        ),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Container(
+            width: 34,
+            height: 34,
+            clipBehavior: Clip.antiAlias,
+            alignment: Alignment.center,
+            decoration: const BoxDecoration(color: Color(0x33FFFFFF), shape: BoxShape.circle),
+            child: photo != null ? Image.asset(photo!, width: 34, height: 34, fit: BoxFit.cover) : TIcon(icon ?? 'pep', size: 15, color: Colors.white),
+          ),
+          const SizedBox(width: 10),
+          Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            Text(small, style: const TextStyle(fontSize: 10.5, color: Color(0xD9FFFFFF))),
+            Text(text, style: const TextStyle(fontFamily: TType.display, fontSize: 13.5, fontWeight: FontWeight.w600, color: Colors.white)),
+          ]),
+        ]),
+      );
+}
+
+/// The lime streak pill on Welcome ("6 week streak").
+class _Streak extends StatelessWidget {
+  const _Streak({required this.colour, required this.on});
+
+  final Color colour;
+  final Color on;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+        decoration: BoxDecoration(color: colour, borderRadius: BorderRadius.circular(999)),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Text('6', style: TextStyle(fontFamily: TType.display, fontSize: 18, fontWeight: FontWeight.w700, color: on)),
+          const SizedBox(width: 6),
+          Text('week streak', style: TextStyle(fontFamily: TType.display, fontSize: 13, fontWeight: FontWeight.w600, color: on)),
+        ]),
+      );
 }

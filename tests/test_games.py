@@ -152,6 +152,9 @@ def test_a_try_compares_with_your_last_best_and_everyone(blank_video):
         other = _try(client, b, blank_video, cur["id"])
         _set_result(other, cur["metric"], worse)
 
+        nums = {n["metric"]: n for n in client.get("/v1/progress", headers=headers(a)).json()["numbers"]}
+        assert [x["value"] for x in nums[cur["metric"]]["results"]] == [worse, better]
+        assert nums[cur["metric"]]["best"] == better and nums[cur["metric"]]["results"][0]["source"] == "test"
         r = client.get(f"/v1/challenges/tries/{second}", headers=headers(a)).json()
         assert r["thisTry"] == better and r["lastBest"] == worse and r["newBest"] is True
         assert r["players"] == 2 and r["best"] == better

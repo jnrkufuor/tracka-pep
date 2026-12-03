@@ -152,3 +152,24 @@ def test_captions_cannot_carry_contact_details():
         assert has_contact_details(bad), bad
     for ok in ["Took me weeks.", "Left foot, top corner!", "3 goals in 10 minutes", "U15 final 2026"]:
         assert not has_contact_details(ok), ok
+
+
+def test_search_filters_by_position_and_foot():
+    with TestClient(app) as client:
+        a = _player(client, "fa@example.com", "Kojo Boateng", "K. BOATENG", birth="2000-01-01")
+        client.patch(
+            "/v1/me",
+            json={"settings": {"findable": True}, "positions": ["CB"], "foot": "left"},
+            headers=headers(a),
+        )
+        b = _player(client, "fb@example.com", "Ama Mensah", "A. MENSAH", birth="2000-01-01")
+        client.patch(
+            "/v1/me",
+            json={"settings": {"findable": True}, "positions": ["ST"], "foot": "right"},
+            headers=headers(b),
+        )
+        me = _player(client, "fme@example.com", birth="2000-01-01")
+        names = lambda r: [p["shirtName"] for p in r.json()["players"]]  # noqa: E731
+        assert names(client.get("/v1/players?position=CB", headers=headers(me))) == ["K. BOATENG"]
+        assert names(client.get("/v1/players?foot=right", headers=headers(me))) == ["A. MENSAH"]
+        assert names(client.get("/v1/players?position=ST&q=k.", headers=headers(me))) == []

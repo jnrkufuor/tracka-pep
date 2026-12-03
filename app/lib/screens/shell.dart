@@ -215,6 +215,7 @@ Future<void> showPlusSheet(BuildContext context) {
         }),
         row(ctx, 'calendar', 'Create an event', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CreateGameScreen()))),
         row(ctx, 'cone', 'Log a session', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const WeekScreen()))),
+        const SheetClose('Close'),
       ]),
     ),
   );

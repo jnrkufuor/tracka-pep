@@ -255,28 +255,34 @@ enum Band {
   const Band(this.label);
   final String label;
 
+  /// The one word on the pill (canvas "Rating system"): Low · Average · Good · Strong · Standout.
+  String get word => switch (this) {
+        Band.below => 'Low',
+        Band.average => 'Average',
+        Band.above => 'Good',
+        Band.strong => 'Strong',
+        Band.standout => 'Standout',
+      };
+
   static Band? fromName(String? name) {
     for (final b in Band.values) {
-      if (b.name == name) return b;
+      if (b.name == name || b.label == name) return b;
     }
     return null;
   }
 
-  /// Text colour of the band pill.
+  /// Text colour of the band pill: dark text on a solid pill.
   Color fg(Accent a) => switch (this) {
-        Band.below => Tk.gold,
-        Band.average => Tk.stone,
-        Band.above => a.soft,
-        Band.strong => a.main,
         Band.standout => a.on,
+        _ => Tk.bg,
       };
 
-  /// Background of the band pill. Standout is solid; the rest are faint tints.
+  /// The pill (canvas): gold Low, grey Average, green Good, lime Strong and Standout.
   Color bg(Accent a) => switch (this) {
-        Band.below => Tk.gold.withValues(alpha: 0.12),
-        Band.average => Tk.stone.withValues(alpha: 0.12),
-        Band.above => a.soft.withValues(alpha: 0.14),
-        Band.strong => a.main.withValues(alpha: 0.16),
+        Band.below => Tk.gold,
+        Band.average => const Color(0xFFC8CCC2),
+        Band.above => Tk.green,
+        Band.strong => a.main,
         Band.standout => a.main,
       };
 }

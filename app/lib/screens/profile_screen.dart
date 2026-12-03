@@ -87,39 +87,61 @@ class _ProfileScreenState extends State<ProfileScreen> {
     // Goal "just looking around" (canvas: Me for players just looking around):
     // no player card yet, just you, your clips, and the door to a goal.
     if (me.profile.goal == 'looking') return _explorer(s, me.profile);
+    final p = me.profile;
+    final cc = c?.card;
+    final shirt = cc?.shirtName ?? p.shirtName ?? p.displayName;
+    // The card shows the first name small and the last name big, from the
+    // player's name (the shirt name is often "K. ASANTE").
+    final full = p.displayName.trim().isNotEmpty ? p.displayName : shirt;
+    final names = full.split(RegExp(r'[ .]+')).where((x) => x.isNotEmpty).toList();
+    String cap(String x) => x.isEmpty ? x : '${x[0].toUpperCase()}${x.substring(1)}';
+    // Canvas "1 · Me": the player card, Edit and Share, your facts, then
+    // Skills · Clips · About.
     final children = <Widget>[
       Row(children: [
         Expanded(child: Text('Me', style: Theme.of(context).textTheme.headlineLarge?.copyWith(fontSize: 30))),
-        _GlassButton(icon: 'share', label: 'Share', onTap: () => _go(const ShareCardScreen())),
-        const SizedBox(width: 8),
-        _GlassButton(icon: 'settings', label: null, semantics: 'Settings', onTap: () => showSettingsSheet(context)),
+        BRoundButton(icon: 'settings', label: 'Settings', onTap: () => _go(const SettingsScreen())),
       ]),
-      _MeCard(
-        card: c?.card,
-        profile: me.profile,
-        linkOn: c?.linkOn ?? false,
-        onPrivacy: () => _go(const PrivacyScreen()),
-        onEdit: () => _go(const EditProfileScreen()),
+      PlayerCardHero(
+        number: cc?.shirtNumber ?? p.shirtNumber,
+        first: names.length > 1 ? names.first : null,
+        last: names.isEmpty ? shirt : names.last,
+        position: (cc?.positions.isNotEmpty ?? false) ? cc!.positions.first : (p.positions.isEmpty ? null : p.positions.first),
+        line: [if (cc?.level != null) cc!.level!, if ((cc?.region ?? p.region) != null) cc?.region ?? p.region!].join(', '),
+        photo: p.photoUrl,
       ),
-      if (!seen) ...[
-        const BPepNote(mood: PepMood.watching, title: "I haven't seen you play yet", text: "Do your first tests and I'll start filling this in."),
-        BCta('Start your first test', onTap: () {
-          final t = focus?.nextTest;
-          _go(t == null ? const FocusScreen() : TestScreen(drill: t.drill, name: t.name));
-        }),
-        if (areas != null) SkillAreasView(areas: areas, onOpen: (i) => _openSkill(areas, i)),
-      ] else ...[
-        BSeg<String>(
-          options: const {'growth': 'Growth', 'clips': 'Clips', 'about': 'About'},
-          value: tab,
-          onChanged: (v) => setState(() => tab = v),
-        ),
-        ...switch (tab) {
-          'clips' => _clips(s),
-          'about' => _about(me.profile),
-          _ => _growth(areas),
-        },
-      ],
+      Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+        _GlassButton(icon: 'pencil', label: 'Edit', onTap: () => _go(const EditProfileScreen())),
+        const SizedBox(width: 8),
+        _GlassButton(icon: 'share', label: 'Share', onTap: () => _go(const ShareCardScreen())),
+      ]),
+      FactsGrid(facts: [
+        ('Age', p.age == null ? '–' : '${p.age}${cc?.ageGroup == null ? '' : ' (${cc!.ageGroup})'}'),
+        ('Foot', p.foot == null ? '–' : cap(p.foot!)),
+        ('Height', p.heightM == null ? '–' : '${p.heightM!.toStringAsFixed(2)} m'),
+        ('Level', cc?.level ?? '–'),
+        ('Positions', p.positions.isEmpty ? '–' : p.positions.join(', ')),
+        ('Style', cc?.style ?? p.style ?? '–'),
+      ]),
+      BSeg<String>(
+        options: const {'growth': 'Skills', 'clips': 'Clips', 'about': 'About'},
+        value: tab,
+        onChanged: (v) => setState(() => tab = v),
+      ),
+      ...switch (tab) {
+        'clips' => _clips(s),
+        'about' => _about(me.profile),
+        _ => [
+            if (!seen) ...[
+              const BPepNote(mood: PepMood.watching, title: "I haven't seen you play yet", text: "Do your first tests and I'll start filling this in."),
+              BCta('Start your first test', onTap: () {
+                final t = focus?.nextTest;
+                _go(t == null ? const FocusScreen() : TestScreen(drill: t.drill, name: t.name));
+              }),
+            ],
+            ..._growth(areas),
+          ],
+      },
     ];
     return Scaffold(
       body: SafeArea(
@@ -128,8 +150,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
             await s.refresh();
             await _load();
           },
-          child: ListView(padding: const EdgeInsets.fromLTRB(20, 14, 20, 32), children: [
-            for (final (i, w) in children.indexed) ...[if (i > 0) const SizedBox(height: 18), w],
+          child: ListView(padding: EdgeInsets.fromLTRB(16, 14, 16, 110 + MediaQuery.paddingOf(context).bottom), children: [
+            for (final (i, w) in children.indexed) ...[if (i > 0) const SizedBox(height: 14), w],
           ]),
         ),
       ),
@@ -148,7 +170,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final children = <Widget>[
       Row(children: [
         Expanded(child: Text('Me', style: Theme.of(context).textTheme.headlineLarge?.copyWith(fontSize: 30))),
-        _GlassButton(icon: 'settings', label: 'Settings', onTap: () => showSettingsSheet(context)),
+        _GlassButton(icon: 'settings', label: 'Settings', onTap: () => _go(const SettingsScreen())),
       ]),
       Row(children: [
         _Avatar(url: p.photoUrl, initials: initials, size: 64, ring: a.main),
@@ -196,10 +218,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final bests = focus?.bests ?? const [];
     return [
       if (areas != null) ...[
-        SkillAreasView(areas: areas, onOpen: (i) => _openSkill(areas, i)),
+        BLab('Your skill profile', link: 'About the areas', onLink: () => _go(const AreasScreen())),
         // One small grey line (canvas Me): your position decides which skills count most.
         Pressable(
-          onTap: () => _go(const EditProfileScreen()),
+          onTap: () => _go(const PositionsScreen()),
           child: Text.rich(
             const TextSpan(children: [
               TextSpan(text: 'Change your main position to change which skills Pep rates. '),
@@ -208,6 +230,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             style: bNote.copyWith(fontSize: 12.5),
           ),
         ),
+        SkillAreasView(areas: areas, onOpen: (i) => _openSkill(areas, i)),
       ],
       if (bests.isNotEmpty) ...[
         BLab('Your bests', link: 'See all', onLink: () => _go(const FocusScreen())),
@@ -297,17 +320,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
 /// The see-through round button on Me (canvas: "Share").
 class _GlassButton extends StatelessWidget {
-  const _GlassButton({required this.icon, required this.label, required this.onTap, this.semantics});
+  const _GlassButton({required this.icon, required this.label, required this.onTap});
 
   final String icon;
   final String? label;
-  final String? semantics;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) => Semantics(
         button: true,
-        label: semantics ?? label,
+        label: label,
         excludeSemantics: true,
         child: Pressable(
           onTap: onTap,
@@ -323,156 +345,6 @@ class _GlassButton extends StatelessWidget {
             ]),
           ),
         ),
-      );
-}
-
-/// Your player card on Me (canvas: Me). Big faint shirt number behind,
-/// your initials in a main-colour ring, position in big type, your style
-/// and Pep's read side by side, what Pep sees, who can see it, edit.
-class _MeCard extends StatelessWidget {
-  const _MeCard({required this.card, required this.profile, required this.linkOn, required this.onPrivacy, required this.onEdit});
-
-  final PlayerCard? card;
-  final Profile profile;
-  final bool linkOn;
-  final VoidCallback onPrivacy;
-  final VoidCallback onEdit;
-
-  @override
-  Widget build(BuildContext context) {
-    final a = context.accent;
-    final c = card;
-    final number = c?.shirtNumber ?? profile.shirtNumber;
-    final shirt = c?.shirtName ?? profile.shirtName ?? profile.displayName;
-    final initials = c?.initials ?? (shirt.isEmpty ? '?' : shirt.split(RegExp(r'[ .]+')).where((x) => x.isNotEmpty).take(2).map((x) => x[0]).join().toUpperCase());
-    final position = c?.positionName ?? (profile.positions.isEmpty ? 'Footballer' : profile.positions.first);
-    final line = [
-      if ((c?.foot ?? profile.foot) != null) '${_cap(c?.foot ?? profile.foot!)} foot',
-      if ((c?.region ?? profile.region) != null) c?.region ?? profile.region!,
-      if (c?.level != null) c!.level!,
-    ].join(' · ');
-    final sees = c?.pepSees ?? const <String>[];
-    return Container(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(Tk.rCard),
-        gradient: LinearGradient(
-          begin: const Alignment(-.8, -1),
-          end: const Alignment(.8, 1),
-          stops: const [0, .55],
-          colors: [Color.alphaBlend(a.main.withValues(alpha: .10), Tk.card), Tk.card],
-        ),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Stack(children: [
-        if (number != null)
-          Positioned(
-            right: -6,
-            top: -22,
-            child: ExcludeSemantics(
-              child: Text('$number',
-                  style: TextStyle(fontFamily: TType.display, fontSize: 150, height: 1, fontWeight: FontWeight.w600, color: a.main.withValues(alpha: .10))),
-            ),
-          ),
-        Padding(
-          padding: const EdgeInsets.all(18),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              _Avatar(url: profile.photoUrl, initials: initials, size: 64, ring: a.main),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text([shirt.toUpperCase(), if (number != null) '$number'].join(' · '),
-                      style: TType.eyebrow.copyWith(color: Tk.muted)),
-                  const SizedBox(height: 3),
-                  Text(position, style: const TextStyle(fontFamily: TType.display, fontSize: 24, height: 1.05, fontWeight: FontWeight.w600, color: Tk.ink)),
-                  if (line.isNotEmpty) ...[const SizedBox(height: 3), Text(line, style: bNote)],
-                ]),
-              ),
-            ]),
-            const SizedBox(height: 14),
-            IntrinsicHeight(
-              child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Expanded(child: _Half(label: 'Your style', labelColor: Tk.muted, bg: const Color(0xFF1C1F17), value: c?.style ?? profile.style ?? 'Pick one', dim: (c?.style ?? profile.style) == null)),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _Half(
-                    label: "Pep's read",
-                    labelColor: Tk.pep,
-                    bg: const Color(0xFF221A33),
-                    value: sees.isEmpty ? 'After a few clips' : sees.first,
-                    dim: sees.isEmpty,
-                  ),
-                ),
-              ]),
-            ),
-            if (sees.length > 1) ...[
-              const SizedBox(height: 12),
-              Row(children: [
-                const PepFace(PepMood.justHere, size: 16),
-                const SizedBox(width: 6),
-                Text('PEP SEES', style: TType.eyebrow.copyWith(color: Tk.pep)),
-              ]),
-              const SizedBox(height: 8),
-              // Details as icon and text, never pills.
-              Wrap(spacing: 14, runSpacing: 6, children: [
-                for (final (i, x) in sees.skip(1).indexed) IconDetail('check', x, color: i < 2 ? a.main : Tk.lab),
-              ]),
-            ],
-            const SizedBox(height: 14),
-            Container(
-              padding: const EdgeInsets.only(top: 12),
-              decoration: const BoxDecoration(border: Border(top: BorderSide(color: Color(0x14FFFFFF)))),
-              child: Row(children: [
-                Semantics(
-                  button: true,
-                  label: linkOn ? 'Shared by link. Change who can see it' : 'Private. Change who can see it',
-                  excludeSemantics: true,
-                  child: Pressable(
-                    onTap: onPrivacy,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 6),
-                      child: IconDetail(linkOn ? 'globe' : 'lock', linkOn ? 'Shared by link' : 'Private'),
-                    ),
-                  ),
-                ),
-                const Spacer(),
-                Pressable(
-                  onTap: onEdit,
-                  child: const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 6),
-                    child: Text('Edit profile', style: TextStyle(fontFamily: TType.display, fontSize: 14, fontWeight: FontWeight.w600, color: Tk.muted)),
-                  ),
-                ),
-              ]),
-            ),
-          ]),
-        ),
-      ]),
-    );
-  }
-
-  static String _cap(String s) => s.isEmpty ? s : '${s[0].toUpperCase()}${s.substring(1)}';
-}
-
-class _Half extends StatelessWidget {
-  const _Half({required this.label, required this.labelColor, required this.bg, required this.value, required this.dim});
-
-  final String label;
-  final Color labelColor;
-  final Color bg;
-  final String value;
-  final bool dim;
-
-  @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
-        decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(Tk.rTile)),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(label.toUpperCase(), style: TType.eyebrow.copyWith(fontSize: 10.5, color: labelColor)),
-          const SizedBox(height: 3),
-          Text(value,
-              style: TextStyle(fontSize: dim ? 13 : 14, height: 1.25, fontWeight: dim ? FontWeight.w500 : FontWeight.w600, color: dim ? Tk.faint : Tk.ink)),
-        ]),
       );
 }
 

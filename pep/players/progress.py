@@ -204,6 +204,54 @@ def readiness(uid: str, videos: list[dict]) -> dict:
     }
 
 
+AREA_OF = {
+    "sprint_30m_s": "Body",
+    "split_10m_s": "Body",
+    "agility_5105_s": "Body",
+    "juggles_best": "Skills",
+    "wall_passes_30s": "Skills",
+}
+
+
+def numbers(videos: list[dict]) -> list[dict]:
+    """
+    Your numbers (canvas Pep › "Your numbers" and "One number"): every result
+    Pep measured, per measurement, oldest first, with the date and where it
+    came from (a Pep test or another clip). Numbers come from measurement only.
+    """
+    out = []
+    for metric, (label, unit, lower) in BESTS.items():
+        series = [
+            {
+                "date": v["created_at"].date().isoformat(),
+                "value": round(float(v["result"]["metrics"][metric]), 2),
+                "source": "test" if v.get("clip_type") == "drill" else "clip",
+                "videoId": v["id"],
+            }
+            for v in reversed(videos)  # oldest first
+            if v.get("status") == "READY"
+            and ((v.get("result") or {}).get("metrics") or {}).get(metric) is not None
+        ]
+        if not series:
+            continue
+        values = [x["value"] for x in series]
+        best = min(values) if lower else max(values)
+        out.append(
+            {
+                "metric": metric,
+                "label": label,
+                "unit": unit,
+                "lower": lower,
+                "area": AREA_OF.get(metric, "Skills"),
+                "latest": values[-1],
+                "best": best,
+                "first": values[0],
+                "results": series,
+            }
+        )
+    return out
+
+
 router = APIRouter(tags=["player app: home"])
 
 
@@ -216,6 +264,7 @@ def progress(user: dict = Depends(auth.current_user)) -> dict:
     today = date.today()
     return {
         "rings": rings(uid, today, per_week, videos),
+        "numbers": numbers(videos),
         "countdown": countdown(settings, today),
         "tests": test_progress(videos),
         "streak": streak(uid, today, per_week, videos),

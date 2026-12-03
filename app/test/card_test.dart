@@ -49,7 +49,7 @@ void main() {
       home: Scaffold(body: SingleChildScrollView(child: PlayerCardView(card: PlayerCard.fromJson(_card), full: true))),
     ));
     expect(find.text('K. ASANTE · 8'), findsOneWidget);
-    expect(find.text('Above average'), findsOneWidget);
+    expect(find.text('Good'), findsOneWidget);
     expect(find.textContaining('Under 18'), findsOneWidget);
   });
 }

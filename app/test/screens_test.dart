@@ -125,6 +125,20 @@ final Map<String, Object> fixtures = {
       'daysLeft': 12,
       'days': [for (var i = 0; i <= 12; i++) {'date': _d(i), 'plan': i == 12 ? 'day' : i >= 10 ? 'easy' : 'train', 'isToday': i == 0}],
     },
+    'numbers': [
+      {
+        'metric': 'sprint_30m_s', 'label': '30 m sprint', 'unit': 's', 'lower': true, 'area': 'Body', 'latest': 4.6, 'best': 4.6, 'first': 5.1,
+        'results': [
+          {'date': '2026-10-19', 'value': 5.1, 'source': 'test'}, {'date': '2026-10-26', 'value': 4.9, 'source': 'clip'},
+          {'date': '2026-11-09', 'value': 4.8, 'source': 'test'}, {'date': '2026-11-16', 'value': 4.7, 'source': 'test'},
+          {'date': '2026-11-26', 'value': 4.6, 'source': 'test'},
+        ],
+      },
+      {
+        'metric': 'juggles_best', 'label': 'Juggling, weaker foot', 'unit': '', 'lower': false, 'area': 'Skills', 'latest': 14, 'best': 14, 'first': 6,
+        'results': [{'date': '2026-11-01', 'value': 6, 'source': 'clip'}, {'date': '2026-11-12', 'value': 10, 'source': 'clip'}, {'date': '2026-11-24', 'value': 14, 'source': 'test'}],
+      },
+    ],
     'tests': [
       {'label': '30 m sprint', 'unit': 's', 'first': 4.9, 'latest': 4.6, 'change': 0.3, 'better': true, 'weeks': 4, 'line': 'Over a 30 m race, that puts you about 2 metres ahead of where you were.'},
     ],
@@ -276,6 +290,22 @@ final Map<String, Object> fixtures = {
     'average': 14,
     'best': 24,
     'players': 312,
+  },
+  '/v1/players': {
+    'players': <Object>[],
+    'nearYou': [
+      {'id': 'u2', 'shirtName': 'Kojo M.', 'initials': 'KM', 'position': 'CM', 'ageGroup': 'U17', 'region': 'Ashanti'},
+      {'id': 'u3', 'shirtName': 'Kwesi B.', 'initials': 'KB', 'position': 'CB', 'ageGroup': 'U17', 'region': 'Ashanti', 'following': true},
+      {'id': 'u4', 'shirtName': 'Nana A.', 'initials': 'NA', 'position': 'RW', 'ageGroup': 'U17', 'region': 'Ashanti'},
+    ],
+  },
+  '/v1/players/u2': {
+    'player': {'id': 'u2', 'shirtName': 'Kojo Mensah', 'initials': 'KM', 'position': 'CM', 'ageGroup': 'U17', 'region': 'Ashanti', 'under18': true,
+      'style': 'Box-to-box', 'level': 'Academy', 'foot': 'left', 'positions': ['CM', 'DM'], 'shirtNumber': 6},
+    'clips': 18,
+    'respect': 1200,
+    'followers': 340,
+    'posts': <Object>[],
   },
   '/v1/notifications': {
     'items': [

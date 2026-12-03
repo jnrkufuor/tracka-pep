@@ -609,7 +609,7 @@ class _Chip extends StatelessWidget {
 
 // ───────────────────────────── ratings (the "Rating system" board)
 
-/// The compact band pill: Below average · Average · Above average · Strong · Standout.
+/// The compact band pill, one word: Low · Average · Good · Strong · Standout.
 class BandPill extends StatelessWidget {
   const BandPill(this.band, {super.key});
 
@@ -619,9 +619,9 @@ class BandPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final a = context.accent;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(color: band.bg(a), borderRadius: BorderRadius.circular(999)),
-      child: Text(band.label, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: band.fg(a))),
+      child: Semantics(label: band.label, child: Text(band.word, style: TextStyle(fontFamily: TType.display, fontSize: 12.5, fontWeight: FontWeight.w600, color: band.fg(a)))),
     );
   }
 }
@@ -825,77 +825,100 @@ class _Note extends StatelessWidget {
 
 // ───────────────────────────── sheets and toasts
 
-/// Opens an edit screen as a sheet on pure black: grabber, round close button,
-/// big title, and changes save as you make them (no Save / Cancel buttons).
-/// Swipe down or tap the close button to go back.
-Future<T?> showEditSheet<T>(BuildContext context, {required String title, required Widget child}) {
+/// A half-screen sheet that slides up over the screen (canvas: the + sheet,
+/// "More on a clip", "Move or skip a Pep session", filters...). The screen
+/// stays visible behind, dimmed. A grabber at the top; swipe it down or tap
+/// the dimmed screen to close. It's as tall as what's in it (never taller than
+/// the screen), and changes save as you make them unless there's a button.
+///
+/// Concept: a *modal bottom sheet*. It keeps you in place (you can see where
+/// you came from) for quick choices, where a new page would feel like leaving.
+Future<T?> showEditSheet<T>(BuildContext context, {String? title, String? sub, required Widget child}) {
   return showModalBottomSheet<T>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
-    backgroundColor: Tk.bg,
-    barrierColor: Colors.black,
+    backgroundColor: Colors.transparent,
+    barrierColor: const Color(0xB8000000),
     sheetAnimationStyle: Motion.reduced(context)
         ? const AnimationStyle(duration: Duration.zero, reverseDuration: Duration.zero)
         : const AnimationStyle(duration: Motion.sheet, reverseDuration: Motion.select),
-    builder: (ctx) => EditSheet(title: title, child: child),
+    builder: (ctx) => EditSheet(title: title, sub: sub, child: child),
   );
 }
 
 class EditSheet extends StatelessWidget {
-  const EditSheet({super.key, required this.title, required this.child});
+  const EditSheet({super.key, this.title, this.sub, required this.child});
 
-  final String title;
+  final String? title;
+  final String? sub;
   final Widget child;
+
+  /// The sheet's colour (canvas: #0B0B0B), a step off the black behind.
+  static const colour = Color(0xFF0B0B0B);
 
   @override
   Widget build(BuildContext context) {
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
     // Its own ScaffoldMessenger + Scaffold, so a toast shown from inside the
     // sheet appears on the sheet (not hidden behind it).
     return ScaffoldMessenger(
-      child: Scaffold(
-        backgroundColor: Colors.transparent,
-        body: _sheet(context),
-      ),
-    );
-  }
-
-  Widget _sheet(BuildContext context) {
-    return DraggableScrollableSheet(
-      expand: false,
-      initialChildSize: 1,
-      minChildSize: 0.5,
-      builder: (ctx, scroll) => ListView(
-        controller: scroll,
-        padding: const EdgeInsets.fromLTRB(20, 10, 20, 40),
-        children: [
-          Center(
-            child: Container(width: 40, height: 5, decoration: BoxDecoration(color: const Color(0xFF333333), borderRadius: BorderRadius.circular(9))),
-          ),
-          const SizedBox(height: 18),
-          Row(children: [
-            Expanded(child: Text(title, style: Theme.of(context).textTheme.headlineLarge)),
-            Semantics(
-              button: true,
-              label: 'Close',
-              child: Pressable(
-                onTap: () => Navigator.of(context).maybePop(),
-                child: Container(
-                  width: 40,
-                  height: 40,
-                  decoration: const BoxDecoration(color: Tk.field, shape: BoxShape.circle),
-                  alignment: Alignment.center,
-                  child: const TIcon('close', size: 18, color: Tk.ink),
-                ),
+      child: Builder(
+        builder: (context) => Padding(
+          padding: EdgeInsets.only(bottom: keyboard),
+          child: Container(
+            constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * .92),
+            decoration: const BoxDecoration(color: colour, borderRadius: BorderRadius.vertical(top: Radius.circular(Tk.rSheet))),
+            child: Material(
+              type: MaterialType.transparency,
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(20, 10, 20, 30),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+                  Center(
+                    child: Semantics(
+                      button: true,
+                      label: 'Close',
+                      onTap: () => Navigator.of(context).maybePop(),
+                      child: Container(width: 40, height: 5, decoration: BoxDecoration(color: const Color(0xFF2A2A2A), borderRadius: BorderRadius.circular(9))),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  if (title != null) ...[
+                    Text(title!, style: const TextStyle(fontFamily: TType.display, fontSize: 22, fontWeight: FontWeight.w600, color: Tk.ink)),
+                    if (sub != null) ...[const SizedBox(height: 4), Text(sub!, style: const TextStyle(fontSize: 13.5, height: 1.4, color: Tk.muted))],
+                    const SizedBox(height: 16),
+                  ],
+                  child,
+                ]),
               ),
             ),
-          ]),
-          const SizedBox(height: 18),
-          child,
-        ],
+          ),
+        ),
       ),
     );
   }
+}
+
+/// The quiet ghost button at the bottom of a sheet ("Close", "Cancel").
+class SheetClose extends StatelessWidget {
+  const SheetClose(this.label, {super.key});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(top: 6),
+        child: Pressable(
+          onTap: () => Navigator.of(context).maybePop(),
+          semanticLabel: label,
+          child: Container(
+            height: Tk.btnMain,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(color: Tk.pill, borderRadius: BorderRadius.circular(999)),
+            child: Text(label, style: const TextStyle(fontFamily: TType.display, fontSize: 16, fontWeight: FontWeight.w600, color: Tk.ink)),
+          ),
+        ),
+      );
 }
 
 /// A toast at the BOTTOM of the screen, above the tabs, for 4 seconds.

@@ -1150,7 +1150,11 @@ class FeedPost {
 }
 
 class PlayerPage {
-  PlayerPage({required this.player, this.style, this.level, this.clips = 0, this.respect = 0, this.followers = 0, this.posts = const []});
+  PlayerPage({required this.player, this.style, this.level, this.clips = 0, this.respect = 0, this.followers = 0, this.posts = const [], this.foot, this.positions = const [], this.shirtNumber});
+
+  final String? foot;
+  final List<String> positions;
+  final int? shirtNumber;
 
   final FeedAuthor player;
   final String? style;
@@ -1166,6 +1170,9 @@ class PlayerPage {
       player: FeedAuthor.fromJson(p),
       style: p['style'] as String?,
       level: p['level'] as String?,
+      foot: p['foot'] as String?,
+      positions: [for (final x in (p['positions'] as List? ?? const [])) x as String],
+      shirtNumber: _i(p['shirtNumber']),
       clips: _i(j['clips']) ?? 0,
       respect: _i(j['respect']) ?? 0,
       followers: _i(j['followers']) ?? 0,
@@ -1366,10 +1373,13 @@ class FocusState {
 
 /// GET /v1/progress: Home's progress cards (pep/players/progress.py).
 class ProgressState {
-  ProgressState({this.rings = const [], this.countdown, this.tests = const [], this.streakWeeks = 0, this.bestStreak = 0, this.weekDone = 0, this.weekPlanned = 0, this.readyDone = 0, this.readyTotal = 5, this.readyNext, this.readySteps = const [], this.nextRetest});
+  ProgressState({this.rings = const [], this.numbers = const [], this.countdown, this.tests = const [], this.streakWeeks = 0, this.bestStreak = 0, this.weekDone = 0, this.weekPlanned = 0, this.readyDone = 0, this.readyTotal = 5, this.readyNext, this.readySteps = const [], this.nextRetest});
 
   /// "Your progress" rings: one per kind the player planned (Train, Pep tests, Matches).
   final List<Ring> rings;
+
+  /// Your numbers: every result Pep measured, per measurement.
+  final List<NumberSeries> numbers;
 
   /// The countdown card, when the player set a day to work towards.
   final Countdown? countdown;
@@ -1391,6 +1401,7 @@ class ProgressState {
     final r = j['readiness'] as Map<String, dynamic>? ?? const {};
     return ProgressState(
       rings: [for (final x in (j['rings'] as List? ?? const [])) Ring.fromJson(x as Map<String, dynamic>)],
+      numbers: [for (final x in (j['numbers'] as List? ?? const [])) NumberSeries.fromJson(x as Map<String, dynamic>)],
       countdown: j['countdown'] == null ? null : Countdown.fromJson(j['countdown'] as Map<String, dynamic>),
       tests: [
         for (final t in (j['tests'] as List? ?? const []))
@@ -1597,4 +1608,49 @@ class TryResult {
       players: _i(j['players']) ?? 0,
     );
   }
+}
+
+
+/// One measurement over time (Pep › Your numbers): every result, oldest first.
+class NumberSeries {
+  NumberSeries({required this.metric, required this.label, required this.unit, required this.lower, required this.area, required this.latest, required this.best, required this.first, this.results = const []});
+
+  final String metric;
+  final String label;
+  final String unit;
+  final bool lower;
+  final String area;
+  final double latest;
+  final double best;
+  final double first;
+  final List<({DateTime date, double value, String source})> results;
+
+  String show(double v) => unit == 's' ? v.toStringAsFixed(1) : v.toStringAsFixed(0);
+
+  /// "0.3 s faster", "Up from 2", "First result".
+  String get change {
+    if (results.length < 2) return 'First result';
+    final d = latest - first;
+    if (d == 0) return 'Same as your first';
+    final better = lower ? d < 0 : d > 0;
+    if (unit == 's') return '${d.abs().toStringAsFixed(1)} s ${better ? 'faster' : 'slower'}';
+    return better ? 'Up from ${show(first)}' : 'Down from ${show(first)}';
+  }
+
+  bool get better => results.length > 1 && (lower ? latest < first : latest > first);
+
+  factory NumberSeries.fromJson(Map<String, dynamic> j) => NumberSeries(
+        metric: j['metric'] as String,
+        label: j['label'] as String? ?? '',
+        unit: j['unit'] as String? ?? '',
+        lower: j['lower'] as bool? ?? false,
+        area: j['area'] as String? ?? 'Skills',
+        latest: (j['latest'] as num).toDouble(),
+        best: (j['best'] as num).toDouble(),
+        first: (j['first'] as num).toDouble(),
+        results: [
+          for (final r in (j['results'] as List? ?? const []))
+            (date: DateTime.parse((r as Map)['date'] as String), value: (r['value'] as num).toDouble(), source: r['source'] as String? ?? 'clip'),
+        ],
+      );
 }
