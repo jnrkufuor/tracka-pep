@@ -275,7 +275,7 @@ def focus(user: dict = Depends(auth.current_user)) -> dict:
     p = store.get_profile(uid)
     areas = skill_areas(videos, p["positions"], store.age_on(p["birth_date"]), p["sex"])
     items = {i["id"]: i | {"group": g["name"]} for g in areas["groups"] for i in g["items"]}
-    keep = ("id", "name", "group", "state", "band", "trend", "confidence", "average")
+    keep = ("id", "name", "group", "state", "band", "trend", "confidence", "average", "what")
     now_on = [{k: items[f["id"]].get(k) for k in keep} for f in _focus(uid, videos) if f["id"] in items]
     growing = [{k: i.get(k) for k in keep} for i in items.values() if i["trend"] == "growing"][:3]
 

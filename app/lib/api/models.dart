@@ -438,8 +438,11 @@ class Video {
     this.review,
     this.reviewNote,
     this.challengeId,
+    this.postId,
   });
 
+  /// Its Pitchside post, when it's posted (GET /v1/videos).
+  final String? postId;
   final String id;
   final String title;
   final String clipType;
@@ -495,6 +498,7 @@ class Video {
         review: j['review'] == null ? null : Review.fromJson(j['review'] as Map<String, dynamic>),
         reviewNote: j['reviewNote'] as String?,
         challengeId: j['challengeId'] as String?,
+        postId: j['postId'] as String?,
       );
 }
 
@@ -731,8 +735,13 @@ class SkillItem {
     this.trend = 'new',
     this.measurements = 0,
     this.howToMeasure,
+    this.what,
+    this.why,
   });
 
+  /// What the skill is and what Pep measures; why it matters (skill_areas.json).
+  final String? what;
+  final String? why;
   final String id;
   final String name;
 
@@ -774,6 +783,8 @@ class SkillItem {
         trend: j['trend'] as String? ?? 'new',
         measurements: _i(j['measurements']) ?? 0,
         howToMeasure: j['howToMeasure'] as String?,
+        what: j['what'] as String?,
+        why: j['why'] as String?,
       );
 }
 
@@ -1332,7 +1343,10 @@ class AppNotification {
 
 /// A skill area as the Pep tab shows it: name, band, trend. Never a 0-100 score.
 class AreaLine {
-  AreaLine({required this.id, required this.name, required this.group, this.band, this.trend = 'new', this.average, this.state = 'not_seen'});
+  AreaLine({required this.id, required this.name, required this.group, this.band, this.trend = 'new', this.average, this.state = 'not_seen', this.what});
+
+  /// What the skill is, in plain words (skill_areas.json).
+  final String? what;
 
   final String id;
   final String name;
@@ -1357,6 +1371,7 @@ class AreaLine {
         trend: j['trend'] as String? ?? 'new',
         average: j['average'] as String?,
         state: j['state'] as String? ?? 'not_seen',
+        what: j['what'] as String?,
       );
 }
 

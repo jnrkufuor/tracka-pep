@@ -11,7 +11,6 @@ import '../widgets/board.dart';
 import '../widgets/ds.dart';
 import '../widgets/pep.dart';
 import 'guardian_screens.dart' show showAskGuardian;
-import 'pitchside_screen.dart' show showAddPitchSheet;
 
 /// Games at pitches (canvas: "Create an event", "Event created", "Games at a
 /// pitch where you play"). A player puts a game on at a pitch near them;
@@ -442,29 +441,6 @@ class _CreateGameScreenState extends State<CreateGameScreen> {
           const Skeleton(height: 72)
         else ...[
           for (final p in pitches!) PitchChoice(pitch: p, picked: p.id == pitchId, onTap: () => setState(() => pitchId = p.id)),
-          Panel(
-            radius: Tk.rTile,
-            padding: const EdgeInsets.all(12),
-            onTap: () async {
-              final p = await showAddPitchSheet(context);
-              if (p != null && mounted) {
-                setState(() {
-                  pitches = p;
-                  pitchId = p.where((x) => x.addedByMe).lastOrNull?.id ?? pitchId;
-                });
-              }
-            },
-            child: const Row(children: [
-              IconTile(icon: 'plus', color: Tk.blue, size: 40),
-              SizedBox(width: 12),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text("Can't find it? Add a pitch", style: TextStyle(fontFamily: TType.display, fontSize: 15.5, fontWeight: FontWeight.w600, color: Tk.ink)),
-                  Text('It shows on the map once 2 more players confirm it.', style: bNote),
-                ]),
-              ),
-            ]),
-          ),
         ],
       ],
       bottom: BCta('Create game', onTap: ok ? _create : null),

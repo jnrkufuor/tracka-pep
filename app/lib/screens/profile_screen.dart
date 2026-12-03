@@ -9,6 +9,8 @@ import '../api/models.dart';
 import '../state/app_state.dart';
 import '../theme/theme.dart';
 import '../widgets/board.dart';
+import '../widgets/clip_card.dart';
+import '../widgets/goal_switch.dart';
 import '../widgets/ds.dart';
 import '../widgets/pep.dart';
 import '../widgets/pitch_picker.dart';
@@ -16,10 +18,8 @@ import '../widgets/profile_fields.dart';
 import '../widgets/skill_areas_view.dart';
 import 'card_screens.dart';
 import 'games_screens.dart' show WhereYouPlay;
-import 'home_screen.dart' show defaultHomeCards;
 import 'pep_screen.dart' show FocusScreen, TestScreen;
 import 'settings_screen.dart';
-import 'video_screen.dart';
 import 'videos_screen.dart';
 
 /// Your profile and settings.
@@ -111,6 +111,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
         position: (cc?.positions.isNotEmpty ?? false) ? cc!.positions.first : (p.positions.isEmpty ? null : p.positions.first),
         line: [if (cc?.level != null) cc!.level!, if ((cc?.region ?? p.region) != null) cc?.region ?? p.region!].join(', '),
         photo: p.photoUrl,
+        // The back of the card (tap to turn it): style, strengths, growth areas.
+        style: cc?.style ?? p.style,
+        strengths: [
+          for (final g in areas?.groups ?? const <SkillGroup>[])
+            for (final i in g.items)
+              if (i.measured && const ['standout', 'strong', 'above'].contains(i.band)) i.name,
+        ].take(3).toList(),
+        growth: [
+          for (final g in areas?.groups ?? const <SkillGroup>[])
+            for (final i in g.items)
+              if (i.measured && i.key && const ['below', 'average'].contains(i.band)) i.name,
+        ].take(2).toList(),
+        onSkills: () => setState(() => tab = 'growth'),
       ),
       Row(mainAxisAlignment: MainAxisAlignment.center, children: [
         _GlassButton(icon: 'pencil', label: 'Edit', onTap: () => _go(const EditProfileScreen())),
@@ -192,7 +205,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ]),
       ),
       BLab('Your clips', link: 'See all', onLink: () => _go(const VideosScreen())),
-      _ClipStrip(videos: s.videos.take(8).toList(), empty: 'No clips yet.'),
+      if (s.videos.isEmpty) const EmptyNote('No clips yet.') else ClipCarousel(videos: s.videos.take(8).toList(), onChanged: _load),
       WhereYouPlay(places: places),
       BPepNote(
         mood: PepMood.asking,
@@ -226,8 +239,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
         Panel(
           padding: const EdgeInsets.fromLTRB(16, 12, 10, 12),
           child: Row(children: [
-            const Text('Main position', style: TextStyle(fontSize: 14, color: Tk.muted)),
-            const SizedBox(width: 10),
+            const Text('Main:', style: TextStyle(fontSize: 14, color: Tk.muted)),
+            const SizedBox(width: 8),
             Expanded(
               child: Text(_posName(context.read<AppState>().me?.profile.positions.firstOrNull),
                   style: TType.rowTitle.copyWith(fontSize: 15, color: Tk.ink)),
@@ -270,12 +283,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
   List<Widget> _clips(AppState s) {
     final usable = s.videos.where(PortfolioScreen.usable).toList();
     final portfolio = [for (final id in card?.portfolio ?? const <String>[]) ...usable.where((v) => v.id == id)];
-    // The portfolio always starts with an "Add" tile, so there's a clear way in.
+    final ids = card?.portfolio ?? const <String>[];
+    final onFeed = s.videos.where((v) => v.postId != null).toList();
+    // Canvas "1 · Me" › Clips: Portfolio and On your feed as rows you swipe,
+    // then every clip two to a row. The portfolio starts with an "Add" tile.
+    // Press and hold any clip for its menu.
     return [
       BLab('Portfolio', link: portfolio.isEmpty ? null : 'Manage', onLink: _portfolio),
-      _ClipStrip(videos: portfolio, empty: 'Nothing yet', onAdd: _portfolio, addLabel: portfolio.isEmpty ? 'Pick clips' : 'Add'),
+      ClipCarousel(videos: portfolio, portfolio: ids, onChanged: _load, lead: _AddTile(onTap: _portfolio, label: portfolio.isEmpty ? 'Pick clips' : 'Add')),
+      if (onFeed.isNotEmpty) ...[
+        const BLab('On your feed'),
+        ClipCarousel(videos: onFeed, portfolio: ids, onChanged: _load),
+      ],
       BLab('All your clips', link: 'See all', onLink: () => _go(const VideosScreen())),
-      _ClipStrip(videos: s.videos.take(8).toList(), empty: 'No videos yet'),
+      if (s.videos.isEmpty) const EmptyNote('No clips yet') else ClipGrid(videos: s.videos.take(8).toList(), portfolio: ids, onChanged: _load),
     ];
   }
 
@@ -351,91 +372,6 @@ class _GlassButton extends StatelessWidget {
 }
 
 /// Your photo in a main-colour ring, or your initials when there's none.
-/// Changing your goal (feedback: show it happening). Pep looks busy while
-/// the lines tick over, and meanwhile your Home is set to his suggested
-/// layout for that goal (defaultHomeCards). Then it says it's ready.
-Future<void> showGoalSwitch(BuildContext context, String goal, String label) async {
-  final s = context.read<AppState>();
-  final save = s.saveSettings({'homeCards': defaultHomeCards(goal)}).catchError((_) {});
-  await showGeneralDialog<void>(
-    context: context,
-    barrierDismissible: false,
-    barrierColor: const Color(0xE6000000),
-    transitionDuration: Motion.of(context, const Duration(milliseconds: 260)),
-    transitionBuilder: (_, a, __, child) => FadeTransition(opacity: a, child: ScaleTransition(scale: Tween(begin: .96, end: 1.0).animate(CurvedAnimation(parent: a, curve: Curves.easeOutCubic)), child: child)),
-    pageBuilder: (ctx, _, __) => _GoalSwitch(label: label, done: save),
-  );
-}
-
-class _GoalSwitch extends StatefulWidget {
-  const _GoalSwitch({required this.label, required this.done});
-
-  final String label;
-  final Future<void> done;
-
-  @override
-  State<_GoalSwitch> createState() => _GoalSwitchState();
-}
-
-class _GoalSwitchState extends State<_GoalSwitch> {
-  static const _lines = ['Reading your new goal…', 'Choosing your Home cards…', 'Putting them in order…', 'Tuning your week…'];
-  int i = 0;
-  bool ready = false;
-  Timer? _t;
-
-  @override
-  void initState() {
-    super.initState();
-    _t = Timer.periodic(const Duration(milliseconds: 700), (t) {
-      if (!mounted) return;
-      if (i < _lines.length - 1) {
-        setState(() => i++);
-      } else {
-        t.cancel();
-        widget.done.whenComplete(() {
-          if (!mounted) return;
-          setState(() => ready = true);
-          Future.delayed(const Duration(milliseconds: 900), () {
-            if (mounted) Navigator.of(context).pop();
-          });
-        });
-      }
-    });
-  }
-
-  @override
-  void dispose() {
-    _t?.cancel();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => Center(
-        child: Padding(
-          padding: const EdgeInsets.all(32),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            PepFace(ready ? PepMood.happy : PepMood.analysing, size: 96),
-            const SizedBox(height: 24),
-            Text(widget.label, textAlign: TextAlign.center, style: const TextStyle(fontFamily: TType.display, fontSize: 24, fontWeight: FontWeight.w600, color: Tk.ink, decoration: TextDecoration.none)),
-            const SizedBox(height: 10),
-            AnimatedSwitcher(
-              duration: Motion.of(context, const Duration(milliseconds: 260)),
-              transitionBuilder: (c, a) => FadeTransition(
-                opacity: a,
-                child: SlideTransition(position: Tween(begin: const Offset(0, .4), end: Offset.zero).animate(a), child: c),
-              ),
-              child: Text(
-                ready ? 'Your new Home is ready.' : _lines[i],
-                key: ValueKey(ready ? -1 : i),
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 15, color: ready ? context.accent.main : Tk.inkSoft, decoration: TextDecoration.none, fontWeight: FontWeight.w500),
-              ),
-            ),
-          ]),
-        ),
-      );
-}
-
 String _posName(String? code) => switch (code) {
       null => 'Not set',
       'GK' => 'Goalkeeper',
@@ -540,83 +476,33 @@ class _PhotoRowState extends State<_PhotoRow> {
   }
 }
 
-class _ClipStrip extends StatelessWidget {
-  const _ClipStrip({required this.videos, required this.empty, this.onAdd, this.addLabel = 'Add'});
+/// The portfolio's first tile: a lime plus that opens the picker.
+class _AddTile extends StatelessWidget {
+  const _AddTile({required this.onTap, required this.label});
 
-  final List<Video> videos;
-  final String empty;
-
-  /// Shows a first tile with a plus that opens this (the portfolio picker).
-  final VoidCallback? onAdd;
-  final String addLabel;
+  final VoidCallback onTap;
+  final String label;
 
   @override
-  Widget build(BuildContext context) {
-    final add = onAdd == null
-        ? null
-        : SizedBox(
-            width: 96,
-            child: Pressable(
-              onTap: onAdd,
-              semanticLabel: 'Add clips to your portfolio',
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Expanded(
-                  child: Container(
-                    decoration: BoxDecoration(color: Tk.card, borderRadius: BorderRadius.circular(Tk.rTile)),
-                    child: Center(
-                      child: Container(
-                        width: 40,
-                        height: 40,
-                        decoration: BoxDecoration(color: context.accent.main, shape: BoxShape.circle),
-                        child: Center(child: TIcon('plus', size: 18, color: context.accent.on)),
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(addLabel, maxLines: 1, style: TType.rowTitle.copyWith(fontSize: 12.5, color: Tk.ink)),
-              ]),
+  Widget build(BuildContext context) => Pressable(
+        onTap: onTap,
+        semanticLabel: 'Add clips to your portfolio',
+        child: Container(
+          width: 120,
+          height: 160,
+          decoration: BoxDecoration(color: Tk.card, borderRadius: BorderRadius.circular(18)),
+          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(color: context.accent.main, shape: BoxShape.circle),
+              child: Center(child: TIcon('plus', size: 20, color: context.accent.on)),
             ),
-          );
-    if (videos.isEmpty && add == null) return EmptyNote(empty);
-    if (videos.isEmpty) return SizedBox(height: 168, child: Align(alignment: Alignment.centerLeft, child: add));
-    // Same as the Clips page: the video, then its name under it.
-    return SizedBox(
-      height: 168,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        itemCount: videos.length + (add == null ? 0 : 1),
-        separatorBuilder: (_, __) => const SizedBox(width: 10),
-        itemBuilder: (_, j) {
-          if (add != null && j == 0) return add;
-          final v = videos[add == null ? j : j - 1];
-          return SizedBox(
-            width: 96,
-            child: Pressable(
-              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => VideoScreen(videoId: v.id))),
-              semanticLabel: v.displayTitle,
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Expanded(
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(Tk.rTile),
-                    child: Stack(fit: StackFit.expand, children: [
-                      if (v.thumbnailUrl != null)
-                        Image.network(v.thumbnailUrl!, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const ColoredBox(color: Tk.card2))
-                      else
-                        const ColoredBox(color: Tk.card2, child: Center(child: TIcon('play', size: 16, color: Tk.faint))),
-                      if (v.processing) const ColoredBox(color: Color(0x88000000), child: Center(child: PepFace(PepMood.analysing, size: 22))),
-                    ]),
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(v.displayTitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: TType.rowTitle.copyWith(fontSize: 12.5, color: Tk.ink)),
-              ]),
-            ),
-          );
-        },
-      ),
-    );
-  }
+            const SizedBox(height: 10),
+            Text(label, style: TType.rowTitle.copyWith(fontSize: 13.5, color: Tk.ink)),
+          ]),
+        ),
+      );
 }
 
 /// Edit profile (canvas: Me › Edit). Saves as you go, like every edit
@@ -821,12 +707,11 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         }),
         gap(),
         const FieldLabel('Your goal'),
-        SingleChips<String>(options: _goals, value: goal ?? '', scroll: false, onChanged: (v) {
+        SingleChips<String>(options: _goals, value: goal ?? '', scroll: false, onChanged: (v) async {
           if (v == goal) return;
-          setState(() => goal = v);
-          _set('goal', v, now: true);
-          // A new goal means a new Home: Pep rearranges it, and shows it.
-          showGoalSwitch(context, v, _goals[v] ?? v);
+          // A new goal means a new Home: Pep asks first, then rearranges it,
+          // takes you Home and says what changed (widgets/goal_switch.dart).
+          if (await changeGoal(context, v) && mounted) setState(() => goal = v);
         }),
         ],
         const SizedBox(height: 14),

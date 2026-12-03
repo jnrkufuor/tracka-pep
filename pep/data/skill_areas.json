@@ -4,42 +4,43 @@
     "Each item lists the measurements ('metrics') that feed it, newest data first in 'metrics' order. 'average' is how the measured value is said in plain words: {v} is the value, {kmh} the value in km/h, {pct} the value as a percentage.",
     "'key' = positions for which this item matters most (a small dot in the app). 'positions' = only show it for these positions (omit = everyone).",
     "'state': coming_later = Pep will measure this once event detection lands; cant_see = video can't show it (a coach or test can).",
+    "'what' = what the skill is and what Pep measures; 'why' = why it matters. Shown on the skill page, even before Pep has measured it.",
     "Football opinion: review with coaches. Changing a band threshold is in pep/players/skill_areas.py."
   ],
   "version": "areas-2026-11",
   "groups": [
     {"name": "Skills", "items": [
-      {"id": "passing_forward", "name": "Passing forward", "metrics": ["wall_passes_30s"], "average": ["{v:.0f} wall passes in 30 s"], "key": ["CDM", "CM", "CAM", "CB"], "how": "Film the wall-pass drill (30 seconds, 2 m from a wall)."},
-      {"id": "ball_mastery", "name": "Ball mastery", "metrics": ["juggles_best"], "average": ["{v:.0f} keepy-ups in a row"], "key": ["CAM", "LW", "RW", "CF", "ST"], "how": "Film the keepy-up drill."},
-      {"id": "close_control", "name": "Keeping the ball close", "metrics": ["close_control_m"], "average": ["ball {v:.1f} m from your feet"], "key": ["CAM", "LW", "RW", "LM", "RM"], "how": "Film a match or a dribbling session from the side."},
-      {"id": "half_turn", "name": "Receiving on the half-turn", "state": "coming_later", "key": ["CM", "CAM"]},
-      {"id": "weak_foot", "name": "Weaker foot", "state": "coming_later"},
-      {"id": "finishing", "name": "Finishing", "state": "coming_later", "key": ["CF", "ST"], "positions": ["CAM", "LW", "RW", "LM", "RM", "CF", "ST"]},
-      {"id": "defending_1v1", "name": "Defending one against one", "state": "coming_later", "key": ["CB", "LB", "RB", "LWB", "RWB", "CDM"], "positions": ["CB", "LB", "RB", "LWB", "RWB", "CDM", "CM"]}
+      {"id": "passing_forward", "name": "Passing forward", "metrics": ["wall_passes_30s"], "average": ["{v:.0f} wall passes in 30 s"], "key": ["CDM", "CM", "CAM", "CB"], "how": "Film the wall-pass drill (30 seconds, 2 m from a wall).", "what": "Passing the ball forward to a teammate, quickly and cleanly. Pep counts clean wall passes in 30 seconds.", "why": "Forward passes break lines and start attacks. Coaches notice players who move the ball forward without fuss."},
+      {"id": "ball_mastery", "name": "Ball mastery", "metrics": ["juggles_best"], "average": ["{v:.0f} keepy-ups in a row"], "key": ["CAM", "LW", "RW", "CF", "ST"], "how": "Film the keepy-up drill.", "what": "How well the ball does what you want: keepy-ups, touches, soft control. Pep counts keepy-ups in a row.", "why": "Good touch buys you time. Every other skill with the ball sits on it."},
+      {"id": "close_control", "name": "Keeping the ball close", "metrics": ["close_control_m"], "average": ["ball {v:.1f} m from your feet"], "key": ["CAM", "LW", "RW", "LM", "RM"], "how": "Film a match or a dribbling session from the side.", "what": "Keeping the ball near your feet while you move. Pep measures how far the ball gets from you when you dribble.", "why": "A close ball is hard to take and lets you change direction at any moment."},
+      {"id": "half_turn", "name": "Receiving on the half-turn", "state": "coming_later", "key": ["CM", "CAM"], "what": "Taking the ball with your body already open, so your first touch faces forward.", "why": "It saves a touch and a second, which is often the difference between a chance and a lost ball."},
+      {"id": "weak_foot", "name": "Weaker foot", "state": "coming_later", "what": "How much, and how well, you use your weaker foot.", "why": "Players who use both feet are much harder to stop, and scouts check this early."},
+      {"id": "finishing", "name": "Finishing", "state": "coming_later", "key": ["CF", "ST"], "positions": ["CAM", "LW", "RW", "LM", "RM", "CF", "ST"], "what": "Turning chances into goals: picking a spot and hitting it.", "why": "For attackers, goals are the number everyone remembers."},
+      {"id": "defending_1v1", "name": "Defending one against one", "state": "coming_later", "key": ["CB", "LB", "RB", "LWB", "RWB", "CDM"], "positions": ["CB", "LB", "RB", "LWB", "RWB", "CDM", "CM"], "what": "Stopping an attacker who is running at you, on your own.", "why": "Defenders who win their one against ones keep the team safe."}
     ]},
     {"name": "Reading the game", "items": [
-      {"id": "scanning", "name": "Looking around before the ball comes", "metrics": ["head_checks_per_min"], "average": ["{v:.1f} head checks a minute"], "key": ["CDM", "CM", "CAM", "CB"], "how": "Film a match with your whole body and head in frame."},
-      {"id": "turning", "name": "Turning away from pressure", "metrics": ["turns_per_min"], "average": ["{v:.1f} turns a minute"], "key": ["CM", "CAM", "LW", "RW"], "how": "Film a match or a small-sided game."},
-      {"id": "finding_space", "name": "Finding space between the lines", "state": "coming_later", "key": ["CAM", "CF"]},
-      {"id": "positioning", "name": "Positioning", "state": "coming_later", "key": ["GK", "CB", "CDM"]}
+      {"id": "scanning", "name": "Looking around before the ball comes", "metrics": ["head_checks_per_min"], "average": ["{v:.1f} head checks a minute"], "key": ["CDM", "CM", "CAM", "CB"], "how": "Film a match with your whole body and head in frame.", "what": "Looking over your shoulder before the ball reaches you. Pep counts head checks a minute in your match clips.", "why": "If you already know where everyone is, you can play quicker and make better choices."},
+      {"id": "turning", "name": "Turning away from pressure", "metrics": ["turns_per_min"], "average": ["{v:.1f} turns a minute"], "key": ["CM", "CAM", "LW", "RW"], "how": "Film a match or a small-sided game.", "what": "Getting your body round so you face forward, away from the player pressing you. Pep counts turns a minute.", "why": "Turning out of pressure takes a defender out of the game and opens the pitch."},
+      {"id": "finding_space", "name": "Finding space between the lines", "state": "coming_later", "key": ["CAM", "CF"], "what": "Moving into the gaps between the other team's lines, where a pass can find you.", "why": "Players who find space get the ball in places that hurt the other team."},
+      {"id": "positioning", "name": "Positioning", "state": "coming_later", "key": ["GK", "CB", "CDM"], "what": "Being in the right place for your role, with and without the ball.", "why": "Good positioning makes hard moments easy, and coaches see it straight away."}
     ]},
     {"name": "Body", "items": [
-      {"id": "short_speed", "name": "Speed over short distances", "metrics": ["split_10m_s", "peak_accel_ms2"], "average": ["10 m in {v:.2f} s", "peak acceleration {v:.1f} m/s²"], "key": ["LB", "RB", "LWB", "RWB", "LW", "RW", "ST"], "how": "Film the 30 m sprint test from the side."},
-      {"id": "top_speed", "name": "Top speed", "metrics": ["sprint_30m_s", "top_speed_ms"], "average": ["30 m in {v:.2f} s", "{kmh} km/h"], "key": ["LW", "RW", "CF", "ST", "LB", "RB"], "how": "Film the 30 m sprint test from the side."},
-      {"id": "agility", "name": "Changing direction", "metrics": ["agility_5105_s"], "average": ["5-10-5 in {v:.2f} s"], "key": ["LB", "RB", "CM", "LW", "RW"], "how": "Film the 5-10-5 agility test."},
-      {"id": "engine", "name": "Up and down the pitch", "metrics": ["distance_per_min_m"], "average": ["{v:.0f} m a minute"], "key": ["CM", "LB", "RB", "LWB", "RWB"], "how": "Film a long stretch of a match."},
-      {"id": "ready", "name": "Ready stance", "metrics": ["ready_knee_deg"], "average": ["knees bent to {v:.0f}°"], "key": ["GK", "CB"], "how": "Film a match from the side."}
+      {"id": "short_speed", "name": "Speed over short distances", "metrics": ["split_10m_s", "peak_accel_ms2"], "average": ["10 m in {v:.2f} s", "peak acceleration {v:.1f} m/s²"], "key": ["LB", "RB", "LWB", "RWB", "LW", "RW", "ST"], "how": "Film the 30 m sprint test from the side.", "what": "How quickly you get going over your first few steps, from standing to about 10 metres.", "why": "Most sprints in a match are short. Being quick over 5 to 10 metres wins loose balls and chases."},
+      {"id": "top_speed", "name": "Top speed", "metrics": ["sprint_30m_s", "top_speed_ms"], "average": ["30 m in {v:.2f} s", "{kmh} km/h"], "key": ["LW", "RW", "CF", "ST", "LB", "RB"], "how": "Film the 30 m sprint test from the side.", "what": "The fastest you run once you're going. Pep times 30 metres and checks your speed in matches.", "why": "Top speed helps you run in behind, get back, and win long chases."},
+      {"id": "agility", "name": "Changing direction", "metrics": ["agility_5105_s"], "average": ["5-10-5 in {v:.2f} s"], "key": ["LB", "RB", "CM", "LW", "RW"], "how": "Film the 5-10-5 agility test.", "what": "Stopping, turning and going again quickly. Pep times the 5-10-5 run.", "why": "Football is full of quick changes of direction, in attack and defence."},
+      {"id": "engine", "name": "Up and down the pitch", "metrics": ["distance_per_min_m"], "average": ["{v:.0f} m a minute"], "key": ["CM", "LB", "RB", "LWB", "RWB"], "how": "Film a long stretch of a match.", "what": "How much ground you cover. Pep measures metres a minute in your match clips.", "why": "Players who keep going for the whole game are there at the end, when matches are decided."},
+      {"id": "ready", "name": "Ready stance", "metrics": ["ready_knee_deg"], "average": ["knees bent to {v:.0f}°"], "key": ["GK", "CB"], "how": "Film a match from the side.", "what": "Standing ready to move, knees bent, on your toes. Pep checks the bend of your knees.", "why": "A ready stance means a faster first step, every time."}
     ]},
     {"name": "Goalkeeping", "positions": ["GK"], "items": [
-      {"id": "diving", "name": "Diving to save", "metrics": ["dive_speed_ms"], "average": ["dives at {v:.1f} m/s"], "key": ["GK"], "how": "Film a shot-stopping session from behind the goal."},
-      {"id": "set_position", "name": "Set before the shot", "metrics": ["set_share"], "average": ["set for {pct}% of shots"], "key": ["GK"], "how": "Film a shot-stopping session from behind the goal."},
-      {"id": "distribution", "name": "Starting attacks", "state": "coming_later"}
+      {"id": "diving", "name": "Diving to save", "metrics": ["dive_speed_ms"], "average": ["dives at {v:.1f} m/s"], "key": ["GK"], "how": "Film a shot-stopping session from behind the goal.", "what": "How fast and far you get across to make a save. Pep measures your dive speed.", "why": "Reaching shots that look out of reach is what makes a keeper stand out."},
+      {"id": "set_position", "name": "Set before the shot", "metrics": ["set_share"], "average": ["set for {pct}% of shots"], "key": ["GK"], "how": "Film a shot-stopping session from behind the goal.", "what": "Being still and balanced when the shot is hit. Pep checks how often you're set.", "why": "A set keeper can push off either way. A moving one is beaten easily."},
+      {"id": "distribution", "name": "Starting attacks", "state": "coming_later", "what": "How well you start attacks with your throws, rolls and kicks.", "why": "Modern keepers are the first attacker as well as the last defender."}
     ]},
     {"name": "Attitude", "items": [
-      {"id": "wants_ball", "name": "Always wants the ball", "metrics": ["touches_per_min"], "average": ["{v:.0f} touches a minute"], "key": ["CM", "CAM"], "how": "Film a match or a small-sided game."},
-      {"id": "keeps_moving", "name": "Keeps moving", "metrics": ["moving_share"], "average": ["moving {pct}% of the time"], "key": ["CM", "LB", "RB"], "how": "Film a long stretch of a match."},
-      {"id": "win_back", "name": "Winning the ball back after losing it", "state": "coming_later"},
-      {"id": "coachable", "name": "Listens and learns from coaches", "state": "cant_see"}
+      {"id": "wants_ball", "name": "Always wants the ball", "metrics": ["touches_per_min"], "average": ["{v:.0f} touches a minute"], "key": ["CM", "CAM"], "how": "Film a match or a small-sided game.", "what": "Asking for the ball and getting involved. Pep counts your touches a minute in matches.", "why": "Coaches love players who want the ball, even when things aren't going well."},
+      {"id": "keeps_moving", "name": "Keeps moving", "metrics": ["moving_share"], "average": ["moving {pct}% of the time"], "key": ["CM", "LB", "RB"], "how": "Film a long stretch of a match.", "what": "Staying on the move instead of standing still. Pep measures how much of the time you're moving.", "why": "Moving keeps you available for a pass and ready to help the team."},
+      {"id": "win_back", "name": "Winning the ball back after losing it", "state": "coming_later", "what": "Working hard to win the ball back straight after you lose it.", "why": "It shows attitude, and it stops the other team from counter-attacking."},
+      {"id": "coachable", "name": "Listens and learns from coaches", "state": "cant_see", "what": "Listening to coaches and using what they tell you.", "why": "Coaches say this matters as much as talent. Video can't see it, but a coach can."}
     ]}
   ]
 }

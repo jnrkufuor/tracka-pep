@@ -462,8 +462,9 @@ class BPage extends StatelessWidget {
           Text(title!, style: Theme.of(context).textTheme.headlineLarge),
           if (sub != null) ...[const SizedBox(height: 6), Text(sub!, style: bNote.copyWith(fontSize: 13))],
         ]),
-      ...children,
+      ...children.where((w) => w is! InfoNote),
     ];
+    final notes = children.whereType<InfoNote>().toList();
     return Scaffold(
       body: SafeArea(
         child: Column(children: [
@@ -474,6 +475,11 @@ class BPage extends StatelessWidget {
             ]),
           ),
           if (bottom != null) Padding(padding: const EdgeInsets.fromLTRB(20, 8, 20, 16), child: bottom),
+          if (notes.isNotEmpty)
+            DecoratedBox(
+              decoration: const BoxDecoration(border: Border(top: BorderSide(color: Tk.line))),
+              child: Column(children: [for (final n in notes) InfoNote.footer(n.text)]),
+            ),
         ]),
       ),
     );

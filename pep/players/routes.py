@@ -367,7 +367,12 @@ def _video_view(v: dict, base: str, full: bool = False, kit: list[str] | None = 
 
 @router.get("/videos")
 def my_videos(req: Request, user: dict = Depends(auth.current_user)) -> list[dict]:
-    return [_video_view(v, str(req.base_url)) for v in store.list_videos(user["id"])]
+    # postId: the clip's Pitchside post, if it's posted (so the clip menu can take it down).
+    on_feed = pitchside.posted(user["id"])
+    return [
+        _video_view(v, str(req.base_url)) | {"postId": on_feed.get(v["id"])}
+        for v in store.list_videos(user["id"])
+    ]
 
 
 @router.post("/videos", status_code=202)

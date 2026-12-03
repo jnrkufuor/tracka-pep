@@ -7,6 +7,7 @@ import '../state/app_state.dart';
 import '../theme/theme.dart';
 import '../widgets/board.dart';
 import '../widgets/ds.dart';
+import '../widgets/goal_switch.dart';
 import '../widgets/pep.dart';
 import '../widgets/scout_road.dart';
 import '../widgets/tour.dart' show TourKeys;
@@ -421,7 +422,7 @@ class PepOffer extends StatelessWidget {
 }
 
 /// Your goal under your name, with its icon (canvas: "Get into an academy"). Tap to change it.
-class _GoalPill extends StatelessWidget {
+class _GoalPill extends StatefulWidget {
   const _GoalPill({required this.goal});
 
   final String? goal;
@@ -436,12 +437,23 @@ class _GoalPill extends StatelessWidget {
   };
 
   @override
+  State<_GoalPill> createState() => _GoalPillState();
+}
+
+class _GoalPillState extends State<_GoalPill> {
+  final _key = GlobalKey();
+  static const goals = _GoalPill.goals;
+
+  @override
   Widget build(BuildContext context) {
+    final goal = widget.goal;
     final g = goals[goal] ?? ('Pick a goal', 'flag', Tk.gold);
     return Align(
       alignment: Alignment.centerLeft,
       child: Pressable(
-        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const EditProfileScreen(tab: 'where'))),
+        key: _key,
+        // A dropdown of goals opens under the pill; Pep asks before switching.
+        onTap: () => pickGoal(context, anchor: _key),
         semanticLabel: 'Your goal: ${g.$1}. Change it',
         child: Container(
           padding: const EdgeInsets.fromLTRB(10, 6, 12, 6),
@@ -450,6 +462,8 @@ class _GoalPill extends StatelessWidget {
             TIcon(g.$2, size: 14, color: g.$3),
             const SizedBox(width: 7),
             Flexible(child: Text(g.$1, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontFamily: TType.display, fontSize: 13, fontWeight: FontWeight.w600, color: Tk.ink))),
+            const SizedBox(width: 6),
+            const RotatedBox(quarterTurns: 1, child: TIcon('chevron', size: 10, color: Tk.muted)),
           ]),
         ),
       ),

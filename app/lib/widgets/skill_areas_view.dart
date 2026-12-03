@@ -4,7 +4,6 @@ import '../api/models.dart';
 import '../theme/theme.dart';
 import 'board.dart';
 import 'ds.dart';
-import 'pep.dart';
 
 /// Me › Growth: "What scouts look for", group by group (canvas: Me, and the
 /// "Rating system" board). Each measured area shows its band, the measured
@@ -111,8 +110,10 @@ String _groupIcon(String group) => switch (group.toLowerCase()) {
       _ => 'target',
     };
 
-/// One skill area (canvas: Me › One skill area): its band, how sure Pep is,
-/// which way it's going, and what Pep measures. No score out of 100.
+/// One skill (canvas "2 · One skill"): how it's going, what it is, why it
+/// matters, what Pep measured and how sure Pep is. Everything but the
+/// measurement shows even before Pep has seen it, so the page always explains
+/// itself. No score out of 100.
 class SkillScreen extends StatelessWidget {
   const SkillScreen({super.key, required this.item, required this.group, required this.comparedWith});
 
@@ -123,33 +124,107 @@ class SkillScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final band = item.measured ? Band.fromName(item.band) : null;
-    return BPage(
-      topNote: group,
-      title: item.name,
-      children: [
-        if (band != null)
-          Wrap(spacing: 10, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
-            BandPill(band),
-            ConfidenceDots(Confidence.fromName(item.confidence)),
-            TrendTag(SkillAreasView.trendOf(item.trend)),
+    final a = context.accent;
+    Widget block(String title, String text) => Panel(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(title, style: TType.rowTitle.copyWith(fontSize: 15, color: Tk.ink)),
+            const SizedBox(height: 6),
+            Text(text, style: const TextStyle(fontSize: 14, height: 1.5, color: Tk.inkSoft)),
           ]),
-        Text(
-          item.measured
-              ? 'Compared with $comparedWith.${item.average == null ? '' : ' Your average: ${item.average}.'}'
-              : '${item.stateLabel}. It fills in as Pep sees your tests and clips.',
-          style: bNote.copyWith(fontSize: 13),
-        ),
-        BPepNote(
-          mood: PepMood.reading,
-          title: 'How Pep measures this',
-          text: item.measurements > 0
-              ? 'From ${item.measurements} measurement${item.measurements == 1 ? '' : 's'} in your clips and tests. More clips make it more certain.'
-              : item.state == 'coming_later' || item.state == 'cant_see'
-                  ? "Pep can't measure this from video yet. It's coming later."
-                  : 'Film a match or do a test and Pep will start measuring it.',
-        ),
+        );
+    return BPage(
+      eyebrow: group.isEmpty ? null : group,
+      title: item.name,
+      gap: 14,
+      children: [
+        Wrap(spacing: 10, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+          if (band != null) BandPill(band) else BChip(item.stateLabel, color: Tk.inkSoft, background: Tk.field),
+          if (band != null) TrendTag(SkillAreasView.trendOf(item.trend)),
+          if (item.key) BChip('Key for your position', color: a.on, background: a.main),
+        ]),
+        if (item.what != null) block('What this is', item.what!),
+        if (item.why != null) block('Why it matters', item.why!),
+        const BLab('What Pep measured'),
+        if (item.measured)
+          Panel(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Your average', style: bNote),
+              const SizedBox(height: 4),
+              Text(item.average ?? '–', style: TType.stat.copyWith(fontSize: 26, color: a.main)),
+              const SizedBox(height: 4),
+              Text('Compared with $comparedWith.', style: bNote),
+              const SizedBox(height: 16),
+              SureMeter(confidence: Confidence.fromName(item.confidence), measurements: item.measurements),
+            ]),
+          )
+        else
+          Panel(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(item.stateLabel, style: TType.rowTitle.copyWith(fontSize: 15, color: Tk.ink)),
+              const SizedBox(height: 6),
+              Text(
+                item.state == 'coming_later' || item.state == 'cant_see'
+                    ? "Pep can't measure this from video yet. Until then, ask your coach how you're doing."
+                    : item.howToMeasure ?? 'Film a match or do a test and Pep will start measuring it.',
+                style: const TextStyle(fontSize: 14, height: 1.5, color: Tk.inkSoft),
+              ),
+            ]),
+          ),
         const InfoNote(InfoNote.measured),
       ],
+    );
+  }
+}
+
+/// How sure Pep is, as three bars that fill up (canvas "How sure Pep is"):
+/// Not sure yet → Fairly sure → Sure, with what it means and how to firm it up.
+class SureMeter extends StatelessWidget {
+  const SureMeter({super.key, required this.confidence, required this.measurements});
+
+  final Confidence confidence;
+  final int measurements;
+
+  @override
+  Widget build(BuildContext context) {
+    final a = context.accent;
+    final (word, means) = switch (confidence) {
+      Confidence.high => ('Sure', 'Several clips or tests, all recent.'),
+      Confidence.medium => ('Fairly sure', 'A few clips or tests. One more makes it firm.'),
+      Confidence.low => ('Not sure yet', 'From one clip, or it\'s getting old. A retest helps.'),
+    };
+    return Semantics(
+      label: 'How sure Pep is: $word',
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Text('How sure Pep is', style: bNote),
+          const Spacer(),
+          Text(word, style: TType.rowTitle.copyWith(fontSize: 14, color: Tk.ink)),
+        ]),
+        const SizedBox(height: 8),
+        Row(children: [
+          for (var i = 0; i < 3; i++) ...[
+            if (i > 0) const SizedBox(width: 6),
+            Expanded(
+              child: TweenAnimationBuilder<double>(
+                tween: Tween(begin: 0, end: i < confidence.dots ? 1 : 0),
+                duration: Duration(milliseconds: 400 + i * 120),
+                curve: Curves.easeOutCubic,
+                builder: (_, t, __) => Container(
+                  height: 8,
+                  decoration: BoxDecoration(color: const Color(0xFF26281F), borderRadius: BorderRadius.circular(99)),
+                  alignment: Alignment.centerLeft,
+                  child: FractionallySizedBox(
+                    widthFactor: t,
+                    child: Container(decoration: BoxDecoration(color: a.main, borderRadius: BorderRadius.circular(99))),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ]),
+        const SizedBox(height: 8),
+        Text('$means From $measurements measurement${measurements == 1 ? '' : 's'}.', style: bNote),
+      ]),
     );
   }
 }

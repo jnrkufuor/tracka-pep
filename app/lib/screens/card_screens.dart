@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart';
@@ -51,6 +52,8 @@ class PlayerCardView extends StatelessWidget {
         position: c.positions.isEmpty ? null : c.positions.first,
         line: [if (c.level != null) c.level!, if (c.region != null) c.region!].join(', '),
         photo: c.photoUrl,
+        style: c.style,
+        strengths: c.pepSees,
       ),
       const SizedBox(height: 14),
       FactsGrid(facts: [
@@ -250,6 +253,7 @@ class _ShareCardScreenState extends State<ShareCardScreen> {
                     position: v.card.positions.isEmpty ? null : v.card.positions.first,
                     line: [if (v.card.level != null) v.card.level!, if (v.card.region != null) v.card.region!].join(', '),
                     photo: v.card.photoUrl,
+                    flippable: false,
                   );
                 }),
                 const SizedBox(height: 6),
@@ -624,12 +628,27 @@ class _PrivacyScreenState extends State<PrivacyScreen> {
   }
 }
 
-/// The player card (canvas Me, "Another player's profile", Share your card):
-/// your shirt number big in outline, then a card with a photo mesh, your
-/// name (first small, last big), your position in a white pill and a line
-/// under it.
-class PlayerCardHero extends StatelessWidget {
-  const PlayerCardHero({super.key, this.number, this.first, required this.last, this.position, this.line = '', this.photo});
+/// The player card (canvas "1 · Me"): a tall rounded card. Your photo fills
+/// it; the big outline shirt number sits at the top; a warm moving mesh rises
+/// from the bottom (it fades into the photo) and holds your name, position
+/// pill and club. No photo: the mesh on black. Tap it to turn it over: the
+/// back shows your style, strengths and what you're growing (canvas: the
+/// little turn icon in the corner). [flippable] is off for the share image.
+class PlayerCardHero extends StatefulWidget {
+  const PlayerCardHero({
+    super.key,
+    this.number,
+    this.first,
+    required this.last,
+    this.position,
+    this.line = '',
+    this.photo,
+    this.style,
+    this.strengths = const [],
+    this.growth = const [],
+    this.onSkills,
+    this.flippable = true,
+  });
 
   final int? number;
   final String? first;
@@ -637,90 +656,235 @@ class PlayerCardHero extends StatelessWidget {
   final String? position;
   final String line;
   final String? photo;
+  final String? style;
+  final List<String> strengths;
+  final List<String> growth;
+  final VoidCallback? onSkills;
+  final bool flippable;
 
-  // Canvas "1 · Me": one rounded card with the big outline shirt number at
-  // the top and your name, position and club at the bottom. Feedback 7:
-  // your photo shows as a real photo (not a blur), with a soft shade at the
-  // top and bottom so the number and name stay readable on any picture.
-  // No photo: the warm wine glow from the board.
+  @override
+  State<PlayerCardHero> createState() => _PlayerCardHeroState();
+}
+
+class _PlayerCardHeroState extends State<PlayerCardHero> with SingleTickerProviderStateMixin {
+  late final _flip = AnimationController(vsync: this, duration: const Duration(milliseconds: 600));
+
+  @override
+  void dispose() {
+    _flip.dispose();
+    super.dispose();
+  }
+
+  void _turn() => _flip.status == AnimationStatus.completed || _flip.status == AnimationStatus.forward ? _flip.reverse() : _flip.forward();
+
   @override
   Widget build(BuildContext context) {
-    final hasPhoto = photo != null;
-    return Semantics(
-      label: [if (first != null) first!, last, if (position != null) position!, if (number != null) 'number $number'].join(', '),
-      excludeSemantics: true,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 32),
-        child: AspectRatio(
-          aspectRatio: 1,
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(Tk.rCard),
-            child: Stack(fit: StackFit.expand, children: [
-              const DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: RadialGradient(
-                    center: Alignment(-.3, .9),
-                    radius: 1.1,
-                    colors: [Color(0xFFD9774A), Color(0xFF9A3A4E), Color(0xFF3A1622)],
-                    stops: [0, .5, 1],
-                  ),
-                ),
-              ),
-              if (hasPhoto)
-                Image.network(photo!, fit: BoxFit.cover, alignment: const Alignment(0, -.3), errorBuilder: (_, __, ___) => const SizedBox()),
-              // Shade: dark at the top (number) and bottom (name), clear in the middle.
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: hasPhoto
-                        ? const [Color(0x99000000), Color(0x00000000), Color(0x00000000), Color(0xCC000000)]
-                        : const [Color(0xFF000000), Color(0xEE000000), Color(0x33000000), Color(0x00000000)],
-                    stops: hasPhoto ? const [0, .35, .5, 1] : const [0, .28, .62, 1],
-                  ),
-                ),
-              ),
-              if (number != null)
-                Positioned(
-                  left: 14,
-                  top: -6,
-                  child: Text('$number',
-                      style: TextStyle(
-                        fontFamily: TType.display,
-                        fontSize: 120,
-                        height: 1,
-                        fontWeight: FontWeight.w600,
-                        foreground: Paint()
-                          ..style = PaintingStyle.stroke
-                          ..strokeWidth = 1.6
-                          ..color = photo != null ? Colors.white : const Color(0xFFBDBDBD),
-                      )),
-                ),
-              Positioned(
-                left: 16,
-                right: 16,
-                bottom: 16,
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  if (first != null) Text(first!, style: const TextStyle(fontSize: 13, color: Colors.white)),
-                  Row(children: [
-                    Expanded(child: Text(last, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontFamily: TType.display, fontSize: 28, fontWeight: FontWeight.w600, color: Colors.white))),
-                    if (position != null)
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-                        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(999)),
-                        child: Text(position!, style: const TextStyle(fontFamily: TType.display, fontSize: 12, fontWeight: FontWeight.w600, color: Tk.bg)),
-                      ),
-                  ]),
-                  if (line.isNotEmpty) ...[const SizedBox(height: 4), IconDetail('shield', line, color: Colors.white, size: 12)],
-                ]),
-              ),
-            ]),
-          ),
+    final w = widget;
+    final card = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 28),
+      child: AspectRatio(
+        aspectRatio: .82,
+        child: AnimatedBuilder(
+          animation: _flip,
+          builder: (_, __) {
+            final t = Curves.easeInOutCubic.transform(_flip.value);
+            final back = t > .5;
+            return Transform(
+              alignment: Alignment.center,
+              transform: Matrix4.identity()
+                ..setEntry(3, 2, .0012)
+                ..rotateY(t * math.pi),
+              child: back
+                  ? Transform(alignment: Alignment.center, transform: Matrix4.identity()..rotateY(math.pi), child: _back())
+                  : _front(),
+            );
+          },
         ),
       ),
     );
+    return Semantics(
+      label: [if (w.first != null) w.first!, w.last, if (w.position != null) w.position!, if (w.number != null) 'number ${w.number}'].join(', '),
+      hint: w.flippable ? 'Tap to turn the card over' : null,
+      excludeSemantics: true,
+      button: w.flippable,
+      child: w.flippable ? Pressable(onTap: _turn, child: card) : card,
+    );
   }
+
+  Widget _turnIcon() => const Positioned(right: 16, top: 16, child: Opacity(opacity: .8, child: TIcon('turn', size: 16, color: Colors.white)));
+
+  Widget _front() {
+    final w = widget;
+    final hasPhoto = w.photo != null;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(Tk.rCard),
+      child: Stack(fit: StackFit.expand, children: [
+        const ColoredBox(color: Colors.black),
+        if (hasPhoto) Image.network(w.photo!, fit: BoxFit.cover, alignment: const Alignment(-1, -.6), errorBuilder: (_, __, ___) => const SizedBox()),
+        // The warm mesh over the bottom of the card, fading up into the photo.
+        LayoutBuilder(
+          builder: (_, c) => Align(
+            alignment: Alignment.bottomCenter,
+            child: SizedBox(
+              height: c.maxHeight * (hasPhoto ? .55 : .7),
+              width: c.maxWidth,
+              child: ShaderMask(
+                blendMode: BlendMode.dstIn,
+                shaderCallback: (r) => const LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color(0x00000000), Color(0xFF000000)],
+                  stops: [0, .6],
+                ).createShader(r),
+                child: const WarmMesh(),
+              ),
+            ),
+          ),
+        ),
+        if (w.number != null)
+          Positioned(
+            left: 14,
+            top: 2,
+            child: Text('${w.number}',
+                style: TextStyle(
+                  fontFamily: TType.display,
+                  fontSize: 128,
+                  height: 1,
+                  fontWeight: FontWeight.w600,
+                  foreground: Paint()
+                    ..style = PaintingStyle.stroke
+                    ..strokeWidth = 1.8
+                    ..color = const Color(0x99FFFFFF),
+                )),
+          ),
+        if (w.flippable) _turnIcon(),
+        Positioned(
+          left: 18,
+          right: 18,
+          bottom: 18,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            if (w.first != null) Text(w.first!, style: const TextStyle(fontSize: 15, color: Colors.white)),
+            Row(children: [
+              Expanded(child: Text(w.last, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontFamily: TType.display, fontSize: 32, height: 1, fontWeight: FontWeight.w600, color: Colors.white))),
+              if (w.position != null)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(999)),
+                  child: Text(w.position!, style: const TextStyle(fontFamily: TType.display, fontSize: 13, fontWeight: FontWeight.w600, color: Tk.bg)),
+                ),
+            ]),
+            if (w.line.isNotEmpty) ...[const SizedBox(height: 8), IconDetail('shield', w.line, color: Colors.white, size: 12.5)],
+          ]),
+        ),
+      ]),
+    );
+  }
+
+  Widget _back() {
+    final w = widget;
+    Widget label(String t) => Text(t.toUpperCase(), style: const TextStyle(fontFamily: TType.display, fontSize: 11, letterSpacing: 1.1, fontWeight: FontWeight.w600, color: Color(0xBFFFFFFF)));
+    Widget pills(List<String> xs) => Wrap(spacing: 6, runSpacing: 6, children: [
+          for (final x in xs)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+              decoration: BoxDecoration(color: const Color(0x29FFFFFF), borderRadius: BorderRadius.circular(999)),
+              child: Text(x, style: const TextStyle(fontSize: 13, color: Colors.white)),
+            ),
+        ]);
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(Tk.rCard),
+      child: Stack(fit: StackFit.expand, children: [
+        const WarmMesh(),
+        _turnIcon(),
+        Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            label('Style'),
+            const SizedBox(height: 4),
+            Text(w.style ?? 'Not picked yet', style: const TextStyle(fontFamily: TType.display, fontSize: 28, height: 1, fontWeight: FontWeight.w600, color: Colors.white)),
+            const SizedBox(height: 18),
+            label('Strengths'),
+            const SizedBox(height: 7),
+            if (w.strengths.isEmpty) const Text('Pep fills this in from your clips.', style: TextStyle(fontSize: 13, color: Color(0xCCFFFFFF))) else pills(w.strengths),
+            const SizedBox(height: 18),
+            label('Growth areas'),
+            const SizedBox(height: 7),
+            if (w.growth.isEmpty) const Text('Nothing yet.', style: TextStyle(fontSize: 13, color: Color(0xCCFFFFFF))) else pills(w.growth),
+            const Spacer(),
+            if (w.onSkills != null)
+              Pressable(
+                onTap: w.onSkills,
+                semanticLabel: 'Skill profile',
+                child: const Row(mainAxisSize: MainAxisSize.min, children: [
+                  Text('Skill profile', style: TextStyle(fontFamily: TType.display, fontSize: 14, fontWeight: FontWeight.w600, color: Colors.white)),
+                  SizedBox(width: 6),
+                  TIcon('chevron', size: 12, color: Colors.white),
+                ]),
+              ),
+          ]),
+        ),
+      ]),
+    );
+  }
+}
+
+/// The warm mesh behind the player card (canvas "v-mesh"): four soft blobs
+/// of brick, amber, wine and rose on a dark brown, drifting slowly. Drawn as
+/// radial gradients, not a blur filter, so it stays cheap to animate.
+class WarmMesh extends StatefulWidget {
+  const WarmMesh({super.key});
+
+  @override
+  State<WarmMesh> createState() => _WarmMeshState();
+}
+
+class _WarmMeshState extends State<WarmMesh> with SingleTickerProviderStateMixin {
+  late final _t = AnimationController(vsync: this, duration: const Duration(seconds: 12))..repeat(reverse: true);
+
+  @override
+  void dispose() {
+    _t.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => RepaintBoundary(
+        child: CustomPaint(painter: _MeshPainter(MediaQuery.of(context).disableAnimations ? const AlwaysStoppedAnimation(.5) : _t), size: Size.infinite),
+      );
+}
+
+class _MeshPainter extends CustomPainter {
+  _MeshPainter(this.t) : super(repaint: t);
+
+  final Animation<double> t;
+
+  static const blobs = [
+    // x, y (0..1), radius (× width), colour, drift x, drift y
+    (.14, .2, .75, Color(0xFFA64030), .11, -.1),
+    (.84, .15, .75, Color(0xFFC66839), -.11, -.1),
+    (.7, .9, .85, Color(0xFF7E253A), .11, .1),
+    (.2, .85, .72, Color(0xFFC9745F), -.11, .1),
+  ];
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.drawRect(Offset.zero & size, Paint()..color = const Color(0xFF33140F));
+    final v = Curves.easeInOut.transform(t.value);
+    for (final (x, y, r, c, dx, dy) in blobs) {
+      final centre = Offset((x + dx * v) * size.width, (y + dy * v) * size.height);
+      final radius = r * size.width;
+      canvas.drawCircle(
+        centre,
+        radius,
+        Paint()
+          ..shader = RadialGradient(colors: [c, c.withValues(alpha: .55), c.withValues(alpha: 0)], stops: const [0, .45, 1])
+              .createShader(Rect.fromCircle(center: centre, radius: radius)),
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_MeshPainter old) => false;
 }
 
 /// Three-column facts (canvas: age, foot, height / club, positions, style).

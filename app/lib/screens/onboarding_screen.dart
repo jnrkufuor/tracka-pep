@@ -6,6 +6,7 @@ import '../theme/theme.dart';
 import '../widgets/board.dart';
 import '../widgets/brand.dart';
 import '../widgets/ds.dart';
+import '../widgets/goal_switch.dart';
 import '../widgets/pep.dart';
 import '../widgets/pitch_picker.dart';
 import '../widgets/profile_fields.dart';
@@ -558,16 +559,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     ('looking', 'eye2', 'Just looking around', 'See what players are posting'),
   ];
 
-  (String, String) get _mode => switch (d.goal) {
-        'fun' => ('Casual mode', "I'll find pitches and games near you and keep you fit for your next match. No filming needed unless you want to."),
-        'school' => ('Trial-ready', 'I learn what school coaches pick for in your position and build a plan around it.'),
-        'academy' when d.level == 'academy' => ('Academy mode', "You're already in. I go deep on your position and compare you with your age group, honestly."),
-        'academy' => ('Pathway mode', 'I help you build a profile academies can trust: timed tests and full-match clips.'),
-        'standout' => ('Push mode', 'I compare you with players at your level and tell you straight what will get you more minutes.'),
-        'better' => ('Steady mode', 'Small goals each week that fit around your football.'),
-        'looking' => ('Explore mode', 'Look around Pitchside. Whenever you want a plan, tell me your goal.'),
-        _ => ('', ''),
-      };
+  // The same words as the goal dropdown and the switch question (widgets/goal_switch.dart).
+  (String, String) get _mode => Goals.mode(d.goal, level: d.level);
 
   Widget _journey() {
     final a = context.accent;

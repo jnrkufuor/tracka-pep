@@ -50,6 +50,8 @@ def test_no_clips_means_nothing_is_rated():
     assert find(out, "scanning")["state"] == "not_seen" and find(out, "scanning")["howToMeasure"]
     assert find(out, "half_turn")["state"] == "coming_later"
     assert find(out, "coachable")["state"] == "cant_see"
+    # Every skill explains itself, even before Pep has measured it.
+    assert all(i["what"] and i["why"] for i in items)
 
 
 def test_measured_item_gets_band_average_confidence_trend():
