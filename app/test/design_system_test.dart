@@ -120,8 +120,8 @@ void main() {
 
     testWidgets('shows bands for measured areas only, and no overall score', (tester) async {
       await tester.pumpWidget(app(SingleChildScrollView(child: SkillAreasView(areas: areas))));
-      expect(find.text('Above average'), findsOneWidget);
-      expect(find.text('Average: 10 m in 1.92 s'), findsOneWidget);
+      expect(find.text('Good'), findsOneWidget);
+      expect(find.textContaining('10 m in 1.92 s'), findsOneWidget);
       expect(find.text('Not seen yet'), findsOneWidget);
       expect(find.textContaining('/100'), findsNothing);
     });

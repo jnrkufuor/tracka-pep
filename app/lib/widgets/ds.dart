@@ -609,7 +609,7 @@ class _Chip extends StatelessWidget {
 
 // ───────────────────────────── ratings (the "Rating system" board)
 
-/// The compact band pill: Below average · Average · Above average · Strong · Standout.
+/// The compact band pill, one word: Low · Average · Good · Strong · Standout.
 class BandPill extends StatelessWidget {
   const BandPill(this.band, {super.key});
 
@@ -619,9 +619,9 @@ class BandPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final a = context.accent;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(color: band.bg(a), borderRadius: BorderRadius.circular(999)),
-      child: Text(band.label, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: band.fg(a))),
+      child: Semantics(label: band.label, child: Text(band.word, style: TextStyle(fontFamily: TType.display, fontSize: 12.5, fontWeight: FontWeight.w600, color: band.fg(a)))),
     );
   }
 }

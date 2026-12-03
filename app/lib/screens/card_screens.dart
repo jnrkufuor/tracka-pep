@@ -550,3 +550,117 @@ class _PrivacyScreenState extends State<PrivacyScreen> {
     );
   }
 }
+
+/// The player card (canvas Me, "Another player's profile", Share your card):
+/// your shirt number big in outline, then a card with a photo mesh, your
+/// name (first small, last big), your position in a white pill and a line
+/// under it.
+class PlayerCardHero extends StatelessWidget {
+  const PlayerCardHero({super.key, this.number, this.first, required this.last, this.position, this.line = '', this.photo});
+
+  final int? number;
+  final String? first;
+  final String last;
+  final String? position;
+  final String line;
+  final String? photo;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: [if (first != null) first!, last, if (position != null) position!, if (number != null) 'number $number'].join(', '),
+      excludeSemantics: true,
+      child: SizedBox(
+        height: 290,
+        child: Stack(children: [
+          if (number != null)
+            Positioned(
+              left: 30,
+              top: 0,
+              child: Text('$number',
+                  style: TextStyle(
+                    fontFamily: TType.display,
+                    fontSize: 130,
+                    height: 1,
+                    fontWeight: FontWeight.w600,
+                    foreground: Paint()
+                      ..style = PaintingStyle.stroke
+                      ..strokeWidth = 2.2
+                      ..color = Tk.ink,
+                  )),
+            ),
+          Positioned(
+            left: 32,
+            right: 32,
+            bottom: 0,
+            height: 160,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(Tk.rTile),
+              child: Stack(fit: StackFit.expand, children: [
+                if (photo != null)
+                  ImageFiltered(
+                    imageFilter: ui.ImageFilter.blur(sigmaX: 30, sigmaY: 30),
+                    child: Image.network(photo!, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox()),
+                  ),
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: photo == null
+                          ? const [Color(0x00000000), Color(0xFF7A2E3C), Color(0xFFB0414F)]
+                          : const [Color(0x22000000), Color(0x997A2E3C), Color(0xCCB0414F)],
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(mainAxisAlignment: MainAxisAlignment.end, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    if (first != null) Text(first!, style: const TextStyle(fontSize: 13, color: Colors.white)),
+                    Row(children: [
+                      Expanded(child: Text(last, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontFamily: TType.display, fontSize: 28, fontWeight: FontWeight.w600, color: Colors.white))),
+                      if (position != null)
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(999)),
+                          child: Text(position!, style: const TextStyle(fontFamily: TType.display, fontSize: 12, fontWeight: FontWeight.w600, color: Tk.bg)),
+                        ),
+                    ]),
+                    if (line.isNotEmpty) ...[const SizedBox(height: 4), IconDetail('shield', line, color: Colors.white, size: 12)],
+                  ]),
+                ),
+              ]),
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+/// Three-column facts (canvas: age, foot, height / club, positions, style).
+class FactsGrid extends StatelessWidget {
+  const FactsGrid({super.key, required this.facts});
+
+  final List<(String, String)> facts;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget fact((String, String) f) => Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(f.$1.toUpperCase(), style: TType.eyebrow.copyWith(fontSize: 10)),
+            const SizedBox(height: 3),
+            Text(f.$2, maxLines: 1, overflow: TextOverflow.ellipsis, style: TType.rowTitle.copyWith(fontSize: 14, color: Tk.ink)),
+          ]),
+        );
+    final rows = [for (var i = 0; i < facts.length; i += 3) facts.sublist(i, (i + 3).clamp(0, facts.length))];
+    return Panel(
+      child: Column(children: [
+        for (final (k, r) in rows.indexed) ...[
+          if (k > 0) const SizedBox(height: 14),
+          Row(children: [for (final f in r) fact(f), for (var i = r.length; i < 3; i++) const Expanded(child: SizedBox())]),
+        ],
+      ]),
+    );
+  }
+}

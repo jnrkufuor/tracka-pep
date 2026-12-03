@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -9,7 +10,7 @@ import '../theme/theme.dart';
 import '../widgets/board.dart';
 import '../widgets/ds.dart';
 import '../widgets/pep.dart';
-import 'home_screen.dart' show openUpload;
+import 'home_screen.dart' show TodayHero, openUpload;
 import 'profile_screen.dart' show EditProfileScreen;
 import 'review_screens.dart';
 import 'training_screens.dart';
@@ -45,6 +46,7 @@ class PepScreen extends StatefulWidget {
 class _PepScreenState extends State<PepScreen> {
   FocusState? focus;
   List<ReviewTip>? tips;
+  ProgressState? progress;
 
   @override
   void initState() {
@@ -61,6 +63,10 @@ class _PepScreenState extends State<PepScreen> {
     try {
       final t = await api.tips();
       if (mounted) setState(() => tips = t);
+    } catch (_) {}
+    try {
+      final p = await api.progress();
+      if (mounted) setState(() => progress = p);
     } catch (_) {}
   }
 
@@ -211,147 +217,334 @@ class _PepScreenState extends State<PepScreen> {
   }
 
   List<Widget> _main(AppState s, FocusState? f, String name, PepMood mood, List<Video> ready, Video? newest) {
-    final a = context.accent;
-    // Icon colours by job (IconJobs): Pep's things violet, the schedule and
-    // tests blue, sessions green, health teal.
-    final shortcuts = <(String, Color, String, int?, VoidCallback)>[
-      ('vision', Tk.pep, 'Reviews', ready.isEmpty ? null : ready.length, () => _go(const ReviewsScreen())),
-      ('pep', Tk.pep, 'Tips', tips?.length, () => _go(const TipsScreen())),
-      ('calendar', Tk.blue, 'Schedule', null, () => _go(const WeekScreen())),
-      ('cone', Tk.green, 'Sessions', null, () => _go(const SessionsScreen())),
-      ('target', Tk.blue, 'Focus', null, () => _go(const FocusScreen())),
-      ('shield', Tk.teal, 'Health', null, () => _go(const HealthScreen())),
+    // Canvas "1. Pep tab": Pep and his greeting, six shortcut pills with
+    // coloured icons (a dot when something's new), today's training, health,
+    // new from Pep, how you play, your numbers.
+    final shortcuts = <(String, Color, String, bool, VoidCallback)>[
+      ('eye2', Tk.pep, 'Reviews', ready.isNotEmpty, () => _go(const ReviewsScreen())),
+      ('burst', Tk.gold, 'Tips', (tips?.isNotEmpty ?? false), () => _go(const TipsScreen())),
+      ('calendar', Tk.ink, 'Schedule', false, () => _go(const WeekScreen())),
+      ('play', context.accent.main, 'Sessions', false, () => _go(const SessionsScreen())),
+      ('target', Tk.blue, 'Focus', false, () => _go(const FocusScreen())),
+      ('heart', Tk.red, 'Health', false, () => _go(const HealthScreen())),
     ];
+    final nums = progress?.numbers ?? const <NumberSeries>[];
+    final areas = f?.focus ?? const <AreaLine>[];
     return [
-      Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         _TapPep(mood: mood),
-        const SizedBox(width: 12),
+        const SizedBox(width: 14),
         Expanded(
           child: EnterFade(
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              decoration: BoxDecoration(
-                gradient: Aura.pep.gradient,
-                borderRadius: const BorderRadius.only(
-                  topLeft: Radius.circular(22),
-                  topRight: Radius.circular(22),
-                  bottomRight: Radius.circular(22),
-                  bottomLeft: Radius.circular(6),
-                ),
-              ),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(_greeting(name), style: const TextStyle(fontFamily: TType.display, fontSize: 16, fontWeight: FontWeight.w600, color: Colors.white)),
-                const SizedBox(height: 3),
-                Text(PepScreen.weekLine(s.week), style: const TextStyle(fontSize: 13.5, height: 1.4, color: Color(0xFFEDE6FF))),
-              ]),
-            ),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(_greeting(name), style: const TextStyle(fontFamily: TType.display, fontSize: 22, fontWeight: FontWeight.w600, height: 1.1, color: Tk.ink)),
+              const SizedBox(height: 4),
+              Text(PepScreen.weekLine(s.week), style: const TextStyle(fontSize: 14, height: 1.4, color: Tk.muted)),
+            ]),
           ),
         ),
       ]),
-      SizedBox(
-        height: 92,
-        child: ListView(
-          scrollDirection: Axis.horizontal,
-          clipBehavior: Clip.none,
-          padding: const EdgeInsets.only(top: 6),
-          children: [
-            for (final (icon, iconColour, label, count, onTap) in shortcuts)
-              Semantics(
-                button: true,
-                label: count != null && count > 0 ? '$label, $count new' : label,
-                excludeSemantics: true,
-                child: Pressable(
-                  onTap: onTap,
-                  child: SizedBox(
-                    width: 70,
-                    child: Column(children: [
-                      Stack(clipBehavior: Clip.none, children: [
-                        Container(
-                          width: 58,
-                          height: 58,
-                          alignment: Alignment.center,
-                          decoration: const BoxDecoration(color: Tk.card, shape: BoxShape.circle),
-                          child: TIcon(icon, size: 22, color: iconColour),
-                        ),
-                        if ((count ?? 0) > 0)
-                          Positioned(
-                            right: -5,
-                            top: -5,
-                            child: Container(
-                              constraints: const BoxConstraints(minWidth: 20),
-                              height: 20,
-                              padding: const EdgeInsets.symmetric(horizontal: 6),
-                              alignment: Alignment.center,
-                              decoration: BoxDecoration(color: a.main, borderRadius: BorderRadius.circular(999)),
-                              child: Text(count! > 9 ? '9+' : '$count', style: TextStyle(fontFamily: TType.display, fontSize: 11, fontWeight: FontWeight.w600, color: a.on)),
-                            ),
-                          ),
-                      ]),
-                      const SizedBox(height: 6),
-                      Text(label,
-                          maxLines: 1,
-                          style: TextStyle(fontSize: 11.5, fontWeight: (count ?? 0) > 0 ? FontWeight.w600 : FontWeight.w500, color: (count ?? 0) > 0 ? Tk.ink : Tk.muted)),
-                    ]),
-                  ),
-                ),
+      GridView.count(
+        crossAxisCount: 3,
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        mainAxisSpacing: 8,
+        crossAxisSpacing: 8,
+        childAspectRatio: 2.4,
+        children: [
+          for (final (icon, colour, label, fresh, onTap) in shortcuts)
+            Pressable(
+              onTap: onTap,
+              semanticLabel: fresh ? '$label, something new' : label,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                decoration: BoxDecoration(color: Tk.field, borderRadius: BorderRadius.circular(16)),
+                child: Row(children: [
+                  TIcon(icon, size: 16, color: colour),
+                  const SizedBox(width: 8),
+                  Expanded(child: Text(label, style: TType.rowTitle.copyWith(fontSize: 14, color: Tk.ink))),
+                  if (fresh) Container(width: 7, height: 7, decoration: BoxDecoration(color: context.accent.main, shape: BoxShape.circle)),
+                ]),
               ),
-          ],
-        ),
+            ),
+        ],
       ),
-      if (f != null && f.growing.isNotEmpty)
-        Panel(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              const PepFace(PepMood.proud, size: 20),
-              const SizedBox(width: 8),
-              Text('YOUR GAME IS GROWING', style: TType.eyebrow.copyWith(color: Tk.pep)),
-            ]),
-            const SizedBox(height: 10),
-            Text('Every good player keeps growing. ${f.growing.length == 1 ? 'A big change' : 'Big changes'} in your game lately:',
-                style: const TextStyle(fontSize: 14.5, height: 1.45, color: Tk.body)),
-            const SizedBox(height: 4),
-            for (final (k, x) in f.growing.indexed) _GrowRow(x, divider: k < f.growing.length - 1),
-            const SizedBox(height: 8),
-            SeeAll('See your focus and tests', onTap: () => _go(const FocusScreen())),
-          ]),
-        ),
-      const TrainingCard(),
+      if (s.week != null) ...[const BLab('Today'), TodayHero(week: s.week!)],
       Pressable(
         onTap: () => showHealthSheet(context),
-        child: const SafetyNote('In pain or injured? Rest, and see a doctor or physio. I can give you an easier plan.'),
+        child: const SafetyNote('In pain or hurt? Rest, and see a doctor or physio. I can give you an easier plan.', icon: 'shield'),
       ),
-      const BLab('New from Pep'),
-      if (newest != null)
+      if (newest != null || f?.nextTest != null) ...[
+        const BLab('New from Pep'),
+        if (newest != null)
+          AuraCard(
+            aura: Aura.pep,
+            image: newest.thumbnailUrl ?? Modules.photos['match'],
+            label: 'Review ready',
+            title: newest.displayTitle,
+            details: [if (newest.reviewNote != null) ('check', newest.reviewNote!)],
+            onTap: () => _go(const ReviewsScreen()),
+          ),
+        if (f?.nextTest != null)
+          AuraCard(
+            aura: Aura.blue,
+            image: Modules.photos['training'],
+            label: 'Next Pep test',
+            title: f!.nextTest!.name,
+            details: [('calendar', f.nextTest!.date == null ? 'Due now' : _day(f.nextTest!.date!))],
+            onTap: _test,
+          ),
+      ],
+      if (areas.isNotEmpty) ...[
+        BLab('How you play', link: 'See all', onLink: () => _go(const FocusScreen())),
         Panel(
-          padding: const EdgeInsets.all(12),
-          onTap: () => _go(const ReviewsScreen()),
-          child: Row(children: [
-            SizedBox(width: 76, child: BThumb(url: newest.thumbnailUrl, height: 76, radius: Tk.rTile)),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Row(children: [
-                  const PepFace(PepMood.happy, size: 16),
-                  const SizedBox(width: 6),
-                  Text('REVIEW READY', style: TType.eyebrow.copyWith(color: Tk.pep)),
-                ]),
-                const SizedBox(height: 3),
-                Text(newest.displayTitle, style: TType.rowTitle.copyWith(fontSize: 15.5, color: Tk.ink)),
-                if (newest.reviewNote != null) Text(newest.reviewNote!, maxLines: 2, overflow: TextOverflow.ellipsis, style: bNote),
-              ]),
-            ),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+          child: Column(children: [for (final x in areas) _HowRow(x)]),
+        ),
+      ],
+      if (nums.isNotEmpty) ...[
+        BLab('Your numbers', link: 'See all', onLink: () => _go(const NumbersScreen())),
+        Panel(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+          child: Column(children: [
+            for (final (i, n) in nums.take(3).indexed) NumberRow(n: n, divider: i < nums.take(3).length - 1, onTap: () => _go(NumberScreen(n: n))),
           ]),
         ),
-      if (tips != null && tips!.isNotEmpty)
-        BPepNote(
-          mood: PepMood.cheeky,
-          title: 'Tip: ${tips!.first.title.toLowerCase()}',
-          text: 'From ${tips!.first.videoTitle?.isNotEmpty == true ? tips!.first.videoTitle : 'your clip'}',
-          onTap: () => _go(const TipsScreen()),
-        ),
-      if (f?.nextTest != null) NextTestCard(test: f!.nextTest!, onTap: _test),
+      ],
       const InfoNote(InfoNote.pep),
     ];
+  }
+}
+
+/// "How you play" (canvas Pep tab): an area, four little bars and one word.
+class _HowRow extends StatelessWidget {
+  const _HowRow(this.a);
+
+  final AreaLine a;
+
+  @override
+  Widget build(BuildContext context) {
+    final acc = context.accent;
+    final (n, word, colour) = switch (a.band) {
+      'well_above' || 'standout' || 'strong' => (3, 'Strong', acc.main),
+      'above' => (2, 'Getting there', Tk.muted),
+      'average' => (2, 'Getting there', Tk.muted),
+      _ => (1, 'Work on', Tk.gold),
+    };
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      child: Row(children: [
+        Expanded(child: Text(a.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TType.rowTitle.copyWith(fontSize: 15, color: Tk.ink))),
+        for (var i = 0; i < 4; i++)
+          Container(width: 14, height: 5, margin: const EdgeInsets.only(left: 4), decoration: BoxDecoration(color: i < n ? (n == 1 ? Tk.gold : acc.main) : const Color(0xFF2A2A2A), borderRadius: BorderRadius.circular(9))),
+        SizedBox(width: 96, child: Text(word, textAlign: TextAlign.right, style: TextStyle(fontFamily: TType.display, fontSize: 13.5, fontWeight: FontWeight.w600, color: colour))),
+      ]),
+    );
+  }
+}
+
+/// One measurement in a list: name, change, a small line of past results, the latest value.
+class NumberRow extends StatelessWidget {
+  const NumberRow({super.key, required this.n, this.divider = true, this.onTap});
+
+  final NumberSeries n;
+  final bool divider;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => Pressable(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          decoration: divider ? const BoxDecoration(border: Border(bottom: BorderSide(color: Tk.line))) : null,
+          child: Row(children: [
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(n.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TType.rowTitle.copyWith(fontSize: 15, color: Tk.ink)),
+                const SizedBox(height: 2),
+                Text(n.change, style: TextStyle(fontSize: 12.5, color: n.better ? Tk.green : Tk.muted)),
+              ]),
+            ),
+            SizedBox(width: 64, height: 26, child: CustomPaint(painter: _Spark([for (final r in n.results) r.value], colour: context.accent.main, invert: n.lower))),
+            const SizedBox(width: 14),
+            Text.rich(TextSpan(children: [
+              TextSpan(text: n.show(n.latest), style: TType.stat.copyWith(fontSize: 22, color: Tk.ink)),
+              if (n.unit.isNotEmpty) TextSpan(text: ' ${n.unit}', style: const TextStyle(fontSize: 12, color: Tk.muted)),
+            ])),
+          ]),
+        ),
+      );
+}
+
+/// A small line of results (higher is better; times are drawn upside down so
+/// "up" still means better).
+class _Spark extends CustomPainter {
+  _Spark(this.values, {required this.colour, this.invert = false, this.dots = false});
+
+  final List<double> values;
+  final Color colour;
+  final bool invert;
+  final bool dots;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (values.isEmpty) return;
+    final lo = values.reduce(math.min), hi = values.reduce(math.max);
+    final span = hi - lo == 0 ? 1 : hi - lo;
+    Offset at(int i) {
+      final x = values.length == 1 ? size.width : size.width * i / (values.length - 1);
+      var t = (values[i] - lo) / span;
+      if (invert) t = 1 - t;
+      return Offset(x, size.height - 3 - t * (size.height - 6));
+    }
+
+    final path = Path()..moveTo(at(0).dx, at(0).dy);
+    for (var i = 1; i < values.length; i++) {
+      path.lineTo(at(i).dx, at(i).dy);
+    }
+    canvas.drawPath(path, Paint()
+      ..color = colour
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = dots ? 2.5 : 2
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round);
+    if (dots) {
+      for (var i = 0; i < values.length; i++) {
+        canvas.drawCircle(at(i), 4, Paint()..color = colour);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Spark old) => old.values != values;
+}
+
+/// Your numbers (canvas "Your numbers (see all)"): everything Pep has measured,
+/// by area. Tap one to see every result.
+class NumbersScreen extends StatefulWidget {
+  const NumbersScreen({super.key});
+
+  @override
+  State<NumbersScreen> createState() => _NumbersScreenState();
+}
+
+class _NumbersScreenState extends State<NumbersScreen> {
+  List<NumberSeries>? nums;
+  String area = 'All';
+
+  @override
+  void initState() {
+    super.initState();
+    context.read<AppState>().api.progress().then((p) {
+      if (mounted) setState(() => nums = p.numbers);
+    }).catchError((_) {
+      if (mounted) setState(() => nums = const []);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final n = nums;
+    final areas = {for (final x in n ?? const <NumberSeries>[]) x.area};
+    return BPage(
+      eyebrow: 'Pep',
+      title: 'Your numbers',
+      sub: 'Everything Pep has measured. The line shows every result so far. Tap one to see them all.',
+      children: [
+        if (n == null)
+          const Skeleton(height: 200)
+        else if (n.isEmpty)
+          const BDashed(child: Text('No numbers yet. Do your first Pep test and they start here.', style: TextStyle(fontSize: 13.5, height: 1.45, color: Tk.muted)))
+        else ...[
+          SingleChips<String>(options: {'All': 'All', for (final a in areas) a: a}, value: area, onChanged: (v) => setState(() => area = v)),
+          for (final a in areas)
+            if (area == 'All' || area == a) ...[
+              BLab(a),
+              Panel(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                child: Column(children: [
+                  for (final (i, x) in n.where((x) => x.area == a).indexed)
+                    NumberRow(
+                      n: x,
+                      divider: i < n.where((x) => x.area == a).length - 1,
+                      onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => NumberScreen(n: x))),
+                    ),
+                ]),
+              ),
+            ],
+          const InfoNote('Only numbers Pep measured from your videos. Nothing here is guessed.'),
+        ],
+      ],
+    );
+  }
+}
+
+/// One number (canvas "One number: 30 m sprint"): the latest value big, your
+/// best, a chart of every result, every result with its date and where it
+/// came from, and how it's measured.
+class NumberScreen extends StatelessWidget {
+  const NumberScreen({super.key, required this.n});
+
+  final NumberSeries n;
+
+  @override
+  Widget build(BuildContext context) {
+    final a = context.accent;
+    final list = n.results.reversed.toList();
+    return BPage(
+      eyebrow: n.area,
+      title: n.label,
+      children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          Text(n.show(n.latest), style: TType.stat.copyWith(fontSize: 64, color: Tk.ink)),
+          if (n.unit.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 10, left: 4), child: Text(n.unit, style: const TextStyle(fontSize: 18, color: Tk.muted))),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                IconDetail('trophy', 'Your best ${n.show(n.best)}${n.unit.isEmpty ? '' : ' ${n.unit}'}', color: a.main),
+                const SizedBox(height: 2),
+                Text(n.results.length < 2 ? 'Your first result' : '${n.change} than your first', style: TextStyle(fontSize: 12.5, color: n.better ? Tk.green : Tk.muted)),
+              ]),
+            ),
+          ),
+        ]),
+        const BLab('Over time'),
+        Panel(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            SizedBox(height: 150, child: CustomPaint(size: Size.infinite, painter: _Spark([for (final r in n.results) r.value], colour: a.main, invert: n.lower, dots: true))),
+            const SizedBox(height: 10),
+            Text(n.lower ? 'Lower is better, so the line goes up as you get quicker.' : 'Higher is better.', style: bNote),
+          ]),
+        ),
+        const BLab('Every result'),
+        Panel(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+          child: Column(children: [
+            for (final (i, r) in list.indexed)
+              Container(
+                padding: const EdgeInsets.symmetric(vertical: 11),
+                decoration: i == list.length - 1 ? null : const BoxDecoration(border: Border(bottom: BorderSide(color: Tk.line))),
+                child: Row(children: [
+                  IconTile(icon: r.source == 'test' ? 'target' : 'clip', size: 36),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(DateFormat('d MMM').format(r.date), style: TType.rowTitle.copyWith(fontSize: 14.5, color: Tk.ink)),
+                      Text(r.source == 'test' ? 'Pep test' : 'Clip', style: bNote),
+                    ]),
+                  ),
+                  Text(n.show(r.value), style: TType.stat.copyWith(fontSize: 20, color: r.value == n.best ? a.main : Tk.ink)),
+                ]),
+              ),
+          ]),
+        ),
+        InfoNote(n.unit == 's'
+            ? 'Pep timed this from your video, the same way every time. Results from tests and clips count the same.'
+            : 'Pep counted this from your video. Results from tests and clips count the same.'),
+      ],
+    );
   }
 }
 
@@ -431,41 +624,6 @@ class _FilmTip extends StatelessWidget {
           ]),
         ),
       ]);
-}
-
-/// One growing area with a three-bar "how fast" pill (canvas Pep tab).
-class _GrowRow extends StatelessWidget {
-  const _GrowRow(this.a, {required this.divider});
-
-  final AreaLine a;
-  final bool divider;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.accent;
-    final bars = switch (a.trend) { 'growing' => a.band == 'well_above' || a.band == 'above' ? 3 : 2, 'steady' => 1, _ => 1 };
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 9),
-      decoration: divider ? const BoxDecoration(border: Border(bottom: BorderSide(color: Tk.line))) : null,
-      child: Row(children: [
-        TIcon(switch (a.group.toLowerCase()) { 'reading the game' => 'vision', 'body' => 'pace', 'attitude' => 'heart', _ => 'pass' }, size: 16, color: Tk.inkSoft),
-        const SizedBox(width: 10),
-        Expanded(child: Text(a.name, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: Tk.body))),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-          decoration: BoxDecoration(color: c.tile, borderRadius: BorderRadius.circular(999)),
-          child: Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
-            for (final (i, h) in [6.0, 9.0, 12.0].indexed) ...[
-              if (i > 0) const SizedBox(width: 2),
-              Container(width: 4, height: h, decoration: BoxDecoration(color: i < bars ? c.main : Tk.lineStrong, borderRadius: BorderRadius.circular(3))),
-            ],
-            const SizedBox(width: 6),
-            Text(bars == 3 ? 'Growing fast' : a.trendWords, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: c.main)),
-          ]),
-        ),
-      ]),
-    );
-  }
 }
 
 String _day(DateTime d) => const ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'][d.weekday - 1];
