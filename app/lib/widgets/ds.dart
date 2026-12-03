@@ -1,4 +1,3 @@
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'dart:ui' show ImageFilter;
 
@@ -151,12 +150,7 @@ class _PressableState extends State<Pressable> {
       label: widget.semanticLabel,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: widget.onTap == null
-            ? null
-            : () {
-                HapticFeedback.selectionClick(); // a tiny tick under the finger
-                widget.onTap!();
-              },
+        onTap: widget.onTap,
         onTapDown: (_) => _press(),
         onTapUp: (_) => _release(),
         onTapCancel: _release,

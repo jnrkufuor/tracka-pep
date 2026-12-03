@@ -10,6 +10,8 @@ import '../theme/theme.dart';
 import '../widgets/board.dart';
 import '../widgets/ds.dart';
 import '../widgets/pep.dart';
+import '../widgets/scout_road.dart';
+import '../widgets/skill_areas_view.dart' show AreasScreen, PositionsScreen, SkillScreen;
 import 'home_screen.dart' show TodayHero, openUpload;
 import 'profile_screen.dart' show EditProfileScreen;
 import 'review_screens.dart';
@@ -161,6 +163,50 @@ class _PepScreenState extends State<PepScreen> {
     ];
   }
 
+  /// Keep working on: the key skills for your position that Pep hasn't seen
+  /// yet, or that aren't strong yet, each with what to do next.
+  List<Widget> _keepDoing(AppState s) {
+    final areas = s.coach?.skillAreas;
+    final key = [
+      for (final g in areas?.groups ?? const <SkillGroup>[])
+        for (final i in g.items)
+          if (i.key && (!i.measured || !const ['strong', 'standout'].contains(i.band))) i,
+    ].take(3).toList();
+    if (key.isEmpty) return const [];
+    return [
+      const BLab('Keep working on'),
+      Panel(
+        padding: EdgeInsets.zero,
+        child: Column(children: [
+          for (final (k, i) in key.indexed) ...[
+            if (k > 0) const Padding(padding: EdgeInsets.only(left: 38), child: Divider(height: 1)),
+            Pressable(
+              onTap: () => _go(SkillScreen(item: i, group: '', comparedWith: areas!.comparedWith)),
+              semanticLabel: i.name,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 13, 14, 13),
+                child: Row(children: [
+                  Container(width: 8, height: 8, decoration: BoxDecoration(color: context.accent.main, shape: BoxShape.circle)),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(i.name, style: TType.rowTitle.copyWith(fontSize: 15, color: Tk.ink)),
+                      Text(
+                        i.measured ? 'Keep training it. Film it again in a week.' : (i.howToMeasure ?? 'Film a match so Pep can see it.'),
+                        style: bNote,
+                      ),
+                    ]),
+                  ),
+                  const TIcon('chevron', size: 12, color: Tk.muted),
+                ]),
+              ),
+            ),
+          ],
+        ]),
+      ),
+    ];
+  }
+
   List<Widget> _dayOne(AppState s, String name, PepMood mood) {
     final w = s.week;
     final pos = s.me?.profile.positions.firstOrNull;
@@ -184,6 +230,17 @@ class _PepScreenState extends State<PepScreen> {
         chip: 'See the week',
         onTap: () => _go(const WeekScreen()),
       ),
+      // Guide (feedback): the road to scout-ready, every step, and the key
+      // skills to keep working on.
+      BLab('Become scout-ready', link: 'What scouts look for', onLink: () => _go(const PositionsScreen())),
+      ScoutRoad(go: {
+        'profile': () => _go(const EditProfileScreen()),
+        'test': _test,
+        'clip': () => openUpload(context),
+        'skills': () => _go(const AreasScreen()),
+        'week': () => _go(const WeekScreen()),
+      }),
+      ..._keepDoing(s),
       BLab('Your first week', link: 'Edit week', onLink: () => _go(const WeekScreen())),
       if (items.isNotEmpty)
         Panel(
@@ -248,36 +305,64 @@ class _PepScreenState extends State<PepScreen> {
           ),
         ),
       ]),
+      // Six shortcuts in two rows, close together. Something new shows as a
+      // small lime dot floating on the pill's corner, like a badge.
+      Column(children: [
       for (var r = 0; r < shortcuts.length; r += 3)
-        Row(children: [
-          for (var i = r; i < r + 3 && i < shortcuts.length; i++) ...[
-            if (i > r) const SizedBox(width: 8),
-            Expanded(
-              child: Pressable(
-                onTap: shortcuts[i].$5,
-                semanticLabel: shortcuts[i].$4 ? '${shortcuts[i].$3}, something new' : shortcuts[i].$3,
-                child: Container(
-                  constraints: const BoxConstraints(minHeight: 48),
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-                  decoration: BoxDecoration(color: Tk.field, borderRadius: BorderRadius.circular(999)),
-                  child: Row(children: [
-                    TIcon(shortcuts[i].$1, size: 15, color: shortcuts[i].$2),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.centerLeft,
-                        child: Text(shortcuts[i].$3, maxLines: 1, style: TType.rowTitle.copyWith(fontSize: 13.5, color: Tk.ink)),
+        Padding(
+          padding: EdgeInsets.only(top: r == 0 ? 0 : 8),
+          child: Row(children: [
+            for (var i = r; i < r + 3 && i < shortcuts.length; i++) ...[
+              if (i > r) const SizedBox(width: 8),
+              Expanded(
+                child: Stack(clipBehavior: Clip.none, children: [
+                  Pressable(
+                    onTap: shortcuts[i].$5,
+                    semanticLabel: shortcuts[i].$4 ? '${shortcuts[i].$3}, something new' : shortcuts[i].$3,
+                    child: Container(
+                      constraints: const BoxConstraints(minHeight: 48),
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                      decoration: BoxDecoration(color: Tk.field, borderRadius: BorderRadius.circular(999)),
+                      child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                        TIcon(shortcuts[i].$1, size: 15, color: shortcuts[i].$2),
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(shortcuts[i].$3, maxLines: 1, style: TType.rowTitle.copyWith(fontSize: 13.5, color: Tk.ink)),
+                          ),
+                        ),
+                      ]),
+                    ),
+                  ),
+                  if (shortcuts[i].$4)
+                    Positioned(
+                      right: 6,
+                      top: -2,
+                      child: Container(
+                        width: 10,
+                        height: 10,
+                        decoration: BoxDecoration(color: context.accent.main, shape: BoxShape.circle, border: Border.all(color: Tk.bg, width: 2)),
                       ),
                     ),
-                    if (shortcuts[i].$4) Container(width: 7, height: 7, decoration: BoxDecoration(color: context.accent.main, shape: BoxShape.circle)),
-                  ]),
-                ),
+                ]),
               ),
-            ),
-          ],
-        ]),
+            ],
+          ]),
+        ),
+      ]),
       if (s.week != null) ...[const BLab('Today'), TodayHero(week: s.week!)],
+      // Guide (feedback): the road to scout-ready, every step, and the key
+      // skills to keep working on.
+      BLab('Become scout-ready', link: 'What scouts look for', onLink: () => _go(const PositionsScreen())),
+      ScoutRoad(go: {
+        'profile': () => _go(const EditProfileScreen()),
+        'test': _test,
+        'clip': () => openUpload(context),
+        'skills': () => _go(const AreasScreen()),
+        'week': () => _go(const WeekScreen()),
+      }),
+      ..._keepDoing(s),
       Pressable(
         onTap: () => showHealthSheet(context),
         child: const SafetyNote('In pain or hurt? Rest, and see a doctor or physio. I can give you an easier plan.', icon: 'shield'),

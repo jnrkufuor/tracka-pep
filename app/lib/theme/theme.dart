@@ -166,12 +166,15 @@ ThemeData trackaTheme({MainColour colour = MainColour.volt}) {
     // Canvas: a new screen's content fades in (0.35 s, ease-out). Same on
     // every phone, so Android and iPhone feel like the design.
     pageTransitionsTheme: const PageTransitionsTheme(builders: {
-      TargetPlatform.android: FadeInPageTransitionsBuilder(),
-      TargetPlatform.iOS: FadeInPageTransitionsBuilder(),
-      TargetPlatform.linux: FadeInPageTransitionsBuilder(),
-      TargetPlatform.macOS: FadeInPageTransitionsBuilder(),
-      TargetPlatform.windows: FadeInPageTransitionsBuilder(),
-      TargetPlatform.fuchsia: FadeInPageTransitionsBuilder(),
+      // The iPhone way on every phone: the new page slides in from the right
+      // over the old one (which drifts left, dimmed), and you can swipe from
+      // the left edge to go back. It follows your finger, so it feels smooth.
+      TargetPlatform.android: CupertinoPageTransitionsBuilder(),
+      TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+      TargetPlatform.linux: CupertinoPageTransitionsBuilder(),
+      TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
+      TargetPlatform.windows: CupertinoPageTransitionsBuilder(),
+      TargetPlatform.fuchsia: CupertinoPageTransitionsBuilder(),
     }),
   );
 }

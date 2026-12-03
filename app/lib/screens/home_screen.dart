@@ -8,6 +8,7 @@ import '../theme/theme.dart';
 import '../widgets/board.dart';
 import '../widgets/ds.dart';
 import '../widgets/pep.dart';
+import '../widgets/scout_road.dart';
 import '../widgets/tour.dart' show TourKeys;
 import 'feed_screens.dart';
 import 'games_screens.dart' show CreateGameScreen, GameScreen, gameWhen;
@@ -38,32 +39,43 @@ class HomeScreen extends StatefulWidget {
 }
 
 /// Every card Home can show: id → (name, what it shows).
+/// Every card Home can show, by id: (name, what it's for). Customise home
+/// lists exactly these, and Home draws them in the order you set.
 const homeCardInfo = <String, (String, String)>{
-  'road': ('Your road', 'Where you are and your goal'),
-  'week': ("Today's session", 'What Pep picked for today'),
+  'road': ('Road to scout-ready', 'Your next step, ticked off as you go'),
+  'start': ('Start here', 'Your first steps on Tracka'),
+  'week': ('This week', 'Your days and sessions at a glance'),
   'noticed': ('Pep noticed', 'One thing from your clips'),
-  'progress': ('Tests and PBs', 'Your times and best scores'),
-  'challenge': ('Challenge of the week', 'Your best and how many are in'),
-  'readiness': ('Academy-ready profile', 'What academies look for, ticked off'),
-  'streak': ('Training streak', 'Weeks in a row you hit your plan'),
-  'clips': ('Latest clips', 'Your newest 2'),
+  'progress': ('Your progress', 'Sessions, tests and your streak'),
+  'numbers': ('Your numbers', 'Your latest results, and which way they go'),
+  'reviews': ("Pep's reviews", 'Your newest reads from Pep'),
+  'challenge': ('Challenges', 'This week and the fun ones'),
+  'clips': ('Your clips', 'Your newest clips'),
   'pitchside': ('Worth a watch', 'Players your age on Pitchside'),
   'games': ('Games near you', 'Pickup games and 5-a-sides close by'),
   'events': ('Events near you', 'Matches and meet-ups in your area'),
-  'numbers': ('Your numbers', 'Your latest results, and which way they go'),
-  'reviews': ("Pep's reviews", 'Your newest reads from Pep'),
 };
 
-/// Pep's suggestion, by goal. Casual players see less training and more Pitchside.
+/// Pep's suggested Home for each goal: what matters for that player comes
+/// first. Changing your goal sets this layout (you can still move cards).
 List<String> defaultHomeCards(String? goal) => switch (goal) {
-      'fun' || 'looking' => ['road', 'week', 'games', 'pitchside', 'challenge', 'clips'],
-      'academy' => ['road', 'week', 'noticed', 'progress', 'readiness', 'challenge', 'streak', 'clips', 'pitchside'],
-      _ => ['road', 'week', 'noticed', 'progress', 'challenge', 'streak', 'clips', 'pitchside'],
+      'fun' => ['games', 'week', 'events', 'challenge', 'pitchside', 'clips'],
+      'looking' => ['pitchside', 'challenge', 'games', 'events', 'clips'],
+      'academy' => ['road', 'start', 'week', 'noticed', 'progress', 'numbers', 'reviews', 'challenge', 'clips', 'pitchside'],
+      'school' => ['road', 'start', 'week', 'progress', 'noticed', 'challenge', 'numbers', 'clips', 'games'],
+      'standout' => ['start', 'week', 'noticed', 'reviews', 'numbers', 'road', 'challenge', 'clips', 'pitchside'],
+      'better' => ['start', 'week', 'progress', 'numbers', 'noticed', 'challenge', 'clips'],
+      _ => ['road', 'start', 'week', 'noticed', 'progress', 'challenge', 'clips', 'pitchside'],
     };
 
 List<String> homeCardsFor(AppSettings s, String? goal) {
-  final chosen = (s.homeCards ?? defaultHomeCards(goal)).where(homeCardInfo.containsKey).toList();
-  return ['road', ...chosen.where((c) => c != 'road')];
+  // Older saved layouts used other names for two cards.
+  String now(String c) => switch (c) { 'readiness' => 'road', 'streak' => 'progress', _ => c };
+  final chosen = <String>[];
+  for (final c in (s.homeCards ?? defaultHomeCards(goal)).map(now)) {
+    if (homeCardInfo.containsKey(c) && !chosen.contains(c)) chosen.add(c);
+  }
+  return chosen;
 }
 
 class _HomeScreenState extends State<HomeScreen> {
@@ -153,6 +165,22 @@ class _HomeScreenState extends State<HomeScreen> {
     final ready = s.videos.where((v) => v.status == 'READY').firstOrNull;
     // Home's movable cards, by id. Customise home sets which show and their order.
     final sections = <String, List<Widget>>{
+      'road': [
+        KeyedSubtree(
+          child: ScoutRoad(compact: true, go: {
+            'profile': () => _go(const EditProfileScreen()),
+            'test': () => _go(const FocusScreen()),
+            'clip': () => openUpload(context),
+            'skills': () => widget.onOpenTab(3),
+            'week': () => _go(const WeekScreen()),
+          }),
+        ),
+      ],
+      'start': [if (startOpen) KeyedSubtree(key: TourKeys.progress, child: _StartHere(items: start))],
+      'week': [
+        if (s.week != null)
+          KeyedSubtree(key: dayOne ? TourKeys.road : null, child: WeekCard(week: s.week!, picked: picked, onPick: (d) => setState(() => picked = d))),
+      ],
       'noticed': [
             if (!dayOne && ready != null)
               PepNoticed(text: ready.reviewNote ?? 'I watched ${ready.displayTitle}. Your tips are ready.', onTap: () => _go(VideoScreen(videoId: ready.id))),
@@ -257,12 +285,14 @@ class _HomeScreenState extends State<HomeScreen> {
       ],
     };
     // Tests, streak and academy-ready all live in the progress card.
-    final order = <String>[
-      for (final c in (dayOne ? const ['progress', 'clips', 'pitchside'] : cards))
-        if (c == 'streak' || c == 'readiness') 'progress' else c,
-    ].fold<List<String>>([], (l, c) => l.contains(c) ? l : [...l, c]);
+    final order = cards;
     final children = goal == 'looking'
-        ? _explorer(s, name)
+        ? <Widget>[
+            ..._explorer(s, name),
+            // Then the cards you picked (the explorer page already shows clips and a challenge).
+            for (final id in order)
+              if (id != 'pitchside' && id != 'challenge') ...?sections[id],
+          ]
         : <Widget>[
             if (s.offline) const OfflineBanner(),
             const GuardianCard(),
@@ -289,12 +319,6 @@ class _HomeScreenState extends State<HomeScreen> {
             // Your clip's progress, just above the schedule: uploading, then
             // Pep watching, then ready (it changes by itself).
             if (s.queue.active.isNotEmpty || s.videos.any((v) => v.processing) || s.doneToShow != null) const UploadsCard(),
-            if (s.week != null)
-              KeyedSubtree(
-                key: dayOne ? TourKeys.road : null,
-                child: WeekCard(week: s.week!, picked: picked, onPick: (d) => setState(() => picked = d)),
-              ),
-            if (startOpen) KeyedSubtree(key: TourKeys.progress, child: _StartHere(items: start)),
             // The cards you picked, in your order (Customise home: drag to move).
             for (final id in order) ...?sections[id],
           ];
@@ -357,7 +381,7 @@ extension on _HomeScreenState {
         const BLab('Try this'),
         ChallengeAura(challenge: w, label: 'Challenge of the week', onTap: () => _go(ChallengeRecordScreen(challenge: w))),
       ],
-      PepOffer(onTap: () => _go(const EditProfileScreen())),
+      PepOffer(onTap: () => _go(const EditProfileScreen(tab: 'where'))),
     ];
   }
 }
@@ -417,7 +441,7 @@ class _GoalPill extends StatelessWidget {
     return Align(
       alignment: Alignment.centerLeft,
       child: Pressable(
-        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const EditProfileScreen())),
+        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const EditProfileScreen(tab: 'where'))),
         semanticLabel: 'Your goal: ${g.$1}. Change it',
         child: Container(
           padding: const EdgeInsets.fromLTRB(10, 6, 12, 6),
@@ -1153,13 +1177,6 @@ class _CustomiseHomeScreenState extends State<CustomiseHomeScreen> {
                 Text(homeCardInfo[id]!.$2, style: bNote),
               ]),
             ),
-            if (id == 'road')
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(color: Tk.pill, borderRadius: BorderRadius.circular(999)),
-                child: const Text('Always on', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Tk.inkSoft)),
-              )
-            else
               Switch(value: isOn, onChanged: (v) => save(v ? [...on, id] : on.where((c) => c != id).toList())),
           ]),
         );

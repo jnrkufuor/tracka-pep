@@ -16,6 +16,7 @@ import '../widgets/profile_fields.dart';
 import '../widgets/skill_areas_view.dart';
 import 'card_screens.dart';
 import 'games_screens.dart' show WhereYouPlay;
+import 'home_screen.dart' show defaultHomeCards;
 import 'pep_screen.dart' show FocusScreen, TestScreen;
 import 'settings_screen.dart';
 import 'video_screen.dart';
@@ -348,6 +349,91 @@ class _GlassButton extends StatelessWidget {
 }
 
 /// Your photo in a main-colour ring, or your initials when there's none.
+/// Changing your goal (feedback: show it happening). Pep looks busy while
+/// the lines tick over, and meanwhile your Home is set to his suggested
+/// layout for that goal (defaultHomeCards). Then it says it's ready.
+Future<void> showGoalSwitch(BuildContext context, String goal, String label) async {
+  final s = context.read<AppState>();
+  final save = s.saveSettings({'homeCards': defaultHomeCards(goal)}).catchError((_) {});
+  await showGeneralDialog<void>(
+    context: context,
+    barrierDismissible: false,
+    barrierColor: const Color(0xE6000000),
+    transitionDuration: Motion.of(context, const Duration(milliseconds: 260)),
+    transitionBuilder: (_, a, __, child) => FadeTransition(opacity: a, child: ScaleTransition(scale: Tween(begin: .96, end: 1.0).animate(CurvedAnimation(parent: a, curve: Curves.easeOutCubic)), child: child)),
+    pageBuilder: (ctx, _, __) => _GoalSwitch(label: label, done: save),
+  );
+}
+
+class _GoalSwitch extends StatefulWidget {
+  const _GoalSwitch({required this.label, required this.done});
+
+  final String label;
+  final Future<void> done;
+
+  @override
+  State<_GoalSwitch> createState() => _GoalSwitchState();
+}
+
+class _GoalSwitchState extends State<_GoalSwitch> {
+  static const _lines = ['Reading your new goal…', 'Choosing your Home cards…', 'Putting them in order…', 'Tuning your week…'];
+  int i = 0;
+  bool ready = false;
+  Timer? _t;
+
+  @override
+  void initState() {
+    super.initState();
+    _t = Timer.periodic(const Duration(milliseconds: 700), (t) {
+      if (!mounted) return;
+      if (i < _lines.length - 1) {
+        setState(() => i++);
+      } else {
+        t.cancel();
+        widget.done.whenComplete(() {
+          if (!mounted) return;
+          setState(() => ready = true);
+          Future.delayed(const Duration(milliseconds: 900), () {
+            if (mounted) Navigator.of(context).pop();
+          });
+        });
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _t?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Center(
+        child: Padding(
+          padding: const EdgeInsets.all(32),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            PepFace(ready ? PepMood.happy : PepMood.analysing, size: 96),
+            const SizedBox(height: 24),
+            Text(widget.label, textAlign: TextAlign.center, style: const TextStyle(fontFamily: TType.display, fontSize: 24, fontWeight: FontWeight.w600, color: Tk.ink, decoration: TextDecoration.none)),
+            const SizedBox(height: 10),
+            AnimatedSwitcher(
+              duration: Motion.of(context, const Duration(milliseconds: 260)),
+              transitionBuilder: (c, a) => FadeTransition(
+                opacity: a,
+                child: SlideTransition(position: Tween(begin: const Offset(0, .4), end: Offset.zero).animate(a), child: c),
+              ),
+              child: Text(
+                ready ? 'Your new Home is ready.' : _lines[i],
+                key: ValueKey(ready ? -1 : i),
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 15, color: ready ? context.accent.main : Tk.inkSoft, decoration: TextDecoration.none, fontWeight: FontWeight.w500),
+              ),
+            ),
+          ]),
+        ),
+      );
+}
+
 String _posName(String? code) => switch (code) {
       null => 'Not set',
       'GK' => 'Goalkeeper',
@@ -461,34 +547,36 @@ class _ClipStrip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (videos.isEmpty) return EmptyNote(empty);
+    // Same as the Clips page: the video, then its name under it.
     return SizedBox(
-      height: 120,
+      height: 168,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         itemCount: videos.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 8),
+        separatorBuilder: (_, __) => const SizedBox(width: 10),
         itemBuilder: (_, i) {
           final v = videos[i];
-          return InkWell(
-            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => VideoScreen(videoId: v.id))),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(Tk.rTile),
-              child: SizedBox(
-                width: 88,
-                child: Stack(fit: StackFit.expand, children: [
-                  if (v.thumbnailUrl != null)
-                    Image.network(v.thumbnailUrl!, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const ColoredBox(color: Tk.card2))
-                  else
-                    const ColoredBox(color: Tk.card2),
-                  if (v.processing) const ColoredBox(color: Color(0x88000000), child: Center(child: PepFace(PepMood.analysing, size: 22))),
-                  Positioned(
-                    left: 6,
-                    right: 6,
-                    bottom: 6,
-                    child: Text(v.displayTitle, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Colors.white)),
+          return SizedBox(
+            width: 96,
+            child: Pressable(
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => VideoScreen(videoId: v.id))),
+              semanticLabel: v.displayTitle,
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Expanded(
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(Tk.rTile),
+                    child: Stack(fit: StackFit.expand, children: [
+                      if (v.thumbnailUrl != null)
+                        Image.network(v.thumbnailUrl!, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const ColoredBox(color: Tk.card2))
+                      else
+                        const ColoredBox(color: Tk.card2, child: Center(child: TIcon('play', size: 16, color: Tk.faint))),
+                      if (v.processing) const ColoredBox(color: Color(0x88000000), child: Center(child: PepFace(PepMood.analysing, size: 22))),
+                    ]),
                   ),
-                ]),
-              ),
+                ),
+                const SizedBox(height: 6),
+                Text(v.displayTitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: TType.rowTitle.copyWith(fontSize: 12.5, color: Tk.ink)),
+              ]),
             ),
           );
         },
@@ -700,8 +788,11 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         gap(),
         const FieldLabel('Your goal'),
         SingleChips<String>(options: _goals, value: goal ?? '', scroll: false, onChanged: (v) {
+          if (v == goal) return;
           setState(() => goal = v);
           _set('goal', v, now: true);
+          // A new goal means a new Home: Pep rearranges it, and shows it.
+          showGoalSwitch(context, v, _goals[v] ?? v);
         }),
         ],
         const SizedBox(height: 14),

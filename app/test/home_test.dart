@@ -4,9 +4,10 @@ import 'package:tracka/screens/home_screen.dart';
 
 void main() {
   test('your road is always first; the rest follows your choice or Pep\'s', () {
-    expect(homeCardsFor(AppSettings(), 'academy').take(3), ['road', 'week', 'noticed']);
+    expect(homeCardsFor(AppSettings(), 'academy').take(3), ['road', 'start', 'week']);
     expect(homeCardsFor(AppSettings(), 'fun'), contains('pitchside'));
-    expect(homeCardsFor(AppSettings(homeCards: ['clips', 'road', 'nope']), null), ['road', 'clips']);
+    // Your order stays; unknown cards drop out; old names map to new ones.
+    expect(homeCardsFor(AppSettings(homeCards: ['clips', 'road', 'nope', 'streak']), null), ['clips', 'road', 'progress']);
   });
 
   test('progress reads tests, streak and readiness', () {

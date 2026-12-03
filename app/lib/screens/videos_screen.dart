@@ -1,3 +1,4 @@
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -56,7 +57,7 @@ class _VideosScreenState extends State<VideosScreen> {
               physics: const NeverScrollableScrollPhysics(),
               mainAxisSpacing: 8,
               crossAxisSpacing: 8,
-              childAspectRatio: 0.72,
+              childAspectRatio: 0.6,
               children: [for (final v in shown) ClipTile(video: v)],
             ),
         ]),
@@ -74,38 +75,35 @@ class ClipTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final v = video;
     final (label, colour) = (v.statusLabel, v.processing ? Tk.pep : v.status == 'FAILED' ? Tk.gold : Tk.inkSoft);
-    return Semantics(
-      button: true,
-      label: '${v.displayTitle}, $label',
-      child: InkWell(
-        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => VideoScreen(videoId: v.id))),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(Tk.rClip),
-          child: Stack(fit: StackFit.expand, children: [
-            if (v.thumbnailUrl != null)
-              Image.network(v.thumbnailUrl!, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const ColoredBox(color: Tk.card2))
-            else
-              const ColoredBox(color: Tk.card2, child: Center(child: TIcon('play', size: 18, color: Tk.faint))),
-            const DecoratedBox(
-              decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.center, end: Alignment.bottomCenter, colors: [Color(0x00000000), Color(0xCC000000)])),
-            ),
-            Positioned(
-              left: 8,
-              right: 8,
-              bottom: 8,
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(v.displayTitle, maxLines: 2, overflow: TextOverflow.ellipsis, style: TType.rowTitle.copyWith(fontSize: 12.5, color: Colors.white)),
-                const SizedBox(height: 4),
-                // The status on the photo is frosted glass, never a coloured pill.
-                Glass(
+    // The clip, then its name and kind under it (feedback: the name goes
+    // under the video, not on it). The status stays on the picture, frosted.
+    return Pressable(
+      onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => VideoScreen(videoId: v.id))),
+      semanticLabel: '${v.displayTitle}, $label',
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Expanded(
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(Tk.rClip),
+            child: Stack(fit: StackFit.expand, children: [
+              if (v.thumbnailUrl != null)
+                Image.network(v.thumbnailUrl!, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const ColoredBox(color: Tk.card2))
+              else
+                const ColoredBox(color: Tk.card2, child: Center(child: TIcon('play', size: 18, color: Tk.faint))),
+              Positioned(
+                left: 8,
+                top: 8,
+                child: Glass(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                   child: Text(label, style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w500, color: colour == Tk.inkSoft ? Colors.white : colour)),
                 ),
-              ]),
-            ),
-          ]),
+              ),
+            ]),
+          ),
         ),
-      ),
+        const SizedBox(height: 8),
+        Text(v.displayTitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: TType.rowTitle.copyWith(fontSize: 14, color: Tk.ink)),
+        Text(DateFormat('d MMM').format(v.createdAt), style: const TextStyle(fontSize: 12, color: Tk.muted)),
+      ]),
     );
   }
 }
