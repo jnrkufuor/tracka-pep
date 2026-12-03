@@ -363,7 +363,7 @@ class AuraCard extends StatelessWidget {
       Text(label.toUpperCase(), style: TType.eyebrow.copyWith(color: aura.label)),
       const SizedBox(height: 4),
       Text(title, style: TType.cardTitle.copyWith(fontSize: big ? 26 : 20, color: Colors.white)),
-      if (details.isNotEmpty) ...[
+      if (details.isNotEmpty && !big) ...[
         const SizedBox(height: 6),
         Wrap(spacing: 14, runSpacing: 6, children: [for (final d in details) IconDetail(d.$1, d.$2, color: aura.detail)]),
       ],
@@ -377,8 +377,17 @@ class AuraCard extends StatelessWidget {
           round,
           const SizedBox(width: 14),
           Expanded(child: text),
-          if (trailing != null) ...[const SizedBox(width: 10), trailing!],
+          if (trailing != null && !big) ...[const SizedBox(width: 10), trailing!],
         ]),
+        // The big card: who's in and how long, under the photo, with the
+        // action always at the bottom right.
+        if (big && (details.isNotEmpty || trailing != null)) ...[
+          const SizedBox(height: 14),
+          Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            Expanded(child: Wrap(spacing: 14, runSpacing: 6, children: [for (final d in details) IconDetail(d.$1, d.$2, color: aura.detail)])),
+            if (trailing != null) ...[const SizedBox(width: 10), trailing!],
+          ]),
+        ],
         if (body != null) ...[const SizedBox(height: 14), DefaultTextStyle.merge(style: TextStyle(color: aura.detail), child: body!)],
       ]),
     );

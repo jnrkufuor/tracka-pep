@@ -657,18 +657,22 @@ class FactsGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     Widget fact((String, String) f) => Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          child: Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(f.$1.toUpperCase(), style: TType.eyebrow.copyWith(fontSize: 10)),
             const SizedBox(height: 3),
-            Text(f.$2, maxLines: 1, overflow: TextOverflow.ellipsis, style: TType.rowTitle.copyWith(fontSize: 14, color: Tk.ink)),
+            Text(f.$2, style: TType.rowTitle.copyWith(fontSize: 14, color: Tk.ink)),
           ]),
+          ),
         );
     final rows = [for (var i = 0; i < facts.length; i += 3) facts.sublist(i, (i + 3).clamp(0, facts.length))];
     return Panel(
       child: Column(children: [
         for (final (k, r) in rows.indexed) ...[
           if (k > 0) const SizedBox(height: 14),
-          Row(children: [for (final f in r) fact(f), for (var i = r.length; i < 3; i++) const Expanded(child: SizedBox())]),
+          // Long values (four positions) wrap onto a second line, never "…".
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [for (final f in r) fact(f), for (var i = r.length; i < 3; i++) const Expanded(child: SizedBox())]),
         ],
       ]),
     );

@@ -121,7 +121,7 @@ class _PitchsideScreenState extends State<PitchsideScreen> {
                             child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
                               Expanded(
                                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                                  const Text('Watch and get inspired', style: TextStyle(fontFamily: TType.display, fontSize: 30, height: 1.02, fontWeight: FontWeight.w600, color: Colors.white)),
+                                  const Text('Watch others play', style: TextStyle(fontFamily: TType.display, fontSize: 30, height: 1.02, fontWeight: FontWeight.w600, color: Colors.white)),
                                   const SizedBox(height: 8),
                                   const Text('The best clips on Tracka, and from players you follow', style: TextStyle(fontSize: 14, height: 1.4, color: Color(0xCCFFFFFF))),
                                   const SizedBox(height: 12),
@@ -198,9 +198,13 @@ class _FeedButton extends StatelessWidget {
       excludeSemantics: true,
       child: Pressable(
         onTap: onTap,
-        child: SizedBox(
-          width: 90,
-          height: 130,
+        // The tap area shrinks with the button: once folded, the space above
+        // it no longer opens the feed.
+        child: AnimatedContainer(
+          duration: d,
+          curve: curve,
+          width: folded ? 82 : 90,
+          height: folded ? 44 : 130,
           child: Stack(clipBehavior: Clip.none, children: [
             AnimatedPositioned(
               duration: d,
@@ -346,21 +350,45 @@ class ChallengeList extends StatelessWidget {
         challenge: w,
         big: true,
         label: 'This week',
-        body: w.how.isEmpty ? null : w.how,
         onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ChallengeRecordScreen(challenge: w))).then((_) => reload()),
       ),
       if (funTitle != null && c.fun.isNotEmpty) ...[const SizedBox(height: 18), BLab(funTitle!), const SizedBox(height: 2)],
-      for (final f in c.fun) ...[
+      // The other challenges side by side: the next card peeks in and fades
+      // at the right edge, so it's clear you can swipe.
+      if (c.fun.isNotEmpty) ...[
         const SizedBox(height: 10),
-        AuraCard(
-          aura: Modules.challenge(f.name),
-          icon: 'trophy',
-          image: Modules.photoFor(f.name),
-          label: 'Just for fun',
-          title: f.name,
-          details: [('users', count(f.playersIn)), ('clock', 'Any time')],
-          onTap: () => openUpload(context, challenge: f.id, title: f.name).then((_) => reload()),
-        ),
+        LayoutBuilder(builder: (context, box) {
+          final cardW = box.maxWidth * .8;
+          return ShaderMask(
+              blendMode: BlendMode.dstIn,
+              shaderCallback: (r) => const LinearGradient(
+                colors: [Colors.white, Colors.white, Color(0x33FFFFFF)],
+                stops: [0, .82, 1],
+              ).createShader(r),
+              // A scrolling row, not a ListView, so the cards set the height
+              // (taller with large text, never cut off).
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                for (final (i, f) in c.fun.indexed) Padding(
+                  padding: EdgeInsets.only(right: i == c.fun.length - 1 ? 0 : 10),
+                  child: SizedBox(
+                    width: cardW,
+                    child: AuraCard(
+                      aura: Modules.challenge(f.name),
+                      icon: 'trophy',
+                      image: Modules.photoFor(f.name),
+                      label: 'Just for fun',
+                      title: f.name,
+                      details: [('users', count(f.playersIn)), ('clock', 'Any time')],
+                      onTap: () => openUpload(context, challenge: f.id, title: f.name).then((_) => reload()),
+                    ),
+                  ),
+                ),
+                ]),
+              ),
+          );
+        }),
       ],
     ]);
   }
