@@ -1003,8 +1003,11 @@ class PlayerCard {
     this.comparedWith = '',
     this.clips = const [],
     this.under18 = false,
+    this.photoUrl,
   });
 
+  /// Adults only, and only while "Your photo" is on (pep/players/card.py).
+  final String? photoUrl;
   final String shirtName;
   final String initials;
   final int? shirtNumber;
@@ -1067,6 +1070,7 @@ class PlayerCard {
             ),
         ],
         under18: j['under18'] as bool? ?? false,
+        photoUrl: j['photoUrl'] as String?,
       );
 }
 

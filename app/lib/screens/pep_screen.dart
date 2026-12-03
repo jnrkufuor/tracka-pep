@@ -175,35 +175,18 @@ class _PepScreenState extends State<PepScreen> {
     if (key.isEmpty) return const [];
     return [
       const BLab('Keep working on'),
-      Panel(
-        padding: EdgeInsets.zero,
-        child: Column(children: [
-          for (final (k, i) in key.indexed) ...[
-            if (k > 0) const Padding(padding: EdgeInsets.only(left: 38), child: Divider(height: 1)),
-            Pressable(
-              onTap: () => _go(SkillScreen(item: i, group: '', comparedWith: areas!.comparedWith)),
-              semanticLabel: i.name,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 13, 14, 13),
-                child: Row(children: [
-                  Container(width: 8, height: 8, decoration: BoxDecoration(color: context.accent.main, shape: BoxShape.circle)),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(i.name, style: TType.rowTitle.copyWith(fontSize: 15, color: Tk.ink)),
-                      Text(
-                        i.measured ? 'Keep training it. Film it again in a week.' : (i.howToMeasure ?? 'Film a match so Pep can see it.'),
-                        style: bNote,
-                      ),
-                    ]),
-                  ),
-                  const TIcon('chevron', size: 12, color: Tk.muted),
-                ]),
-              ),
-            ),
-          ],
-        ]),
-      ),
+      for (final (k, i) in key.indexed)
+        Padding(
+          padding: EdgeInsets.only(bottom: k == key.length - 1 ? 0 : 10),
+          child: SkillAura(
+            name: i.name,
+            label: 'Key skill',
+            index: k,
+            trend: i.measured ? 'Measured' : 'Not seen yet',
+            line: i.measured ? 'Keep training it. Film it again in a week.' : (i.howToMeasure ?? 'Film a match so Pep can see it.'),
+            onTap: () => _go(SkillScreen(item: i, group: '', comparedWith: areas!.comparedWith)),
+          ),
+        ),
     ];
   }
 
@@ -232,7 +215,7 @@ class _PepScreenState extends State<PepScreen> {
       ),
       // Guide (feedback): the road to scout-ready, every step, and the key
       // skills to keep working on.
-      BLab('Become scout-ready', link: 'What scouts look for', onLink: () => _go(const PositionsScreen())),
+      BLab('Become scout-ready', link: 'By position', onLink: () => _go(const PositionsScreen())),
       ScoutRoad(go: {
         'profile': () => _go(const EditProfileScreen()),
         'test': _test,
@@ -337,12 +320,12 @@ class _PepScreenState extends State<PepScreen> {
                   ),
                   if (shortcuts[i].$4)
                     Positioned(
-                      right: 6,
-                      top: -2,
+                      right: 4,
+                      top: -4,
                       child: Container(
-                        width: 10,
-                        height: 10,
-                        decoration: BoxDecoration(color: context.accent.main, shape: BoxShape.circle, border: Border.all(color: Tk.bg, width: 2)),
+                        width: 16,
+                        height: 16,
+                        decoration: BoxDecoration(color: context.accent.main, shape: BoxShape.circle, border: Border.all(color: Tk.bg, width: 3)),
                       ),
                     ),
                 ]),
@@ -354,7 +337,7 @@ class _PepScreenState extends State<PepScreen> {
       if (s.week != null) ...[const BLab('Today'), TodayHero(week: s.week!)],
       // Guide (feedback): the road to scout-ready, every step, and the key
       // skills to keep working on.
-      BLab('Become scout-ready', link: 'What scouts look for', onLink: () => _go(const PositionsScreen())),
+      BLab('Become scout-ready', link: 'By position', onLink: () => _go(const PositionsScreen())),
       ScoutRoad(go: {
         'profile': () => _go(const EditProfileScreen()),
         'test': _test,
@@ -542,7 +525,7 @@ class _NumbersScreenState extends State<NumbersScreen> {
     return BPage(
       eyebrow: 'Pep',
       title: 'Your numbers',
-      sub: 'Everything Pep has measured. The line shows every result so far. Tap one to see them all.',
+      sub: 'Every number Pep has measured from your clips and tests, so you can see how you are getting better. Tap one to see every result.',
       children: [
         if (n == null)
           const Skeleton(height: 200)
@@ -759,35 +742,19 @@ class _FocusScreenState extends State<FocusScreen> {
     return BPage(
       eyebrow: 'Pep',
       title: 'Focus and tests',
-      sub: "What we're working on, and how we check it.",
+      sub: "The skills we're working on right now, picked from your goal and your clips, and the tests that show if they're getting better.",
       children: [
         const BLab('Working on now'),
         if (v.focus.isEmpty)
           const EmptyNote('Nothing to show yet.')
         else
-          Panel(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
-            child: Column(children: [
-              for (final (i, x) in v.focus.indexed)
-                Container(
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  decoration: i == v.focus.length - 1 ? null : const BoxDecoration(border: Border(bottom: BorderSide(color: Tk.line))),
-                  child: Row(children: [
-                    IconTile(icon: _areaIcon(x.group), size: 38),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text(x.name, style: TType.rowTitle.copyWith(fontSize: 15.5, color: Tk.ink)),
-                        const SizedBox(height: 4),
-                        Align(alignment: Alignment.centerLeft, child: TrendPill(x)),
-                        const SizedBox(height: 6),
-                        Text('${x.group} · I check this in your clips.', style: bNote),
-                      ]),
-                    ),
-                  ]),
-                ),
-            ]),
-          ),
+          Column(children: [
+            for (final (i, x) in v.focus.indexed)
+              Padding(
+                padding: EdgeInsets.only(top: i == 0 ? 0 : 10),
+                child: SkillAura(name: x.name, label: x.group, index: i, trend: x.trendWords, line: 'I check this in your clips.'),
+              ),
+          ]),
         const BPepNote(mood: PepMood.reading, text: 'I pick these from your goal and your clips. When one is going well, we move on to the next.'),
         if (v.nextTest != null) ...[
           const BLab('Next test'),
@@ -967,4 +934,36 @@ class NextTestCard extends StatelessWidget {
     if (days == 1) return 'Tomorrow';
     return '$name, in $days days';
   }
+}
+
+
+/// A skill as a big colour card, the same shape as the challenge cards
+/// (feedback 7): photo, label, name, how it's going, one line on what to do.
+/// Colours rotate so neighbours never match; orange stays the challenges'
+/// colour and violet stays Pep's.
+class SkillAura extends StatelessWidget {
+  const SkillAura({super.key, required this.name, required this.label, required this.index, required this.trend, required this.line, this.onTap});
+
+  final String name;
+  final String label;
+  final int index;
+  final String trend;
+  final String line;
+  final VoidCallback? onTap;
+
+  static const colours = [Aura.teal, Aura.indigo, Aura.cyan, Aura.magenta, Aura.pink];
+
+  @override
+  Widget build(BuildContext context) => AuraCard(
+        aura: colours[index % colours.length],
+        icon: _areaIcon(label),
+        image: Modules.photoFor(name),
+        big: true,
+        label: label,
+        title: name,
+        details: [('chart', trend)],
+        body: Text(line, style: const TextStyle(fontSize: 14, height: 1.45)),
+        trailing: onTap == null ? null : GlassButton(icon: 'chevron', label: 'Open $name', size: 48, onTap: onTap),
+        onTap: onTap,
+      );
 }

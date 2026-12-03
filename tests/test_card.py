@@ -35,6 +35,7 @@ def test_adult_shares_a_link_and_only_safe_fields_show(blank_video, fake_perceiv
         c = client.get(f"/v1/c/{token}").json()
         assert c["shirtName"] == "K. MENSAH" and c["shirtNumber"] == 8 and c["style"] == "Playmaker"
         assert c["clips"][0]["id"] == vid
+        assert c["photoUrl"] is None  # no photo yet; adults can show one, under-18s never
         flat = str(c)
         for private in ("Bantama", "kofi@example.com", "birth", "displayName", "overallScore"):
             assert private not in flat
@@ -86,3 +87,17 @@ def test_card_page_escapes_what_players_type():
         url = client.put("/v1/card/link", json={"on": True}, headers=headers(h)).json()["link"]["url"]
         html = client.get("/c/" + url.rsplit("/c/", 1)[1]).text
         assert "<script>alert" not in html and "&lt;script&gt;" in html
+
+
+def test_adult_card_shows_the_photo_only_while_the_switch_is_on():
+    from test_photos import JPG
+
+    with TestClient(app) as client:
+        h = signup(client)
+        complete_profile(client, h)
+        client.put("/v1/me/photo", files={"photo": ("me.jpg", JPG, "image/jpeg")}, headers=headers(h))
+        v = client.put("/v1/card/link", json={"on": True}, headers=headers(h)).json()
+        token = v["link"]["url"].rsplit("/c/", 1)[1]
+        assert client.get(f"/v1/c/{token}").json()["photoUrl"]
+        client.patch("/v1/card", json={"show": {"photo": False}}, headers=headers(h))
+        assert client.get(f"/v1/c/{token}").json()["photoUrl"] is None

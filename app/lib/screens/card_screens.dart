@@ -12,6 +12,7 @@ import '../theme/theme.dart';
 import '../widgets/board.dart';
 import '../widgets/ds.dart';
 import 'guardian_screens.dart';
+import 'upload_screen.dart';
 
 /// Your player card and who can see it (canvas: Share your card, What others
 /// see, Who can see your profile). Private by default; a link you can turn
@@ -25,108 +26,133 @@ Band? _band(String label) {
   return null;
 }
 
-/// The card itself. [full] adds skills and clips (What others see).
+/// The card as people with your link see it (canvas "What people with your
+/// link see"): the same player card as Me, your facts, your portfolio clips,
+/// your skills summary and bests. The photo is there only if the server
+/// sends one (adults with "Your photo" on). [full] adds everything under the
+/// facts.
 class PlayerCardView extends StatelessWidget {
   const PlayerCardView({super.key, required this.card, this.full = false});
 
   final PlayerCard card;
   final bool full;
 
+  static String _cap(String w) => w.isEmpty ? w : '${w[0].toUpperCase()}${w.substring(1).toLowerCase()}';
+
   @override
   Widget build(BuildContext context) {
-    final a = context.accent;
     final c = card;
+    final names = c.shirtName.split(' ').where((x) => x.isNotEmpty).toList();
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Panel(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            Container(
-              width: 64,
-              height: 64,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(color: a.tile, borderRadius: BorderRadius.circular(18)),
-              child: Text(c.shirtNumber?.toString() ?? c.initials,
-                  style: TextStyle(fontFamily: TType.display, fontSize: 28, fontWeight: FontWeight.w600, color: a.main)),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text([c.shirtName, if (c.shirtNumber != null) '${c.shirtNumber}'].join(' · '),
-                    style: const TextStyle(fontFamily: TType.display, fontSize: 18, fontWeight: FontWeight.w600, color: Tk.ink)),
-                if (c.positionName != null) Text(c.positionName!, style: const TextStyle(fontSize: 14, color: Tk.inkSoft)),
-                if (c.line.isNotEmpty) Text(c.line, style: const TextStyle(fontSize: 12.5, color: Tk.muted)),
-              ]),
-            ),
-          ]),
-          if (c.style != null || c.pepSees.isNotEmpty) ...[
-            const SizedBox(height: 14),
-            Wrap(spacing: 8, runSpacing: 8, children: [
-              if (c.style != null) _Tag('Your style · ${c.style}', color: Tk.stone),
-              for (final p in c.pepSees) _Tag(p, color: Tk.pep),
-            ]),
-          ],
-          if (c.bests.isNotEmpty) ...[
-            const SizedBox(height: 14),
-            Row(children: [
-              for (final b in c.bests.take(3))
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('${b.value}${b.unit.isEmpty ? '' : ' ${b.unit}'}',
-                        style: const TextStyle(fontFamily: TType.display, fontSize: 20, fontWeight: FontWeight.w600, color: Tk.ink)),
-                    Text(b.label, style: const TextStyle(fontSize: 12, color: Tk.muted)),
+      PlayerCardHero(
+        number: c.shirtNumber,
+        first: names.length > 1 ? names.sublist(0, names.length - 1).map(_cap).join(' ') : null,
+        last: names.isEmpty ? c.initials : _cap(names.last),
+        position: c.positions.isEmpty ? null : c.positions.first,
+        line: [if (c.level != null) c.level!, if (c.region != null) c.region!].join(', '),
+        photo: c.photoUrl,
+      ),
+      const SizedBox(height: 14),
+      FactsGrid(facts: [
+        ('Age', c.ageGroup ?? '–'),
+        ('Foot', c.foot == null ? '–' : _cap(c.foot!)),
+        ('Level', c.level ?? '–'),
+        ('Positions', c.positions.isEmpty ? '–' : c.positions.join(', ')),
+        ('Style', c.style ?? '–'),
+        ('Region', c.region ?? '–'),
+      ]),
+      if (full && c.clips.isNotEmpty) ...[
+        const SizedBox(height: 18),
+        const SectionLabel('Watch me play'),
+        SizedBox(
+          height: 220,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: c.clips.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 10),
+            itemBuilder: (_, i) {
+              final v = c.clips[i];
+              return SizedBox(
+                width: 150,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(Tk.rTile),
+                  child: Stack(fit: StackFit.expand, children: [
+                    if (v.thumbnailUrl != null)
+                      Image.network(v.thumbnailUrl!, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const ColoredBox(color: Tk.card2))
+                    else
+                      const ColoredBox(color: Tk.card2),
+                    const DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(begin: Alignment.center, end: Alignment.bottomCenter, colors: [Color(0x00000000), Color(0xCC000000)]),
+                      ),
+                    ),
+                    const Center(child: Glass(child: SizedBox(width: 40, height: 40, child: Center(child: TIcon('play', size: 16, color: Colors.white))))),
+                    Positioned(
+                      left: 10,
+                      right: 10,
+                      bottom: 10,
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(v.title.isEmpty ? 'Clip' : v.title, maxLines: 1, overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: Colors.white)),
+                        Text(v.date, style: const TextStyle(fontSize: 11.5, color: Color(0xCCFFFFFF))),
+                      ]),
+                    ),
                   ]),
                 ),
-            ]),
-          ],
-          const SizedBox(height: 12),
-          const Text('Measured by Pep', style: TextStyle(fontSize: 11.5, color: Tk.faint)),
-        ]),
-      ),
+              );
+            },
+          ),
+        ),
+      ],
       if (full && c.skills.isNotEmpty) ...[
         const SizedBox(height: 18),
-        const SectionLabel('What scouts look for'),
+        const SectionLabel('My skills summary'),
         Panel(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
           child: Column(children: [
-            for (final s in c.skills)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 10),
-                child: Row(children: [
+            for (final (i, sk) in c.skills.indexed)
+              Container(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                decoration: i == c.skills.length - 1 ? null : const BoxDecoration(border: Border(bottom: BorderSide(color: Tk.line))),
+                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(s.name, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: Tk.ink)),
-                      if (s.average != null) Text('Average: ${s.average}', style: const TextStyle(fontSize: 12.5, color: Tk.muted)),
+                      Text(sk.name, style: TType.rowTitle.copyWith(fontSize: 15, color: Tk.ink)),
+                      if (sk.average != null) ...[const SizedBox(height: 3), Text(sk.average!, style: bNote)],
                     ]),
                   ),
-                  if (_band(s.band) != null) BandPill(_band(s.band)!),
+                  if (_band(sk.band) != null) ...[const SizedBox(width: 10), BandPill(_band(sk.band)!)],
                 ]),
               ),
           ]),
         ),
-        const SizedBox(height: 6),
-        Text('Compared with ${c.comparedWith}. Only skills Pep has measured are shown.',
-            style: const TextStyle(fontSize: 12, color: Tk.faint)),
       ],
-      if (full && c.clips.isNotEmpty) ...[
+      if (full && c.bests.isNotEmpty) ...[
         const SizedBox(height: 18),
-        const SectionLabel('Portfolio'),
-        for (final v in c.clips)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Panel(
-              padding: const EdgeInsets.all(12),
-              child: Row(children: [
-                const TIcon('play', size: 18, color: Tk.faint),
-                const SizedBox(width: 12),
-                Expanded(child: Text(v.title.isEmpty ? 'Clip' : v.title, style: const TextStyle(fontSize: 14.5, color: Tk.ink))),
-                Text(v.date, style: const TextStyle(fontSize: 12, color: Tk.muted)),
-              ]),
-            ),
-          ),
+        const SectionLabel('Bests'),
+        Panel(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+          child: Column(children: [
+            for (final (i, b) in c.bests.indexed)
+              Container(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                decoration: i == c.bests.length - 1 ? null : const BoxDecoration(border: Border(bottom: BorderSide(color: Tk.line))),
+                child: Row(children: [
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(b.label, style: TType.rowTitle.copyWith(fontSize: 15, color: Tk.ink)),
+                      Text(b.unit == 's' ? 'Pep timed this from a video' : 'Pep counted this from a video', style: bNote.copyWith(color: context.accent.main)),
+                    ]),
+                  ),
+                  Text('${b.value}${b.unit.isEmpty ? '' : ' ${b.unit}'}', style: TType.stat.copyWith(fontSize: 22, color: Tk.ink)),
+                ]),
+              ),
+          ]),
+        ),
       ],
       if (full && c.under18) ...[
         const SizedBox(height: 12),
-        const InfoNote('Under 18. Contact goes through your guardian. No direct messages. Region only, never a home address.'),
+        const SafetyNote('Under 18. Contact goes through a guardian. No direct messages.', icon: 'shield'),
       ],
     ]);
   }
@@ -237,7 +263,7 @@ class _ShareCardScreenState extends State<ShareCardScreen> {
                     last: cap(names.isEmpty ? v.card.shirtName : names.last),
                     position: v.card.positions.isEmpty ? null : v.card.positions.first,
                     line: [if (v.card.level != null) v.card.level!, if (v.card.region != null) v.card.region!].join(', '),
-                    photo: s.me?.profile.photoUrl,
+                    photo: v.card.photoUrl,
                   );
                 }),
                 const SizedBox(height: 6),
@@ -308,12 +334,12 @@ class _ShareCardScreenState extends State<ShareCardScreen> {
         const BLab('Show on your card'),
         const SizedBox(height: 10),
         BGroup([
-          for (final (k, t) in const [('bests', 'Your bests'), ('skills', 'Measured skills'), ('clips', 'Portfolio clips')])
+          for (final (k, t) in [if (!minor) ('photo', 'Your photo'), ('bests', 'Your bests'), ('skills', 'Measured skills'), ('clips', 'Portfolio clips')])
             BSettingRow(title: t, toggle: v.show[k] ?? true, onToggle: (x) => _do(() => s.api.updateCard(show: {k: x}))),
           BSettingRow(
             title: 'Pick your portfolio clips',
             sub: v.portfolio.isEmpty ? 'None yet' : '${v.portfolio.length} picked',
-            onTap: () => _pickClips(v),
+            onTap: _pickClips,
             divider: false,
           ),
         ]),
@@ -327,32 +353,85 @@ class _ShareCardScreenState extends State<ShareCardScreen> {
     );
   }
 
-  Future<void> _pickClips(CardState v) async {
-    final s = context.read<AppState>();
-    final ready = s.videos.where((x) => x.status == 'READY').toList();
-    final picked = [...v.portfolio];
-    await showEditSheet<void>(
-      context,
-      title: 'Portfolio clips',
-      child: StatefulBuilder(
-        builder: (ctx, setSheet) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('Your best clips, picked by you. Up to 6. This is what people see when you share your card.',
-              style: TextStyle(fontSize: 13.5, color: Tk.muted)),
-          const SizedBox(height: 10),
-          if (ready.isEmpty) const Text('Send Pep a clip first.', style: TextStyle(color: Tk.inkSoft)),
-          // Canvas "Portfolio": a grid of your clips. Not picked: dimmed. Picked:
-          // full colour, a frosted number (the order) and a faint white outline.
+  Future<void> _pickClips() async {
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PortfolioScreen()));
+    _load();
+  }
+}
+
+/// Me › Portfolio (canvas "Portfolio"): pick up to 6 clips that show your
+/// best. A grid of your clips; tap to pick, tap again to drop. Picked clips
+/// are full colour with their order in a frosted circle. Saves as you tap.
+/// Any clip you've saved counts, whether or not Pep has watched it.
+class PortfolioScreen extends StatefulWidget {
+  const PortfolioScreen({super.key});
+
+  static bool usable(Video v) => v.status == 'READY' || v.status == 'SAVED';
+
+  @override
+  State<PortfolioScreen> createState() => _PortfolioScreenState();
+}
+
+class _PortfolioScreenState extends State<PortfolioScreen> {
+  List<String>? picked;
+
+  @override
+  void initState() {
+    super.initState();
+    context.read<AppState>().api.card().then((v) {
+      if (mounted) setState(() => picked = [...v.portfolio]);
+    }).catchError((_) {
+      if (mounted) setState(() => picked = []);
+    });
+  }
+
+  Future<void> _toggle(String id) async {
+    final p = picked!;
+    setState(() {
+      if (p.contains(id)) {
+        p.remove(id);
+      } else if (p.length < 6) {
+        p.add(id);
+      } else {
+        showToast(context, 'Up to 6 clips', detail: 'Take one out to add another.', ok: false, aboveTabs: false);
+      }
+    });
+    try {
+      await context.read<AppState>().api.updateCard(portfolio: p);
+    } catch (e) {
+      if (mounted) showToast(context, "Couldn't save that", detail: '$e', ok: false, aboveTabs: false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    final clips = s.videos.where(PortfolioScreen.usable).toList();
+    final p = picked;
+    return BPage(
+      eyebrow: 'Me',
+      title: 'Portfolio',
+      sub: 'Pick up to 6 clips that show your best. This is what people see when you share your card.',
+      children: [
+        BLab('Your clips', note: p == null ? null : '${p.length} of 6 picked'),
+        if (p == null)
+          const Skeleton(height: 240)
+        else if (clips.isEmpty) ...[
+          const EmptyNote('No clips yet. Add one, then pick it here.'),
+          BCta('Add a clip', onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const UploadScreen()))),
+        ] else
           GridView.count(
             crossAxisCount: 3,
             shrinkWrap: true,
+            padding: EdgeInsets.zero,
             physics: const NeverScrollableScrollPhysics(),
             mainAxisSpacing: 6,
             crossAxisSpacing: 6,
             childAspectRatio: 3 / 4,
             children: [
-              for (final x in ready)
+              for (final x in clips)
                 Builder(builder: (_) {
-                  final at = picked.indexOf(x.id);
+                  final at = p.indexOf(x.id);
                   final on = at >= 0;
                   return Semantics(
                     button: true,
@@ -360,23 +439,15 @@ class _ShareCardScreenState extends State<ShareCardScreen> {
                     label: on ? '${x.displayTitle}, picked ${at + 1}' : x.displayTitle,
                     excludeSemantics: true,
                     child: Pressable(
-                      onTap: () {
-                        setSheet(() {
-                          if (on) {
-                            picked.remove(x.id);
-                          } else if (picked.length < 6) {
-                            picked.add(x.id);
-                          }
-                        });
-                        _do(() => s.api.updateCard(portfolio: picked));
-                      },
+                      onTap: () => _toggle(x.id),
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(14),
                         child: Stack(fit: StackFit.expand, children: [
-                          Opacity(
+                          AnimatedOpacity(
+                            duration: const Duration(milliseconds: 180),
                             opacity: on ? 1 : .45,
                             child: x.thumbnailUrl == null
-                                ? const ColoredBox(color: Tk.card2)
+                                ? const ColoredBox(color: Tk.card2, child: Center(child: TIcon('play', size: 18, color: Tk.faint)))
                                 : Image.network(x.thumbnailUrl!, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const ColoredBox(color: Tk.card2)),
                           ),
                           if (on)
@@ -399,6 +470,13 @@ class _ShareCardScreenState extends State<ShareCardScreen> {
                               ),
                             ),
                           ),
+                          Positioned(
+                            left: 8,
+                            right: 8,
+                            bottom: 6,
+                            child: Text(x.displayTitle, maxLines: 1, overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Colors.white, shadows: [Shadow(blurRadius: 6)])),
+                          ),
                         ]),
                       ),
                     ),
@@ -406,29 +484,28 @@ class _ShareCardScreenState extends State<ShareCardScreen> {
                 }),
             ],
           ),
-        ]),
-      ),
+      ],
     );
   }
 }
 
-/// What others see: the card as someone with the link sees it.
+/// What others see: the card as someone with the link sees it. The same
+/// player card as Me, so what you see here is what they get.
 class PublicCardScreen extends StatelessWidget {
   const PublicCardScreen({super.key, required this.card});
 
   final PlayerCard card;
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text("What they'll see")),
-        body: ListView(padding: const EdgeInsets.fromLTRB(20, 4, 20, 32), children: [
-          const Text('This is what people with your link see.', style: TextStyle(fontSize: 13.5, color: Tk.muted)),
-          const SizedBox(height: 14),
+  Widget build(BuildContext context) => BPage(
+        eyebrow: 'Your card',
+        title: "What they'll see",
+        sub: 'This is exactly what someone sees when they open your link.',
+        children: [
           PlayerCardView(card: card, full: true),
-          const SizedBox(height: 14),
-          const InfoNote("Measured by Tracka from your own clips. Video measurements can be off, and Pep's notes come from an AI. "
-              'Use them as a guide, not a final judgement.'),
-        ]),
+          InfoNote('Measured by Tracka from your own clips, compared with ${card.comparedWith.isEmpty ? 'players your age' : card.comparedWith}. '
+              'A guide, not a final judgement.'),
+        ],
       );
 }
 
@@ -575,13 +652,14 @@ class PlayerCardHero extends StatelessWidget {
   final String line;
   final String? photo;
 
-  // Canvas "1 · Me": one rounded card. Black at the top, where the big
-  // outline shirt number sits; your photo, blurred into a warm glow, rises
-  // from the bottom; your name, position and club on top of it. The photo is
-  // a colour wash (MESH), not a portrait: the card stays the same for every
-  // player, and the number and name stay readable.
+  // Canvas "1 · Me": one rounded card with the big outline shirt number at
+  // the top and your name, position and club at the bottom. Feedback 7:
+  // your photo shows as a real photo (not a blur), with a soft shade at the
+  // top and bottom so the number and name stay readable on any picture.
+  // No photo: the warm wine glow from the board.
   @override
   Widget build(BuildContext context) {
+    final hasPhoto = photo != null;
     return Semantics(
       label: [if (first != null) first!, last, if (position != null) position!, if (number != null) 'number $number'].join(', '),
       excludeSemantics: true,
@@ -592,7 +670,6 @@ class PlayerCardHero extends StatelessWidget {
           child: ClipRRect(
             borderRadius: BorderRadius.circular(Tk.rCard),
             child: Stack(fit: StackFit.expand, children: [
-              // The warm wash: the photo blurred, or the default wine glow.
               const DecoratedBox(
                 decoration: BoxDecoration(
                   gradient: RadialGradient(
@@ -603,22 +680,18 @@ class PlayerCardHero extends StatelessWidget {
                   ),
                 ),
               ),
-              if (photo != null)
-                Opacity(
-                  opacity: .85,
-                  child: ImageFiltered(
-                    imageFilter: ui.ImageFilter.blur(sigmaX: 28, sigmaY: 28, tileMode: TileMode.decal),
-                    child: Image.network(photo!, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox()),
-                  ),
-                ),
-              // Black at the top, clear at the bottom.
-              const DecoratedBox(
+              if (hasPhoto)
+                Image.network(photo!, fit: BoxFit.cover, alignment: const Alignment(0, -.3), errorBuilder: (_, __, ___) => const SizedBox()),
+              // Shade: dark at the top (number) and bottom (name), clear in the middle.
+              DecoratedBox(
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
-                    colors: [Color(0xFF000000), Color(0xEE000000), Color(0x33000000), Color(0x00000000)],
-                    stops: [0, .28, .62, 1],
+                    colors: hasPhoto
+                        ? const [Color(0x99000000), Color(0x00000000), Color(0x00000000), Color(0xCC000000)]
+                        : const [Color(0xFF000000), Color(0xEE000000), Color(0x33000000), Color(0x00000000)],
+                    stops: hasPhoto ? const [0, .35, .5, 1] : const [0, .28, .62, 1],
                   ),
                 ),
               ),
@@ -635,7 +708,7 @@ class PlayerCardHero extends StatelessWidget {
                         foreground: Paint()
                           ..style = PaintingStyle.stroke
                           ..strokeWidth = 1.6
-                          ..color = const Color(0xFFBDBDBD),
+                          ..color = photo != null ? Colors.white : const Color(0xFFBDBDBD),
                       )),
                 ),
               Positioned(
