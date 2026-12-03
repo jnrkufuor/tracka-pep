@@ -184,7 +184,7 @@ void main() {
       expect(find.text('They have already said yes'), findsNothing);
       await tester.tap(find.text('Continue'));
       await _settle(tester);
-      expect(find.text('PERSONAL DETAILS'), findsOneWidget); // still here
+      expect(stop, findsOneWidget); // still on the personal page
       await tester.pumpWidget(const SizedBox());
       s.dispose();
     });
