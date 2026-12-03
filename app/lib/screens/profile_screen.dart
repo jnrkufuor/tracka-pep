@@ -18,7 +18,6 @@ import '../widgets/profile_fields.dart';
 import '../widgets/skill_areas_view.dart';
 import 'card_screens.dart';
 import 'games_screens.dart' show WhereYouPlay;
-import 'home_screen.dart' show defaultHomeCards;
 import 'pep_screen.dart' show FocusScreen, TestScreen;
 import 'settings_screen.dart';
 import 'videos_screen.dart';
