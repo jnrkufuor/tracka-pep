@@ -317,17 +317,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
 /// The see-through round button on Me (canvas: "Share").
 class _GlassButton extends StatelessWidget {
-  const _GlassButton({required this.icon, required this.label, required this.onTap, this.semantics});
+  const _GlassButton({required this.icon, required this.label, required this.onTap});
 
   final String icon;
   final String? label;
-  final String? semantics;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) => Semantics(
         button: true,
-        label: semantics ?? label,
+        label: label,
         excludeSemantics: true,
         child: Pressable(
           onTap: onTap,
