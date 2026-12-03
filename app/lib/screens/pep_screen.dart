@@ -244,31 +244,35 @@ class _PepScreenState extends State<PepScreen> {
           ),
         ),
       ]),
-      GridView.count(
-        crossAxisCount: 3,
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        mainAxisSpacing: 8,
-        crossAxisSpacing: 8,
-        childAspectRatio: 2.4,
-        children: [
-          for (final (icon, colour, label, fresh, onTap) in shortcuts)
-            Pressable(
-              onTap: onTap,
-              semanticLabel: fresh ? '$label, something new' : label,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                decoration: BoxDecoration(color: Tk.field, borderRadius: BorderRadius.circular(16)),
-                child: Row(children: [
-                  TIcon(icon, size: 16, color: colour),
-                  const SizedBox(width: 8),
-                  Expanded(child: Text(label, style: TType.rowTitle.copyWith(fontSize: 14, color: Tk.ink))),
-                  if (fresh) Container(width: 7, height: 7, decoration: BoxDecoration(color: context.accent.main, shape: BoxShape.circle)),
-                ]),
+      for (var r = 0; r < shortcuts.length; r += 3)
+        Row(children: [
+          for (var i = r; i < r + 3 && i < shortcuts.length; i++) ...[
+            if (i > r) const SizedBox(width: 8),
+            Expanded(
+              child: Pressable(
+                onTap: shortcuts[i].$5,
+                semanticLabel: shortcuts[i].$4 ? '${shortcuts[i].$3}, something new' : shortcuts[i].$3,
+                child: Container(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                  decoration: BoxDecoration(color: Tk.field, borderRadius: BorderRadius.circular(999)),
+                  child: Row(children: [
+                    TIcon(shortcuts[i].$1, size: 15, color: shortcuts[i].$2),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(shortcuts[i].$3, maxLines: 1, style: TType.rowTitle.copyWith(fontSize: 13.5, color: Tk.ink)),
+                      ),
+                    ),
+                    if (shortcuts[i].$4) Container(width: 7, height: 7, decoration: BoxDecoration(color: context.accent.main, shape: BoxShape.circle)),
+                  ]),
+                ),
               ),
             ),
-        ],
-      ),
+          ],
+        ]),
       if (s.week != null) ...[const BLab('Today'), TodayHero(week: s.week!)],
       Pressable(
         onTap: () => showHealthSheet(context),

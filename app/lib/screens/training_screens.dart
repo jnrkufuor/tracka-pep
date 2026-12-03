@@ -137,7 +137,7 @@ class _WeekScreenState extends State<WeekScreen> {
       ]);
     }
     Widget legend(Color c, String t) => Row(mainAxisSize: MainAxisSize.min, children: [
-          Container(width: 10, height: 10, decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(3))),
+          Container(width: 8, height: 8, decoration: BoxDecoration(color: c, shape: BoxShape.circle)),
           const SizedBox(width: 6),
           Text(t, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: Tk.muted)),
         ]);
@@ -166,13 +166,8 @@ class _WeekScreenState extends State<WeekScreen> {
           ),
           BRoundButton(icon: 'chevron', label: 'Week after', onTap: () => _loading ? null : _load(w.start.add(const Duration(days: 7)))),
         ]),
-        Panel(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
-          child: Column(children: [
-            for (final (i, d) in w.days.indexed)
-              _DayBlock(day: d, past: d.date.isBefore(w.today) && !d.isToday, last: i == w.days.length - 1, onChanged: () => _load(_start)),
-          ]),
-        ),
+        for (final (i, d) in w.days.indexed)
+          _DayBlock(day: d, past: d.date.isBefore(w.today) && !d.isToday, last: i == w.days.length - 1, onChanged: () => _load(_start), onAdd: () => add('team')),
         const BLab('Add to your schedule'),
         Wrap(spacing: 8, runSpacing: 8, children: [
           BGhostChip(icon: 'calendar', label: 'School', onTap: () => add('school')),
@@ -191,43 +186,54 @@ class _WeekScreenState extends State<WeekScreen> {
 }
 
 class _DayBlock extends StatelessWidget {
-  const _DayBlock({required this.day, required this.past, required this.last, required this.onChanged});
+  const _DayBlock({required this.day, required this.past, required this.last, required this.onChanged, required this.onAdd});
 
   final WeekDay day;
   final bool past;
   final bool last;
   final VoidCallback onChanged;
+  final VoidCallback onAdd;
 
   @override
   Widget build(BuildContext context) {
+    // Canvas "Your schedule": the day as a small heading (a lime Today pill on
+    // today), then each thing that day as its own row with a coloured edge.
     final a = context.accent;
     final label = '${day.weekday.length >= 3 ? day.weekday.substring(0, 3) : day.weekday} ${day.date.day}';
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 12),
-      decoration: last ? null : const BoxDecoration(border: Border(bottom: BorderSide(color: Tk.line))),
-      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        SizedBox(
-          width: 52,
-          child: Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Text(day.isToday ? 'Today' : label,
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: day.isToday ? a.main : (past ? Tk.faint : Tk.lab))),
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(4, 4, 4, 8),
+        child: Row(children: [
+          Text(label, style: TType.rowTitle.copyWith(fontSize: 14, color: past ? Tk.faint : Tk.ink)),
+          if (day.isToday) ...[
+            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+              decoration: BoxDecoration(color: a.main, borderRadius: BorderRadius.circular(999)),
+              child: Text('Today', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: a.on)),
+            ),
+          ],
+        ]),
+      ),
+      if (day.items.isEmpty)
+        Pressable(
+          onTap: past ? null : onAdd,
+          semanticLabel: 'Nothing planned on $label. Add something',
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            decoration: BoxDecoration(color: Tk.field, borderRadius: BorderRadius.circular(16)),
+            child: Row(children: [
+              const Expanded(child: Text('Nothing planned', style: TextStyle(fontSize: 13.5, color: Tk.muted))),
+              if (!past) Text('+ Add', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: a.main)),
+            ]),
           ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(children: [
-            if (day.items.isEmpty)
-              BBlock(title: 'Rest', edge: Tk.faint, fill: Tk.field, faded: past)
-            else
-              for (final (k, i) in day.items.indexed) ...[
-                if (k > 0) const SizedBox(height: 6),
-                _ItemRow(item: i, day: day, past: past, onChanged: onChanged),
-              ],
-          ]),
-        ),
-      ]),
-    );
+        )
+      else
+        for (final (k, i) in day.items.indexed) ...[
+          if (k > 0) const SizedBox(height: 6),
+          _ItemRow(item: i, day: day, past: past, onChanged: onChanged),
+        ],
+    ]);
   }
 }
 
@@ -259,11 +265,11 @@ class _ItemRow extends StatelessWidget {
     final a = context.accent;
     final (edge, fill) = switch (item.kind) {
       'pep' when item.mode == 'rest' => (Tk.faint, Tk.field),
-      'pep' || 'test' => (Tk.pep, Tk.pepTile),
-      'team' || 'game' => (a.main, a.tile),
-      'match' || 'other' => (Tk.gold, Tk.goldTile),
+      'pep' || 'test' => (Tk.pep, Tk.field),
+      'team' || 'game' => (a.main, Tk.field),
+      'match' || 'other' => (Tk.gold, Tk.field),
       'rest' => (Tk.faint, Tk.field),
-      _ => (Tk.stone, Tk.stoneTile),
+      _ => (Tk.stone, Tk.field),
     };
     final line = [_itemLine(item), if (item.isPep && item.mode != 'rest') 'Pep', if (item.status == 'skipped') 'skipped'].where((x) => x.isNotEmpty).join(' · ');
     return BBlock(
@@ -796,7 +802,7 @@ class SessionsScreen extends StatelessWidget {
       title: 'Sessions',
       sub: 'Short training sessions I build for you, around your schedule.',
       children: [
-        const TrainingCard(),
+        if (w != null) TodayHero(week: w) else const TrainingCard(),
         if (coming.isNotEmpty) ...[
           const BLab('Coming up'),
           Panel(
@@ -836,12 +842,7 @@ class SessionsScreen extends StatelessWidget {
             ]),
           ),
         ],
-        Center(
-          child: TextButton(
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const WeekScreen())),
-            child: const Text('See your schedule', style: TextStyle(color: Tk.muted)),
-          ),
-        ),
+        BCta('See your schedule', ghost: true, onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const WeekScreen()))),
       ],
     );
   }

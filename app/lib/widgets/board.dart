@@ -277,6 +277,8 @@ class BRow extends StatelessWidget {
     this.titleSize = 14.5,
     this.leading,
     this.round = false,
+      this.value,
+    this.chevron = false,
   });
 
   /// A round tile with an outline (Sessions: coming up) instead of a square one.
@@ -295,6 +297,12 @@ class BRow extends StatelessWidget {
   final VoidCallback? onTap;
   final bool divider;
   final double titleSize;
+
+  /// Muted text on the right (Settings: "Lime", "Quiet 9 pm").
+  final String? value;
+
+  /// A small chevron at the end: this row opens a page.
+  final bool chevron;
 
   @override
   Widget build(BuildContext context) {
@@ -325,7 +333,15 @@ class BRow extends StatelessWidget {
             if (sub != null) ...[const SizedBox(height: 2), Text(sub!, style: bNote)],
           ]),
         ),
+        if (value != null) ...[
+          const SizedBox(width: 8),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 120),
+            child: Text(value!, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.right, style: const TextStyle(fontSize: 13, color: Tk.muted)),
+          ),
+        ],
         if (trailing != null) ...[const SizedBox(width: 8), trailing!],
+        if (chevron) ...[const SizedBox(width: 8), const TIcon('chevron', size: 12, color: Tk.faint)],
       ]),
     );
     return onTap == null ? row : Pressable(onTap: onTap, child: row);
@@ -482,27 +498,28 @@ class BBlock extends StatelessWidget {
     final box = Opacity(
       opacity: faded ? .5 : 1,
       child: Container(
-        padding: const EdgeInsets.fromLTRB(11, 8, 11, 8),
+        padding: const EdgeInsets.fromLTRB(14, 11, 12, 11),
         decoration: BoxDecoration(
           color: fill,
-          borderRadius: BorderRadius.circular(12),
-          border: Border(left: BorderSide(color: edge, width: 3)),
+          borderRadius: BorderRadius.circular(16),
+          border: Border(left: BorderSide(color: edge, width: 4)),
         ),
         child: Row(children: [
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(title,
                   style: TextStyle(
-                    fontSize: 13,
+                    fontFamily: TType.display,
+                    fontSize: 14,
                     fontWeight: FontWeight.w600,
                     color: Tk.ink,
                     decoration: done ? TextDecoration.lineThrough : null,
                     decorationColor: Tk.muted,
                   )),
-              if (sub != null && sub!.isNotEmpty) Text(sub!, style: const TextStyle(fontSize: 11.5, color: Tk.muted)),
+              if (sub != null && sub!.isNotEmpty) Text(sub!, style: const TextStyle(fontSize: 12, color: Tk.muted)),
             ]),
           ),
-          if (done) TIcon('check', size: 14, color: context.accent.main, stroke: 6),
+          if (done) TIcon('check', size: 14, color: context.accent.main, stroke: 6) else if (onTap != null) const TIcon('chevron', size: 12, color: Tk.faint),
         ]),
       ),
     );
