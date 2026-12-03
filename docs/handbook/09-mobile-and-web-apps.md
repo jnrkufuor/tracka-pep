@@ -184,3 +184,25 @@ Exercises added as features were built. Each one points at real code.
    stays off: a choice the player made beats the goal's default. `today`
    is passed in so the function is PURE: the tests can check "the day of
    the trial" or "a day after" without waiting for a real date.
+21. **Ask only what the goal needs.** In `lib/screens/onboarding_screen.dart`,
+   read `flow`. Write down the pages a "Just get better" player sees, and
+   the pages an Explorer sees. Why is the player profile page allowed to
+   continue with nothing filled in, but the personal page isn't?
+
+   *Answer:* Just get better: You, Where, Your goal, Your journey, Player
+   profile, Your week, Meet Pep, All set. Explorer: You, Where, Your goal,
+   All set. Only account essentials can block the way (a name, a date of
+   birth, and for under-18s the guardian), because those decide which
+   safety rules apply. Positions, foot and height make Pep's advice better
+   but aren't needed to start, so they never stop anyone (UX spec v1.1 §4).
+22. **A switch you can't see in the app.** Under-18 sign-up is paused until
+   guardians can be reached by text. Find `under18_signup` in
+   `pep/config.py` and `under18_signup_allowed` in `pep/players/guardian.py`.
+   Where is the rule enforced, and why there and not only in the app?
+
+   *Answer:* In `PATCH /v1/me` (`routes.py`): setting a date of birth that
+   makes the player under 18 is refused with 403 unless the mode is "open",
+   or "testing" and the account is on the testers list. The app shows a
+   clear stop too, but an app can be old, modified or bypassed with a
+   direct request; the server is the only place a rule can't be skipped
+   (handbook chapter 10, "defence in depth").
