@@ -19,7 +19,11 @@ import 'package:tracka/screens/review_screens.dart';
 import 'package:tracka/screens/settings_screen.dart';
 import 'package:tracka/api/models.dart';
 import 'package:tracka/screens/games_screens.dart';
-import 'package:tracka/screens/pitchside_screen.dart' show ChallengeRecordScreen, ChallengeResultScreen;
+import 'package:tracka/screens/feed_screens.dart' show PlayerScreen, PostLiveScreen, PostScreen, SearchScreen;
+import 'package:tracka/screens/pep_screen.dart' show NumberScreen, NumbersScreen;
+import 'package:tracka/widgets/ds.dart';
+import 'package:tracka/widgets/skill_areas_view.dart' show AreasScreen, PositionsScreen;
+import 'package:tracka/screens/pitchside_screen.dart' show AllChallengesScreen, ChallengeRecordScreen, ChallengeResultScreen;
 import 'package:tracka/screens/training_screens.dart';
 import 'package:tracka/screens/shell.dart';
 import 'package:tracka/state/app_state.dart';
@@ -113,6 +117,34 @@ void main() {
             playersIn: 312,
           ),
         ),
+    '31-search': () => const SearchScreen(),
+    '32-player': () => const PlayerScreen(id: 'u2'),
+    '33-event': () => GameScreen(
+          game: Game(
+            id: 'g1',
+            title: '5-a-side at Asokwa astro',
+            kind: 'match',
+            startsAt: DateTime.now().add(const Duration(days: 2)),
+            players: 10,
+            interested: 10,
+            hostName: 'Kojo M.',
+            pitch: Place(id: 'x1', name: 'Asokwa astro', surface: 'astro', size: '5-a-side', town: 'Kumasi'),
+          ),
+        ),
+    '34-all-challenges': () => const AllChallengesScreen(),
+    '35-your-numbers': () => const NumbersScreen(),
+    '36-one-number': () => NumberScreen(
+          n: NumberSeries(metric: 'sprint_30m_s', label: '30 m sprint', unit: 's', lower: true, area: 'Body', latest: 4.6, best: 4.6, first: 5.1, results: [
+            (date: DateTime(2026, 10, 19), value: 5.1, source: 'test'),
+            (date: DateTime(2026, 11, 9), value: 4.8, source: 'test'),
+            (date: DateTime(2026, 11, 26), value: 4.6, source: 'test'),
+          ]),
+        ),
+    '37-four-areas': () => const AreasScreen(),
+    '38-by-position': () => const PositionsScreen(),
+    '39-plus-sheet': () => const _SheetOver(sheet: _PlusSheetBody()),
+    '40-post': () => const PostScreen(videoId: 'v1'),
+    '41-its-live': () => const PostLiveScreen(),
   };
 
   for (final MapEntry(key: name, value: make) in shots.entries) {
@@ -141,4 +173,35 @@ void main() {
     // A marker so CI knows the pictures were written by this run.
     File('test/shots/.made').writeAsStringSync(DateTime.now().toIso8601String());
   });
+}
+
+
+/// A sheet over a dimmed screen, to picture half-screen sheets.
+class _SheetOver extends StatelessWidget {
+  const _SheetOver({required this.sheet});
+
+  final Widget sheet;
+
+  @override
+  Widget build(BuildContext context) => Stack(children: [
+        const Shell(),
+        const Positioned.fill(child: ColoredBox(color: Color(0xB8000000))),
+        Align(alignment: Alignment.bottomCenter, child: sheet),
+      ]);
+}
+
+class _PlusSheetBody extends StatelessWidget {
+  const _PlusSheetBody();
+
+  @override
+  Widget build(BuildContext context) => const EditSheet(
+        title: 'What do you want to do?',
+        child: Column(children: [
+          PillRow(icon: 'camera', title: 'Film a clip', onTap: null),
+          PillRow(icon: 'trophy', title: "Try this week's challenge", onTap: null),
+          PillRow(icon: 'calendar', title: 'Create an event', onTap: null),
+          PillRow(icon: 'cone', title: 'Log a session', onTap: null),
+          SheetClose('Close'),
+        ]),
+      );
 }
