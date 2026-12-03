@@ -413,29 +413,44 @@ class TodayHero extends StatelessWidget {
   Widget build(BuildContext context) {
     final (item, kind) = _todayItem(week);
     void go(Widget p) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => p));
+    // Canvas "Today card states": rest day (night sky, a light stretch) and
+    // no plan yet (Pep's violet: let's plan your week). Same size and layout
+    // as the photo cards, so Home never jumps.
     if (item == null || kind == 'rest' || item.mode == 'rest') {
       final none = item == null;
-      return Container(
-        padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(Tk.rCard),
-          gradient: none
-              ? Aura.pep.gradient
-              : const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF1B2050), Color(0xFF3B2A5E), Color(0xFFB0603A)]),
-        ),
-        child: Row(children: [
-          Expanded(
+      final open = none ? () => go(const WeekScreen()) : () => go(const SessionsScreen());
+      return Semantics(
+        button: true,
+        label: none ? "Let's plan your week" : 'Rest day',
+        child: Pressable(
+          onTap: open,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 220),
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(Tk.rCard),
+              gradient: none
+                  ? const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF9468FF), Color(0xFF5B2FE0), Color(0xFF33197D)])
+                  : const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF141B46), Color(0xFF2B2466), Color(0xFF4A3180)]),
+            ),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('TODAY', style: TType.eyebrow.copyWith(color: Colors.white70)),
-              const SizedBox(height: 6),
-              Text(none ? 'Nothing planned' : 'Rest day', style: const TextStyle(fontFamily: TType.display, fontSize: 26, fontWeight: FontWeight.w600, color: Colors.white)),
-              const SizedBox(height: 4),
-              Text(none ? 'Add your football and I will plan around it.' : 'Your body grows on rest days. Sleep and eat well.',
-                  style: const TextStyle(fontSize: 13.5, color: Color(0xDDFFFFFF))),
+              Row(children: [
+                Expanded(child: Text(none ? 'PEP' : 'TODAY', style: TType.eyebrow.copyWith(color: Colors.white70))),
+                if (none) const PepFace(PepMood.asking, size: 34, color: Colors.white) else const _Moon(),
+              ]),
+              const SizedBox(height: 28),
+              Text(none ? "Let's plan\nyour week" : 'Rest day', style: const TextStyle(fontFamily: TType.display, fontSize: 30, height: 1.05, fontWeight: FontWeight.w600, color: Colors.white)),
+              const SizedBox(height: 8),
+              Text(none ? 'Pep fits sessions around your matches and school.' : 'Rest helps your legs get stronger.',
+                  style: const TextStyle(fontSize: 14, height: 1.4, color: Color(0xE6FFFFFF))),
+              const SizedBox(height: 14),
+              Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                Expanded(child: IconDetail('clock', none ? 'Takes 2 minutes' : 'Light stretch, 15 min', color: Colors.white, size: 13.5)),
+                GlassButton(icon: none ? 'chevron' : 'play', label: none ? 'Plan my week' : 'Light stretch', size: 52, onTap: open),
+              ]),
             ]),
           ),
-          PepFace(none ? PepMood.asking : PepMood.asleep, size: 44, color: Colors.white),
-        ]),
+        ),
       );
     }
     final done = item.status == 'done';
@@ -1322,3 +1337,19 @@ Future<void> showCountdownSheet(BuildContext context) {
 
 Future<void> openUpload(BuildContext context, {String? drill, String? challenge, String? title}) =>
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => UploadScreen(drill: drill, challenge: challenge, title: title)));
+
+
+/// A crescent moon for the rest-day card: a white circle with a darker one over it.
+class _Moon extends StatelessWidget {
+  const _Moon();
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        width: 30,
+        height: 30,
+        child: Stack(children: [
+          Container(decoration: const BoxDecoration(color: Color(0xFFFFF4D6), shape: BoxShape.circle)),
+          Positioned(left: 9, top: -4, child: Container(width: 28, height: 28, decoration: const BoxDecoration(color: Color(0xFF141B46), shape: BoxShape.circle))),
+        ]),
+      );
+}

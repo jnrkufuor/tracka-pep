@@ -89,8 +89,13 @@ class SettingsScreen extends StatelessWidget {
               width: 52,
               height: 52,
               alignment: Alignment.center,
+              clipBehavior: Clip.antiAlias,
               decoration: BoxDecoration(shape: BoxShape.circle, color: a.main),
-              child: Text(initials, style: TextStyle(fontFamily: TType.display, fontSize: 18, fontWeight: FontWeight.w600, color: a.on)),
+              // Your photo when you have one, else your initials.
+              child: p?.photoUrl != null
+                  ? Image.network(p!.photoUrl!, width: 52, height: 52, fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => Text(initials, style: TextStyle(fontFamily: TType.display, fontSize: 18, fontWeight: FontWeight.w600, color: a.on)))
+                  : Text(initials, style: TextStyle(fontFamily: TType.display, fontSize: 18, fontWeight: FontWeight.w600, color: a.on)),
             ),
             const SizedBox(width: 14),
             Expanded(
@@ -139,9 +144,10 @@ class SettingsScreen extends StatelessWidget {
         group([
           BRow(icon: 'help', title: 'Help and legal', onTap: () => _go(context, const HelpScreen())),
         ]),
-        BCta('Sign out', ghost: true, icon: 'signout', onTap: () {
-          Navigator.of(context).maybePop();
-          s.logOut();
+        BCta('Sign out', ghost: true, icon: 'signout', onTap: () async {
+          if (!await confirmSheet(context, title: 'Sign out?', text: 'Your clips and progress stay saved. Log in again any time.', action: 'Sign out', keep: 'Stay signed in')) return;
+          if (context.mounted) Navigator.of(context).maybePop();
+          await s.logOut();
         }),
         const Center(child: Text('Tracka $version', style: TextStyle(fontSize: 12, color: Tk.faint))),
       ],

@@ -177,8 +177,12 @@ class _PepScreenState extends State<PepScreen> {
       ]),
       BPepNote(
         mood: PepMood.reading,
-        title: 'Starter week',
-        text: "It's built for every ${pos ?? 'player'}. Once I've seen your tests and a clip, it gets personal to you.",
+        title: 'Your starter week',
+        // Say what to do, step by step (feedback: guide, don't describe).
+        text: "I've set this week up for a ${pos ?? 'player'} like you. Follow it day by day: start with the first test, then the sessions. "
+            "After your test and one clip, I'll change it to fit you.",
+        chip: 'See the week',
+        onTap: () => _go(const WeekScreen()),
       ),
       BLab('Your first week', link: 'Edit week', onLink: () => _go(const WeekScreen())),
       if (items.isNotEmpty)

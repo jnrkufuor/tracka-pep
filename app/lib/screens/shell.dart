@@ -261,7 +261,7 @@ Future<void> showPlusSheet(BuildContext context) {
     title: 'What do you want to do?',
     child: Builder(
       builder: (ctx) => Column(children: [
-        row(ctx, 'camera', 'Film a clip', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const UploadScreen()))),
+        row(ctx, 'camera', 'Add a video', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const UploadScreen()))),
         row(ctx, 'trophy', "Try this week's challenge", () async {
           try {
             final c = await s.api.challenges();
