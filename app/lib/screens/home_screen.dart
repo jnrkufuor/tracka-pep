@@ -333,7 +333,7 @@ class _HomeScreenState extends State<HomeScreen> {
           child: ListView(
             padding: EdgeInsets.fromLTRB(16, 14, 16, 110 + MediaQuery.paddingOf(context).bottom),
             children: [
-              for (final (i, c) in children.indexed) ...[if (i > 0) const SizedBox(height: 14), c],
+              for (final (i, c) in children.indexed) ...[if (i > 0) const SizedBox(height: 14), FadeInUp(index: i, child: c)],
             ],
           ),
         ),

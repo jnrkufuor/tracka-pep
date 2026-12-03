@@ -112,7 +112,7 @@ class _PepScreenState extends State<PepScreen> {
             await _load();
           },
           child: ListView(padding: const EdgeInsets.fromLTRB(20, 16, 20, 32), children: [
-            for (final (i, c) in children.indexed) ...[if (i > 0) const SizedBox(height: 18), c],
+            for (final (i, c) in children.indexed) ...[if (i > 0) const SizedBox(height: 18), FadeInUp(index: i, child: c)],
           ]),
         ),
       ),
