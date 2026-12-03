@@ -1,13 +1,13 @@
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:provider/provider.dart';
 
 import '../state/app_state.dart';
 import '../theme/theme.dart';
 import '../widgets/brand.dart';
 import '../widgets/ds.dart';
+import '../widgets/sign_in_marks.dart';
 
 // Sign up and log in (canvas: 1 · Onboarding › Welcome, Sign up: phone,
 // Sign up: email, Log in).
@@ -271,13 +271,13 @@ class _SocialRowState extends State<_SocialRow> {
   @override
   Widget build(BuildContext context) {
     // Canvas: three round dark pills, each with its mark.
-    final ways = <(String, IconData, VoidCallback)>[
-      ('Google', FontAwesomeIcons.google, _google),
-      ('Apple', FontAwesomeIcons.apple, () => _comingSoon(context, 'Apple sign-in')),
-      ('Facebook', FontAwesomeIcons.facebookF, () => _comingSoon(context, 'Facebook sign-in')),
+    final ways = <(String, VoidCallback)>[
+      ('Google', _google),
+      ('Apple', () => _comingSoon(context, 'Apple sign-in')),
+      ('Facebook', () => _comingSoon(context, 'Facebook sign-in')),
     ];
     return Row(children: [
-      for (final (i, (name, icon, onTap)) in ways.indexed) ...[
+      for (final (i, (name, onTap)) in ways.indexed) ...[
         if (i > 0) const SizedBox(width: 8),
         Expanded(
           child: Pressable(
@@ -290,7 +290,7 @@ class _SocialRowState extends State<_SocialRow> {
               child: busy && name == 'Google'
                   ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.5, color: Tk.ink))
                   : Row(mainAxisSize: MainAxisSize.min, children: [
-                      FaIcon(icon, size: 16, color: Tk.ink),
+                      SignInMark(name),
                       const SizedBox(width: 8),
                       Flexible(child: Text(name, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Tk.ink))),
                     ]),
