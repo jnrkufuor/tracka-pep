@@ -205,14 +205,14 @@ class PitchPainter extends CustomPainter {
 
 /// The board's big rounded buttons: main colour, or dark with a border.
 class _Cta extends StatelessWidget {
-  const _Cta({required this.label, required this.onTap, this.icon, this.ghost = false, this.busy = false, this.size = 15});
+  const _Cta({required this.label, required this.onTap, this.icon, this.ghost = false, this.busy = false});
 
   final String label;
   final VoidCallback? onTap;
   final String? icon;
   final bool ghost;
   final bool busy;
-  final double size;
+  static const double size = 15;
 
   @override
   Widget build(BuildContext context) {
