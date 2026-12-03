@@ -20,7 +20,12 @@ import 'package:tracka/screens/settings_screen.dart';
 import 'package:tracka/api/models.dart';
 import 'package:tracka/screens/games_screens.dart';
 import 'package:tracka/screens/feed_screens.dart' show PlayerScreen, PostLiveScreen, PostScreen, SearchScreen;
-import 'package:tracka/screens/pep_screen.dart' show NumberScreen, NumbersScreen;
+import 'package:tracka/screens/pep_screen.dart' show FocusScreen, NumberScreen, NumbersScreen, TestScreen;
+import 'package:tracka/screens/profile_screen.dart' show EditProfileScreen;
+import 'package:tracka/screens/card_screens.dart' show PrivacyScreen, ShareCardScreen;
+import 'package:tracka/screens/guardian_screens.dart' show GuardianScreen;
+import 'package:tracka/screens/notifications_screen.dart' show NotificationsScreen;
+import 'package:tracka/screens/uploads_screen.dart' show UploadsScreen;
 import 'package:tracka/widgets/ds.dart';
 import 'package:tracka/widgets/skill_areas_view.dart' show AreasScreen, PositionsScreen;
 import 'package:tracka/screens/pitchside_screen.dart' show AllChallengesScreen, ChallengeRecordScreen, ChallengeResultScreen;
@@ -145,6 +150,15 @@ void main() {
     '39-plus-sheet': () => const _SheetOver(sheet: _PlusSheetBody()),
     '40-post': () => const PostScreen(videoId: 'v1'),
     '41-its-live': () => const PostLiveScreen(),
+    '42-focus': () => const FocusScreen(),
+    '43-test': () => const TestScreen(drill: 'sprint_30m', name: '30 m sprint'),
+    '44-edit-profile': () => const EditProfileScreen(),
+    '45-share-card': () => const ShareCardScreen(),
+    '46-privacy': () => const PrivacyScreen(),
+    '47-guardian': () => const GuardianScreen(),
+    '48-notifications': () => const NotificationsScreen(),
+    '49-uploads': () => const UploadsScreen(),
+    '50-your-data': () => const DataScreen(),
   };
 
   for (final MapEntry(key: name, value: make) in shots.entries) {
