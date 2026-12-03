@@ -58,8 +58,29 @@ class ShellState extends State<Shell> with SingleTickerProviderStateMixin {
     super.dispose();
   }
 
+  /// One key per tab, so a tab's scroll can be found and reset.
+  final _tabKeys = List.generate(4, (_) => GlobalKey());
+
+  /// Opening a tab starts it at the top (feedback: don't come back halfway
+  /// down). The tab keeps its data, so it's there at once, just scrolled up.
+  void _toTop(int i) {
+    final ctx = _tabKeys[i].currentContext;
+    if (ctx == null) return;
+    void visit(Element e) {
+      if (e is StatefulElement && e.state is ScrollableState) {
+        final p = (e.state as ScrollableState).position;
+        if (p.axis == Axis.vertical && p.hasPixels && p.pixels != 0) p.jumpTo(0);
+        return; // the first vertical list is the page; leave inner lists alone
+      }
+      e.visitChildren(visit);
+    }
+
+    (ctx as Element).visitChildren(visit);
+  }
+
   void go(int i) {
     if (i == index) return;
+    _toTop(i);
     setState(() => index = i);
     if (Motion.reduced(context)) return;
     _fade.forward(from: 0);
@@ -83,7 +104,7 @@ class ShellState extends State<Shell> with SingleTickerProviderStateMixin {
           // TickerMode: hidden tabs stay alive (they keep their scroll) but stop
           // animating, so Pep on a tab you can't see doesn't use the phone's time.
           for (final (i, tab) in [HomeScreen(onOpenTab: go), const PitchsideScreen(), const PepScreen(), const ProfileScreen()].indexed)
-            TickerMode(enabled: i == index, child: tab),
+            TickerMode(enabled: i == index, child: KeyedSubtree(key: _tabKeys[i], child: tab)),
         ]),
         ),
       ),
@@ -128,13 +149,13 @@ class TabBarT extends StatelessWidget {
               onTap: () => onTab(i),
               child: ConstrainedBox(
                 // At least 52 tall for the thumb; taller when the text is big, so labels never get cut.
-                constraints: const BoxConstraints(minHeight: 52),
+                constraints: const BoxConstraints(minHeight: 60),
                 child: Column(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
                   if (i == 2)
                     PepFace(on ? PepMood.justHere : PepMood.asleep, key: ValueKey(on), size: 22, color: colour, wake: on)
                   else
                     _TabIcon(name: _tabs[i].$1, on: on, colour: colour),
-                  const SizedBox(height: 3),
+                  const SizedBox(height: 5),
                   AnimatedDefaultTextStyle(
                     duration: Motion.of(context, Motion.select),
                     style: TextStyle(fontFamily: TType.text, fontSize: 11, fontWeight: FontWeight.w400, color: colour),
@@ -156,7 +177,7 @@ class TabBarT extends StatelessWidget {
           child: SafeArea(
             top: false,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(10, 6, 10, 6),
+              padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
               child: Row(children: [
                 tab(0),
                 tab(1),

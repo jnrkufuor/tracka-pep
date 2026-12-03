@@ -69,7 +69,11 @@ class ApiClient {
     await _store.write(key: 'refresh', value: _refresh);
   }
 
+  /// Drop the in-memory answers (pull to refresh, log out).
+  void forget() => _memo.clear();
+
   Future<void> clearTokens() async {
+    _memo.clear();
     _access = _refresh = null;
     await _store.delete(key: 'access');
     await _store.delete(key: 'refresh');
@@ -82,7 +86,37 @@ class ApiClient {
         if (_access != null) 'Authorization': 'Bearer $_access',
       };
 
+  /// Answers fetched in the last [_fresh], kept in memory, so opening a page
+  /// you just saw (or that was fetched ahead, [warmUp]) shows at once instead
+  /// of waiting on the network. Any change you make (a POST, PATCH or DELETE)
+  /// clears it, so you never see your own old data. Clips and the bell always
+  /// ask the server: they change on their own.
+  final Map<String, (DateTime, dynamic)> _memo = {};
+  static const _fresh = Duration(seconds: 45);
+  static const _alwaysLive = ['/v1/videos', '/v1/notifications'];
+
+  /// Fetch the main pages' data ahead, after login, so tapping into them is instant.
+  Future<void> warmUp() async {
+    for (final p in const ['/v1/challenges', '/v1/progress', '/v1/focus', '/v1/tips', '/v1/card', '/v1/games', '/v1/pitches']) {
+      try {
+        await _send('GET', p);
+      } catch (_) {}
+    }
+  }
+
   Future<dynamic> _send(String method, String path, {Object? body, bool auth = true}) async {
+    if (method != 'GET') {
+      _memo.clear();
+    } else if (_cacheable(method, path) && !_alwaysLive.contains(path)) {
+      final hit = _memo[path];
+      if (hit != null && DateTime.now().difference(hit.$1) < _fresh) return hit.$2;
+    }
+    final data = await _sendNow(method, path, body: body, auth: auth);
+    if (method == 'GET' && _cacheable(method, path) && !_alwaysLive.contains(path)) _memo[path] = (DateTime.now(), data);
+    return data;
+  }
+
+  Future<dynamic> _sendNow(String method, String path, {Object? body, bool auth = true}) async {
     Future<http.Response> go() {
       final req = http.Request(method, _u(path))..headers.addAll(_headers);
       if (body != null) req.body = jsonEncode(body);

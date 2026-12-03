@@ -10,7 +10,7 @@ import '../state/app_state.dart';
 import '../theme/theme.dart';
 import '../widgets/ds.dart';
 import '../widgets/pep.dart';
-import '../widgets/board.dart' show BCta, BPepNote;
+import '../widgets/board.dart' show BCta, BPepNote, bNote;
 import 'feed_screens.dart' show showPostSheet;
 import 'pitchside_screen.dart' show ChallengeResultScreen;
 import 'home_screen.dart' show openUpload;
@@ -209,7 +209,7 @@ class _VideoScreenState extends State<VideoScreen> {
                 BCta('See how it compares', icon: 'trophy', onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ChallengeResultScreen(videoId: v.id)))),
                 const SizedBox(height: 14),
               ],
-              if (v.processing) const _Watching(),
+              if (v.processing) _Watching(v: v),
               // Saved to your profile only: Pep watches it if you ask.
               if (v.saved)
                 BPepNote(
@@ -327,20 +327,41 @@ class _Player extends StatelessWidget {
   }
 }
 
+/// Pep's status for this clip, in plain words, with how long it's been. If
+/// it's been a long time, say so and what usually causes it, so a stuck clip
+/// is easy to spot (and to report).
 class _Watching extends StatelessWidget {
-  const _Watching();
+  const _Watching({required this.v});
+
+  final Video v;
 
   @override
-  Widget build(BuildContext context) => const Panel(
-        child: Row(children: [
-          SizedBox(width: 26, height: 26, child: CircularProgressIndicator(strokeWidth: 2.5, color: Tk.pep)),
-          SizedBox(width: 14),
-          Expanded(
-            child: Text('Pep is watching your clip. This usually takes a minute or two. You can leave this screen.',
-                style: TextStyle(fontSize: 14.5, color: Tk.ink)),
-          ),
+  Widget build(BuildContext context) {
+    final mins = DateTime.now().difference(v.createdAt).inMinutes;
+    final waiting = v.status == 'QUEUED';
+    final slow = mins >= 10;
+    final line = waiting
+        ? (mins < 1 ? 'In the queue. Pep starts on it soon.' : 'In the queue for $mins min. Pep hasn\'t started it yet.')
+        : (mins < 1 ? 'Pep is watching it now.' : 'Pep has been watching for $mins min.');
+    return Panel(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          const SizedBox(width: 26, height: 26, child: CircularProgressIndicator(strokeWidth: 2.5, color: Tk.pep)),
+          const SizedBox(width: 14),
+          Expanded(child: Text(line, style: const TextStyle(fontSize: 14.5, color: Tk.ink))),
         ]),
-      );
+        const SizedBox(height: 8),
+        Text(
+          slow
+              ? (waiting
+                  ? "That's longer than usual: Pep's worker may be asleep or can't reach the clip. You can leave this screen; you'll get a message when it's done."
+                  : "That's longer than usual. Long clips take more time. You'll get a message when it's done.")
+              : 'Usually a few minutes. You can leave this screen.',
+          style: bNote.copyWith(color: slow ? Tk.gold : null),
+        ),
+      ]),
+    );
+  }
 }
 
 class _Measured extends StatelessWidget {

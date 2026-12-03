@@ -6,6 +6,7 @@ import '../state/upload_queue.dart';
 import '../theme/theme.dart';
 import '../widgets/board.dart';
 import '../widgets/ds.dart';
+import '../widgets/pep.dart';
 import 'guardian_screens.dart';
 import 'video_screen.dart';
 
@@ -108,9 +109,10 @@ class UploadsCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final q = context.watch<AppState>().queue;
+    final s = context.watch<AppState>();
+    final q = s.queue;
     final active = q.active;
-    if (active.isEmpty) return const SizedBox.shrink();
+    if (active.isEmpty) return _PepStatusCard(state: s);
     final going = active.where((i) => i.status == UploadStatus.uploading).firstOrNull;
     final stopped = active.where((i) => i.status == UploadStatus.failed).length;
     final title = going != null
@@ -176,6 +178,74 @@ class _StoppedCard extends StatelessWidget {
             decoration: BoxDecoration(color: a.main, borderRadius: BorderRadius.circular(999)),
             child: Text(canRetry ? 'Try again' : 'View', style: TextStyle(fontFamily: TType.display, fontSize: 14, fontWeight: FontWeight.w600, color: a.on)),
           ),
+        ),
+      ]),
+    );
+  }
+}
+
+
+/// After the upload: Pep watching (with how long), then "ready" with a
+/// button to the clip. It changes by itself (AppState polls while Pep works).
+class _PepStatusCard extends StatelessWidget {
+  const _PepStatusCard({required this.state});
+
+  final AppState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = state;
+    final a = context.accent;
+    final watching = s.videos.where((v) => v.processing).firstOrNull;
+    final ready = s.videos.where((v) => s.justReady.contains(v.id)).firstOrNull;
+    if (watching == null && ready == null) return const SizedBox.shrink();
+    void open(String id) {
+      s.seenReady(id);
+      Navigator.of(context).push(MaterialPageRoute(builder: (_) => VideoScreen(videoId: id)));
+    }
+
+    if (watching != null) {
+      final mins = DateTime.now().difference(watching.createdAt).inMinutes;
+      final waiting = watching.status == 'QUEUED';
+      return Panel(
+        onTap: () => open(watching.id),
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            const PepFace(PepMood.watching, size: 30),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(waiting ? 'Pep will watch ${watching.displayTitle} next' : 'Pep is watching ${watching.displayTitle}',
+                    style: TType.rowTitle.copyWith(fontSize: 15, color: Tk.ink)),
+                Text(mins < 1 ? 'Just started' : 'For $mins min. Usually a few minutes.', style: bNote),
+              ]),
+            ),
+          ]),
+          const SizedBox(height: 12),
+          // An indeterminate bar: Pep doesn't report a percentage.
+          ClipRRect(borderRadius: BorderRadius.circular(999), child: const LinearProgressIndicator(minHeight: 4, color: Tk.pep, backgroundColor: Tk.line)),
+        ]),
+      );
+    }
+    final failed = ready!.status == 'FAILED';
+    return Panel(
+      onTap: () => open(ready.id),
+      padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
+      child: Row(children: [
+        PepFace(failed ? PepMood.sorry : PepMood.happy, size: 30),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(failed ? "Pep couldn't read ${ready.displayTitle}" : "Pep's read is ready", style: TType.rowTitle.copyWith(fontSize: 15, color: Tk.ink)),
+            Text(failed ? (ready.error ?? 'Tap to see why') : ready.displayTitle, maxLines: 2, overflow: TextOverflow.ellipsis, style: bNote),
+          ]),
+        ),
+        const SizedBox(width: 8),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          decoration: BoxDecoration(color: failed ? Tk.pill : a.main, borderRadius: BorderRadius.circular(999)),
+          child: Text(failed ? 'View' : 'See it', style: TextStyle(fontFamily: TType.display, fontSize: 14, fontWeight: FontWeight.w600, color: failed ? Tk.ink : a.on)),
         ),
       ]),
     );

@@ -106,10 +106,12 @@ class _PitchsideScreenState extends State<PitchsideScreen> {
                       child: SizedBox(
                         height: 300,
                         child: Stack(fit: StackFit.expand, children: [
-                          if (feedThumb != null)
-                            Image.network(feedThumb!, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Image.asset(Modules.photos['wall']!, fit: BoxFit.cover))
-                          else
-                            Image.asset(Modules.photos['wall']!, fit: BoxFit.cover),
+                          // The photo drifts slowly behind the words.
+                          DriftingPhoto(
+                            child: feedThumb != null
+                                ? Image.network(feedThumb!, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Image.asset(Modules.photos['wall']!, fit: BoxFit.cover))
+                                : Image.asset(Modules.photos['wall']!, fit: BoxFit.cover),
+                          ),
                           const DecoratedBox(
                             decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x33000000), Color(0xDD000000)])),
                           ),
@@ -235,7 +237,12 @@ class _FeedButton extends StatelessWidget {
                 duration: d,
                 curve: curve,
                 padding: EdgeInsets.all(folded ? 1.5 : 3),
-                decoration: BoxDecoration(color: Tk.ink, borderRadius: BorderRadius.circular(folded ? 6 : 14)),
+                // A dark phone frame with a thin light edge (feedback: no solid white behind it).
+                decoration: BoxDecoration(
+                  color: const Color(0xFF1E1E1E),
+                  borderRadius: BorderRadius.circular(folded ? 6 : 14),
+                  border: Border.all(color: const Color(0x59FFFFFF), width: 1),
+                ),
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(folded ? 4.5 : 11),
                   child: Stack(fit: StackFit.expand, children: [
@@ -352,6 +359,7 @@ class ChallengeList extends StatelessWidget {
       ChallengeAura(
         challenge: w,
         big: true,
+        wide: list,
         label: 'This week',
         onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ChallengeRecordScreen(challenge: w))).then((_) => reload()),
       ),
@@ -359,10 +367,10 @@ class ChallengeList extends StatelessWidget {
       // The other challenges side by side: the next card peeks in and fades
       // at the right edge, so it's clear you can swipe.
       if (list)
-        for (final f in c.fun) ...[
+        for (final (n, f) in c.fun.indexed) ...[
           const SizedBox(height: 10),
           AuraCard(
-            aura: Modules.challenge(f.name),
+            aura: Modules.challengeAt(n + 1),
             icon: 'trophy',
             image: Modules.photoFor(f.name),
             label: 'Just for fun',
@@ -391,7 +399,7 @@ class ChallengeList extends StatelessWidget {
                   child: SizedBox(
                     width: cardW,
                     child: AuraCard(
-                      aura: Modules.challenge(f.name),
+                      aura: Modules.challengeAt(i + 1),
                       icon: 'trophy',
                       image: Modules.photoFor(f.name),
                       label: 'Just for fun',
@@ -642,7 +650,10 @@ class _Num extends StatelessWidget {
 /// A challenge as an aura card, coloured from the one source ([Modules]),
 /// so it looks the same on Home, Pitchside and its own page.
 class ChallengeAura extends StatelessWidget {
-  const ChallengeAura({super.key, required this.challenge, required this.label, this.big = false, this.onTap, this.body});
+  const ChallengeAura({super.key, required this.challenge, required this.label, this.big = false, this.onTap, this.body, this.wide = false});
+
+  /// A full-width frosted "Film your go" button at the bottom (the Challenges page).
+  final bool wide;
 
   /// A short line under the card's top (what to do), for the big card on Pitchside.
   final String? body;
@@ -658,7 +669,7 @@ class ChallengeAura extends StatelessWidget {
     final days = w.endsOn.difference(DateTime.now()).inDays + 1;
     String count(int n) => n >= 1000 ? '${(n / 1000).toStringAsFixed(1)}k' : '$n';
     return AuraCard(
-      aura: Modules.challenge(w.name),
+      aura: Modules.challengeAt(0), // this week's is always orange
       icon: 'trophy',
       image: w.image ?? Modules.photoFor(w.name),
       big: big,
@@ -669,8 +680,25 @@ class ChallengeAura extends StatelessWidget {
         ('users', count(w.playersIn)),
         ('clock', days <= 1 ? 'Ends today' : 'Ends in $days days'),
       ],
-      body: body == null ? null : Text(body!, style: const TextStyle(fontSize: 14, height: 1.45)),
-      trailing: onTap == null ? null : GlassButton(icon: 'camera', label: 'Film your go', size: 48, onTap: onTap),
+      body: wide && onTap != null
+          ? Pressable(
+              onTap: onTap,
+              semanticLabel: 'Film your go',
+              child: Container(
+                height: 52,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(color: const Color(0x33FFFFFF), borderRadius: BorderRadius.circular(999)),
+                child: const Row(mainAxisSize: MainAxisSize.min, children: [
+                  TIcon('camera', size: 18, color: Colors.white),
+                  SizedBox(width: 8),
+                  Text('Film your go', style: TextStyle(fontFamily: TType.display, fontSize: 16, fontWeight: FontWeight.w600, color: Colors.white)),
+                ]),
+              ),
+            )
+          : body == null
+              ? null
+              : Text(body!, style: const TextStyle(fontSize: 14, height: 1.45)),
+      trailing: onTap == null || wide ? null : GlassButton(icon: 'camera', label: 'Film your go', size: 48, onTap: onTap),
       onTap: onTap,
     );
   }

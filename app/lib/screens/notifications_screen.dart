@@ -5,10 +5,12 @@ import '../api/models.dart';
 import '../state/app_state.dart';
 import '../theme/theme.dart';
 import '../widgets/board.dart';
+import '../state/upload_queue.dart';
 import '../widgets/ds.dart';
 import 'guardian_screens.dart';
 import 'review_screens.dart' show TipsScreen;
 import 'training_screens.dart' show WeekScreen;
+import 'uploads_screen.dart' show UploadsScreen;
 import 'video_screen.dart';
 
 /// The bell (canvas: Notifications): All, From Pep, Activity; Today, This week,
@@ -91,12 +93,42 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                       onChanged: (v) => setState(() => filter = v),
                     ),
                     const SizedBox(height: 16),
+                    // Happening now: uploads and clips Pep is watching, live,
+                    // before the notifications (they're activity too).
+                    ..._now(context),
                     ..._grouped(all.where((n) => filter == 'all' || n.group == filter).toList()),
                     const SizedBox(height: 14),
                     const InfoNote('Quiet hours: no notifications 9 pm to 7 am.'),
                   ]),
                 ),
     );
+  }
+
+  List<Widget> _now(BuildContext context) {
+    final s = context.watch<AppState>();
+    final rows = <Widget>[
+      for (final it in s.queue.active)
+        BRow(
+          icon: 'upload',
+          title: it.status == UploadStatus.failed ? '${it.title}: upload stopped' : 'Uploading ${it.title}',
+          sub: it.status == UploadStatus.uploading ? '${(it.progress * 100).round()}%' : (it.error ?? 'Waiting'),
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const UploadsScreen())),
+        ),
+      for (final v in s.videos.where((v) => v.processing))
+        BRow(
+          icon: 'pep',
+          iconColor: Tk.pep,
+          title: v.status == 'QUEUED' ? 'Pep will watch ${v.displayTitle} next' : 'Pep is watching ${v.displayTitle}',
+          sub: 'Started ${DateTime.now().difference(v.createdAt).inMinutes} min ago',
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => VideoScreen(videoId: v.id))),
+        ),
+    ];
+    if (rows.isEmpty) return const [];
+    return [
+      const SectionLabel('Now'),
+      Panel(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2), child: Column(children: rows)),
+      const SizedBox(height: 16),
+    ];
   }
 
   List<Widget> _grouped(List<AppNotification> list) {

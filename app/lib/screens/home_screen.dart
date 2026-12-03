@@ -13,8 +13,9 @@ import 'feed_screens.dart';
 import 'games_screens.dart' show CreateGameScreen, GameScreen, gameWhen;
 import 'guardian_screens.dart' show GuardianCard;
 import 'notifications_screen.dart' show NotificationsScreen;
-import 'pep_screen.dart' show FocusScreen, NumbersScreen, TestScreen;
-import 'pitchside_screen.dart' show AllChallengesScreen, ChallengeAura, ChallengeRecordScreen;
+import 'pep_screen.dart' show FocusScreen, NumberRow, NumberScreen, NumbersScreen, TestScreen;
+import 'pitchside_screen.dart' show AllChallengesScreen, ChallengeAura, ChallengeRecordScreen, EventsNearYou;
+import 'review_screens.dart' show ReviewsScreen;
 import 'profile_screen.dart' show EditProfileScreen;
 import 'training_screens.dart';
 import 'upload_screen.dart';
@@ -47,11 +48,15 @@ const homeCardInfo = <String, (String, String)>{
   'streak': ('Training streak', 'Weeks in a row you hit your plan'),
   'clips': ('Latest clips', 'Your newest 2'),
   'pitchside': ('Worth a watch', 'Players your age on Pitchside'),
+  'games': ('Games near you', 'Pickup games and 5-a-sides close by'),
+  'events': ('Events near you', 'Matches and meet-ups in your area'),
+  'numbers': ('Your numbers', 'Your latest results, and which way they go'),
+  'reviews': ("Pep's reviews", 'Your newest reads from Pep'),
 };
 
 /// Pep's suggestion, by goal. Casual players see less training and more Pitchside.
 List<String> defaultHomeCards(String? goal) => switch (goal) {
-      'fun' || 'looking' => ['road', 'week', 'pitchside', 'challenge', 'clips'],
+      'fun' || 'looking' => ['road', 'week', 'games', 'pitchside', 'challenge', 'clips'],
       'academy' => ['road', 'week', 'noticed', 'progress', 'readiness', 'challenge', 'streak', 'clips', 'pitchside'],
       _ => ['road', 'week', 'noticed', 'progress', 'challenge', 'streak', 'clips', 'pitchside'],
     };
@@ -191,6 +196,59 @@ class _HomeScreenState extends State<HomeScreen> {
                 const _LatestClips(),
             ],
       ],
+      'games': [
+            if (games?.games.isNotEmpty ?? false) ...[
+              BLab('Games near you', link: 'See all', onLink: () => widget.onOpenTab(1)),
+              Panel(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                child: Column(children: [
+                  for (final (i, g) in games!.games.take(3).indexed)
+                    BRow(
+                      icon: 'users',
+                      title: g.title,
+                      sub: '${gameWhen(g.startsAt)} · ${g.interested} interested',
+                      divider: i < games!.games.take(3).length - 1,
+                      onTap: () => _go(GameScreen(game: g)),
+                    ),
+                ]),
+              ),
+            ],
+      ],
+      'events': [
+        BLab('Events near you', link: 'Pitchside', onLink: () => widget.onOpenTab(1)),
+        const EventsNearYou(),
+      ],
+      'numbers': [
+        if (p?.numbers.isNotEmpty ?? false) ...[
+          BLab('Your numbers', link: 'See all', onLink: () => _go(const NumbersScreen())),
+          Panel(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+            child: Column(children: [
+              for (final (i, n) in p!.numbers.take(3).indexed)
+                NumberRow(n: n, divider: i < p!.numbers.take(3).length - 1, onTap: () => _go(NumberScreen(n: n))),
+            ]),
+          ),
+        ],
+      ],
+      'reviews': [
+        if (s.videos.any((v) => v.status == 'READY')) ...[
+          BLab("Pep's reviews", link: 'See all', onLink: () => _go(const ReviewsScreen())),
+          Panel(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+            child: Column(children: [
+              for (final (i, v) in s.videos.where((v) => v.status == 'READY').take(2).indexed)
+                BRow(
+                  icon: 'pep',
+                  iconColor: Tk.pep,
+                  title: v.displayTitle,
+                  sub: v.reviewNote ?? 'Tap to see what Pep saw',
+                  divider: i == 0 && s.videos.where((v) => v.status == 'READY').length > 1,
+                  onTap: () => _go(VideoScreen(videoId: v.id)),
+                ),
+            ]),
+          ),
+        ],
+      ],
       'pitchside': [
             if (feed?.isNotEmpty ?? false) ...[
               BLab('Worth a watch', link: 'Pitchside', onLink: () => widget.onOpenTab(1)),
@@ -222,36 +280,21 @@ class _HomeScreenState extends State<HomeScreen> {
               _NextGameHero(game: games!.games.first)
             else if (s.week != null)
               KeyedSubtree(key: TourKeys.road, child: TodayHero(week: s.week!)),
-            // Uploads sit under Pep's card, not at the top of the page.
-            const UploadsCard(),
             // Casual players: two quick actions as pills.
             if (goal == 'fun')
               ActionPills(
                 first: ('pace', 'Warm-up', () => _go(const SessionsScreen())),
                 second: ('plus', 'Plan a game', () => _go(const CreateGameScreen())),
               ),
+            // Your clip's progress, just above the schedule: uploading, then
+            // Pep watching, then ready (it changes by itself).
+            if (s.queue.active.isNotEmpty || s.videos.any((v) => v.processing) || s.justReady.isNotEmpty) const UploadsCard(),
             if (s.week != null)
               KeyedSubtree(
                 key: dayOne ? TourKeys.road : null,
                 child: WeekCard(week: s.week!, picked: picked, onPick: (d) => setState(() => picked = d)),
               ),
             if (startOpen) KeyedSubtree(key: TourKeys.progress, child: _StartHere(items: start)),
-            if (goal == 'fun' && (games?.games.isNotEmpty ?? false)) ...[
-              BLab('Games near you', link: 'See all', onLink: () => widget.onOpenTab(1)),
-              Panel(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                child: Column(children: [
-                  for (final (i, g) in games!.games.take(3).indexed)
-                    BRow(
-                      icon: 'users',
-                      title: g.title,
-                      sub: '${gameWhen(g.startsAt)} · ${g.interested} interested',
-                      divider: i < games!.games.take(3).length - 1,
-                      onTap: () => _go(GameScreen(game: g)),
-                    ),
-                ]),
-              ),
-            ],
             // The cards you picked, in your order (Customise home: drag to move).
             for (final id in order) ...?sections[id],
           ];
@@ -728,9 +771,9 @@ class _ChallengeCarouselState extends State<ChallengeCarousel> {
     void go(Widget p) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => p));
     final pages = <Widget>[
       ChallengeAura(challenge: w, label: 'Challenge of the week', onTap: () => go(ChallengeRecordScreen(challenge: w))),
-      for (final f in widget.state.fun)
+      for (final (n, f) in widget.state.fun.indexed)
         AuraCard(
-          aura: Modules.challenge(f.name),
+          aura: Modules.challengeAt(n + 1),
           image: Modules.photoFor(f.name),
           label: 'Just for fun',
           title: f.name,

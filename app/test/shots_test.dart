@@ -215,7 +215,7 @@ class _PlusSheetBody extends StatelessWidget {
   Widget build(BuildContext context) => const EditSheet(
         title: 'What do you want to do?',
         child: Column(children: [
-          PillRow(icon: 'camera', title: 'Film a clip', onTap: null),
+          PillRow(icon: 'camera', title: 'Add a video', onTap: null),
           PillRow(icon: 'trophy', title: "Try this week's challenge", onTap: null),
           PillRow(icon: 'calendar', title: 'Create an event', onTap: null),
           PillRow(icon: 'cone', title: 'Log a session', onTap: null),
