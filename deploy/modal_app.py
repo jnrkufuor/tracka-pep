@@ -47,6 +47,10 @@ image = (
         "mkdir -p /models && cd /models && python -c \"from ultralytics import YOLO; YOLO('yolo26s.pt'); YOLO('yolo26n-pose.pt')\""
     )
     .add_local_python_source("pep")
+    # add_local_python_source copies only .py files (it skips everything else
+    # by default), so Pep's data (norms, drills, skill areas, challenges)
+    # goes in separately. Without it the worker fails on norms.json.
+    .add_local_dir("pep/data", "/root/pep/data")
 )
 
 secrets = [modal.Secret.from_name("pep-secrets")]
