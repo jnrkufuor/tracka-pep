@@ -214,7 +214,14 @@ def age_on(birth: date | None, today: date | None = None) -> int | None:
 
 
 def add_video(
-    uid: str, video_id: str, title: str, key: str, clip_type: str, drill: str | None, size: int, job_id: str
+    uid: str,
+    video_id: str,
+    title: str,
+    key: str,
+    clip_type: str,
+    drill: str | None,
+    size: int,
+    job_id: str | None,
 ) -> None:
     with db.engine().begin() as c:
         c.execute(
@@ -229,6 +236,14 @@ def add_video(
                 job_id=job_id,
                 created_at=db.now(),
             )
+        )
+
+
+def set_video_job(uid: str, video_id: str, job_id: str) -> None:
+    """A saved clip goes to Pep later: link it to its analysis job."""
+    with db.engine().begin() as c:
+        c.execute(
+            update(videos).where(videos.c.user_id == uid, videos.c.id == video_id).values(job_id=job_id)
         )
 
 

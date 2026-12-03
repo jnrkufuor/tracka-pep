@@ -31,6 +31,8 @@ import 'package:tracka/widgets/skill_areas_view.dart' show AreasScreen, Position
 import 'package:tracka/screens/pitchside_screen.dart' show AllChallengesScreen, ChallengeRecordScreen, ChallengeResultScreen;
 import 'package:tracka/screens/training_screens.dart';
 import 'package:tracka/screens/shell.dart';
+import 'package:tracka/screens/home_screen.dart' show CustomiseHomeScreen;
+import 'package:tracka/screens/upload_screen.dart' show UploadScreen;
 import 'package:tracka/state/app_state.dart';
 import 'package:tracka/theme/theme.dart';
 import 'package:tracka/widgets/pep.dart';
@@ -159,6 +161,8 @@ void main() {
     '48-notifications': () => const NotificationsScreen(),
     '49-uploads': () => const UploadsScreen(),
     '50-your-data': () => const DataScreen(),
+    '51-customise-home': () => const CustomiseHomeScreen(),
+    '52-add-a-clip': () => const UploadScreen(),
   };
 
   for (final MapEntry(key: name, value: make) in shots.entries) {

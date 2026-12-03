@@ -445,7 +445,7 @@ class Video {
   final String clipType;
   final String? drill;
   final DateTime createdAt;
-  final String status; // QUEUED | RUNNING | READY | FAILED
+  final String status; // SAVED | QUEUED | RUNNING | READY | FAILED
   final int? overallScore;
   final String? confidence;
   final String? thumbnailUrl;
@@ -464,6 +464,18 @@ class Video {
   final String? challengeId;
 
   bool get processing => status == 'QUEUED' || status == 'RUNNING';
+
+  /// On your profile, not sent to Pep (the player chose not to). Pep can watch it later.
+  bool get saved => status == 'SAVED';
+
+  /// The short status on a clip tile.
+  String get statusLabel => processing
+      ? 'Pep is watching'
+      : saved
+          ? 'Saved'
+          : status == 'FAILED'
+              ? "Couldn't read it"
+              : 'Pep watched';
   String get displayTitle => title.isEmpty ? (clipType == 'drill' ? 'Drill' : 'Clip') : title;
 
   factory Video.fromJson(Map<String, dynamic> j) => Video(

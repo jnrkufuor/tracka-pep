@@ -326,6 +326,7 @@ Future<void> showPostMenu(BuildContext context, FeedPost p) {
         if (p.mine)
           OutlinedButton(
             onPressed: () async {
+              if (!await confirmSheet(ctx, title: 'Take this post down?', text: 'It comes off Pitchside. The clip stays in your library.', action: 'Take it down')) return;
               await s.api.deletePost(p.id);
               if (ctx.mounted) Navigator.of(ctx).pop();
               if (context.mounted) showToast(context, 'Taken down', detail: 'The clip is still in your library.', aboveTabs: false);

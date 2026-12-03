@@ -328,10 +328,7 @@ class ReviewsScreen extends StatelessWidget {
             ]),
           ),
         if (ready.isEmpty && watching.isEmpty)
-          const BDashed(
-            child: Text("No reviews yet. Send a clip and you'll get what went well and what to work on, with a time for each.",
-                style: TextStyle(fontSize: 13, height: 1.45, color: Tk.muted)),
-          ),
+          const EmptyNote('No reviews yet.'),
         if (ready.isNotEmpty) const BLab('Ready'),
         for (final (i, v) in ready.indexed) _ReviewRow(v, fresh: i == 0),
         BCta('Send Pep a clip', onTap: () => openUpload(context)),
@@ -415,10 +412,7 @@ class _TipsScreenState extends State<TipsScreen> {
               const Skeleton(height: 220),
               const Skeleton(height: 220),
             ] else if (all.isEmpty)
-              const BDashed(
-                child: Text('No tips yet. Each tip comes from a moment in one of your clips. Send a clip to get your first.',
-                    style: TextStyle(fontSize: 13, height: 1.45, color: Tk.muted)),
-              )
+              const EmptyNote('No tips yet.')
             else ...[
               if (groups.length > 2)
                 SingleChips<String>(options: {for (final g in groups) g: g}, value: _group, onChanged: (g) => setState(() => _group = g)),

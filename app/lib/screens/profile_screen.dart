@@ -100,7 +100,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final children = <Widget>[
       Row(children: [
         Expanded(child: Text('Me', style: Theme.of(context).textTheme.headlineLarge?.copyWith(fontSize: 30))),
-        BRoundButton(icon: 'settings', label: 'Settings', onTap: () => _go(const SettingsScreen())),
+        BRoundButton(icon: 'gear', label: 'Settings', onTap: () => _go(const SettingsScreen())),
       ]),
       PlayerCardHero(
         number: cc?.shirtNumber ?? p.shirtNumber,
@@ -170,7 +170,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final children = <Widget>[
       Row(children: [
         Expanded(child: Text('Me', style: Theme.of(context).textTheme.headlineLarge?.copyWith(fontSize: 30))),
-        _GlassButton(icon: 'settings', label: 'Settings', onTap: () => _go(const SettingsScreen())),
+        _GlassButton(icon: 'gear', label: 'Settings', onTap: () => _go(const SettingsScreen())),
       ]),
       Row(children: [
         _Avatar(url: p.photoUrl, initials: initials, size: 64, ring: a.main),
@@ -478,7 +478,8 @@ class _ClipStrip extends StatelessWidget {
 
 /// Edit profile (canvas: Me › Edit). Saves as you go, like every edit
 /// screen in the app: no Save or Cancel. Each change is sent a moment after
-/// you stop typing; the little note at the top says when it's saved.
+/// you stop typing; the little note at the top says "Saved" once it is.
+/// Three pills split it up so it isn't one long scroll: You, Football, Where.
 class EditProfileScreen extends StatefulWidget {
   const EditProfileScreen({super.key});
 
@@ -489,7 +490,8 @@ class EditProfileScreen extends StatefulWidget {
 class _EditProfileScreenState extends State<EditProfileScreen> {
   final Map<String, dynamic> _pending = {};
   Timer? _timer;
-  String _status = 'Saves as you go';
+  String _status = '';
+  String _tab = 'you';
   late Profile p;
   late List<String> positions;
   String? sex, foot, region, level, goal, style;
@@ -523,10 +525,15 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     super.dispose();
   }
 
+  /// What you've typed this visit, so switching pills doesn't bring back old text.
+  final Map<String, Object?> _typed = {};
+  String? _t(String key, String? saved) => _typed.containsKey(key) ? _typed[key]?.toString() : saved;
+
   void _set(String key, Object? value, {bool now = false}) {
+    _typed[key] = value;
     _pending[key] = value;
     _timer?.cancel();
-    setState(() => _status = 'Saving…');
+    setState(() => _status = '');
     _timer = Timer(Duration(milliseconds: now ? 0 : 700), _flush);
   }
 
@@ -560,17 +567,24 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         const SizedBox(height: 14),
         Text('Edit profile', style: Theme.of(context).textTheme.headlineLarge),
         const SizedBox(height: 16),
+        BSeg<String>(
+          options: const {'you': 'You', 'football': 'Football', 'where': 'Where'},
+          value: _tab,
+          onChanged: (v) => setState(() => _tab = v),
+        ),
+        gap(),
+        if (_tab == 'you') ...[
         const _PhotoRow(),
         gap(),
         const FieldLabel('Your name'),
-        TextFormField(initialValue: p.displayName, textCapitalization: TextCapitalization.words, onChanged: (v) => _set('displayName', v.trim())),
+        TextFormField(initialValue: _t('displayName', p.displayName), textCapitalization: TextCapitalization.words, onChanged: (v) => _set('displayName', v.trim())),
         gap(),
         const FieldLabel('Name and number on your shirt'),
         Row(children: [
           Expanded(
             flex: 3,
             child: TextFormField(
-              initialValue: p.shirtName,
+              initialValue: _t('shirtName', p.shirtName),
               maxLength: 20,
               textCapitalization: TextCapitalization.characters,
               decoration: const InputDecoration(counterText: '', hintText: 'K. ASANTE'),
@@ -580,7 +594,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           const SizedBox(width: 10),
           Expanded(
             child: TextFormField(
-              initialValue: p.shirtNumber?.toString(),
+              initialValue: _t('shirtNumber', p.shirtNumber?.toString()),
               keyboardType: TextInputType.number,
               maxLength: 2,
               decoration: const InputDecoration(counterText: '', hintText: 'No.'),
@@ -607,7 +621,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             _set('sex', v, now: true);
           },
         ),
-        gap(),
+        ] else if (_tab == 'football') ...[
         const FieldLabel('Your positions'),
         PitchPicker(positions: positions, onChanged: (v) {
           setState(() => positions = v);
@@ -644,15 +658,15 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         gap(),
         const FieldLabel('Your style'),
         TextFormField(initialValue: style, maxLength: 40, decoration: const InputDecoration(counterText: '', hintText: 'Playmaker'), onChanged: (v) => _set('style', v.trim())),
-        gap(),
+        ] else ...[
         RegionPicker(regions: meta?.regions ?? const [], value: region, onChanged: (v) {
           setState(() => region = v);
           if (v != null) _set('region', v, now: true);
         }),
         const SizedBox(height: 12),
-        TextFormField(initialValue: p.town, decoration: const InputDecoration(labelText: 'Town (private)'), onChanged: (v) => _set('town', v.trim())),
+        TextFormField(initialValue: _t('town', p.town), decoration: const InputDecoration(labelText: 'Town (private)'), onChanged: (v) => _set('town', v.trim())),
         const SizedBox(height: 12),
-        TextFormField(initialValue: p.club, decoration: const InputDecoration(labelText: 'Club, academy or school'), onChanged: (v) => _set('club', v.trim())),
+        TextFormField(initialValue: _t('club', p.club), decoration: const InputDecoration(labelText: 'Club, academy or school'), onChanged: (v) => _set('club', v.trim())),
         gap(),
         const FieldLabel('Your level now'),
         SingleChips<String>(options: _levels, value: level ?? '', scroll: false, onChanged: (v) {
@@ -665,6 +679,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           setState(() => goal = v);
           _set('goal', v, now: true);
         }),
+        ],
         const SizedBox(height: 14),
         const InfoNote('Others only ever see your shirt name, position, age group and region. Your full name, date of birth and town stay private.'),
       ])),

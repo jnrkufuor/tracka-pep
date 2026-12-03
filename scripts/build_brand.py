@@ -261,6 +261,7 @@ LINE_ICONS: dict[str, str] = {
     "plus": '<path d="M24 9 V39 M9 24 H39"/>',
     "search": '<circle cx="21" cy="21" r="11"/><path d="M29 29 L40 40"/>',
     "settings": '<path d="M6 14 H42 M6 34 H42"/><rect x="12" y="9" width="9" height="10" fill="C" stroke="none"/><rect x="27" y="29" width="9" height="10" fill="C" stroke="none"/>',
+    "gear": '<circle cx="24" cy="24" r="13"/><circle cx="24" cy="24" r="5"/><path d="M37.0 24.0 L43.0 24.0 M33.2 33.2 L37.4 37.4 M24.0 37.0 L24.0 43.0 M14.8 33.2 L10.6 37.4 M11.0 24.0 L5.0 24.0 M14.8 14.8 L10.6 10.6 M24.0 11.0 L24.0 5.0 M33.2 14.8 L37.4 10.6"/>',
     "share": '<path d="M24 30 V6 M14 16 L24 6 L34 16"/><path d="M10 24 V40 H38 V24"/>',
     "shield": '<path d="M24 6 L39 12 V24 C39 32 32 38 24 42 C16 38 9 32 9 24 V12 Z"/>',
     "signout": '<path d="M20 8 H8 V40 H20 M28 14 L38 24 L28 34 M38 24 H18"/>',
