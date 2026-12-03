@@ -11,7 +11,7 @@ import '../widgets/board.dart';
 import '../widgets/ds.dart';
 import '../widgets/pep.dart';
 import 'feed_screens.dart';
-import 'games_screens.dart' show CreateGameScreen, GameScreen, GamesNearYou, PitchGamesScreen;
+import 'games_screens.dart' show GameScreen, GamesNearYou, PitchGamesScreen;
 import 'home_screen.dart' show openUpload;
 
 /// Pitchside: the Feed, weekly challenges, places to play near you, and
