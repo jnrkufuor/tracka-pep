@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../api/models.dart';
 import '../state/app_state.dart';
 import '../state/goal_config.dart';
+import '../state/relevance.dart';
 import '../theme/theme.dart';
 import '../widgets/board.dart';
 import '../widgets/ds.dart';
@@ -13,11 +14,11 @@ import '../widgets/pep.dart';
 import '../widgets/scout_road.dart';
 import '../widgets/tour.dart' show TourKeys;
 import 'feed_screens.dart';
-import 'games_screens.dart' show CreateGameScreen, GameScreen, gameWhen;
+import 'games_screens.dart' show GameScreen, PitchGamesScreen, gameWhen;
 import 'guardian_screens.dart' show GuardianCard;
 import 'notifications_screen.dart' show NotificationsScreen;
 import 'pep_screen.dart' show FocusScreen, NumberRow, NumberScreen, NumbersScreen, TestScreen;
-import 'pitchside_screen.dart' show AllChallengesScreen, ChallengeAura, ChallengeRecordScreen, EventsNearYou;
+import 'pitchside_screen.dart' show AllChallengesScreen, ChallengeAura, ChallengeRecordScreen;
 import 'review_screens.dart' show ReviewsScreen;
 import 'profile_screen.dart' show EditProfileScreen;
 import 'training_screens.dart';
@@ -26,11 +27,18 @@ import 'uploads_screen.dart' show UploadsCard;
 import 'video_screen.dart';
 import 'videos_screen.dart';
 
-/// Home (canvas: Home, Home: edit mode, Customise home).
+/// Home (UX spec v1.1 §6, Stage 2): the same skeleton for every goal.
 ///
-/// A stack of cards the player chooses and orders (Customise home, saved in
-/// settings as `homeCards`). "Your road" is always on. Growth, not time:
-/// progress is shown as change ("0.3 s faster"), never as weeks left.
+///   greeting  [customise] [bell]
+///   [your goal ▾]
+///   ONE next action, big          (the goal's first eligible card)
+///   up to three one-line summaries, each opening one place
+///   anything else you turned on   (Customise)
+///
+/// What goes where is decided by state/relevance.dart from the goal
+/// (state/goal_config.dart), the player's permissions and real data: no card
+/// without something real behind it. Fewer, more meaningful things, not all
+/// the cards at once. Growth, not time: progress is change, never weeks left.
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key, required this.onOpenTab});
 
@@ -79,6 +87,12 @@ class _HomeScreenState extends State<HomeScreen> {
   ChallengesState? challenges;
   List<FeedPost>? feed;
   GamesState? games;
+  FocusState? focus;
+  List<FeedPost>? saved;
+
+  /// The first load finished (until then the primary card is a placeholder,
+  /// so Home doesn't change its mind while data arrives).
+  bool _loaded = false;
 
   @override
   void initState() {
@@ -86,24 +100,37 @@ class _HomeScreenState extends State<HomeScreen> {
     _load();
   }
 
+  /// Everything Home reads, at the same time. Each part may fail on its own
+  /// (offline, a slow endpoint): the cards that need it simply don't show.
   Future<void> _load() async {
     final api = context.read<AppState>().api;
-    try {
-      final p = await api.progress();
-      if (mounted) setState(() => progress = p);
-    } catch (_) {}
-    try {
-      final c = await api.challenges();
-      if (mounted) setState(() => challenges = c);
-    } catch (_) {}
-    try {
-      final f = await api.feed();
-      if (mounted) setState(() => feed = f.posts.take(6).toList());
-    } catch (_) {}
-    try {
-      final g = await api.games();
-      if (mounted) setState(() => games = g);
-    } catch (_) {}
+    Future<T?> get<T>(Future<T> Function() f) async {
+      try {
+        return await f();
+      } catch (_) {
+        return null;
+      }
+    }
+
+    final r = await Future.wait<Object?>([
+      get(api.progress),
+      get(api.challenges),
+      get(api.feed),
+      get(api.games),
+      get(api.focus),
+      get(api.saved),
+    ]);
+    if (!mounted) return;
+    setState(() {
+      progress = r[0] as ProgressState? ?? progress;
+      challenges = r[1] as ChallengesState? ?? challenges;
+      final f = r[2] as ({List<FeedPost> posts, bool canPost})?;
+      if (f != null) feed = f.posts.take(6).toList();
+      games = r[3] as GamesState? ?? games;
+      focus = r[4] as FocusState? ?? focus;
+      saved = r[5] as List<FeedPost>? ?? saved;
+      _loaded = true;
+    });
   }
 
   String _greeting() {
@@ -113,6 +140,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   /// The day picked in the week strip (canvas Home: "tap the days"). Today at first.
   DateTime? picked;
+  void _pick(DateTime d) => setState(() => picked = d);
 
   void _go(Widget page) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => page)).then((_) => _load());
 
@@ -145,179 +173,67 @@ class _HomeScreenState extends State<HomeScreen> {
     final me = s.me;
     final name = me?.profile.firstName ?? '';
     final goal = me?.profile.goal;
-    final cards = homeCardsFor(s.settings, goal);
+    final level = me?.profile.level;
     final p = progress;
     final tested = p?.tests.isNotEmpty ?? false;
-    final following = {for (final f in feed ?? const <FeedPost>[]) if (f.author.following) f.author.id}.length;
-    final start = [
-      (title: 'Tell Pep about your game', sub: 'Done when you signed up', done: true, go: () {}),
-      (title: 'Show Pep where you are starting', sub: 'Sprint and juggling check, about 15 min', done: tested, go: () => _go(const FocusScreen())),
-      (title: 'Upload your first video', sub: 'Any game or drill. 20 seconds is enough', done: s.videos.isNotEmpty, go: () => openUpload(context)),
-      (title: 'Follow 3 players', sub: 'Fills up your Pitchside feed', done: following >= 3, go: () => widget.onOpenTab(1)),
-    ];
-    // Day one (canvas "Home on day one"): no tests and no clips yet.
+    // Day one (canvas "Home on day one"): no tests and no videos yet.
     final dayOne = !tested && s.videos.isEmpty;
-    final startOpen = start.any((x) => !x.done);
     final ready = s.videos.where((v) => v.status == 'READY').firstOrNull;
-    // Home's movable cards, by id. Customise home sets which show and their order.
-    final sections = <String, List<Widget>>{
-      'road': [
-        KeyedSubtree(
-          child: ScoutRoad(compact: true, go: {
-            'profile': () => _go(const EditProfileScreen()),
-            'test': () => _go(const FocusScreen()),
-            'clip': () => openUpload(context),
-            'skills': () => widget.onOpenTab(3),
-            'week': () => _go(const WeekScreen()),
-          }),
-        ),
+    final cfg = goalConfig(goal, level: level);
+    final now = DateTime.now();
+    final myGame = games?.games.where((g) => (g.mine || g.interestedByMe) && g.startsAt.isAfter(now)).firstOrNull;
+
+    // What Home puts first (state/relevance.dart, UX spec v1.1 §3, §6):
+    // allowed → real → one next action → up to three summaries → the rest.
+    final layouts = {for (final e in s.settings.homeLayouts.entries) e.key: HomeLayout.fromJson(e.value)};
+    final facts = HomeFacts(
+      goal: goal,
+      level: level,
+      minor: (me?.profile.age ?? 99) < 18,
+      // The server's answer for this player (an under-18 needs the guardian's games yes).
+      permissions: {'games': games?.canJoin ?? false},
+      dayOne: dayOne,
+      trialDate: p?.countdown?.date,
+      today: now,
+      hasGame: myGame != null,
+      hasNearby: (games?.games.isNotEmpty ?? false) || (games?.places.isNotEmpty ?? false),
+      hasSession: s.week != null,
+      hasFocus: focus?.focus.isNotEmpty ?? false,
+      planOn: cfg?.plan == PlanActivation.optIn ? (s.week?.sessionsPerWeek ?? 0) > 0 : null,
+      hasFeedback: ready != null,
+      measurements: p?.numbers.length ?? 0,
+      videos: s.videos.length,
+      saved: saved?.length ?? 0,
+      hasChallenge: challenges?.thisWeek != null,
+      hasCommunity: feed?.isNotEmpty ?? false,
+      layout: layoutFor(goal, layouts: layouts, legacy: s.settings.homeCards),
+    );
+    final plan = resolveHome(facts);
+    final cards = _HomeCards(this, s, myGame: myGame, ready: ready, dayOne: dayOne);
+
+    final children = <Widget>[
+      if (s.offline) const OfflineBanner(),
+      // Account and safety notices stand apart from the cards (spec §3).
+      const GuardianCard(),
+      _top(s, name, welcome: dayOne),
+      _GoalPill(goal: goal),
+      // Your video's progress: uploading, Pep watching, ready (it changes by itself).
+      if (s.queue.active.isNotEmpty || s.videos.any((v) => v.processing) || s.doneToShow != null) const UploadsCard(),
+      // One next action.
+      if (!_loaded)
+        const Skeleton(height: 260, radius: Tk.rCard)
+      else if (plan.primary != null)
+        KeyedSubtree(key: TourKeys.road, child: cards.primary(plan.primary!))
+      else
+        KeyedSubtree(key: TourKeys.road, child: cards.fallback(goal)),
+      // Up to three short summaries, each opening one place.
+      if (_loaded && plan.supporting.isNotEmpty) KeyedSubtree(key: TourKeys.progress, child: cards.summaries(plan.supporting)),
+      // Anything else the player turned on in Customise.
+      if (_loaded && plan.more.isNotEmpty) ...[
+        BLab('More', link: 'Customise', onLink: () => _go(const CustomiseHomeScreen())),
+        cards.summaries(plan.more),
       ],
-      'start': [if (startOpen) KeyedSubtree(key: TourKeys.progress, child: _StartHere(items: start))],
-      'week': [
-        if (s.week != null)
-          KeyedSubtree(key: dayOne ? TourKeys.road : null, child: WeekCard(week: s.week!, picked: picked, onPick: (d) => setState(() => picked = d))),
-      ],
-      'noticed': [
-            if (!dayOne && ready != null)
-              PepNoticed(text: ready.reviewNote ?? 'I watched ${ready.displayTitle}. Your tips are ready.', onTap: () => _go(VideoScreen(videoId: ready.id))),
-      ],
-      'challenge': [
-            if (!dayOne && challenges != null) ...[
-              BLab('Challenges', link: 'See all', onLink: () => _go(const AllChallengesScreen())),
-              ChallengeCarousel(state: challenges!),
-            ],
-      ],
-      'progress': [
-            ...[
-              BLab('Your progress', link: dayOne ? null : 'See all', onLink: () => _go(const NumbersScreen())),
-              KeyedSubtree(key: startOpen ? null : TourKeys.progress, child: ProgressCard(p: p, videos: s.videos)),
-            ],
-      ],
-      'clips': [
-            ...[
-              BLab('Your videos', link: dayOne ? null : 'See all', onLink: () => _go(const VideosScreen())),
-              if (s.videos.isEmpty)
-                Panel(
-                  onTap: () => openUpload(context),
-                  child: Row(children: [
-                    Container(
-                      width: 44,
-                      height: 44,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(color: context.accent.main, shape: BoxShape.circle),
-                      child: TIcon('plus', size: 20, color: context.accent.on, stroke: 6),
-                    ),
-                    const SizedBox(width: 14),
-                    const Expanded(
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text('Film your first video', style: TextStyle(fontFamily: TType.display, fontSize: 16, fontWeight: FontWeight.w600, color: Tk.ink)),
-                        Text('A game, training or a trick. Pep can watch it if you want.', style: bNote),
-                      ]),
-                    ),
-                  ]),
-                )
-              else
-                const _LatestClips(),
-            ],
-      ],
-      'games': [
-            if (games?.games.isNotEmpty ?? false) ...[
-              BLab('Games near you', link: 'See all', onLink: () => widget.onOpenTab(1)),
-              Panel(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                child: Column(children: [
-                  for (final (i, g) in games!.games.take(3).indexed)
-                    BRow(
-                      icon: 'users',
-                      title: g.title,
-                      sub: '${gameWhen(g.startsAt)} · ${g.interested} interested',
-                      divider: i < games!.games.take(3).length - 1,
-                      onTap: () => _go(GameScreen(game: g)),
-                    ),
-                ]),
-              ),
-            ],
-      ],
-      'events': [
-        BLab('Events near you', link: 'Pitchside', onLink: () => widget.onOpenTab(1)),
-        const EventsNearYou(),
-      ],
-      'numbers': [
-        if (p?.numbers.isNotEmpty ?? false) ...[
-          BLab('Your numbers', link: 'See all', onLink: () => _go(const NumbersScreen())),
-          Panel(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
-            child: Column(children: [
-              for (final (i, n) in p!.numbers.take(3).indexed)
-                NumberRow(n: n, divider: i < p.numbers.take(3).length - 1, onTap: () => _go(NumberScreen(n: n))),
-            ]),
-          ),
-        ],
-      ],
-      'reviews': [
-        if (s.videos.any((v) => v.status == 'READY')) ...[
-          BLab("Pep's reviews", link: 'See all', onLink: () => _go(const ReviewsScreen())),
-          Panel(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
-            child: Column(children: [
-              for (final (i, v) in s.videos.where((v) => v.status == 'READY').take(2).indexed)
-                BRow(
-                  icon: 'pep',
-                  iconColor: Tk.pep,
-                  title: v.displayTitle,
-                  sub: v.reviewNote ?? 'Tap to see what Pep saw',
-                  divider: i == 0 && s.videos.where((v) => v.status == 'READY').length > 1,
-                  onTap: () => _go(VideoScreen(videoId: v.id)),
-                ),
-            ]),
-          ),
-        ],
-      ],
-      'pitchside': [
-            if (feed?.isNotEmpty ?? false) ...[
-              BLab('Worth a watch', link: 'Pitchside', onLink: () => widget.onOpenTab(1)),
-              _WorthAWatch(posts: feed!),
-            ],
-      ],
-    };
-    // Tests, streak and academy-ready all live in the progress card.
-    final order = cards;
-    final children = goal == 'looking'
-        ? <Widget>[
-            ..._explorer(s, name),
-            // Then the cards you picked (the explorer page already shows clips and a challenge).
-            for (final id in order)
-              if (id != 'pitchside' && id != 'challenge') ...?sections[id],
-          ]
-        : <Widget>[
-            if (s.offline) const OfflineBanner(),
-            const GuardianCard(),
-            _top(s, name, welcome: dayOne),
-            _GoalPill(goal: goal),
-            if (p?.countdown != null) CountdownCard(c: p!.countdown!),
-            if (dayOne)
-              BPepNote(
-                mood: PepMood.excited,
-                title: name.isEmpty ? "Hi, I'm Pep" : "Hi $name, I'm Pep",
-                text: "I've made a schedule for your first week. Tap Schedule to change anything. To get the most out of Tracka, work through Start here first.",
-                onTap: () => widget.onOpenTab(2),
-              )
-            else if (goal == 'fun' && games?.games.isNotEmpty == true)
-              _NextGameHero(game: games!.games.first)
-            else if (s.week != null)
-              KeyedSubtree(key: TourKeys.road, child: TodayHero(week: s.week!)),
-            // Casual players: two quick actions as pills.
-            if (goal == 'fun')
-              ActionPills(
-                first: ('pace', 'Warm-up', () => _go(const SessionsScreen())),
-                second: ('plus', 'Plan a game', () => _go(const CreateGameScreen())),
-              ),
-            // Your clip's progress, just above the schedule: uploading, then
-            // Pep watching, then ready (it changes by itself).
-            if (s.queue.active.isNotEmpty || s.videos.any((v) => v.processing) || s.doneToShow != null) const UploadsCard(),
-            // The cards you picked, in your order (Customise home: drag to move).
-            for (final id in order) ...?sections[id],
-          ];
+    ];
     return Scaffold(
       body: SafeArea(
         bottom: false,
@@ -338,48 +254,332 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 }
 
-extension on _HomeScreenState {
-  /// Home for players just looking around (canvas "Goal: just looking around"):
-  /// the top clip near you, worth a watch, try this, and Pep's offer.
-  List<Widget> _explorer(AppState s, String name) {
-    final top = feed?.firstOrNull;
-    final w = challenges?.thisWeek;
-    return [
-      if (s.offline) const OfflineBanner(),
-      _top(s, name),
-      _GoalPill(goal: s.me?.profile.goal),
-      if (top != null)
-        Pressable(
-          onTap: () => _go(FeedScreen(posts: feed!, startAt: 0)),
-          child: BThumb(url: top.thumbnailUrl, height: 300, radius: Tk.rCard, children: [
-            Positioned(left: 18, top: 16, child: Text('TOP VIDEO NEAR YOU THIS WEEK', style: TType.eyebrow.copyWith(color: Colors.white))),
-            Positioned(
-              left: 18,
-              right: 18,
-              bottom: 18,
-              child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(top.author.shirtName, style: TType.rowTitle.copyWith(color: Colors.white)),
-                    if (top.caption.isNotEmpty) Text(top.caption, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13.5, color: Color(0xDDFFFFFF))),
-                  ]),
+/// Every Home card in two sizes (UX spec v1.1 §6): the big one when it's the
+/// next action, and a one-line summary that opens one place. Both read the
+/// same data; there's one card per thing, never two (Pep noticed and reviews
+/// are one "latest feedback" card; numbers and progress are one "progress").
+class _HomeCards {
+  _HomeCards(this.h, this.s, {required this.myGame, required this.ready, required this.dayOne});
+
+  final _HomeScreenState h;
+  final AppState s;
+  final Game? myGame;
+  final Video? ready;
+  final bool dayOne;
+
+  BuildContext get context => h.context;
+  void _go(Widget page) => h._go(page);
+  void _tab(int i) => h.widget.onOpenTab(i);
+
+  Map<String, VoidCallback> get _roadGo => {
+        'profile': () => _go(const EditProfileScreen()),
+        'test': () => _go(const FocusScreen()),
+        'clip': () => openUpload(context),
+        'skills': () => _tab(3),
+        'week': () => _go(const WeekScreen()),
+      };
+
+  /// The big card for the one next action.
+  Widget primary(String card) {
+    final p = h.progress;
+    switch (card) {
+      case HomeCard.trial: {
+        return CountdownCard(c: p!.countdown!);
+      }
+      case HomeCard.game: {
+        return _NextGameHero(game: myGame!, label: 'YOUR NEXT GAME');
+      }
+      case HomeCard.nearby: {
+        final g = h.games!;
+        if (g.games.isNotEmpty) return _NextGameHero(game: g.games.first, label: 'GAME NEAR YOU');
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          BLab('Pitches near you', link: 'Pitchside', onLink: () => _tab(1)),
+          Panel(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            child: Column(children: [
+              for (final (i, pl) in g.places.take(3).indexed)
+                BRow(
+                  icon: 'pin',
+                  iconColor: Tk.blue,
+                  title: pl.name,
+                  sub: [pl.town, pl.surface].where((x) => x.isNotEmpty).join(' · '),
+                  divider: i < g.places.take(3).length - 1,
+                  onTap: () => _go(PitchGamesScreen(pitchId: pl.id)),
                 ),
-                GlassButton(icon: 'play', label: 'Watch', size: 52, onTap: () => _go(FeedScreen(posts: feed!, startAt: 0))),
-              ]),
-            ),
+            ]),
+          ),
+        ]);
+      }
+      case HomeCard.session: {
+        return TodayHero(week: s.week!);
+      }
+      case HomeCard.focus: {
+        final f = h.focus!.focus.first;
+        return _FocusHero(item: f, onTap: () => _go(const FocusScreen()));
+      }
+      case HomeCard.week: {
+        return WeekCard(week: s.week!, picked: h.picked, onPick: h._pick);
+      }
+      case HomeCard.pathway: {
+        return ScoutRoad(compact: true, go: _roadGo);
+      }
+      case HomeCard.feedback: {
+        final v = ready!;
+        return PepNoticed(text: v.reviewNote ?? 'I watched ${v.displayTitle}. Your tips are ready.', onTap: () => _go(VideoScreen(videoId: v.id)));
+      }
+      case HomeCard.progress: {
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          BLab('Your progress', link: 'See all', onLink: () => _go(const NumbersScreen())),
+          Panel(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+            child: Column(children: [
+              for (final (i, n) in p!.numbers.take(3).indexed)
+                NumberRow(n: n, divider: i < p.numbers.take(3).length - 1, onTap: () => _go(NumberScreen(n: n))),
+            ]),
+          ),
+        ]);
+      }
+      case HomeCard.challenge: {
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          BLab('Challenges', link: 'See all', onLink: () => _go(const AllChallengesScreen())),
+          ChallengeCarousel(state: h.challenges!),
+        ]);
+      }
+      case HomeCard.community: {
+        return _communityHero(h.feed!);
+      }
+      case HomeCard.saved: {
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const BLab('Saved'),
+          _WorthAWatch(posts: h.saved!),
+        ]);
+      }
+      case HomeCard.videos: {
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          BLab('Your videos', link: 'See all', onLink: () => _go(const VideosScreen())),
+          const _LatestClips(),
+        ]);
+      }
+      case HomeCard.pepIntro: {
+        return BPepNote(
+          mood: PepMood.excited,
+          title: "Hi, I'm Pep",
+          text: "I'm here when you want me: a warm-up, a look at one of your videos, or a plan. Tap to see what I can do.",
+          onTap: () => _tab(2),
+        );
+      }
+      default: {
+        return summaries([card]);
+      }
+    }
+  }
+
+  /// When nothing is ready to be the next action: one useful step that
+  /// needs no data (spec §14 "New, no footage").
+  Widget fallback(String? goal) {
+    if (goal == null) return PepOffer(onTap: () => _go(const EditProfileScreen(tab: 'where')));
+    return Panel(
+      onTap: () => _tab(1),
+      child: const Row(children: [
+        IconTile(icon: 'play', color: Tk.blue, size: 44),
+        SizedBox(width: 14),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('Have a look on Pitchside', style: TextStyle(fontFamily: TType.display, fontSize: 16, fontWeight: FontWeight.w600, color: Tk.ink)),
+            Text('Videos from players your age, challenges and games near you.', style: bNote),
           ]),
         ),
-      if ((feed?.length ?? 0) > 1) ...[
-        BLab('Worth a watch', link: 'Pitchside', onLink: () => widget.onOpenTab(1)),
-        _WorthAWatch(posts: feed!.skip(1).toList()),
-      ],
-      if (w != null) ...[
-        const BLab('Try this'),
-        ChallengeAura(challenge: w, label: 'Challenge of the week', onTap: () => _go(ChallengeRecordScreen(challenge: w))),
-      ],
-      PepOffer(onTap: () => _go(const EditProfileScreen(tab: 'where'))),
-    ];
+      ]),
+    );
   }
+
+  /// One-line summaries in one panel: icon, what it is, the one detail that
+  /// matters, and where it opens.
+  Widget summaries(List<String> ids) {
+    final rows = ids.map(_summary).whereType<({String icon, Color colour, String title, String sub, VoidCallback go})>().toList();
+    return Panel(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      child: Column(children: [
+        for (final (i, r) in rows.indexed)
+          BRow(
+            icon: r.icon,
+            iconColor: r.colour,
+            title: r.title,
+            sub: r.sub,
+            chevron: true,
+            divider: i < rows.length - 1,
+            onTap: r.go,
+          ),
+      ]),
+    );
+  }
+
+  ({String icon, Color colour, String title, String sub, VoidCallback go})? _summary(String id) {
+    final p = h.progress;
+    final a = context.accent.main;
+    switch (id) {
+      case HomeCard.trial: {
+        final c = p?.countdown;
+        if (c == null) return null;
+        return (icon: 'flag', colour: Tk.gold, title: c.title, sub: c.daysLeft == 0 ? "It's today" : '${c.daysLeft} days to go', go: () => showCountdownSheet(context));
+      }
+      case HomeCard.game: {
+        final g = myGame;
+        if (g == null) return null;
+        return (icon: 'users', colour: Tk.blue, title: g.title, sub: gameWhen(g.startsAt), go: () => _go(GameScreen(game: g)));
+      }
+      case HomeCard.nearby: {
+        final g = h.games;
+        if (g == null) return null;
+        final n = g.games.length, m = g.places.length;
+        return (
+          icon: 'pin',
+          colour: Tk.blue,
+          title: 'Near you',
+          sub: [if (n > 0) '$n ${n == 1 ? 'game' : 'games'}', if (m > 0) '$m ${m == 1 ? 'pitch' : 'pitches'}'].join(' · '),
+          go: () => _tab(1),
+        );
+      }
+      case HomeCard.session: {
+        final w = s.week;
+        if (w == null) return null;
+        final (item, kind) = _todayItem(w);
+        final rest = item == null || kind == 'rest' || item.mode == 'rest';
+        return (
+          icon: 'cone',
+          colour: Tk.green,
+          title: item == null ? 'Plan your week' : rest ? 'Rest day' : item.title,
+          sub: item == null ? 'Pep fits sessions around your football' : rest ? 'A light stretch if you like' : 'Today${item.durationMin != null ? ' · ${item.durationMin} min' : ''}',
+          go: () => _go(item == null ? const WeekScreen() : const SessionsScreen()),
+        );
+      }
+      case HomeCard.focus: {
+        final f = h.focus?.focus.firstOrNull;
+        if (f == null) return null;
+        return (icon: 'target', colour: a, title: 'Focus: ${f.name}', sub: f.trendWords, go: () => _go(const FocusScreen()));
+      }
+      case HomeCard.week: {
+        final w = s.week;
+        if (w == null) return null;
+        final pep = [for (final d in w.days) ...d.items.where((i) => i.isPep)];
+        final done = pep.where((i) => i.status == 'done').length;
+        return (icon: 'calendar', colour: Tk.green, title: 'This week', sub: '$done of ${pep.length} sessions done', go: () => _go(const WeekScreen()));
+      }
+      case HomeCard.pathway: {
+        final next = roadSteps(s, go: _roadGo).where((x) => !x.done).firstOrNull;
+        return (
+          icon: 'flag',
+          colour: a,
+          title: 'Next profile step',
+          sub: next?.title ?? 'All steps done',
+          go: next?.go ?? () => _tab(2),
+        );
+      }
+      case HomeCard.feedback: {
+        final v = ready;
+        if (v == null) return null;
+        return (icon: 'pep', colour: Tk.pep, title: 'Latest from Pep', sub: v.reviewNote ?? v.displayTitle, go: () => _go(VideoScreen(videoId: v.id)));
+      }
+      case HomeCard.progress: {
+        final n = p?.numbers.firstOrNull;
+        if (n == null) return null;
+        return (
+          icon: 'chart',
+          colour: a,
+          title: 'Your progress',
+          sub: '${n.label}: ${_num(n.latest)}${n.unit.isEmpty ? '' : ' ${n.unit}'}',
+          go: () => _go(const NumbersScreen()),
+        );
+      }
+      case HomeCard.portfolio: {
+        return (icon: 'star', colour: a, title: 'Portfolio', sub: 'Pick up to 6 videos for your card', go: () => _tab(3));
+      }
+      case HomeCard.challenge: {
+        final c = h.challenges?.thisWeek;
+        if (c == null) return null;
+        return (icon: 'trophy', colour: Tk.orange, title: c.name, sub: "This week's challenge", go: () => _go(ChallengeRecordScreen(challenge: c)));
+      }
+      case HomeCard.community: {
+        final f = h.feed;
+        if (f == null || f.isEmpty) return null;
+        return (icon: 'play', colour: Tk.blue, title: 'Worth a watch', sub: 'New videos on Pitchside', go: () => _tab(1));
+      }
+      case HomeCard.saved: {
+        final f = h.saved;
+        if (f == null || f.isEmpty) return null;
+        return (
+          icon: 'download',
+          colour: Tk.gold,
+          title: 'Saved',
+          sub: '${f.length} saved ${f.length == 1 ? 'video' : 'videos'}',
+          go: () => _go(FeedScreen(posts: f, startAt: 0)),
+        );
+      }
+      case HomeCard.videos: {
+        final v = s.videos.firstOrNull;
+        if (v == null) return null;
+        return (icon: 'clip', colour: Tk.stone, title: 'Your videos', sub: v.displayTitle, go: () => _go(const VideosScreen()));
+      }
+      case HomeCard.pepIntro: {
+        return (icon: 'pep', colour: Tk.pep, title: 'Meet Pep', sub: 'What Pep can do for you', go: () => _tab(2));
+      }
+    }
+    return null;
+  }
+
+  static String _num(num? x) => x == null ? '–' : (x == x.roundToDouble() ? x.toStringAsFixed(0) : x.toStringAsFixed(2));
+
+  /// Explorers and Casual players: the top video near you, big.
+  Widget _communityHero(List<FeedPost> feed) {
+    final top = feed.first;
+    return Pressable(
+      onTap: () => _go(FeedScreen(posts: feed, startAt: 0)),
+      child: BThumb(url: top.thumbnailUrl, height: 300, radius: Tk.rCard, children: [
+        Positioned(left: 18, top: 16, child: Text('WORTH A WATCH', style: TType.eyebrow.copyWith(color: Colors.white))),
+        Positioned(
+          left: 18,
+          right: 18,
+          bottom: 18,
+          child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(top.author.shirtName, style: TType.rowTitle.copyWith(color: Colors.white)),
+                if (top.caption.isNotEmpty) Text(top.caption, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13.5, color: Color(0xDDFFFFFF))),
+              ]),
+            ),
+            GlassButton(icon: 'play', label: 'Watch', size: 52, onTap: () => _go(FeedScreen(posts: feed, startAt: 0))),
+          ]),
+        ),
+      ]),
+    );
+  }
+}
+
+/// The skill being worked on, as the next action (Steady, Trial-ready).
+class _FocusHero extends StatelessWidget {
+  const _FocusHero({required this.item, required this.onTap});
+
+  final AreaLine item;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Panel(
+        onTap: onTap,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text("THIS WEEK'S FOCUS", style: TType.eyebrow.copyWith(color: context.accent.main)),
+          const SizedBox(height: 8),
+          Text(item.name, style: const TextStyle(fontFamily: TType.display, fontSize: 24, height: 1.1, fontWeight: FontWeight.w600, color: Tk.ink)),
+          if (item.what != null) ...[
+            const SizedBox(height: 8),
+            Text(item.what!, style: const TextStyle(fontSize: 14, height: 1.45, color: Tk.inkSoft)),
+          ],
+          const SizedBox(height: 14),
+          Row(children: [
+            Expanded(child: IconDetail('chart', item.trendWords, color: Tk.muted, size: 13)),
+            GlassButton(icon: 'chevron', label: 'Open my focus', size: 48, onTap: onTap),
+          ]),
+        ]),
+      );
 }
 
 /// "Want a plan?": Pep's offer in his violet card, with a Pick a goal button.
@@ -422,14 +622,8 @@ class _GoalPill extends StatefulWidget {
 
   final String? goal;
 
-  static const goals = {
-    'fun': ('Play more, have fun', 'ball', Tk.green),
-    'school': ('Make my school team', 'users', Tk.blue),
-    'academy': ('Get into an academy', 'shield', Tk.red),
-    'standout': ('Stand out where I play', 'star', Tk.gold),
-    'better': ('Just get better', 'up', Tk.green),
-    'looking': ('Just looking around', 'eye2', Tk.pep),
-  };
+  // Same names, icons and colours as every other goal picker (state/goal_config.dart).
+  static final goals = {for (final g in goalConfigs.values) g.id: (g.label, g.icon, g.colour)};
 
   @override
   State<_GoalPill> createState() => _GoalPillState();
@@ -437,7 +631,7 @@ class _GoalPill extends StatefulWidget {
 
 class _GoalPillState extends State<_GoalPill> {
   final _key = GlobalKey();
-  static const goals = _GoalPill.goals;
+  static final goals = _GoalPill.goals;
 
   @override
   Widget build(BuildContext context) {
@@ -588,9 +782,10 @@ class TodayHero extends StatelessWidget {
 
 /// Casual players: the next game near you, as the big card (canvas HCasual "NEXT GAME").
 class _NextGameHero extends StatelessWidget {
-  const _NextGameHero({required this.game});
+  const _NextGameHero({required this.game, this.label = 'NEXT GAME'});
 
   final Game game;
+  final String label;
 
   @override
   Widget build(BuildContext context) {
@@ -606,7 +801,7 @@ class _NextGameHero extends StatelessWidget {
             const DecoratedBox(
               decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x44000000), Color(0xDD000000)])),
             ),
-            Positioned(left: 20, top: 18, child: Text('NEXT GAME', style: TType.eyebrow.copyWith(color: Colors.white))),
+            Positioned(left: 20, top: 18, child: Text(label, style: TType.eyebrow.copyWith(color: Colors.white))),
             Positioned(
               left: 20,
               right: 20,
@@ -925,86 +1120,6 @@ class _BigRing extends StatelessWidget {
   }
 }
 
-/// "Start here": four first steps, ticked off as you do them (canvas day one).
-class _StartHere extends StatelessWidget {
-  const _StartHere({required this.items});
-
-  final List<({String title, String sub, bool done, VoidCallback go})> items;
-
-  @override
-  Widget build(BuildContext context) {
-    final a = context.accent;
-    final n = items.where((x) => x.done).length;
-    final next = items.where((x) => !x.done).firstOrNull;
-    final cta = switch (next?.title) {
-      'Do your baseline tests' => 'Start your first test',
-      'Upload your first video' => 'Film your first video',
-      'Follow 3 players' => 'Find players to follow',
-      _ => null,
-    };
-    return Panel(
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          const Expanded(child: Text('Start here', style: TextStyle(fontFamily: TType.display, fontSize: 18, fontWeight: FontWeight.w600, color: Tk.ink))),
-          Text('$n done', style: const TextStyle(fontSize: 12.5, color: Tk.muted)),
-        ]),
-        const SizedBox(height: 8),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(9),
-          child: SizedBox(
-            height: 5,
-            child: Stack(children: [
-              const Positioned.fill(child: ColoredBox(color: Color(0xFF262626))),
-              FractionallySizedBox(widthFactor: n / items.length, heightFactor: 1, child: ColoredBox(color: a.main)),
-            ]),
-          ),
-        ),
-        const SizedBox(height: 4),
-        for (final (i, x) in items.indexed)
-          Pressable(
-            onTap: x.done ? null : x.go,
-            child: Container(
-              padding: EdgeInsets.fromLTRB(0, 12, 0, i == items.length - 1 ? 6 : 12),
-              decoration: i == items.length - 1 ? null : const BoxDecoration(border: Border(bottom: BorderSide(color: Tk.line))),
-              child: Row(children: [
-                Container(
-                  width: 28,
-                  height: 28,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: x.done ? a.main : null,
-                    border: x.done ? null : Border.all(color: x == next ? a.main : const Color(0xFF3A3D36), width: 2),
-                  ),
-                  child: x.done
-                      ? TIcon('check', size: 14, color: a.on, stroke: 6)
-                      : Text('${i + 1}', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: x == next ? a.main : Tk.faint)),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(x.title,
-                        style: TextStyle(
-                          fontFamily: TType.display,
-                          fontSize: 15.5,
-                          fontWeight: FontWeight.w600,
-                          color: x.done ? Tk.faint : Tk.ink,
-                          decoration: x.done ? TextDecoration.lineThrough : null,
-                          decorationColor: Tk.faint,
-                        )),
-                    const SizedBox(height: 2),
-                    Text(x.sub, style: bNote.copyWith(fontSize: 12.5)),
-                  ]),
-                ),
-              ]),
-            ),
-          ),
-        if (cta != null && next != null) ...[const SizedBox(height: 8), BCta(cta, height: Tk.btnInCard, onTap: next.go)],
-      ]),
-    );
-  }
-}
-
 /// Latest clips (canvas Home): cards you swipe sideways, all one size. Pep's
 /// status and the clip's length sit on the photo in frosted glass.
 class _LatestClips extends StatelessWidget {
@@ -1141,20 +1256,38 @@ class CustomiseHomeScreen extends StatefulWidget {
 }
 
 class _CustomiseHomeScreenState extends State<CustomiseHomeScreen> {
-  /// The order you just made, shown at once while it saves (an OPTIMISTIC
+  /// The layout you just made, shown at once while it saves (an OPTIMISTIC
   /// update: the card stays where you dropped it instead of jumping back).
-  List<String>? _mine;
+  HomeLayout? _mine;
 
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
     final goal = s.me?.profile.goal;
-    final on = _mine ?? homeCardsFor(s.settings, goal);
-    final off = homeCardInfo.keys.where((k) => !on.contains(k)).toList();
-    Future<void> save(List<String> cards) async {
-      setState(() => _mine = cards);
+    final cfg = goalConfig(goal, level: s.me?.profile.level);
+    // Only the cards this goal can show (spec §6: eligible cards only).
+    final eligible = [
+      for (final k in HomeCard.all)
+        if (cfg != null && cfg.card(k) != Prominence.off) k,
+    ];
+    final layouts = {for (final e in s.settings.homeLayouts.entries) e.key: HomeLayout.fromJson(e.value)};
+    final current = _mine ?? layoutFor(goal, layouts: layouts, legacy: s.settings.homeCards) ?? const HomeLayout();
+    int rank(String k) => cfg?.card(k) == Prominence.prominent ? 0 : 1;
+    final on = [
+      ...current.order.where((k) => eligible.contains(k) && !current.hidden.contains(k)),
+      ...(eligible.where((k) => !current.order.contains(k) && !current.hidden.contains(k)).toList()
+        ..sort((x, y) => rank(x).compareTo(rank(y)))),
+    ];
+    final off = eligible.where((k) => !on.contains(k)).toList();
+
+    Future<void> save(HomeLayout l) async {
+      if (goal == null) return;
+      setState(() => _mine = l);
       try {
-        await s.saveSettings({'homeCards': cards});
+        // This goal's layout only; the other goals keep theirs.
+        await s.saveSettings({
+          'homeLayouts': {goal: l.toJson()},
+        });
       } catch (e) {
         if (mounted) {
           setState(() => _mine = null);
@@ -1162,33 +1295,37 @@ class _CustomiseHomeScreenState extends State<CustomiseHomeScreen> {
         }
       }
     }
+
+    void set(List<String> nowOn) => save(HomeLayout(order: nowOn, hidden: eligible.where((k) => !nowOn.contains(k)).toList()));
+
     // Canvas "Customise home": each card a dark row. Cards on your home have
     // a grip on the left: hold it and drag to move the card up or down.
     Widget row(String id, {required bool isOn, int? index}) {
+      final info = homeCardNames[id]!;
       final card = Container(
-          margin: const EdgeInsets.only(bottom: 8),
-          padding: const EdgeInsets.fromLTRB(6, 10, 14, 10),
-          decoration: BoxDecoration(color: Tk.field, borderRadius: BorderRadius.circular(20)),
-          child: Row(children: [
-            if (index != null)
-              ReorderableDragStartListener(
-                index: index,
-                child: Semantics(
-                  label: 'Move ${homeCardInfo[id]!.$1}',
-                  child: const SizedBox(width: 40, height: 44, child: Center(child: _Grip())),
-                ),
-              )
-            else
-              const SizedBox(width: 12),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(homeCardInfo[id]!.$1, style: TType.rowTitle.copyWith(fontSize: 15, color: Tk.ink)),
-                Text(homeCardInfo[id]!.$2, style: bNote),
-              ]),
-            ),
-              Switch(value: isOn, onChanged: (v) => save(v ? [...on, id] : on.where((c) => c != id).toList())),
-          ]),
-        );
+        margin: const EdgeInsets.only(bottom: 8),
+        padding: const EdgeInsets.fromLTRB(6, 10, 14, 10),
+        decoration: BoxDecoration(color: Tk.field, borderRadius: BorderRadius.circular(20)),
+        child: Row(children: [
+          if (index != null)
+            ReorderableDragStartListener(
+              index: index,
+              child: Semantics(
+                label: 'Move ${info.$1}',
+                child: const SizedBox(width: 40, height: 44, child: Center(child: _Grip())),
+              ),
+            )
+          else
+            const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(info.$1, style: TType.rowTitle.copyWith(fontSize: 15, color: Tk.ink)),
+              Text(info.$2, style: bNote),
+            ]),
+          ),
+          Switch(value: isOn, onChanged: (v) => set(v ? [...on, id] : on.where((c) => c != id).toList())),
+        ]),
+      );
       // Hold anywhere on the card to pick it up (or drag the grip straight away).
       return index == null ? KeyedSubtree(key: ValueKey(id), child: card) : ReorderableDelayedDragStartListener(key: ValueKey(id), index: index, child: card);
     }
@@ -1196,7 +1333,7 @@ class _CustomiseHomeScreenState extends State<CustomiseHomeScreen> {
     return BPage(
       eyebrow: 'Your home',
       title: 'Customise home',
-      sub: 'Switch cards on or off. Hold a card and drag it to move it.',
+      sub: 'Pep puts the most useful card first. Switch the others on or off, and hold one to drag it. Each goal keeps its own Home.',
       children: [
         const BLab('On your home'),
         ReorderableListView(
@@ -1208,30 +1345,52 @@ class _CustomiseHomeScreenState extends State<CustomiseHomeScreen> {
             final list = [...on];
             final item = list.removeAt(from);
             list.insert(to > from ? to - 1 : to, item);
-            save(list);
+            set(list);
           },
           children: [for (final (i, id) in on.indexed) row(id, isOn: true, index: i)],
         ),
         if (off.isNotEmpty) ...[
-          const BLab('More cards you can add'),
+          const BLab('Switched off'),
           Column(children: [for (final id in off) row(id, isOn: false)]),
         ],
-        const BLab('Countdown'),
-        Panel(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
-          child: BRow(
-            icon: 'flag',
-            title: (s.settings.countdown?['title'] as String? ?? '').isEmpty ? 'Count down to a day' : s.settings.countdown!['title'] as String,
-            sub: 'Trials, an open day or a big match. Pep plans the days before it.',
-            divider: false,
-            onTap: () => showCountdownSheet(context),
+        if (cfg?.card(HomeCard.trial) != Prominence.off) ...[
+          const BLab('Countdown'),
+          Panel(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+            child: BRow(
+              icon: 'flag',
+              title: (s.settings.countdown?['title'] as String? ?? '').isEmpty ? 'Count down to a day' : s.settings.countdown!['title'] as String,
+              sub: 'Trials, an open day or a big match. Pep plans the days before it.',
+              divider: false,
+              onTap: () => showCountdownSheet(context),
+            ),
           ),
-        ),
-        BCta("Reset to Pep's suggestion", ghost: true, onTap: () => save(defaultHomeCards(goal))),
+        ],
+        BCta("Reset to Pep's suggestion", ghost: true, onTap: () => save(const HomeLayout())),
       ],
     );
   }
 }
+
+/// The Home cards by their canonical ids (state/goal_config.dart HomeCard):
+/// name and what each shows, for Customise.
+const homeCardNames = <String, (String, String)>{
+  HomeCard.trial: ('Countdown', 'Days to a date you set, like trials'),
+  HomeCard.game: ('Your next game', 'A game you host or said you are in'),
+  HomeCard.session: ('Today', "Today's session, test, match or rest"),
+  HomeCard.pathway: ('Next profile step', 'The next step in getting your profile ready'),
+  HomeCard.focus: ('Your focus', 'The skill you are working on'),
+  HomeCard.week: ('This week', 'Your days and sessions at a glance'),
+  HomeCard.feedback: ('Latest from Pep', 'The newest thing Pep saw in your videos'),
+  HomeCard.progress: ('Your progress', 'Your latest measured results'),
+  HomeCard.portfolio: ('Portfolio', 'The videos on your player card'),
+  HomeCard.challenge: ('Challenges', 'This week and the fun ones'),
+  HomeCard.community: ('Worth a watch', 'New videos on Pitchside'),
+  HomeCard.nearby: ('Near you', 'Games and pitches close by'),
+  HomeCard.saved: ('Saved', 'Videos you saved on Pitchside'),
+  HomeCard.videos: ('Your videos', 'Your newest videos'),
+  HomeCard.pepIntro: ('Meet Pep', 'What Pep can do for you'),
+};
 
 /// Three short lines: "hold here to drag".
 class _Grip extends StatelessWidget {

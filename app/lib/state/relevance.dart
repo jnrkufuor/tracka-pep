@@ -48,6 +48,7 @@ class HomeFacts {
     this.hasChallenge = false,
     this.hasCommunity = false,
     this.savedLayout,
+    this.layout,
   });
 
   final String? goal;
@@ -86,9 +87,13 @@ class HomeFacts {
   /// Pitchside has posts this player may see.
   final bool hasCommunity;
 
-  /// The Home layout the player saved (settings.homeCards: OLD ids, in
-  /// order), or null if they never customised.
+  /// The Home layout the player saved before Stage 2 (settings.homeCards:
+  /// OLD ids, in order), or null if they never customised.
   final List<String>? savedLayout;
+
+  /// This goal's own layout (settings.homeLayouts, Stage 2). Wins over
+  /// [savedLayout].
+  final HomeLayout? layout;
 
   bool get planActive {
     final c = goalConfig(goal, level: level);
@@ -99,6 +104,39 @@ class HomeFacts {
           PlanActivation.optIn || PlanActivation.off => false,
         };
   }
+}
+
+/// One goal's Home as the player set it: the cards in their order, and the
+/// cards they took off (canonical ids).
+class HomeLayout {
+  const HomeLayout({this.order = const [], this.hidden = const []});
+
+  final List<String> order;
+  final List<String> hidden;
+
+  /// A pre-Stage-2 layout (old ids, the cards that were on): the same order,
+  /// and every old card that wasn't in it counts as taken off.
+  factory HomeLayout.fromLegacy(List<String> saved) {
+    final order = canonicalLayout(saved);
+    return HomeLayout(order: order, hidden: [for (final c in legacyCardMap.values.toSet()) if (!order.contains(c)) c]);
+  }
+
+  factory HomeLayout.fromJson(Map<String, dynamic> j) => HomeLayout(
+        order: [for (final x in (j['order'] as List? ?? const [])) if (HomeCard.all.contains(x)) x as String],
+        hidden: [for (final x in (j['hidden'] as List? ?? const [])) if (HomeCard.all.contains(x)) x as String],
+      );
+
+  Map<String, dynamic> toJson() => {'order': order, 'hidden': hidden};
+}
+
+/// Which layout applies to a goal: its own if saved; else, until any goal
+/// has its own, the old single layout from before Stage 2 (nothing is
+/// rewritten); else none (the goal's defaults).
+HomeLayout? layoutFor(String? goal, {Map<String, HomeLayout> layouts = const {}, List<String>? legacy}) {
+  final own = layouts[goal];
+  if (own != null) return own;
+  if (layouts.isEmpty && legacy != null) return HomeLayout.fromLegacy(legacy);
+  return null;
 }
 
 /// Home's answer: one primary card, up to three supporting, then the rest.
@@ -195,14 +233,11 @@ bool eligible(String card, HomeFacts f) => allowed(card, f) && available(card, f
 HomePlan resolveHome(HomeFacts f) {
   final c = goalConfig(f.goal, level: f.level);
   if (c == null) return const HomePlan();
-  final layout = f.savedLayout == null ? null : canonicalLayout(f.savedLayout!);
+  final lay = f.layout ?? (f.savedLayout == null ? null : HomeLayout.fromLegacy(f.savedLayout!));
 
   // The player's choices: a card they took off Home stays off (spec §3.4).
-  // Only cards that exist in the old set can be "taken off"; new canonical
-  // cards (trial, game, session…) are the goal's to offer.
-  final legacyCards = legacyCardMap.values.toSet();
-  bool hidden(String card) => layout != null && legacyCards.contains(card) && !layout.contains(card);
-  bool turnedOn(String card) => layout?.contains(card) ?? false;
+  bool hidden(String card) => lay?.hidden.contains(card) ?? false;
+  bool turnedOn(String card) => lay?.order.contains(card) ?? false;
 
   final candidates = HomeCard.all.where((k) => eligible(k, f) && !hidden(k)).toList();
 
@@ -222,7 +257,7 @@ HomePlan resolveHome(HomeFacts f) {
         Prominence.available => 1,
         Prominence.off => 2,
       };
-  int position(String k) => layout?.indexOf(k) ?? -1;
+  int position(String k) => lay?.order.indexOf(k) ?? -1;
   final rest = candidates.where((k) => k != primary && (c.card(k) != Prominence.off || turnedOn(k))).toList()
     ..sort((a, b) {
       final r = rank(a).compareTo(rank(b));

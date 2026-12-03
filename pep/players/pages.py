@@ -205,16 +205,18 @@ def card_page(token: str, req: Request) -> HTMLResponse:
         )
     if c["skills"]:
         rows.append(
-            '<h2>What scouts look for</h2><div class="card">'
+            '<h2>Skills summary</h2><div class="card">'
             + "".join(
-                f'<div class="row"><span>{e(s["name"])}<br><span class="muted">{e(s["average"])}</span></span><b>{e(s["band"])}</b></div>'
+                f'<div class="row"><span>{e(s["name"])}</span><b>{e(s["average"] or "")}</b></div>'
+                + (f'<p class="muted">{e(s["band"])}</p>' if s["band"] else "")
                 for s in c["skills"]
             )
-            + f'</div><p class="muted">Compared with {e(c["comparedWith"])}. Only skills Pep has measured are shown.</p>'
+            + '</div><p class="muted">Their own measurements from their videos. '
+            "Only skills Pep has measured are shown.</p>"
         )
     if c["clips"]:
         rows.append(
-            "<h2>Clips</h2>"
+            "<h2>Videos</h2>"
             + "".join(
                 f'<div class="card"><video controls preload="none" playsinline style="width:100%;border-radius:12px" '
                 f'{"poster=" + chr(34) + e(v["thumbnailUrl"]) + chr(34) if v["thumbnailUrl"] else ""} src="{e(v["videoUrl"])}"></video>'

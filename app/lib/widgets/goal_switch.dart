@@ -4,9 +4,11 @@ import 'dart:ui' as ui;
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-import '../screens/home_screen.dart' show defaultHomeCards, homeCardInfo;
+import '../screens/home_screen.dart' show homeCardNames;
+import '../screens/profile_screen.dart' show EditProfileScreen;
 import '../state/app_state.dart';
 import '../state/goal_config.dart';
+import '../state/relevance.dart';
 import '../theme/theme.dart';
 import 'ds.dart';
 import 'pep.dart';
@@ -157,9 +159,17 @@ Future<bool> changeGoal(BuildContext context, String goal) async {
 Future<void> _apply(BuildContext context, String goal) async {
   final s = context.read<AppState>();
   final nav = Navigator.of(context, rootNavigator: true);
+  // Only the goal changes. Each goal keeps its own Home layout
+  // (settings.homeLayouts), so nothing the player set up is overwritten. The
+  // one-time move: a layout saved before Stage 2 becomes the old goal's own.
+  final old = s.me?.profile.goal;
+  final legacy = s.settings.homeCards;
   final work = Future.wait([
     s.saveProfile({'goal': goal}),
-    s.saveSettings({'homeCards': defaultHomeCards(goal)}),
+    if (old != null && legacy != null && s.settings.homeLayouts.isEmpty)
+      s.saveSettings({
+        'homeLayouts': {old: HomeLayout.fromLegacy(legacy).toJson()},
+      }),
   ]).catchError((_) => <void>[]);
   await showGeneralDialog<void>(
     context: context,
@@ -174,7 +184,7 @@ Future<void> _apply(BuildContext context, String goal) async {
   s.openTab(0);
   await Future<void>.delayed(const Duration(milliseconds: 450));
   if (!nav.mounted) return;
-  await _whatChanged(nav.context, goal, s.me?.profile.level);
+  await _whatChanged(nav.context, goal, s.me?.profile.level, missingLevel: s.me?.profile.level == null);
 }
 
 class _Rearranging extends StatefulWidget {
@@ -254,9 +264,20 @@ class _RearrangingState extends State<_Rearranging> {
 }
 
 /// Pep, over the new Home: what changed and what he'll do now.
-Future<void> _whatChanged(BuildContext context, String goal, String? level) {
+///
+/// Only true things: the Home cards come from the goal configuration, and the
+/// plan line says what the goal does with Pep's plan. If the new goal needs
+/// something the player never told Pep (their level), Pep asks for just that.
+Future<void> _whatChanged(BuildContext context, String goal, String? level, {bool missingLevel = false}) {
   final (mode, how) = Goals.mode(goal, level: level);
-  final cards = [for (final c in defaultHomeCards(goal).take(3)) homeCardInfo[c]?.$1].whereType<String>().toList();
+  final cfg = goalConfig(goal, level: level)!;
+  final cards = [for (final c in cfg.primaryOrder.take(3)) homeCardNames[c]?.$1].whereType<String>().toList();
+  final plan = switch (cfg.plan) {
+    PlanActivation.byDefault => 'Pep plans sessions around your own football each week. Your results and videos are all kept.',
+    PlanActivation.optIn => "There's no plan unless you want one: turn it on any time in Pep. Your results and videos are all kept.",
+    PlanActivation.off => 'No plan, just look around. Your results and videos are all kept.',
+  };
+  final askLevel = missingLevel && cfg.plan == PlanActivation.byDefault;
   Widget line(String icon, String text) => Padding(
         padding: const EdgeInsets.only(top: 10),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -303,10 +324,26 @@ Future<void> _whatChanged(BuildContext context, String goal, String? level) {
                   ),
                 ]),
                 const SizedBox(height: 6),
-                if (cards.isNotEmpty) line('home', 'Your Home now starts with ${cards.join(', ')}. Hold a card to move it.'),
+                if (cards.isNotEmpty) line('home', 'Home now puts first: ${cards.join(', ')}. Change it any time in Customise.'),
                 line('pep', how),
-                line('calendar', 'Your week is tuned to the new goal. You can still move anything.'),
+                line('calendar', plan),
                 const SizedBox(height: 14),
+                if (askLevel) ...[
+                  Pressable(
+                    onTap: () {
+                      Navigator.of(ctx).pop();
+                      Navigator.of(context).push(MaterialPageRoute(builder: (_) => const EditProfileScreen(tab: 'where')));
+                    },
+                    semanticLabel: 'Tell Pep your level',
+                    child: Container(
+                      height: 48,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(color: const Color(0x33FFFFFF), borderRadius: BorderRadius.circular(999)),
+                      child: const Text('One thing: tell Pep your level', style: TextStyle(fontFamily: TType.display, fontSize: 15, fontWeight: FontWeight.w600, color: Colors.white)),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                ],
                 FilledButton(
                   style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: Tk.bg),
                   onPressed: () => Navigator.of(ctx).pop(),

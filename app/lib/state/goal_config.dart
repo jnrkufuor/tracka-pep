@@ -146,7 +146,7 @@ final Map<String, GoalConfig> goalConfigs = {
     icon: 'users',
     colour: Tk.green,
     mode: 'Casual mode',
-    modeText: "I'll find pitches and games near you and keep you fit for your next match. No filming needed unless you want to.",
+    modeText: "I'll help you find games and pitches near you and stay fit for them. Filming is up to you, and there's no plan unless you want one.",
     homeDefaults: ['games', 'week', 'events', 'challenge', 'pitchside', 'clips'],
     home: {
       HomeCard.game: _h, HomeCard.nearby: _h, HomeCard.community: _h, HomeCard.challenge: _h, //
@@ -169,7 +169,7 @@ final Map<String, GoalConfig> goalConfigs = {
     icon: 'flag',
     colour: Tk.blue,
     mode: 'Trial-ready',
-    modeText: 'I learn what school coaches pick for in your position and build a plan around it.',
+    modeText: "Tell me when trials are and I'll plan your preparation around the date. No date yet? I'll start with a general plan for your position.",
     homeDefaults: ['road', 'start', 'week', 'progress', 'noticed', 'challenge', 'numbers', 'clips', 'games'],
     home: {
       HomeCard.trial: _h, HomeCard.session: _h, HomeCard.focus: _h, //
@@ -193,7 +193,7 @@ final Map<String, GoalConfig> goalConfigs = {
     icon: 'trophy',
     colour: Tk.red,
     mode: 'Pathway mode',
-    modeText: 'I help you build a profile academies can trust: timed tests and full-match videos.',
+    modeText: "I'll help you build a profile you can share: short match videos, timed tests and what you're working on. It's preparation, not a promise of a place.",
     homeDefaults: const ['road', 'start', 'week', 'noticed', 'progress', 'numbers', 'reviews', 'challenge', 'clips', 'pitchside'],
     home: const {
       HomeCard.pathway: _h, HomeCard.session: _h, HomeCard.focus: _h, HomeCard.progress: _h, //
@@ -218,7 +218,7 @@ final Map<String, GoalConfig> goalConfigs = {
     icon: 'up',
     colour: Tk.gold,
     mode: 'Push mode',
-    modeText: 'I compare you with players at your level and tell you straight what will get you more minutes.',
+    modeText: "I'll fit around your team's training and matches and help you focus on the few things that can earn you more minutes.",
     homeDefaults: ['start', 'week', 'noticed', 'reviews', 'numbers', 'road', 'challenge', 'clips', 'pitchside'],
     home: {
       HomeCard.game: _h, HomeCard.session: _h, HomeCard.focus: _h, HomeCard.week: _h, HomeCard.feedback: _h, //
@@ -242,7 +242,7 @@ final Map<String, GoalConfig> goalConfigs = {
     icon: 'target',
     colour: Tk.green,
     mode: 'Steady mode',
-    modeText: 'Small goals each week that fit around your football.',
+    modeText: 'Small, manageable goals each week that fit around your football. Tests and filming are optional.',
     homeDefaults: ['start', 'week', 'progress', 'numbers', 'noticed', 'challenge', 'clips'],
     home: {
       HomeCard.focus: _h, HomeCard.session: _h, HomeCard.progress: _h, //
@@ -291,7 +291,7 @@ final GoalConfig _academyMode = () {
     icon: p.icon,
     colour: p.colour,
     mode: 'Academy mode',
-    modeText: "You're already in. I go deep on your position and compare you with your age group, honestly.",
+    modeText: "You're already in. I'll work around your academy sessions and track your own progress over time.",
     homeDefaults: p.homeDefaults,
     home: p.home,
     primaryOrder: p.primaryOrder,

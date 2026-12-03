@@ -112,6 +112,7 @@ class AppSettings {
     this.notifications = const {},
     this.quietHours = true,
     this.homeCards,
+    this.homeLayouts = const {},
     this.countdown,
     this.textSize = 'm',
     this.pepVoice = 'coach',
@@ -147,6 +148,10 @@ class AppSettings {
   /// Home: the cards shown, in order. Null = Pep's suggestion (Customise home).
   final List<String>? homeCards;
 
+  /// Each goal's own Home (Stage 2): goal id → {order, hidden}. Read with
+  /// relevance.dart's HomeLayout.
+  final Map<String, Map<String, dynamic>> homeLayouts;
+
   /// Home's countdown card: {title, date, kind}. Empty title = none.
   final Map<String, dynamic>? countdown;
 
@@ -176,6 +181,10 @@ class AppSettings {
         notifications: (j['notifications'] as Map<String, dynamic>? ?? const {}).map((k, v) => MapEntry(k, v as bool)),
         quietHours: j['quietHours'] as bool? ?? true,
         homeCards: (j['homeCards'] as List?)?.cast<String>(),
+        homeLayouts: {
+          for (final e in ((j['homeLayouts'] as Map<String, dynamic>?) ?? const {}).entries)
+            if (e.value is Map) e.key: (e.value as Map).cast<String, dynamic>(),
+        },
         countdown: j['countdown'] as Map<String, dynamic>?,
         textSize: j['textSize'] as String? ?? 'm',
         pepVoice: j['pepVoice'] as String? ?? 'coach',
@@ -200,8 +209,15 @@ class Me {
     required this.profileComplete,
     required this.needsGuardian,
     this.guardianStatus,
+    this.under18Signup = true,
+    this.selfConfirm = false,
   });
 
+  /// May this account be under 18 (UX spec v1.1 D1: paused in public until
+  /// guardians can be reached; open to listed testers)? And does the
+  /// "they've already said yes" tick count for it?
+  final bool under18Signup;
+  final bool selfConfirm;
   final String id;
   final String email;
   final Profile profile;
@@ -220,6 +236,8 @@ class Me {
         profileComplete: j['profileComplete'] as bool? ?? false,
         needsGuardian: j['needsGuardian'] as bool? ?? false,
         guardianStatus: j['guardianStatus'] as String?,
+        under18Signup: j['under18Signup'] as bool? ?? true,
+        selfConfirm: j['selfConfirm'] as bool? ?? false,
       );
 }
 

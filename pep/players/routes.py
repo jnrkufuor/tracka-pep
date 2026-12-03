@@ -128,10 +128,23 @@ def logout(body: RefreshIn) -> None:
 # ---------------------------------------------------------------- profile
 
 
+UNDER18_PAUSED = (
+    "Tracka isn't open to players under 18 yet. We'll open it once a parent or guardian "
+    "can approve accounts by text."
+)
+
+
 class CountdownIn(Body):
     title: str = Field("", max_length=60)
     date: _dt.date | None = None  # module-qualified: the field's own name hides `date`
     kind: Literal["school", "academy", "trial", "match", "other"] = "other"
+
+
+class HomeLayoutIn(Body):
+    """One goal's Home, as the player set it in Customise (UX spec v1.1 §6)."""
+
+    order: list[str] = Field(default_factory=list, max_length=20)
+    hidden: list[str] = Field(default_factory=list, max_length=20)
 
 
 class SettingsIn(Body):
@@ -156,7 +169,13 @@ class SettingsIn(Body):
     notifications: dict[Literal["tips", "reviews", "reminders", "events", "respect"], bool] | None = None
     quiet_hours: bool | None = None  # 9 pm to 7 am; always on for under-18s
     # Home: the cards shown, in order (Customise home). Unknown ids are ignored by the app.
+    # Kept for installed apps; since Stage 2 the app saves home_layouts instead.
     home_cards: list[str] | None = Field(None, max_length=20)
+    # Stage 2: each goal's own Home (order, and cards taken off), so switching goals
+    # never loses a layout. Merged one goal at a time.
+    home_layouts: (
+        dict[Literal["fun", "school", "academy", "standout", "better", "looking"], HomeLayoutIn] | None
+    ) = None
     # Settings › Accessibility
     text_size: Literal["s", "m", "l", "xl"] | None = None
     high_contrast: bool | None = None
@@ -229,14 +248,17 @@ def _me(user: dict) -> dict:
         },
         "settings": p["settings"],
         # The app shows onboarding until these are filled in.
-        # Players just having fun or looking around don't need positions to finish onboarding.
-        "profileComplete": bool(
-            p["display_name"] and p["birth_date"] and (p["positions"] or d["goal"] in details.CASUAL_GOALS)
-        ),
+        # Positions are optional for every goal since Stage 2 (UX spec v1.1 §4):
+        # a goal is enough. Older accounts with positions but no goal still count.
+        "profileComplete": bool(p["display_name"] and p["birth_date"] and (p["positions"] or d["goal"])),
         # Under 18: the guardian approves the account (guardian.py). The old consent tick
         # still counts while texts are a placeholder and can't reach guardians.
         "needsGuardian": not guardian.allowed(user["id"], "account", age, p["guardian_consent"]),
         "guardianStatus": guardian.status(user["id"]) if age is not None and age < 18 else None,
+        # Under-18 sign-up (D1): may this account be under 18, and does the
+        # "already said yes" tick count (testers only, texts off)? Added fields.
+        "under18Signup": guardian.under18_signup_allowed(user["id"]),
+        "selfConfirm": guardian.self_confirm_counts(user["id"]),
     }
 
 
@@ -248,6 +270,12 @@ def me(user: dict = Depends(auth.current_user)) -> dict:
 @router.patch("/me")
 def update_me(body: ProfileIn, user: dict = Depends(auth.current_user)) -> dict:
     values = body.model_dump(exclude_unset=True, exclude={"settings"})
+    # Under-18 sign-up is paused until guardians can really be reached (UX spec
+    # v1.1, D1). The rule bites when a date of birth makes the player under 18.
+    if values.get("birth_date") is not None:
+        age = store.age_on(values["birth_date"])
+        if age is not None and age < 18 and not guardian.under18_signup_allowed(user["id"]):
+            raise HTTPException(403, UNDER18_PAUSED)
     if "positions" in values:
         bad = [p for p in values["positions"] or [] if p not in POSITIONS]
         if bad:
@@ -267,6 +295,8 @@ def update_me(body: ProfileIn, user: dict = Depends(auth.current_user)) -> dict:
         changes = {
             to_camel(k): v for k, v in body.settings.model_dump(mode="json", exclude_unset=True).items()
         }
+        if "homeLayouts" in changes:  # one goal at a time: keep the other goals' layouts
+            changes["homeLayouts"] = {**(current.get("homeLayouts") or {}), **(changes["homeLayouts"] or {})}
         if "notifications" in changes:  # one switch at a time: keep the others
             changes["notifications"] = {
                 **(current.get("notifications") or {}),
@@ -305,7 +335,11 @@ def meta() -> dict:
         # Guardian texts are a placeholder until an SMS provider is chosen (sms.py). While they
         # can't reach phones, the app shows the interim "they've already said yes" tick.
         "textsLive": sms.live(),
-        "guardianSelfConfirm": settings().guardian_self_confirm and not sms.live(),
+        # Kept for installed apps. Accounts get the real answer in GET /v1/me
+        # ("selfConfirm"), since the tick now counts for testers only (D1).
+        "guardianSelfConfirm": settings().guardian_self_confirm
+        and not sms.live()
+        and settings().under18_signup == "testing",
     }
 
 

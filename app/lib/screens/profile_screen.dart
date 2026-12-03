@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 
 import '../api/models.dart';
 import '../state/app_state.dart';
+import '../state/goal_config.dart';
 import '../theme/theme.dart';
 import '../widgets/board.dart';
 import '../widgets/clip_card.dart';
@@ -85,14 +86,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
   void _go(Widget page) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => page)).then((_) => _load());
   void _portfolio() => _go(const PortfolioScreen());
 
-  static const _goals = {
-    'fun': 'Play more, have fun',
-    'school': 'Make my school team',
-    'academy': 'Get into an academy',
-    'standout': 'Stand out where I play',
-    'better': 'Just get better',
-    'looking': 'Just looking around',
-  };
+  // Goal names come from the shared goal configuration (state/goal_config.dart).
+  static final _goals = {for (final g in goalConfigs.values) g.id: g.label};
   static const _levelWords = {'fun': 'Just for fun', 'amateur': 'Amateur league', 'school': 'School team', 'club': 'Local club', 'academy': 'Academy', 'pro': 'Semi-pro or pro'};
   static const _weak = ['Hard to use', 'Simple passes', 'OK for short passes', 'Good for most things', 'Strong as my best'];
 
@@ -542,7 +537,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   DateTime? birth;
 
   static const _levels = {'fun': 'Just for fun', 'amateur': 'Amateur league', 'school': 'School team', 'club': 'Local club', 'academy': 'Academy', 'pro': 'Semi-pro or pro'};
-  static const _goals = {'fun': 'Play more, have fun', 'school': 'Make my school team', 'academy': 'Get into an academy', 'standout': 'Stand out where I play', 'better': 'Just get better', 'looking': 'Just looking around'};
+  static final _goals = {for (final g in goalConfigs.values) g.id: g.label};
 
   @override
   void initState() {

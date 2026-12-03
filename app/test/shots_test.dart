@@ -7,6 +7,7 @@
 @Tags(['shots'])
 library;
 
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -37,7 +38,15 @@ import 'package:tracka/state/app_state.dart';
 import 'package:tracka/theme/theme.dart';
 import 'package:tracka/widgets/pep.dart';
 
-import 'screens_test.dart' show readyState;
+import 'screens_test.dart' show fixtures, meWith, readyState;
+
+Map<String, Object> _withCountdown(String title, String kind) {
+  final p = jsonDecode(jsonEncode(fixtures['/v1/progress'])) as Map<String, dynamic>;
+  (p['countdown'] as Map<String, dynamic>)
+    ..['title'] = title
+    ..['kind'] = kind;
+  return p.cast<String, Object>();
+}
 
 Future<void> _loadFonts() async {
   for (final (family, files) in [
@@ -83,13 +92,13 @@ void main() {
     '02-sign-up-phone': () => const PhoneScreen(),
     '03-sign-up-email': () => const AuthScreen(signUp: true),
     '04-log-in': () => const AuthScreen(signUp: false),
-    '05-meet-pep': () => const OnboardingScreen(),
-    '06-step-1-personal': () => const OnboardingScreen(startPage: 1),
-    '07-step-2-location': () => const OnboardingScreen(startPage: 2),
-    '08-step-3-journey': () => const OnboardingScreen(startPage: 3),
-    '09-step-4-profile': () => const OnboardingScreen(startPage: 4),
-    '10-step-5-schedule': () => const OnboardingScreen(startPage: 5),
-    '10b-all-set': () => const OnboardingScreen(startPage: 7),
+    '05-meet-pep': () => const OnboardingScreen(start: 'meet', goal: 'academy'),
+    '06-step-1-personal': () => const OnboardingScreen(start: 'personal'),
+    '07-step-2-location': () => const OnboardingScreen(start: 'location'),
+    '08-step-3-journey': () => const OnboardingScreen(start: 'journey', goal: 'academy'),
+    '09-step-4-profile': () => const OnboardingScreen(start: 'profile', goal: 'academy'),
+    '10-step-5-schedule': () => const OnboardingScreen(start: 'schedule', goal: 'academy'),
+    '10b-all-set': () => const OnboardingScreen(start: 'ready', goal: 'academy'),
     '11-home': () => const Shell(),
     '12-pitchside': () => const Shell(initialTab: 1),
     '13-pep': () => const Shell(initialTab: 2),
@@ -165,12 +174,37 @@ void main() {
     '52-add-a-clip': () => const UploadScreen(),
   };
 
+  // Stage 2: onboarding and Home for each of the six goals (UX spec v1.1).
+  // g-<goal>-… pictures use that goal; Home is shown day one and returning.
+  const goals = ['fun', 'school', 'academy', 'standout', 'better', 'looking'];
+  for (final g in goals) {
+    shots['g-$g-1-goal'] = () => OnboardingScreen(start: 'goal', goal: g);
+    shots['g-$g-2-next'] = () => OnboardingScreen(
+          start: switch (g) { 'fun' => 'casual', 'looking' => 'ready', _ => 'journey' },
+          goal: g,
+        );
+    shots['g-$g-3-all-set'] = () => OnboardingScreen(start: 'ready', goal: g);
+    shots['g-$g-home-day-one'] = () => const Shell(initialTab: 0);
+    shots['g-$g-home-returning'] = () => const Shell(initialTab: 0);
+  }
+  shots['g-looking-landing'] = () => const Shell();
+  shots['g-under18-paused'] = () => const OnboardingScreen(start: 'personal');
+
   for (final MapEntry(key: name, value: make) in shots.entries) {
     testWidgets('picture: $name', (tester) async {
       tester.view.physicalSize = const Size(390 * 3, 844 * 3);
       tester.view.devicePixelRatio = 3;
       addTearDown(tester.view.reset);
-      final s = (await tester.runAsync(() => readyState(dayOne: name.contains('day-one'))))!;
+      final goal = name.startsWith('g-') ? goals.where((g) => name.startsWith('g-$g-')).firstOrNull : null;
+      final s = (await tester.runAsync(() => readyState(
+            dayOne: name.contains('day-one'),
+            goal: goal,
+            extra: {
+              if (name == 'g-under18-paused') '/v1/me': meWith(top: {'under18Signup': false}),
+              // A Trial-ready player who set their trial date.
+              if (goal == 'school' && !name.contains('day-one')) '/v1/progress': _withCountdown('School team trials', 'school'),
+            },
+          )))!;
       await tester.pumpWidget(ChangeNotifierProvider<AppState>.value(
         value: s,
         child: MaterialApp(debugShowCheckedModeBanner: false, theme: trackaTheme(), home: make()),

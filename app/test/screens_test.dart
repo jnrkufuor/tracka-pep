@@ -118,9 +118,10 @@ final Map<String, Object> fixtures = {
       {'kind': 'tests', 'label': 'Pep tests', 'planned': 1, 'done': 1},
       {'kind': 'matches', 'label': 'Matches', 'planned': 1, 'done': 0},
     ],
+    // A date the player set themselves (never inferred from the goal).
     'countdown': {
-      'title': 'School team trials',
-      'kind': 'school',
+      'title': 'Academy open day',
+      'kind': 'academy',
       'date': _d(12),
       'daysLeft': 12,
       'days': [for (var i = 0; i <= 12; i++) {'date': _d(i), 'plan': i == 12 ? 'day' : i >= 10 ? 'easy' : 'train', 'isToday': i == 0}],
@@ -179,6 +180,18 @@ final Map<String, Object> fixtures = {
       },
     ],
     'canPost': true,
+  },
+  '/v1/saved': {
+    'posts': [
+      {
+        'id': 'p1',
+        'author': {'id': 'u2', 'shirtName': 'A. MENSAH', 'initials': 'AM', 'position': 'CM', 'ageGroup': 'U17', 'region': 'Greater Accra'},
+        'videoUrl': 'https://example.com/clip.mp4',
+        'caption': 'Weak-foot volley at the end of training. Took me weeks.',
+        'respect': 214,
+        'saved': true,
+      },
+    ],
   },
   '/v1/focus': {
     'focus': [
@@ -325,7 +338,23 @@ final Map<String, Object> fixtures = {
 };
 
 /// A brand-new player: no clips, no tests yet (the canvas's "day one" boards).
-const dayOneFixtures = <String, Object>{'/v1/videos': <Object>[], '/v1/progress': <String, Object>{}, '/v1/focus': <String, Object>{}};
+const dayOneFixtures = <String, Object>{
+  '/v1/videos': <Object>[],
+  '/v1/progress': <String, Object>{},
+  '/v1/focus': <String, Object>{},
+  '/v1/saved': {'posts': <Object>[]},
+};
+
+/// The sample player with another goal (and any other profile fields), for
+/// the per-goal tests and pictures (UX spec v1.1 Stage 2).
+Map<String, Object> meWith({String? goal, Map<String, Object?> profile = const {}, Map<String, Object?> top = const {}}) {
+  final me = jsonDecode(jsonEncode(fixtures['/v1/me'])) as Map<String, dynamic>;
+  final p = me['profile'] as Map<String, dynamic>;
+  if (goal != null) p['goal'] = goal;
+  p.addAll(profile);
+  me.addAll(top);
+  return me.cast<String, Object>();
+}
 
 http.Client fakeServer({Map<String, Object> overrides = const {}}) => MockClient((req) async {
       final path = req.url.path;
@@ -334,8 +363,13 @@ http.Client fakeServer({Map<String, Object> overrides = const {}}) => MockClient
       return http.Response(jsonEncode(body), 200, headers: {'content-type': 'application/json'});
     });
 
-Future<AppState> readyState({bool dayOne = false}) async {
-  final api = ApiClient(client: fakeServer(overrides: dayOne ? dayOneFixtures : const {}), cache: MemoryCache());
+Future<AppState> readyState({bool dayOne = false, String? goal, Map<String, Object> extra = const {}}) async {
+  final overrides = <String, Object>{
+    if (dayOne) ...dayOneFixtures,
+    if (goal != null) '/v1/me': meWith(goal: goal),
+    ...extra,
+  };
+  final api = ApiClient(client: fakeServer(overrides: overrides), cache: MemoryCache());
   final s = AppState(api: api, net: FakeNet());
   s.me = await api.me();
   s.meta = await api.meta();

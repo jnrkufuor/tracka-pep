@@ -71,7 +71,7 @@ def player_view(uid: str) -> dict:
         # Texts are a placeholder (sms.py) until a provider is chosen. The app shows
         # the interim tick while this is false.
         "textsLive": sms.live(),
-        "selfConfirm": settings().guardian_self_confirm and not sms.live(),
+        "selfConfirm": guardian.self_confirm_counts(uid),
     }
 
 

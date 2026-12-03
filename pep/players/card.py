@@ -76,6 +76,10 @@ portfolio = Table(
     Column("position", Integer, nullable=False, default=0),
 )
 
+# Skill bands and comparisons on the shared card: off until the norms are
+# validated with Tracka's own data (UX spec v1.1, decision D3).
+SHOW_BANDS = False
+
 # Clip states a portfolio may hold: watched by Pep, or saved without Pep.
 PORTFOLIO_OK = ("READY", "SAVED")
 MAX_CLIPS = 6
@@ -299,12 +303,16 @@ def card_data(uid: str, base: str = "") -> dict:
         "level": LEVEL_WORDS.get(d["level"] or ""),
         "ageGroup": AGE_LABEL[age_band(age)] if age is not None else None,
         "style": d["style"],
-        "pepSees": best_areas,
+        # Bands (Low … Standout), the strengths picked from them and "compared
+        # with" come from starter norms that aren't validated (UX spec v1.1, D3),
+        # so the shared card leaves them out. The keys stay, empty, so installed
+        # apps keep working; SHOW_BANDS turns them back on once norms are real.
+        "pepSees": best_areas if SHOW_BANDS else [],
         "bests": bests if show["bests"] else [],
         "skills": [
             {
                 "name": i["name"],
-                "band": BAND_WORDS.get(i["band"] or "", ""),
+                "band": BAND_WORDS.get(i["band"] or "", "") if SHOW_BANDS else "",
                 "average": i["average"],
                 "confidence": i["confidence"],
                 "trend": i["trend"],
@@ -314,7 +322,7 @@ def card_data(uid: str, base: str = "") -> dict:
         ]
         if show["skills"]
         else [],
-        "comparedWith": areas["comparedWith"],
+        "comparedWith": areas["comparedWith"] if SHOW_BANDS else "",
         "clips": portfolio_clips if show["clips"] else [],
         "under18": age is not None and age < 18,
         # Added in feedback 7 (an added field, so older apps just ignore it).
