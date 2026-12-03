@@ -26,12 +26,12 @@ class _VideosScreenState extends State<VideosScreen> {
     final shown = s.videos.where((v) => kind == 'all' || v.clipType == kind).toList();
     return Scaffold(
       appBar: AppBar(actions: [
-        IconButton(tooltip: 'Add a clip', onPressed: () => openUpload(context), icon: const TIcon('plus', size: 22, color: Tk.ink)),
+        IconButton(tooltip: 'Add a video', onPressed: () => openUpload(context), icon: const TIcon('plus', size: 22, color: Tk.ink)),
       ]),
       body: RefreshIndicator(
         onRefresh: s.refresh,
         child: ListView(padding: const EdgeInsets.fromLTRB(20, 0, 20, 32), children: [
-          Text('Your clips', style: Theme.of(context).textTheme.headlineLarge),
+          Text('Your videos', style: Theme.of(context).textTheme.headlineLarge),
           const SizedBox(height: 4),
           const SizedBox(height: 14),
           SingleChips<String>(
@@ -43,15 +43,15 @@ class _VideosScreenState extends State<VideosScreen> {
           if (shown.isEmpty)
             StateView(
               icon: 'clip',
-              title: s.videos.isEmpty ? 'No clips yet' : 'None of these yet',
+              title: s.videos.isEmpty ? 'No videos yet' : 'None of these yet',
               message: 'Film a match, a drill or a challenge. Pep watches it and tells you what went well.',
-              actionLabel: 'Add a clip',
+              actionLabel: 'Add a video',
               onAction: () => openUpload(context),
             )
           else
             ClipGrid(videos: shown),
           const SizedBox(height: 14),
-          if (shown.isNotEmpty) const Text('Press and hold a clip to rename, post or delete it.', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: Tk.faint)),
+          if (shown.isNotEmpty) const Text('Press and hold a video to rename, post or delete it.', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: Tk.faint)),
         ]),
       ),
     );

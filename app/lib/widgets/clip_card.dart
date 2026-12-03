@@ -1,4 +1,5 @@
 import 'package:intl/intl.dart';
+import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -9,10 +10,10 @@ import '../state/app_state.dart';
 import '../theme/theme.dart';
 import 'ds.dart';
 
-/// One clip as a card (canvas "1 · Me", Clips tab): the picture with Pep's
-/// status on it ("Analysed" in violet once Pep has watched it), then the name,
-/// the kind and date, and Pep's one-line note. Clips Pep watched sit on a
-/// faint violet card. Two per row in grids, so there's room for the words.
+/// One video as a card (canvas "1 · Me", Videos tab): the picture with Pep's
+/// status on it in frosted glass ("Analysed" once Pep has watched it), then
+/// the name, the kind and the date on a plain dark card. Pep's notes stay on
+/// the video's own page. Two per row in grids.
 ///
 /// Press and hold for the clip menu (feedback 8): rename, portfolio, Pitchside,
 /// delete. [portfolio] is the current portfolio (ids), when known.
@@ -31,7 +32,7 @@ class ClipCard extends StatelessWidget {
         'training' => 'Training',
         'drill' => 'Test or drill',
         'highlight' => 'Highlight',
-        _ => 'Clip',
+        _ => 'Video',
       };
 
   @override
@@ -39,15 +40,15 @@ class ClipCard extends StatelessWidget {
     final v = video;
     final watched = v.status == 'READY';
     final (label, colour) = watched
-        ? ('Analysed', Tk.pep)
+        ? ('Analysed', Colors.white)
         : v.processing
-            ? ('Pep is watching', Tk.pep)
+            ? ('Pep is watching', Colors.white)
             : v.status == 'FAILED'
                 ? ("Couldn't read it", Tk.gold)
                 : ('Saved', Colors.white);
     final card = Container(
       width: width,
-      decoration: BoxDecoration(color: watched ? const Color(0xFF17122A) : Tk.card, borderRadius: BorderRadius.circular(18)),
+      decoration: BoxDecoration(color: Tk.card, borderRadius: BorderRadius.circular(18)),
       clipBehavior: Clip.antiAlias,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
         AspectRatio(
@@ -65,13 +66,14 @@ class ClipCard extends StatelessWidget {
             Positioned(
               right: 8,
               top: 8,
-              child: Container(
-                padding: const EdgeInsets.fromLTRB(6, 4, 9, 4),
-                decoration: BoxDecoration(color: Colors.black, borderRadius: BorderRadius.circular(999)),
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  if (watched || v.processing) ...[TIcon('pep', size: 12, color: colour), const SizedBox(width: 4)],
-                  Text(label, style: TextStyle(fontSize: 11, color: colour)),
-                ]),
+              child: Glass(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(7, 5, 10, 5),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    if (watched || v.processing) ...[TIcon('pep', size: 12, color: colour), const SizedBox(width: 4)],
+                    Text(label, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w500, color: colour)),
+                  ]),
+                ),
               ),
             ),
             if (v.postId != null || (portfolio?.contains(v.id) ?? false))
@@ -91,17 +93,17 @@ class ClipCard extends StatelessWidget {
             Text(v.displayTitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: TType.rowTitle.copyWith(fontSize: 14.5, color: Tk.ink)),
             const SizedBox(height: 2),
             Text('${kindWord(v.clipType)} · ${DateFormat('EEE d MMM').format(v.createdAt)}', style: const TextStyle(fontSize: 12, color: Tk.muted)),
-            if (v.reviewNote != null) ...[
-              const SizedBox(height: 5),
-              Text(v.reviewNote!, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, height: 1.35, color: Tk.pep)),
-            ],
           ]),
         ),
       ]),
     );
     return Pressable(
       onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => VideoScreen(videoId: v.id))),
-      onLongPress: () => showClipMenu(context, v, portfolio: portfolio, onChanged: onChanged),
+      onLongPress: () {
+        // A small buzz so you know the hold worked (the only vibration in the app).
+        HapticFeedback.mediumImpact();
+        showClipMenu(context, v, portfolio: portfolio, onChanged: onChanged);
+      },
       semanticLabel: '${v.displayTitle}, $label. Press and hold for more.',
       child: card,
     );
@@ -117,12 +119,8 @@ class _Mark extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Tooltip(
         message: label,
-        child: Container(
-          width: 24,
-          height: 24,
-          alignment: Alignment.center,
-          decoration: const BoxDecoration(color: Color(0xCC000000), shape: BoxShape.circle),
-          child: TIcon(icon, size: 12, color: Colors.white),
+        child: Glass(
+          child: SizedBox(width: 26, height: 26, child: Center(child: TIcon(icon, size: 12, color: Colors.white))),
         ),
       );
 }
@@ -169,7 +167,7 @@ Future<void> showClipMenu(BuildContext context, Video v, {List<String>? portfoli
             var title = v.title;
             await showEditSheet<void>(
               context,
-              title: 'Rename clip',
+              title: 'Rename video',
               child: TextFormField(
                 initialValue: title,
                 autofocus: true,
@@ -195,7 +193,7 @@ Future<void> showClipMenu(BuildContext context, Video v, {List<String>? portfoli
                 next.remove(v.id);
               } else if (next.length >= 6) {
                 Navigator.of(ctx).pop();
-                showToast(context, 'Your portfolio is full', detail: 'Up to 6 clips. Take one out first.', ok: false, aboveTabs: false);
+                showToast(context, 'Your portfolio is full', detail: 'Up to 6 videos. Take one out first.', ok: false, aboveTabs: false);
                 return;
               } else {
                 next.add(v.id);
@@ -230,12 +228,12 @@ Future<void> showClipMenu(BuildContext context, Video v, {List<String>? portfoli
           title: 'Delete',
           onTap: () async {
             Navigator.of(ctx).pop();
-            final ok = await confirmSheet(context, title: 'Delete this clip?', text: "The video and Pep's notes on it are deleted for good.", action: 'Delete it');
+            final ok = await confirmSheet(context, title: 'Delete this video?', text: "The video and Pep's notes on it are deleted for good.", action: 'Delete it');
             if (!ok) return;
             try {
               await s.deleteVideo(v.id);
               onChanged?.call();
-              if (context.mounted) showToast(context, 'Clip deleted', aboveTabs: false);
+              if (context.mounted) showToast(context, 'Video deleted', aboveTabs: false);
             } catch (e) {
               if (context.mounted) showToast(context, "Couldn't delete it", detail: '$e', ok: false, aboveTabs: false);
             }

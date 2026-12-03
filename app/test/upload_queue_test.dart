@@ -45,7 +45,7 @@ void main() {
     failNext = 0;
   });
 
-  test('on Wi-Fi a clip goes at once, with a client id', () async {
+  test('on Wi-Fi a video goes at once, with a client id', () async {
     final q = make();
     final id = await q.add(clip(), {'title': 'Sunday'});
     await q.pump();
@@ -78,7 +78,7 @@ void main() {
     expect(sent.single['clientId'], q.items.single.id);
   });
 
-  test('offline and waiting for a guardian hold clips', () async {
+  test('offline and waiting for a guardian hold videos', () async {
     guardian = true;
     final q = make();
     await q.add(clip(), {});

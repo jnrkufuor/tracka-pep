@@ -252,11 +252,11 @@ class NotificationSettingsScreen extends StatelessWidget {
     final st = s.settings;
     final minor = s.me?.profile.age != null && s.me!.profile.age! < 18;
     const kinds = [
-      ('tips', 'Tips from Pep', 'When Pep spots something in your clips'),
-      ('reviews', 'Reviews ready', 'When Pep finishes watching a clip'),
+      ('tips', 'Tips from Pep', 'When Pep spots something in your videos'),
+      ('reviews', 'Reviews ready', 'When Pep finishes watching a video'),
       ('reminders', 'Training reminders', 'On the day of a Pep session'),
       ('events', 'Events', "Games and training you've added"),
-      ('respect', 'Respect on your clips', 'When players give you respect'),
+      ('respect', 'Respect on your videos', 'When players give you respect'),
     ];
     return BPage(
       title: 'Notifications',

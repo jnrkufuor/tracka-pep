@@ -143,11 +143,11 @@ class _UploadScreenState extends State<UploadScreen> {
       await s.upload(_file!, meta);
       // Back to where you were: the upload carries on, and Home shows it.
       nav.popUntil((r) => r.isFirst);
-      if (mounted) showToast(context, 'Uploading your clip', detail: 'You can keep using the app.', aboveTabs: true);
+      if (mounted) showToast(context, 'Uploading your video', detail: 'You can keep using the app.', aboveTabs: true);
     } catch (e) {
       if (mounted) {
         setState(() => _progress = null);
-        showToast(context, "Couldn't save the clip", detail: '$e', ok: false, aboveTabs: false);
+        showToast(context, "Couldn't save the video", detail: '$e', ok: false, aboveTabs: false);
       }
     }
   }
@@ -161,7 +161,7 @@ class _UploadScreenState extends State<UploadScreen> {
       body: SafeArea(
         child: ListView(padding: const EdgeInsets.fromLTRB(20, 4, 20, 28), children: [
           if (_video == null) ...[
-            Text('Add a clip', style: t.headlineLarge),
+            Text('Add a video', style: t.headlineLarge),
             const SizedBox(height: 4),
             const Text('Up to 3 minutes.', style: TextStyle(fontSize: 13.5, color: Tk.muted)),
             const SizedBox(height: 16),
@@ -182,7 +182,7 @@ class _UploadScreenState extends State<UploadScreen> {
             ),
           ],
           const SizedBox(height: 12),
-          const FieldLabel('What kind of clip'),
+          const FieldLabel('What kind of video'),
           SingleChips<String>(
             options: const {'match': 'Match', 'training': 'Training', 'drill': 'Test or drill', 'highlight': 'Highlight'},
             value: _clipType,
@@ -253,7 +253,7 @@ class _UploadScreenState extends State<UploadScreen> {
             ]),
           const SizedBox(height: 12),
           if (_progress != null) ...[
-            const Text('Saving your clip…', style: TextStyle(fontWeight: FontWeight.w600)),
+            const Text('Saving your video…', style: TextStyle(fontWeight: FontWeight.w600)),
             const SizedBox(height: 8),
             const LinearProgressIndicator(minHeight: 4),
             const SizedBox(height: 12),
@@ -261,7 +261,7 @@ class _UploadScreenState extends State<UploadScreen> {
           FilledButton(
             onPressed: _ready && _progress == null ? _upload : null,
             style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56)),
-            child: Text(_pep || _pepAlways ? 'Add & Send To Pep' : 'Add Clip'),
+            child: Text(_pep || _pepAlways ? 'Add & Send To Pep' : 'Add Video'),
           ),
           const SizedBox(height: 10),
         ]),

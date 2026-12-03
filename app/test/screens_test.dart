@@ -143,7 +143,7 @@ final Map<String, Object> fixtures = {
       {'label': '30 m sprint', 'unit': 's', 'first': 4.9, 'latest': 4.6, 'change': 0.3, 'better': true, 'weeks': 4, 'line': 'Over a 30 m race, that puts you about 2 metres ahead of where you were.'},
     ],
     'streak': {'weeks': 6, 'best': 9, 'thisWeek': {'done': 1, 'planned': 3}},
-    'readiness': {'done': 3, 'total': 5, 'next': 'A full-match clip', 'steps': [for (var i = 0; i < 5; i++) {'name': 'Step $i', 'done': i < 3}]},
+    'readiness': {'done': 3, 'total': 5, 'next': 'A full-match video', 'steps': [for (var i = 0; i < 5; i++) {'name': 'Step $i', 'done': i < 3}]},
   },
   '/v1/challenges': {
     'thisWeek': {
@@ -310,7 +310,7 @@ final Map<String, Object> fixtures = {
   '/v1/notifications': {
     'items': [
       {'id': 'n1', 'kind': 'reviews', 'group': 'pep', 'title': "Pep's read on Sunday match, 2nd half is ready", 'body': '3 tips, starting at 12:40', 'createdAt': DateTime.now().toUtc().toIso8601String()},
-      {'id': 'n2', 'kind': 'respect', 'group': 'activity', 'title': 'Ama and 3 others gave you respect', 'body': 'On your clip', 'createdAt': '2026-11-20T10:00:00Z', 'read': true},
+      {'id': 'n2', 'kind': 'respect', 'group': 'activity', 'title': 'Ama and 3 others gave you respect', 'body': 'On your video', 'createdAt': '2026-11-20T10:00:00Z', 'read': true},
     ],
     'unread': 1,
   },
@@ -367,7 +367,7 @@ final screens = <String, Widget Function()>{
   'Notification settings': () => const NotificationSettingsScreen(),
   'Your guardian': () => const GuardianScreen(),
   'Uploads': () => const UploadsScreen(),
-  'Your clips': () => const VideosScreen(),
+  'Your videos': () => const VideosScreen(),
   'Search players': () => const SearchScreen(),
   'Schedule': () => const WeekScreen(),
   'Sessions': () => const SessionsScreen(),

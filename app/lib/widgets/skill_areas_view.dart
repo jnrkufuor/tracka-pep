@@ -188,9 +188,9 @@ class SureMeter extends StatelessWidget {
   Widget build(BuildContext context) {
     final a = context.accent;
     final (word, means) = switch (confidence) {
-      Confidence.high => ('Sure', 'Several clips or tests, all recent.'),
-      Confidence.medium => ('Fairly sure', 'A few clips or tests. One more makes it firm.'),
-      Confidence.low => ('Not sure yet', 'From one clip, or it\'s getting old. A retest helps.'),
+      Confidence.high => ('Sure', 'Several videos or tests, all recent.'),
+      Confidence.medium => ('Fairly sure', 'A few videos or tests. One more makes it firm.'),
+      Confidence.low => ('Not sure yet', 'From one video, or it\'s getting old. A retest helps.'),
     };
     return Semantics(
       label: 'How sure Pep is: $word',
@@ -245,7 +245,7 @@ class AreasScreen extends StatelessWidget {
   Widget build(BuildContext context) => BPage(
         eyebrow: 'Your skill profile',
         title: 'The four areas',
-        sub: 'Scouts look at these. Pep fills them in from your clips and tests.',
+        sub: 'Scouts look at these. Pep fills them in from your videos and tests.',
         children: [
           for (final (name, icon, what, items) in areas)
             Panel(

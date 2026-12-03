@@ -59,7 +59,7 @@ class WelcomeScreen extends StatelessWidget {
                     EnterFade(child: Text('Keep moving\nforward.', style: t.displayMedium)),
                     const SizedBox(height: 10),
                     const Text(
-                      "Train with a plan, get Pep's read on your clips and show how far you've come.",
+                      "Train with a plan, get Pep's read on your videos and show how far you've come.",
                       style: TextStyle(fontSize: 15, height: 1.45, color: Tk.muted),
                     ),
                   ]),

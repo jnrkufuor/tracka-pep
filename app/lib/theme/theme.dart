@@ -1,4 +1,3 @@
-import 'package:flutter/cupertino.dart' as cup;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
@@ -190,7 +189,17 @@ class SmoothPageTransitionsBuilder extends PageTransitionsBuilder {
   @override
   Widget buildTransitions<T>(PageRoute<T> route, BuildContext context, Animation<double> animation, Animation<double> secondary, Widget child) {
     if (Motion.reduced(context)) return child;
-    return cup.CupertinoPageTransition(primaryRouteAnimation: animation, secondaryRouteAnimation: secondary, linearTransition: false, child: child);
+    // Feedback 9: new pages fade in (with the faintest grow), no sideways swipe.
+    // The page under it dims a touch, so it still feels like going "in".
+    final a = CurvedAnimation(parent: animation, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInCubic);
+    final under = CurvedAnimation(parent: secondary, curve: Curves.easeOutCubic);
+    return FadeTransition(
+      opacity: Tween(begin: 1.0, end: .6).animate(under),
+      child: FadeTransition(
+        opacity: a,
+        child: ScaleTransition(scale: Tween(begin: .985, end: 1.0).animate(a), child: child),
+      ),
+    );
   }
 }
 

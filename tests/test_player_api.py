@@ -98,6 +98,9 @@ def test_profile_and_settings():
         assert me["settings"]["units"] == "mph" and me["settings"]["coachNotes"] is True
         assert client.patch("/v1/me", json={"positions": ["XX"]}, headers=headers(h)).status_code == 422
         assert client.patch("/v1/me", json={"region": "Narnia"}, headers=headers(h)).status_code == 422
+        # Two-footed: the weaker foot is locked at 5.
+        me = client.patch("/v1/me", json={"foot": "both", "weakFoot": 2}, headers=headers(h)).json()
+        assert me["profile"]["weakFoot"] == 5
 
 
 def test_uploads_need_profile_and_guardian_for_minors(blank_video):

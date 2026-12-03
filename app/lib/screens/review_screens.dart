@@ -28,7 +28,7 @@ String clipKind(String type) => switch (type) {
       'training' => 'Training',
       'drill' => 'Drill',
       'highlight' => 'Highlight',
-      _ => 'Clip',
+      _ => 'Video',
     };
 
 class _TimeTag extends StatelessWidget {
@@ -310,7 +310,7 @@ class ReviewsScreen extends StatelessWidget {
     return BPage(
       eyebrow: 'Pep',
       title: 'Reviews',
-      sub: "Every clip I've watched for you, with what went well and what to work on next.",
+      sub: "Every video I've watched for you, with what went well and what to work on next.",
       children: [
         for (final v in watching)
           Panel(
@@ -331,7 +331,7 @@ class ReviewsScreen extends StatelessWidget {
           const EmptyNote('No reviews yet.'),
         if (ready.isNotEmpty) const BLab('Ready'),
         for (final (i, v) in ready.indexed) _ReviewRow(v, fresh: i == 0),
-        BCta('Send Pep a clip', onTap: () => openUpload(context)),
+        BCta('Send Pep a video', onTap: () => openUpload(context)),
         const InfoNote(InfoNote.pep),
       ],
     );
@@ -402,8 +402,8 @@ class _TipsScreenState extends State<TipsScreen> {
         final shown = _group == 'All' ? all : all.where((t) => t.group == _group).toList();
         return BPage(
           eyebrow: 'Pep',
-          title: 'Tips from your clips',
-          sub: 'Things to try next time, each one taken from a real moment in one of your clips.',
+          title: 'Tips from your videos',
+          sub: 'Things to try next time, each one taken from a real moment in one of your videos.',
           gap: 14,
           children: [
             if (snap.hasError)
