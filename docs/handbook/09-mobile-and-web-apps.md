@@ -169,3 +169,18 @@ Exercises added as features were built. Each one points at real code.
    what changed. One source of words (`Goals.mode`) means onboarding, the
    question and the result always agree, so the player is never told two
    different things.
+20. **One table, six goals.** Open `lib/state/goal_config.dart` and
+   `lib/state/relevance.dart`. A Casual player has a game on Saturday,
+   no plan, and took "Worth a watch" off Home last month. Walk through
+   `resolveHome` for them: which card is primary, and why can't
+   "Pitchside" come back on its own? Then: why does the resolver take
+   `today` as an argument instead of reading the clock?
+
+   *Answer:* `allowed` passes everything (an adult), `available` keeps
+   `game` (they have one) but drops `session`, `focus` and `week` (no
+   plan). Casual's `primaryOrder` starts with `game`, so it's primary.
+   Their saved layout still holds the old ids; `canonicalLayout` maps them
+   and `pitchside` → `community` isn't in it, so `hidden` is true and it
+   stays off: a choice the player made beats the goal's default. `today`
+   is passed in so the function is PURE: the tests can check "the day of
+   the trial" or "a day after" without waiting for a real date.

@@ -101,3 +101,26 @@ def test_adult_card_shows_the_photo_only_while_the_switch_is_on():
         assert client.get(f"/v1/c/{token}").json()["photoUrl"]
         client.patch("/v1/card", json={"show": {"photo": False}}, headers=headers(h))
         assert client.get(f"/v1/c/{token}").json()["photoUrl"] is None
+
+
+def test_a_clip_saved_without_pep_stays_in_the_portfolio(blank_video):
+    """Stage 1 fix: saved (not Pep-watched) clips were silently dropped from the portfolio."""
+    with TestClient(app) as client:
+        h = signup(client)
+        complete_profile(client, h)
+        with blank_video.open("rb") as f:
+            vid = client.post(
+                "/v1/videos",
+                files={"video": ("c.mp4", f, "video/mp4")},
+                data={"meta": '{"title": "Goal", "clipType": "highlight", "review": false}'},
+                headers=headers(h),
+            ).json()["id"]
+        r = client.patch("/v1/card", json={"portfolio": [vid, "not-mine"]}, headers=headers(h))
+        assert r.status_code == 200, r.text
+        assert r.json()["portfolio"] == [vid]  # kept; someone else's (or unknown) id is not
+        token = (
+            client.put("/v1/card/link", json={"on": True}, headers=headers(h))
+            .json()["link"]["url"]
+            .rsplit("/c/", 1)[1]
+        )
+        assert [c["id"] for c in client.get(f"/v1/c/{token}").json()["clips"]] == [vid]

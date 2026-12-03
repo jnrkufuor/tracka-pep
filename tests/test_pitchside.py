@@ -175,3 +175,29 @@ def test_search_filters_by_position_and_foot():
         assert names(client.get("/v1/players?position=CB", headers=headers(me))) == ["K. BOATENG"]
         assert names(client.get("/v1/players?foot=right", headers=headers(me))) == ["A. MENSAH"]
         assert names(client.get("/v1/players?position=ST&q=k.", headers=headers(me))) == []
+
+
+def test_saved_posts_list_follows_the_feed_rules(blank_video, fake_perceiver):
+    """Stage 1: GET /v1/saved lists what you saved, checked now (hidden, blocked, guardian no)."""
+    with TestClient(app) as client:
+        a = _player(client, "sa@example.com", "Ama Mensah", "A. MENSAH")
+        b = _player(client, "sb@example.com", "Yaw Darko")
+        vid = upload(client, a, blank_video, "Weak-foot volley")
+        Worker(perceiver=fake_perceiver).run(drain=True)
+        post = client.post("/v1/posts", json={"videoId": vid}, headers=headers(a)).json()
+
+        assert client.get("/v1/saved", headers=headers(b)).json() == {"posts": []}
+        client.put(f"/v1/posts/{post['id']}/save", headers=headers(b))
+        saved = client.get("/v1/saved", headers=headers(b)).json()["posts"]
+        assert [p["id"] for p in saved] == [post["id"]] and saved[0]["saved"]
+        assert client.get("/v1/saved", headers=headers(a)).json()["posts"] == []  # only your own saves
+
+        uid_a = saved[0]["author"]["id"]
+        client.put(f"/v1/players/{uid_a}/block", headers=headers(b))
+        assert client.get("/v1/saved", headers=headers(b)).json()["posts"] == []
+        client.delete(f"/v1/players/{uid_a}/block", headers=headers(b))
+        assert len(client.get("/v1/saved", headers=headers(b)).json()["posts"]) == 1
+
+        client.delete(f"/v1/posts/{post['id']}/save", headers=headers(b))
+        assert client.get("/v1/saved", headers=headers(b)).json()["posts"] == []
+        assert client.get("/v1/saved").status_code == 401
