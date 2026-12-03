@@ -1,4 +1,6 @@
 import 'package:intl/intl.dart';
+import 'package:share_plus/share_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -110,49 +112,191 @@ class _GameScreenState extends State<GameScreen> {
     }
   }
 
+  Future<void> _maps(Place p) async {
+    // A search link: Google Maps finds the pitch by name and town. Opens the
+    // Maps app if it's there, the website if not. No location permission.
+    final q = Uri.encodeComponent([p.name, p.town].where((x) => x.isNotEmpty).join(', '));
+    await launchUrl(Uri.parse('https://www.google.com/maps/search/?api=1&query=$q'), mode: LaunchMode.externalApplication);
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = g.pitch;
+    final a = context.accent;
+    final end = g.startsAt.add(const Duration(hours: 2));
+    String t(DateTime d) => DateFormat('h:mm a').format(d).replaceAll('AM', 'am').replaceAll('PM', 'pm');
+    Widget row(String icon, String title, String sub) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          child: Row(children: [
+            IconTile(icon: icon, size: 40),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(title, style: TType.rowTitle.copyWith(fontSize: 15, color: Tk.ink)),
+                Text(sub, style: bNote),
+              ]),
+            ),
+          ]),
+        );
+    // Canvas "11 · One event": a photo at the top with frosted back and share,
+    // the name, how many are interested, the details, Google Maps, a safety
+    // note, then I'm in and Share.
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (did, _) {
         if (!did) Navigator.of(context).pop<Game?>(g);
       },
-      child: BPage(
-        children: [
-          AuraCard(
-            aura: Aura.blue,
-            icon: 'calendar',
-            image: Modules.photos['pitch'],
-            big: true,
-            label: _kinds[g.kind] ?? 'Game',
-            title: g.title,
-            details: [('calendar', gameWhen(g.startsAt)), ('users', '${g.interested} interested')],
-          ),
-          const BLab('Details'),
-          Panel(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-            child: Column(children: [
-              BRow(icon: 'users', title: '${g.players} players', sub: 'How many the host expects'),
-              if (p != null)
-                BRow(
-                  icon: 'pin',
-                  title: p.name,
-                  sub: [_cap(p.surface), p.size, p.town].where((x) => x.isNotEmpty).join(' · '),
-                  onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => PitchGamesScreen(pitchId: p.id))),
-                ),
-              BRow(icon: 'you', title: g.mine ? 'You put this on' : 'Put on by ${g.hostName}', sub: g.mine ? null : g.hostLine, divider: false),
+      child: Scaffold(
+        body: Column(children: [
+          Expanded(
+            child: ListView(padding: EdgeInsets.zero, children: [
+              SizedBox(
+                height: 280,
+                child: Stack(fit: StackFit.expand, children: [
+                  Image.asset(Modules.photos['pitch']!, fit: BoxFit.cover),
+                  const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x33000000), Color(0xFF000000)]))),
+                  SafeArea(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        GlassButton(icon: 'back', label: 'Back', size: 44, onTap: () => Navigator.of(context).maybePop()),
+                        const Spacer(),
+                        GlassButton(icon: 'share', label: 'Share', size: 44, onTap: _share),
+                      ]),
+                    ),
+                  ),
+                  Positioned(
+                    left: 16,
+                    right: 16,
+                    bottom: 12,
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      IconDetail('calendar', gameWhen(g.startsAt), color: Tk.inkSoft, size: 12.5),
+                      const SizedBox(height: 4),
+                      Text(g.title, style: const TextStyle(fontFamily: TType.display, fontSize: 28, fontWeight: FontWeight.w600, color: Colors.white, height: 1.05)),
+                    ]),
+                  ),
+                ]),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 24),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  Panel(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                    child: Row(children: [
+                      // A count, never who: plain circles stand for the players.
+                      for (var i = 0; i < g.interested.clamp(0, 4); i++)
+                        Align(
+                          widthFactor: .7,
+                          child: Container(
+                            width: 30,
+                            height: 30,
+                            decoration: BoxDecoration(shape: BoxShape.circle, color: [Tk.blue, Tk.green, Tk.orange, Tk.pep][i], border: Border.all(color: Tk.card, width: 2)),
+                          ),
+                        ),
+                      if (g.interested > 4)
+                        Container(
+                          margin: const EdgeInsets.only(left: 4),
+                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+                          decoration: BoxDecoration(color: Tk.field, borderRadius: BorderRadius.circular(999)),
+                          child: Text('+${g.interested - 4}', style: const TextStyle(fontSize: 11, color: Tk.ink)),
+                        ),
+                      const SizedBox(width: 12),
+                      Text('${g.interested} interested', style: TType.rowTitle.copyWith(fontSize: 15, color: Tk.ink)),
+                    ]),
+                  ),
+                  const SizedBox(height: 10),
+                  Panel(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                    child: Column(children: [
+                      row('calendar', DateFormat('EEEE d MMMM').format(g.startsAt), '${t(g.startsAt)} to ${t(end)}'),
+                      if (p != null) row('pin', [p.name, p.town].where((x) => x.isNotEmpty).join(', '), [_cap(p.surface), p.size].where((x) => x.isNotEmpty).join(' · ')),
+                      row('users', '${g.players} players', _kinds[g.kind] ?? 'Game'),
+                      row('check', g.mine ? 'You set this up' : 'Set up by ${g.hostName}', g.mine ? 'Only you can call it off' : g.hostLine),
+                    ]),
+                  ),
+                  if (p != null) ...[
+                    const SizedBox(height: 10),
+                    Panel(
+                      onTap: () => _maps(p),
+                      padding: const EdgeInsets.all(14),
+                      child: Row(children: [
+                        const _MapsPin(),
+                        const SizedBox(width: 12),
+                        Expanded(child: Text('Open in Google Maps', style: TType.rowTitle.copyWith(fontSize: 15, color: Tk.ink))),
+                        const TIcon('share', size: 16, color: Tk.muted),
+                      ]),
+                    ),
+                  ],
+                  const SizedBox(height: 10),
+                  const SafetyNote('Games are in public places. Go with a friend and tell an adult where you are.'),
+                ]),
+              ),
             ]),
           ),
-          const InfoNote("Only the number of players interested shows, never who. There's no chat: meet at the pitch."),
-          if (!g.mine) const SafetyNote(SafetyNote.online, icon: 'lock'),
-        ],
-        bottom: g.mine
-            ? BCta('Call it off', ghost: true, onTap: _callOff)
-            : BCta(g.interestedByMe ? "You're interested · undo" : "I'm interested", ghost: g.interestedByMe, onTap: busy ? null : _toggle),
+          SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+              child: g.mine
+                  ? BCta('Call it off', ghost: true, onTap: _callOff)
+                  : Row(children: [
+                      Expanded(
+                        flex: 3,
+                        child: Pressable(
+                          onTap: busy ? null : _toggle,
+                          semanticLabel: g.interestedByMe ? "You're in. Tap to undo" : "I'm in",
+                          child: Container(
+                            height: Tk.btnMain,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(color: g.interestedByMe ? Tk.pill : a.main, borderRadius: BorderRadius.circular(999)),
+                            child: Text(g.interestedByMe ? "You're in · undo" : "I'm in", style: TType.rowTitle.copyWith(color: g.interestedByMe ? Tk.ink : a.on)),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        flex: 2,
+                        child: Pressable(
+                          onTap: _share,
+                          semanticLabel: 'Share',
+                          child: Container(
+                            height: Tk.btnMain,
+                            decoration: BoxDecoration(color: Tk.pill, borderRadius: BorderRadius.circular(999)),
+                            child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                              const TIcon('share', size: 16, color: Tk.ink),
+                              const SizedBox(width: 6),
+                              Text('Share', style: TType.rowTitle.copyWith(color: Tk.ink)),
+                            ]),
+                          ),
+                        ),
+                      ),
+                    ]),
+            ),
+          ),
+        ]),
       ),
     );
   }
+
+  void _share() => Share.share('${g.title}, ${gameWhen(g.startsAt)}${g.pitch == null ? '' : ' at ${g.pitch!.name}'}. On Tracka.');
+}
+
+/// The map pin in Google's colours (canvas: "Open in Google Maps").
+class _MapsPin extends StatelessWidget {
+  const _MapsPin();
+
+  @override
+  Widget build(BuildContext context) => const Glass(
+        child: SizedBox(
+          width: 40,
+          height: 40,
+          child: Center(
+            child: Stack(alignment: Alignment.center, children: [
+              TIcon('pin', size: 22, color: Color(0xFFEA4335), stroke: 5),
+            ]),
+          ),
+        ),
+      );
 }
 
 /// Plan a game (canvas: "Create an event"): name, kind, day and time, how many

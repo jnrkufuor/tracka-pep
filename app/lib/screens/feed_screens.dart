@@ -8,6 +8,8 @@ import '../theme/theme.dart';
 import '../widgets/ds.dart';
 import '../widgets/pep.dart';
 import 'guardian_screens.dart';
+import 'pitchside_screen.dart' show ChallengeAura, ChallengeRecordScreen, EventRow;
+import '../widgets/board.dart' show BCta, BLab, BPage, BRow, bNote;
 
 /// Pitchside's Feed, a player's page, search, and posting your own clip
 /// (canvas: Pitchside › Feed, Another player's profile, Search players).
@@ -90,25 +92,29 @@ class _FeedScreenState extends State<FeedScreen> {
           child: Padding(
             padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
             child: Row(children: [
-              IconButton(tooltip: 'Back', onPressed: () => Navigator.of(context).pop(), icon: const TIcon('back', size: 20, color: Tk.ink)),
+              // Frosted on the video, never a dark box.
+              GlassButton(icon: 'back', label: 'Back', size: 44, onTap: () => Navigator.of(context).pop()),
               const Spacer(),
               if (widget.posts == null)
                 for (final (k, label) in const [('for_you', 'For you'), ('following', 'Following')])
-                  TextButton(
-                    onPressed: () {
+                  Pressable(
+                    onTap: () {
                       if (tab == k) return;
                       setState(() => tab = k);
                       _load();
                     },
-                    child: Text(label,
-                        style: TextStyle(fontSize: 15.5, fontWeight: tab == k ? FontWeight.w600 : FontWeight.w500, color: tab == k ? Tk.ink : Tk.muted)),
+                    semanticLabel: label,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                      child: Column(mainAxisSize: MainAxisSize.min, children: [
+                        Text(label, style: TextStyle(fontFamily: TType.display, fontSize: 16, fontWeight: FontWeight.w600, color: tab == k ? Colors.white : const Color(0x99FFFFFF))),
+                        const SizedBox(height: 4),
+                        Container(width: 24, height: 2.5, decoration: BoxDecoration(color: tab == k ? Colors.white : Colors.transparent, borderRadius: BorderRadius.circular(9))),
+                      ]),
+                    ),
                   ),
               const Spacer(),
-              IconButton(
-                tooltip: 'Search players',
-                onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SearchScreen())),
-                icon: const TIcon('search', size: 20, color: Tk.ink),
-              ),
+              GlassButton(icon: 'search', label: 'Search', size: 44, onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SearchScreen()))),
             ]),
           ),
         ),
@@ -264,10 +270,10 @@ class _FeedPageState extends State<FeedPage> {
 }
 
 class _Avatar extends StatelessWidget {
-  const _Avatar(this.initials, {this.size = 40});
+  const _Avatar(this.initials);
 
   final String initials;
-  final double size;
+  static const size = 40.0;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -300,9 +306,9 @@ class _Side extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
             child: Column(children: [
-              TIcon(icon, size: 26, color: on ? colour : Colors.white),
+              Glass(child: SizedBox(width: 46, height: 46, child: Center(child: TIcon(icon, size: 20, color: on ? colour : Colors.white)))),
               const SizedBox(height: 4),
-              Text(label, style: const TextStyle(fontSize: 12, color: Colors.white, fontWeight: FontWeight.w600)),
+              Text(label, style: const TextStyle(fontSize: 11.5, color: Colors.white, fontWeight: FontWeight.w500)),
             ]),
           ),
         ),
@@ -314,7 +320,7 @@ Future<void> showPostMenu(BuildContext context, FeedPost p) {
   final s = context.read<AppState>();
   return showEditSheet<void>(
     context,
-    title: p.mine ? 'Your post' : 'This clip',
+    title: p.mine ? 'Your post' : null,
     child: Builder(
       builder: (ctx) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         if (p.mine)
@@ -346,24 +352,39 @@ Future<void> showPostMenu(BuildContext context, FeedPost p) {
               if (context.mounted) showToast(context, 'Blocked ${p.author.shirtName}', detail: "You won't see each other. Undo it in Settings.", aboveTabs: false);
             },
           ),
-          const SectionLabel('Report this clip'),
-          const SizedBox(height: 8),
-          for (final (k, t) in const [
-            ('unsafe', 'Someone could get hurt'),
-            ('bullying', 'Bullying or mean'),
-            ('not_football', 'Not football'),
-            ('fake', 'Fake or not theirs'),
-            ('other', 'Something else'),
-          ])
-            PillRow(
-              icon: 'flag',
-              title: t,
-              onTap: () async {
-                await s.api.report(p.id, k);
-                if (ctx.mounted) Navigator.of(ctx).pop();
-                if (context.mounted) showToast(context, 'Thanks for telling us', detail: "You won't see this clip again.", aboveTabs: false);
-              },
-            ),
+          PillRow(
+            icon: 'flag',
+            title: 'Report this clip',
+            titleColor: Tk.gold,
+            onTap: () async {
+              Navigator.of(ctx).pop();
+              await showEditSheet<void>(
+                context,
+                title: 'What is wrong with it?',
+                child: Builder(
+                  builder: (c2) => Column(children: [
+                    for (final (k, t) in const [
+                      ('unsafe', 'Someone could get hurt'),
+                      ('bullying', 'Bullying or mean'),
+                      ('not_football', 'Not football'),
+                      ('fake', 'Fake or not theirs'),
+                      ('other', 'Something else'),
+                    ])
+                      PillRow(
+                        icon: 'flag',
+                        title: t,
+                        onTap: () async {
+                          await s.api.report(p.id, k);
+                          if (c2.mounted) Navigator.of(c2).pop();
+                          if (context.mounted) showToast(context, 'Thanks for telling us', detail: "You won't see this clip again.", aboveTabs: false);
+                        },
+                      ),
+                  ]),
+                ),
+              );
+            },
+          ),
+          const SheetClose('Cancel'),
         ],
       ]),
     ),
@@ -414,50 +435,122 @@ class _PlayerScreenState extends State<PlayerScreen> {
         body: StateView(icon: 'users', title: "Can't show this player", message: 'They may have made their profile private.', actionLabel: 'Back', onAction: () => Navigator.of(context).pop()),
       );
     }
-    if (v == null) return Scaffold(appBar: AppBar(), body: const Center(child: CircularProgressIndicator()));
-    Widget stat(int n, String label) => Expanded(
+    if (v == null) return const BPage(children: [Skeleton(height: 320), Skeleton(height: 120)]);
+    final a = context.accent;
+    String k(int n) => n >= 1000 ? '${(n / 1000).toStringAsFixed(1)}k' : '$n';
+    Widget fact(String label, String value) => Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(label.toUpperCase(), style: TType.eyebrow.copyWith(fontSize: 10)),
+            const SizedBox(height: 3),
+            Text(value, maxLines: 1, overflow: TextOverflow.ellipsis, style: TType.rowTitle.copyWith(fontSize: 14, color: Tk.ink)),
+          ]),
+        );
+    Widget stat(String n, String label) => Expanded(
           child: Column(children: [
-            Text('$n', style: const TextStyle(fontFamily: TType.display, fontSize: 20, fontWeight: FontWeight.w600, color: Tk.ink)),
+            Text(n, style: TType.stat.copyWith(fontSize: 22, color: Tk.ink)),
+            const SizedBox(height: 2),
             Text(label, style: const TextStyle(fontSize: 12, color: Tk.muted)),
           ]),
         );
-    return Scaffold(
-      appBar: AppBar(),
-      body: ListView(padding: const EdgeInsets.fromLTRB(20, 0, 20, 32), children: [
-        Row(children: [
-          _Avatar(v.player.initials, size: 64),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(v.player.shirtName, style: const TextStyle(fontFamily: TType.display, fontSize: 20, fontWeight: FontWeight.w600, color: Tk.ink)),
-              Text([v.player.line, if (v.level != null) v.level!].join(' · '), style: const TextStyle(fontSize: 13, color: Tk.muted)),
-              if (v.style != null) Text('Style: ${v.style}', style: const TextStyle(fontSize: 13, color: Tk.inkSoft)),
-            ]),
+    final pl = v.player;
+    final names = pl.shirtName.split(RegExp(r'[ .]+')).where((x) => x.isNotEmpty).toList();
+    // Canvas "Another player's profile": the player card (big shirt number,
+    // a colour mesh, name and position), Follow and Respect, facts, numbers, clips.
+    return BPage(
+      children: [
+        SizedBox(
+          height: 300,
+          child: Stack(children: [
+            if (v.shirtNumber != null)
+              Positioned(
+                left: 20,
+                top: 0,
+                child: Text('${v.shirtNumber}',
+                    style: TextStyle(
+                      fontFamily: TType.display,
+                      fontSize: 120,
+                      height: 1,
+                      fontWeight: FontWeight.w600,
+                      foreground: Paint()
+                        ..style = PaintingStyle.stroke
+                        ..strokeWidth = 2
+                        ..color = Tk.ink,
+                    )),
+              ),
+            Positioned(
+              left: 30,
+              right: 30,
+              bottom: 0,
+              height: 180,
+              child: Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(Tk.rTile),
+                  gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x00000000), Color(0xFF7A2E3C), Color(0xFFB0414F)]),
+                ),
+                child: Column(mainAxisAlignment: MainAxisAlignment.end, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  if (names.length > 1) Text(names.first, style: const TextStyle(fontSize: 13, color: Colors.white)),
+                  Row(children: [
+                    Expanded(child: Text(names.isEmpty ? pl.shirtName : names.last, style: const TextStyle(fontFamily: TType.display, fontSize: 28, fontWeight: FontWeight.w600, color: Colors.white))),
+                    if (pl.position != null)
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(999)),
+                        child: Text(pl.position!, style: const TextStyle(fontFamily: TType.display, fontSize: 12, fontWeight: FontWeight.w600, color: Tk.bg)),
+                      ),
+                  ]),
+                  if (pl.region != null) IconDetail('pin', [if (v.level != null) v.level!, pl.region!].join(', '), color: Colors.white, size: 12),
+                ]),
+              ),
+            ),
+          ]),
+        ),
+        Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          Pressable(
+            onTap: _follow,
+            semanticLabel: pl.following ? 'Following' : 'Follow',
+            child: Container(
+              height: 44,
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              decoration: BoxDecoration(color: pl.following ? Tk.pill : a.main, borderRadius: BorderRadius.circular(999)),
+              child: Row(children: [
+                TIcon(pl.following ? 'check' : 'plus', size: 14, color: pl.following ? Tk.ink : a.on, stroke: 5),
+                const SizedBox(width: 6),
+                Text(pl.following ? 'Following' : 'Follow', style: TType.rowTitle.copyWith(fontSize: 15, color: pl.following ? Tk.ink : a.on)),
+              ]),
+            ),
           ),
         ]),
-        const SizedBox(height: 14),
-        SizedBox(
-          width: double.infinity,
-          child: v.player.following
-              ? OutlinedButton(onPressed: _follow, child: const Text('Following'))
-              : FilledButton(onPressed: _follow, child: const Text('Follow')),
+        Panel(
+          child: Column(children: [
+            Row(children: [
+              fact('Age', pl.ageGroup ?? '–'),
+              fact('Foot', v.foot == null ? '–' : '${v.foot![0].toUpperCase()}${v.foot!.substring(1)}'),
+              fact('Level', v.level ?? '–'),
+            ]),
+            const SizedBox(height: 14),
+            Row(children: [
+              fact('Region', pl.region ?? '–'),
+              fact('Positions', v.positions.isEmpty ? '–' : v.positions.join(', ')),
+              fact('Style', v.style ?? '–'),
+            ]),
+          ]),
         ),
-        const SizedBox(height: 16),
-        Row(children: [stat(v.clips, 'Clips'), stat(v.respect, 'Respect'), stat(v.followers, 'Followers')]),
-        const SizedBox(height: 18),
+        Row(children: [stat('${v.clips}', 'Clips'), stat(k(v.respect), 'Respect'), stat(k(v.followers), 'Followers')]),
+        const BLab('Clips'),
         GridView.count(
           crossAxisCount: 3,
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
           mainAxisSpacing: 6,
           crossAxisSpacing: 6,
-          childAspectRatio: 0.7,
+          childAspectRatio: 0.75,
           children: [
             for (final (i, post) in v.posts.indexed)
-              InkWell(
+              Pressable(
                 onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => FeedScreen(posts: v.posts, startAt: i))),
                 child: ClipRRect(
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(14),
                   child: post.thumbnailUrl != null
                       ? Image.network(post.thumbnailUrl!, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const ColoredBox(color: Tk.card2))
                       : const ColoredBox(color: Tk.card2, child: Center(child: TIcon('play', size: 18, color: Tk.faint))),
@@ -465,16 +558,17 @@ class _PlayerScreenState extends State<PlayerScreen> {
               ),
           ],
         ),
-        if (v.player.under18) ...[
-          const SizedBox(height: 14),
-          const InfoNote('Under 18. No messages. Contact goes through their guardian.'),
-        ],
-      ]),
+        if (pl.under18) const SafetyNote('Under 18. No messages. Contact goes through their guardian.', icon: 'shield'),
+      ],
     );
   }
 }
 
 /// Search players: only players who chose to be seen show up.
+/// Search anything (canvas "6 · Search anything", "6b · Search filters", "7 ·
+/// No players found"): players, events, challenges and skills from one box.
+/// Filters open as a half-screen sheet. Only players who chose to be seen
+/// show up (under 18: their guardian agreed too).
 class SearchScreen extends StatefulWidget {
   const SearchScreen({super.key});
 
@@ -484,68 +578,247 @@ class SearchScreen extends StatefulWidget {
 
 class _SearchScreenState extends State<SearchScreen> {
   ({List<FeedAuthor> players, List<FeedAuthor> nearYou})? r;
+  List<Game> games = const [];
+  ChallengesState? challenges;
   String q = '';
+  Map<String, String> filters = {};
+
+  static const _filterNames = {
+    'position': ('Position', {'GK': 'GK', 'CB': 'CB', 'LB': 'LB', 'RB': 'RB', 'CDM': 'DM', 'CM': 'CM', 'CAM': 'AM', 'LW': 'LW', 'RW': 'RW', 'ST': 'ST'}),
+    'ageGroup': ('Age group', {'U13': 'U13', 'U15': 'U15', 'U17': 'U17', 'U19': 'U19', 'Adult': 'Adult'}),
+    'foot': ('Stronger foot', {'left': 'Left', 'right': 'Right', 'both': 'Both'}),
+  };
 
   @override
   void initState() {
     super.initState();
+    final api = context.read<AppState>().api;
+    api.games().then((g) {
+      if (mounted) setState(() => games = g.games);
+    }).catchError((_) {});
+    api.challenges().then((c) {
+      if (mounted) setState(() => challenges = c);
+    }).catchError((_) {});
     _search('');
   }
 
   Future<void> _search(String text) async {
     q = text;
+    final f = {...filters};
     try {
-      final v = await context.read<AppState>().api.searchPlayers(text);
+      final v = await context.read<AppState>().api.searchPlayers(text, filters: f);
       if (mounted && q == text) setState(() => r = v);
     } catch (_) {}
+  }
+
+  Future<void> _filters() async {
+    final region = context.read<AppState>().me?.profile.region;
+    final next = {...filters};
+    await showEditSheet<void>(
+      context,
+      title: 'Filters',
+      child: StatefulBuilder(
+        builder: (ctx, set) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          for (final e in _filterNames.entries) ...[
+            Text(e.value.$1, style: TType.rowTitle.copyWith(fontSize: 15, color: Tk.ink)),
+            const SizedBox(height: 8),
+            SingleChips<String>(
+              options: {'': 'Any', ...e.value.$2},
+              value: next[e.key] ?? '',
+              onChanged: (v) => set(() => v.isEmpty ? next.remove(e.key) : (next[e.key] = v)),
+            ),
+            const SizedBox(height: 16),
+          ],
+          if (region != null) ...[
+            Text('Region', style: TType.rowTitle.copyWith(fontSize: 15, color: Tk.ink)),
+            const SizedBox(height: 8),
+            SingleChips<String>(options: {'': 'Anywhere', region: region}, value: next['region'] ?? '', onChanged: (v) => set(() => v.isEmpty ? next.remove('region') : (next['region'] = v))),
+            const SizedBox(height: 18),
+          ],
+          BCta('Show players', onTap: () {
+            setState(() => filters = next);
+            Navigator.of(ctx).pop();
+            _search(q);
+          }),
+          TextButton(
+            onPressed: () => set(() => next.clear()),
+            child: const Text('Clear all'),
+          ),
+        ]),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final v = r;
-    Widget row(FeedAuthor a) => ListTile(
-          contentPadding: EdgeInsets.zero,
-          leading: _Avatar(a.initials),
-          title: Text(a.shirtName, style: const TextStyle(fontWeight: FontWeight.w600)),
-          subtitle: Text(a.line),
-          trailing: Text(a.following ? 'Following' : '', style: const TextStyle(color: Tk.muted, fontSize: 12.5)),
-          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => PlayerScreen(id: a.id))),
-        );
+    final text = q.trim().toLowerCase();
+    final players = text.isEmpty && filters.isEmpty ? (v?.nearYou ?? const <FeedAuthor>[]) : (v?.players ?? const <FeedAuthor>[]);
+    final events = text.isEmpty ? games : games.where((g) => '${g.title} ${g.pitch?.name ?? ''} ${g.pitch?.town ?? ''}'.toLowerCase().contains(text)).toList();
+    final c = challenges;
+    final chal = c == null ? const <WeeklyChallenge>[] : [c.thisWeek].where((w) => text.isEmpty || w.name.toLowerCase().contains(text)).toList();
+    final nothing = v != null && players.isEmpty && (text.isNotEmpty || filters.isNotEmpty) && events.isEmpty && chal.isEmpty;
     return Scaffold(
-      appBar: AppBar(
-        title: TextField(
-          autofocus: true,
-          decoration: const InputDecoration(hintText: 'Search by shirt name', border: InputBorder.none, filled: false),
-          onChanged: _search,
-        ),
-      ),
-      body: ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 32), children: [
-        if (v != null && q.trim().isNotEmpty) ...[
-          const SectionLabel('Players'),
-          if (v.players.isEmpty)
-            // No results: sad Pep (canvas moods), and what to try instead.
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 18),
-              child: Column(children: [
-                PepFace(PepMood.sorry, size: 56),
-                SizedBox(height: 10),
-                Text('Nobody by that name.', style: TextStyle(fontFamily: TType.display, fontSize: 18, fontWeight: FontWeight.w600, color: Tk.ink)),
-                SizedBox(height: 4),
-                Text('Check the spelling, or try their shirt name.', style: TextStyle(fontSize: 13.5, color: Tk.muted)),
-              ]),
+      body: SafeArea(
+        child: ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 32), children: [
+          Row(children: [
+            Expanded(
+              child: Container(
+                height: 48,
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                decoration: BoxDecoration(color: Tk.field, borderRadius: BorderRadius.circular(999)),
+                child: Row(children: [
+                  TIcon('search', size: 18, color: context.accent.main),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: TextField(
+                      autofocus: true,
+                      decoration: const InputDecoration(hintText: 'Players, events, challenges', border: InputBorder.none, enabledBorder: InputBorder.none, focusedBorder: InputBorder.none, filled: false, isDense: true),
+                      onChanged: _search,
+                    ),
+                  ),
+                ]),
+              ),
             ),
-          for (final a in v.players) row(a),
-          const SizedBox(height: 14),
-        ],
-        if (v != null && v.nearYou.isNotEmpty) ...[
-          const SectionLabel('Players your age near you'),
-          for (final a in v.nearYou) row(a),
-        ],
-        const SizedBox(height: 14),
-        const InfoNote('Only players who chose to be seen show up here.'),
-      ]),
+            TextButton(onPressed: () => Navigator.of(context).maybePop(), child: const Text('Cancel')),
+          ]),
+          const SizedBox(height: 12),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(children: [
+              Pressable(
+                onTap: _filters,
+                semanticLabel: 'Filters',
+                child: Container(
+                  height: 36,
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  decoration: BoxDecoration(color: filters.isEmpty ? Tk.field : context.accent.main, borderRadius: BorderRadius.circular(999)),
+                  child: Row(children: [
+                    TIcon('settings', size: 14, color: filters.isEmpty ? Tk.ink : context.accent.on),
+                    const SizedBox(width: 6),
+                    Text(filters.isEmpty ? 'Filters' : 'Filters ${filters.length}', style: TextStyle(fontFamily: TType.display, fontSize: 13, fontWeight: FontWeight.w600, color: filters.isEmpty ? Tk.ink : context.accent.on)),
+                  ]),
+                ),
+              ),
+              for (final e in filters.entries) ...[
+                const SizedBox(width: 8),
+                Pressable(
+                  onTap: () {
+                    setState(() => filters.remove(e.key));
+                    _search(q);
+                  },
+                  semanticLabel: 'Remove ${e.value}',
+                  child: Container(
+                    height: 36,
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    decoration: BoxDecoration(color: Tk.field, borderRadius: BorderRadius.circular(999)),
+                    child: Row(children: [
+                      Text(e.value, style: const TextStyle(fontFamily: TType.display, fontSize: 13, fontWeight: FontWeight.w600, color: Tk.ink)),
+                      const SizedBox(width: 6),
+                      const TIcon('close', size: 12, color: Tk.muted),
+                    ]),
+                  ),
+                ),
+              ],
+            ]),
+          ),
+          const SizedBox(height: 8),
+          if (nothing)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 40),
+              child: Column(children: [
+                const PepFace(PepMood.sorry, size: 64),
+                const SizedBox(height: 14),
+                const Text('No players found', style: TextStyle(fontFamily: TType.display, fontSize: 20, fontWeight: FontWeight.w600, color: Tk.ink)),
+                const SizedBox(height: 6),
+                const Text('Check the spelling, or remove a filter. Some players keep their profile private.',
+                    textAlign: TextAlign.center, style: TextStyle(fontSize: 13.5, height: 1.45, color: Tk.muted)),
+                if (filters.isNotEmpty) ...[
+                  const SizedBox(height: 18),
+                  SizedBox(
+                    width: 180,
+                    child: BCta('Clear filters', ghost: true, height: Tk.btnInCard, onTap: () {
+                      setState(() => filters = {});
+                      _search(q);
+                    }),
+                  ),
+                ],
+              ]),
+            )
+          else ...[
+            if (players.isNotEmpty) ...[
+              BLab(text.isEmpty && filters.isEmpty ? 'Players your age near you' : 'Players'),
+              const SizedBox(height: 10),
+              SizedBox(
+                height: 168,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  itemCount: players.length,
+                  separatorBuilder: (_, __) => const SizedBox(width: 8),
+                  itemBuilder: (_, i) => _PlayerTile(a: players[i]),
+                ),
+              ),
+            ],
+            if (events.isNotEmpty) ...[
+              const BLab('Events'),
+              const SizedBox(height: 10),
+              for (final g in events.take(3)) Padding(padding: const EdgeInsets.only(bottom: 8), child: EventRow(game: g)),
+            ],
+            if (chal.isNotEmpty) ...[
+              const BLab('Challenges'),
+              const SizedBox(height: 10),
+              for (final w in chal)
+                ChallengeAura(challenge: w, label: 'Challenge', onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ChallengeRecordScreen(challenge: w)))),
+            ],
+            const SizedBox(height: 16),
+            const InfoNote('Search players, challenges, events and places. Only players who chose to be seen show up.'),
+          ],
+        ]),
+      ),
     );
   }
+}
+
+/// A player in search results (canvas): a tall dark card, initials in a big
+/// circle, shirt name, position and region.
+class _PlayerTile extends StatelessWidget {
+  const _PlayerTile({required this.a});
+
+  final FeedAuthor a;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        width: 120,
+        child: Pressable(
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => PlayerScreen(id: a.id))),
+          child: Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(Tk.rTile),
+              gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF2A1730), Color(0xFF6B2A3A)]),
+            ),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                const Spacer(),
+                Glass(child: SizedBox(width: 26, height: 26, child: Center(child: TIcon(a.following ? 'check' : 'plus', size: 12, color: Colors.white, stroke: 5)))),
+              ]),
+              const Spacer(),
+              Text(a.shirtName, maxLines: 1, overflow: TextOverflow.ellipsis, style: TType.rowTitle.copyWith(fontSize: 14, color: Colors.white)),
+              const SizedBox(height: 4),
+              Row(children: [
+                if (a.position != null)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(999)),
+                    child: Text(a.position!, style: const TextStyle(fontFamily: TType.display, fontSize: 10.5, fontWeight: FontWeight.w600, color: Tk.bg)),
+                  ),
+                const SizedBox(width: 6),
+                if (a.region != null) Flexible(child: Text(a.region!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: Color(0xCCFFFFFF)))),
+              ]),
+            ]),
+          ),
+        ),
+      );
 }
 
 /// Post one of your clips on Pitchside (creating something new: it has a button).
@@ -561,36 +834,133 @@ Future<void> showPostSheet(BuildContext context, String videoId) async {
     }
     return;
   }
-  var caption = '';
-  await showEditSheet<void>(
-    context,
-    title: 'Post on Pitchside',
-    child: Builder(
-      builder: (ctx) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        TextField(
-          maxLength: 200,
-          maxLines: 3,
-          decoration: const InputDecoration(labelText: 'Say something about it', hintText: 'Took me weeks.'),
-          onChanged: (v) => caption = v,
+  await Navigator.of(context).push(MaterialPageRoute(builder: (_) => PostScreen(videoId: videoId)));
+}
+
+/// Post (canvas "c · Who can see it"): the clip and its caption, then Post.
+/// Under 18: a note that their guardian sees what they post.
+class PostScreen extends StatefulWidget {
+  const PostScreen({super.key, required this.videoId});
+
+  final String videoId;
+
+  @override
+  State<PostScreen> createState() => _PostScreenState();
+}
+
+class _PostScreenState extends State<PostScreen> {
+  final caption = TextEditingController();
+  bool busy = false;
+
+  @override
+  void dispose() {
+    caption.dispose();
+    super.dispose();
+  }
+
+  Future<void> _post() async {
+    final s = context.read<AppState>();
+    setState(() => busy = true);
+    try {
+      await s.api.post(widget.videoId, caption: caption.text.trim());
+      if (mounted) await Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => const PostLiveScreen()));
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => busy = false);
+      showToast(context, "Couldn't post it", detail: '$e', ok: false, aboveTabs: false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    final v = s.videos.where((x) => x.id == widget.videoId).firstOrNull;
+    final age = s.me?.profile.age;
+    return BPage(
+      title: 'Post',
+      gap: 14,
+      children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(14),
+            child: SizedBox(
+              width: 76,
+              height: 96,
+              child: v?.thumbnailUrl == null ? const ColoredBox(color: Tk.card2) : Image.network(v!.thumbnailUrl!, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const ColoredBox(color: Tk.card2)),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(14, 8, 14, 4),
+              decoration: BoxDecoration(color: Tk.field, borderRadius: BorderRadius.circular(Tk.rTile)),
+              child: TextField(
+                controller: caption,
+                maxLength: 200,
+                maxLines: 3,
+                decoration: InputDecoration(
+                  labelText: 'Caption',
+                  labelStyle: TextStyle(color: context.accent.main),
+                  hintText: 'Took me weeks.',
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                  filled: false,
+                ),
+              ),
+            ),
+          ),
+        ]),
+        const Text('No names or phone numbers.', style: bNote),
+        const BLab('Who can see it?'),
+        Panel(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+          child: const Column(children: [
+            BRow(icon: 'globe', title: 'Everyone on Pitchside', sub: 'Players see your shirt name, position, age group and region'),
+            BRow(icon: 'lock', title: "Pep's notes stay with you", sub: 'Nobody else sees his tips or numbers on this clip', divider: false),
+          ]),
         ),
-        const InfoNote("Players see your shirt name, position, age group and region. Pep's notes on this clip stay with you."),
-        const SizedBox(height: 10),
-        // Shown before anyone posts (Google Play asks apps used by children for this).
-        const SafetyNote(SafetyNote.online, icon: 'lock'),
-        const SizedBox(height: 14),
-        FilledButton(
-          onPressed: () async {
-            try {
-              await s.api.post(videoId, caption: caption);
-              if (ctx.mounted) Navigator.of(ctx).pop();
-              if (context.mounted) showToast(context, 'Posted', detail: 'Players can see it on Pitchside.', aboveTabs: false);
-            } catch (e) {
-              if (ctx.mounted) showToast(ctx, "Couldn't post it", detail: '$e', ok: false, aboveTabs: false);
-            }
-          },
-          child: const Text('Post'),
+        if (age != null && age < 18)
+          const SafetyNote('You are under 18, so your guardian sees what you post. No comments, no messages.', icon: 'shield')
+        else
+          const SafetyNote(SafetyNote.online, icon: 'lock'),
+      ],
+      bottom: BCta('Post', onTap: busy ? null : _post),
+    );
+  }
+}
+
+/// It's live (canvas "d · It's live").
+class PostLiveScreen extends StatelessWidget {
+  const PostLiveScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final a = context.accent;
+    return Scaffold(
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+          child: Column(children: [
+            const Spacer(),
+            Container(
+              width: 84,
+              height: 84,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(color: a.main, shape: BoxShape.circle),
+              child: TIcon('check', size: 36, color: a.on, stroke: 6),
+            ),
+            const SizedBox(height: 18),
+            const Text("It's live", style: TextStyle(fontFamily: TType.display, fontSize: 30, fontWeight: FontWeight.w600, color: Tk.ink)),
+            const SizedBox(height: 8),
+            const Text("Everyone can see it on Pitchside. It's also in your clips on Me.", textAlign: TextAlign.center, style: TextStyle(fontSize: 14.5, height: 1.45, color: Tk.muted)),
+            const Spacer(),
+            BCta('Back to Pitchside', onTap: () => Navigator.of(context).popUntil((r) => r.isFirst)),
+            const SizedBox(height: 8),
+            BCta('See it on Me', ghost: true, onTap: () => Navigator.of(context).pop()),
+          ]),
         ),
-      ]),
-    ),
-  );
+      ),
+    );
+  }
 }

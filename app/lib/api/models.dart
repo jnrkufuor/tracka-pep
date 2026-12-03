@@ -1150,7 +1150,11 @@ class FeedPost {
 }
 
 class PlayerPage {
-  PlayerPage({required this.player, this.style, this.level, this.clips = 0, this.respect = 0, this.followers = 0, this.posts = const []});
+  PlayerPage({required this.player, this.style, this.level, this.clips = 0, this.respect = 0, this.followers = 0, this.posts = const [], this.foot, this.positions = const [], this.shirtNumber});
+
+  final String? foot;
+  final List<String> positions;
+  final int? shirtNumber;
 
   final FeedAuthor player;
   final String? style;
@@ -1166,6 +1170,9 @@ class PlayerPage {
       player: FeedAuthor.fromJson(p),
       style: p['style'] as String?,
       level: p['level'] as String?,
+      foot: p['foot'] as String?,
+      positions: [for (final x in (p['positions'] as List? ?? const [])) x as String],
+      shirtNumber: _i(p['shirtNumber']),
       clips: _i(j['clips']) ?? 0,
       respect: _i(j['respect']) ?? 0,
       followers: _i(j['followers']) ?? 0,

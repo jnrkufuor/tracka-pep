@@ -290,8 +290,10 @@ class ApiClient {
   Future<void> savePost(String id, bool on) => _send(on ? 'PUT' : 'DELETE', '/v1/posts/$id/save');
   Future<void> report(String id, String reason) => _send('POST', '/v1/posts/$id/report', body: {'reason': reason});
 
-  Future<({List<FeedAuthor> players, List<FeedAuthor> nearYou})> searchPlayers(String q) async {
-    final j = await _send('GET', '/v1/players?q=${Uri.encodeQueryComponent(q)}') as Map<String, dynamic>;
+  /// Search players (canvas "Search anything"). [filters]: position, ageGroup, region, foot.
+  Future<({List<FeedAuthor> players, List<FeedAuthor> nearYou})> searchPlayers(String q, {Map<String, String> filters = const {}}) async {
+    final query = {'q': q, ...filters}.entries.map((e) => '${e.key}=${Uri.encodeQueryComponent(e.value)}').join('&');
+    final j = await _send('GET', '/v1/players?$query') as Map<String, dynamic>;
     return (
       players: [for (final p in j['players'] as List) FeedAuthor.fromJson(p as Map<String, dynamic>)],
       nearYou: [for (final p in j['nearYou'] as List) FeedAuthor.fromJson(p as Map<String, dynamic>)],

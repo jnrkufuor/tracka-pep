@@ -10,11 +10,11 @@ import '../widgets/ds.dart';
 import '../widgets/pep.dart';
 import '../widgets/tour.dart' show TourKeys;
 import 'feed_screens.dart';
-import 'games_screens.dart' show CreateGameScreen;
+import 'games_screens.dart' show CreateGameScreen, GameScreen, gameWhen;
 import 'guardian_screens.dart' show GuardianCard;
 import 'notifications_screen.dart' show NotificationsScreen;
-import 'pep_screen.dart' show FocusScreen;
-import 'pitchside_screen.dart' show ChallengeAura, ChallengeRecordScreen;
+import 'pep_screen.dart' show FocusScreen, NumbersScreen, TestScreen;
+import 'pitchside_screen.dart' show AllChallengesScreen, ChallengeAura, ChallengeRecordScreen;
 import 'profile_screen.dart' show EditProfileScreen;
 import 'training_screens.dart';
 import 'upload_screen.dart';
@@ -65,6 +65,7 @@ class _HomeScreenState extends State<HomeScreen> {
   ProgressState? progress;
   ChallengesState? challenges;
   List<FeedPost>? feed;
+  GamesState? games;
 
   @override
   void initState() {
@@ -84,7 +85,11 @@ class _HomeScreenState extends State<HomeScreen> {
     } catch (_) {}
     try {
       final f = await api.feed();
-      if (mounted) setState(() => feed = f.posts.take(4).toList());
+      if (mounted) setState(() => feed = f.posts.take(6).toList());
+    } catch (_) {}
+    try {
+      final g = await api.games();
+      if (mounted) setState(() => games = g);
     } catch (_) {}
   }
 
@@ -93,40 +98,21 @@ class _HomeScreenState extends State<HomeScreen> {
     return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
   }
 
-  /// The day picked in the week strip (canvas Home: "tap days"). Today at first.
+  /// The day picked in the week strip (canvas Home: "tap the days"). Today at first.
   DateTime? picked;
 
-  void _go(Widget page) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
+  void _go(Widget page) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => page)).then((_) => _load());
 
-  @override
-  Widget build(BuildContext context) {
-    final s = context.watch<AppState>();
-    final me = s.me;
-    final name = me?.profile.firstName ?? '';
-    final cards = homeCardsFor(s.settings, me?.profile.goal);
-    final p = progress;
-    final tested = p?.tests.isNotEmpty ?? false;
-    final following = {for (final f in feed ?? const <FeedPost>[]) if (f.author.following) f.author.id}.length;
-    final start = [
-      (title: 'Tell Pep about your game', sub: 'Done when you signed up', done: true, go: () {}),
-      (title: 'Do your baseline tests', sub: 'Sprint and juggling, about 15 min', done: tested, go: () => _go(const FocusScreen())),
-      (title: 'Upload your first clip', sub: 'Any game or drill. 20 seconds is enough', done: s.videos.isNotEmpty, go: () => openUpload(context)),
-      (title: 'Follow 3 players', sub: 'Fills up your Pitchside feed', done: following >= 3, go: () => widget.onOpenTab(1)),
-    ];
-    // Day one (canvas "Home on day one"): no tests and no clips yet, so the
-    // progress and clip areas are dashed placeholders and Pep says hello.
-    final dayOne = !tested && s.videos.isEmpty;
-    final startOpen = start.any((x) => !x.done);
-    final ready = s.videos.where((v) => v.status == 'READY').firstOrNull;
-    // Goal "just looking around" (canvas: Home for players just looking around):
-    // no plan, no checklist; the best of Pitchside and an open door to a goal.
-    final looking = me?.profile.goal == 'looking';
-    final children = looking ? _explorer(s, name) : <Widget>[
-      if (s.offline) const OfflineBanner(),
-      const GuardianCard(),
-      const UploadsCard(),
-      Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-        Expanded(child: EnterFade(child: BHead(eyebrow: dayOne ? 'Welcome' : _greeting(), title: name.isEmpty ? 'Hello' : name, size: 32))),
+  /// Greeting, your name, and the settings and bell buttons (canvas Home top).
+  Widget _top(AppState s, String name, {bool welcome = false}) => Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+        Expanded(
+          child: EnterFade(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(welcome ? 'Welcome' : _greeting(), style: const TextStyle(fontSize: 14, color: Tk.muted)),
+              Text(name.isEmpty ? 'Hello' : name, style: const TextStyle(fontFamily: TType.display, fontSize: 30, fontWeight: FontWeight.w600, color: Tk.ink, height: 1.1)),
+            ]),
+          ),
+        ),
         BRoundButton(icon: 'settings', label: 'Customise home', onTap: () => _go(const CustomiseHomeScreen())),
         const SizedBox(width: 8),
         BRoundButton(
@@ -138,103 +124,128 @@ class _HomeScreenState extends State<HomeScreen> {
             await s.loadUnread();
           },
         ),
-      ]),
-      KeyedSubtree(
-        key: TourKeys.road,
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          _GoalPill(goal: me?.profile.goal),
-          const SizedBox(height: 18),
-          if (s.week != null)
-            _WeekStrip(
-              week: s.week!,
-              firstWeek: dayOne,
-              picked: picked,
-              onPick: dayOne ? (_) => _go(const WeekScreen()) : (d) => setState(() => picked = d),
-            ),
-        ]),
-      ),
-      // Casual players (canvas "Home for casual players"): two quick actions as
-      // pills, Warm-up in lime, Plan a game in black with a lime icon and text.
-      if (me?.profile.goal == 'fun')
-        ActionPills(
-          first: ('pace', 'Warm-up', () => _go(const SessionsScreen())),
-          second: ('calendar', 'Plan a game', () => _go(const CreateGameScreen())),
-        ),
-      if (dayOne)
-        BPepNote(
-          mood: PepMood.excited,
-          title: name.isEmpty ? "Hi, I'm Pep" : "Hi $name, I'm Pep",
-          text: 'Your first week is ready. Start with your baseline tests, so I know where you are now.',
-          onTap: () => widget.onOpenTab(2),
-        )
-      else if (s.week != null)
-        _DayCard(week: s.week!, picked: picked),
-      if (startOpen) KeyedSubtree(key: TourKeys.progress, child: _StartHere(items: start)),
-      if (dayOne) ...[
-        const BLab('Your progress', note: 'Starts after your baseline'),
-        const _ProgressSoon(),
-        const BLab('Your clips'),
-        Pressable(
-          onTap: () => openUpload(context),
-          child: const BDashed(
-            child: Row(children: [
-              IconTile(icon: 'clip', size: 40),
-              SizedBox(width: 14),
-              Expanded(child: Text('Film any game or drill with the + button. Pep analyses every clip and sends you tips.', style: TextStyle(fontSize: 13, height: 1.45, color: Tk.muted))),
-            ]),
-          ),
-        ),
-      ] else ...[
-        if (p?.countdown != null) CountdownCard(c: p!.countdown!),
-        if (cards.any(_progressPages.contains) || (p?.rings.isNotEmpty ?? false))
-          KeyedSubtree(
-            key: startOpen ? null : TourKeys.progress,
-            child: _ProgressPager(pages: [
-              // Rings first: this week against the week you planned.
-              if (p != null && p.rings.isNotEmpty) RingsCard(rings: p.rings),
-              for (final c in cards)
-                if (_progressPages.contains(c))
-                  switch (c) {
-                    'progress' => _ProgressCard(p: p),
-                    'challenge' => _ChallengeCard(c: challenges),
-                    'readiness' => _ReadinessCard(p: p),
-                    _ => _StreakCard(p: p),
-                  },
-            ]),
-          ),
-        if (cards.contains('noticed') && ready != null)
-          BPepNote(
-            mood: PepMood.thinking,
-            title: 'Pep noticed',
-            text: ready.reviewNote ?? 'I watched ${ready.displayTitle}. Your tips are ready.',
-            chip: 'Pep saw',
-            onTap: () => _go(VideoScreen(videoId: ready.id)),
-          ),
-        if (cards.contains('clips')) ...[
-          BLab('Your latest clips', link: 'See all', onLink: () => _go(const VideosScreen())),
-          const _LatestClips(),
-        ],
-      ],
-      if ((cards.contains('pitchside') || dayOne) && (feed?.isNotEmpty ?? false)) ...[
-        BLab('Worth a watch', link: 'Pitchside', onLink: () => widget.onOpenTab(1)),
-        Transform.translate(
-          offset: const Offset(0, -12),
-          child: const Text('Players your age near you, picked for what they did this week.', style: bNote),
-        ),
-        _WorthAWatch(posts: feed!),
-      ],
+      ]);
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    final me = s.me;
+    final name = me?.profile.firstName ?? '';
+    final goal = me?.profile.goal;
+    final cards = homeCardsFor(s.settings, goal);
+    final p = progress;
+    final tested = p?.tests.isNotEmpty ?? false;
+    final following = {for (final f in feed ?? const <FeedPost>[]) if (f.author.following) f.author.id}.length;
+    final start = [
+      (title: 'Tell Pep about your game', sub: 'Done when you signed up', done: true, go: () {}),
+      (title: 'Show Pep where you are starting', sub: 'Sprint and juggling check, about 15 min', done: tested, go: () => _go(const FocusScreen())),
+      (title: 'Upload your first clip', sub: 'Any game or drill. 20 seconds is enough', done: s.videos.isNotEmpty, go: () => openUpload(context)),
+      (title: 'Follow 3 players', sub: 'Fills up your Pitchside feed', done: following >= 3, go: () => widget.onOpenTab(1)),
     ];
+    // Day one (canvas "Home on day one"): no tests and no clips yet.
+    final dayOne = !tested && s.videos.isEmpty;
+    final startOpen = start.any((x) => !x.done);
+    final ready = s.videos.where((v) => v.status == 'READY').firstOrNull;
+    final children = goal == 'looking'
+        ? _explorer(s, name)
+        : <Widget>[
+            if (s.offline) const OfflineBanner(),
+            const GuardianCard(),
+            const UploadsCard(),
+            _top(s, name, welcome: dayOne),
+            _GoalPill(goal: goal),
+            if (p?.countdown != null) CountdownCard(c: p!.countdown!),
+            if (dayOne)
+              BPepNote(
+                mood: PepMood.excited,
+                title: name.isEmpty ? "Hi, I'm Pep" : "Hi $name, I'm Pep",
+                text: "I've made a schedule for your first week. Tap Schedule to change anything. To get the most out of Tracka, work through Start here first.",
+                onTap: () => widget.onOpenTab(2),
+              )
+            else if (goal == 'fun' && games?.games.isNotEmpty == true)
+              _NextGameHero(game: games!.games.first)
+            else if (s.week != null)
+              KeyedSubtree(key: TourKeys.road, child: TodayHero(week: s.week!)),
+            // Casual players: two quick actions as pills.
+            if (goal == 'fun')
+              ActionPills(
+                first: ('pace', 'Warm-up', () => _go(const SessionsScreen())),
+                second: ('plus', 'Plan a game', () => _go(const CreateGameScreen())),
+              ),
+            if (s.week != null)
+              KeyedSubtree(
+                key: dayOne ? TourKeys.road : null,
+                child: WeekCard(week: s.week!, picked: picked, onPick: (d) => setState(() => picked = d)),
+              ),
+            if (!dayOne && cards.contains('noticed') && ready != null)
+              PepNoticed(text: ready.reviewNote ?? 'I watched ${ready.displayTitle}. Your tips are ready.', onTap: () => _go(VideoScreen(videoId: ready.id))),
+            if (startOpen) KeyedSubtree(key: TourKeys.progress, child: _StartHere(items: start)),
+            if (goal == 'fun' && (games?.games.isNotEmpty ?? false)) ...[
+              BLab('Games near you', link: 'See all', onLink: () => widget.onOpenTab(1)),
+              Panel(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                child: Column(children: [
+                  for (final (i, g) in games!.games.take(3).indexed)
+                    BRow(
+                      icon: 'users',
+                      title: g.title,
+                      sub: '${gameWhen(g.startsAt)} · ${g.interested} interested',
+                      divider: i < games!.games.take(3).length - 1,
+                      onTap: () => _go(GameScreen(game: g)),
+                    ),
+                ]),
+              ),
+            ],
+            if (!dayOne && cards.contains('challenge') && challenges != null) ...[
+              BLab('Challenges', link: 'See all', onLink: () => _go(const AllChallengesScreen())),
+              ChallengeCarousel(state: challenges!),
+            ],
+            if (cards.any((c) => c == 'progress' || c == 'streak' || c == 'readiness') || dayOne) ...[
+              BLab('Your progress', link: dayOne ? null : 'See all', onLink: () => _go(const NumbersScreen())),
+              KeyedSubtree(key: startOpen ? null : TourKeys.progress, child: ProgressCard(p: p, videos: s.videos)),
+            ],
+            if (cards.contains('clips') || dayOne) ...[
+              BLab('Your clips', link: dayOne ? null : 'See all', onLink: () => _go(const VideosScreen())),
+              if (s.videos.isEmpty)
+                Panel(
+                  onTap: () => openUpload(context),
+                  child: Row(children: [
+                    Container(
+                      width: 44,
+                      height: 44,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(color: context.accent.main, shape: BoxShape.circle),
+                      child: TIcon('plus', size: 20, color: context.accent.on, stroke: 6),
+                    ),
+                    const SizedBox(width: 14),
+                    const Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text('Film your first clip', style: TextStyle(fontFamily: TType.display, fontSize: 16, fontWeight: FontWeight.w600, color: Tk.ink)),
+                        Text('Any game or drill. Pep watches every clip and sends you tips.', style: bNote),
+                      ]),
+                    ),
+                  ]),
+                )
+              else
+                const _LatestClips(),
+            ],
+            if ((cards.contains('pitchside') || dayOne) && (feed?.isNotEmpty ?? false)) ...[
+              BLab('Worth a watch', link: 'Pitchside', onLink: () => widget.onOpenTab(1)),
+              _WorthAWatch(posts: feed!),
+            ],
+          ];
     return Scaffold(
       body: SafeArea(
+        bottom: false,
         child: RefreshIndicator(
           onRefresh: () async {
             await s.refresh();
             await _load();
           },
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
+            padding: EdgeInsets.fromLTRB(16, 14, 16, 110 + MediaQuery.paddingOf(context).bottom),
             children: [
-              for (final (i, c) in children.indexed) ...[if (i > 0) const SizedBox(height: 18), c],
+              for (final (i, c) in children.indexed) ...[if (i > 0) const SizedBox(height: 14), c],
             ],
           ),
         ),
@@ -243,250 +254,376 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 }
 
-const _progressPages = {'progress', 'challenge', 'readiness', 'streak'};
-
 extension on _HomeScreenState {
+  /// Home for players just looking around (canvas "Goal: just looking around"):
+  /// the top clip near you, worth a watch, try this, and Pep's offer.
   List<Widget> _explorer(AppState s, String name) {
     final top = feed?.firstOrNull;
     final w = challenges?.thisWeek;
     return [
       if (s.offline) const OfflineBanner(),
-      Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-        Expanded(child: EnterFade(child: BHead(eyebrow: _greeting(), title: name.isEmpty ? 'Hello' : name, size: 32))),
-        BRoundButton(
-          icon: 'bell',
-          label: s.unread > 0 ? 'Notifications, ${s.unread} new' : 'Notifications',
-          count: s.unread,
-          onTap: () => _go(const NotificationsScreen()),
-        ),
-      ]),
+      _top(s, name),
       _GoalPill(goal: s.me?.profile.goal),
-      if (top != null) ...[
-        BLab('Top clip near you this week', link: 'Pitchside', onLink: () => widget.onOpenTab(1)),
+      if (top != null)
         Pressable(
           onTap: () => _go(FeedScreen(posts: feed!, startAt: 0)),
-          child: BThumb(url: top.thumbnailUrl, height: 220, children: [
+          child: BThumb(url: top.thumbnailUrl, height: 300, radius: Tk.rCard, children: [
+            Positioned(left: 18, top: 16, child: Text('TOP CLIP NEAR YOU THIS WEEK', style: TType.eyebrow.copyWith(color: Colors.white))),
             Positioned(
-              left: 14,
-              right: 14,
-              bottom: 14,
+              left: 18,
+              right: 18,
+              bottom: 18,
               child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    if (top.caption.isNotEmpty)
-                      Text(top.caption, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Colors.white)),
-                    Text([top.author.shirtName, top.author.line].where((x) => x.isNotEmpty).join(' · '), style: const TextStyle(fontSize: 12, color: Color(0xCCFFFFFF))),
+                    Text(top.author.shirtName, style: TType.rowTitle.copyWith(color: Colors.white)),
+                    if (top.caption.isNotEmpty) Text(top.caption, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13.5, color: Color(0xDDFFFFFF))),
                   ]),
                 ),
-                // Frosted, never lime, on a photo.
-                GlassButton(icon: 'play', label: 'Watch', size: 48, onTap: () => _go(FeedScreen(posts: feed!, startAt: 0))),
+                GlassButton(icon: 'play', label: 'Watch', size: 52, onTap: () => _go(FeedScreen(posts: feed!, startAt: 0))),
               ]),
             ),
           ]),
         ),
-      ],
       if ((feed?.length ?? 0) > 1) ...[
         BLab('Worth a watch', link: 'Pitchside', onLink: () => widget.onOpenTab(1)),
         _WorthAWatch(posts: feed!.skip(1).toList()),
       ],
-      if (w != null) ChallengeAura(challenge: w, label: 'Challenge of the week', onTap: () => _go(ChallengeRecordScreen(challenge: w))),
-      BPepNote(
-        mood: PepMood.asking,
-        title: 'Want a plan?',
-        text: "Pick a goal whenever you're ready. I'll build your week and start analysing your clips.",
-        onTap: () => _go(const EditProfileScreen()),
-      ),
-      BCta('Pick a goal', ghost: true, onTap: () => _go(const EditProfileScreen())),
+      if (w != null) ...[
+        const BLab('Try this'),
+        ChallengeAura(challenge: w, label: 'Challenge of the week', onTap: () => _go(ChallengeRecordScreen(challenge: w))),
+      ],
+      PepOffer(onTap: () => _go(const EditProfileScreen())),
     ];
   }
 }
 
-/// "Goal: get into an academy" under your name. Tap to change it.
+/// "Want a plan?": Pep's offer in his violet card, with a Pick a goal button.
+class PepOffer extends StatelessWidget {
+  const PepOffer({super.key, required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.all(18),
+        decoration: BoxDecoration(gradient: Aura.pep.gradient, borderRadius: BorderRadius.circular(Tk.rCard)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Row(children: [
+            PepFace(PepMood.asking, size: 30, color: Colors.white),
+            SizedBox(width: 10),
+            Text('Want a plan?', style: TextStyle(fontFamily: TType.display, fontSize: 17, fontWeight: FontWeight.w600, color: Colors.white)),
+          ]),
+          const SizedBox(height: 8),
+          const Text("Pick a goal whenever you're ready. I'll build your week and start analysing your clips.",
+              style: TextStyle(fontSize: 14, height: 1.45, color: Color(0xFFEDE6FF))),
+          const SizedBox(height: 14),
+          Pressable(
+            onTap: onTap,
+            semanticLabel: 'Pick a goal',
+            child: Container(
+              height: Tk.btnInCard,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(color: const Color(0x33FFFFFF), borderRadius: BorderRadius.circular(999)),
+              child: const Text('Pick a goal', style: TextStyle(fontFamily: TType.display, fontSize: 15, fontWeight: FontWeight.w600, color: Colors.white)),
+            ),
+          ),
+        ]),
+      );
+}
+
+/// Your goal under your name, with its icon (canvas: "Get into an academy"). Tap to change it.
 class _GoalPill extends StatelessWidget {
   const _GoalPill({required this.goal});
 
   final String? goal;
 
-  @override
-  Widget build(BuildContext context) => Pressable(
-        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const EditProfileScreen())),
-        child: Container(
-          padding: const EdgeInsets.fromLTRB(8, 5, 11, 5),
-          decoration: BoxDecoration(color: Tk.field, borderRadius: BorderRadius.circular(999)),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            TIcon('flag', size: 14, color: context.accent.main),
-            const SizedBox(width: 7),
-            Flexible(
-              child: Text.rich(
-                TextSpan(children: [
-                  const TextSpan(text: 'Goal: '),
-                  TextSpan(text: _RoadCard.goals[goal] ?? 'pick one', style: const TextStyle(fontWeight: FontWeight.w600, color: Tk.ink)),
-                ]),
-                style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500, color: Color(0xFFD5D9CE)),
-              ),
-            ),
-          ]),
-        ),
-      );
-}
-
-/// What a day is mostly about, for the week strip: (short word, ring colour).
-(String, Color, double) _dayKind(BuildContext context, WeekDay d) {
-  final kinds = d.items.map((i) => i.kind).toSet();
-  if (d.matchDay || kinds.contains('match')) return ('Match', Tk.gold, 1);
-  if (kinds.contains('test')) return ('Test', Tk.pep, 1);
-  if (d.items.any((i) => i.kind == 'pep' && i.mode != 'rest')) return ('Pep', Tk.pep, 1);
-  if (kinds.contains('school')) return ('School', context.accent.main, 1);
-  if (kinds.any((k) => k == 'team' || k == 'game' || k == 'other')) return ('Team', context.accent.main, 1);
-  return ('Rest', Tk.stone, .55);
-}
-
-/// The seven days (canvas Home "This week" / day one "Your first week").
-class _WeekStrip extends StatelessWidget {
-  const _WeekStrip({required this.week, required this.firstWeek, required this.picked, required this.onPick});
-
-  final Week week;
-  final bool firstWeek;
-  final DateTime? picked;
-  final ValueChanged<DateTime>? onPick;
+  static const goals = {
+    'fun': ('Play more, have fun', 'ball', Tk.green),
+    'school': ('Make my school team', 'users', Tk.blue),
+    'academy': ('Get into an academy', 'shield', Tk.red),
+    'standout': ('Stand out where I play', 'star', Tk.gold),
+    'better': ('Just get better', 'up', Tk.green),
+    'looking': ('Just looking around', 'eye2', Tk.pep),
+  };
 
   @override
   Widget build(BuildContext context) {
-    final a = context.accent;
-    final pep = week.days.expand((d) => d.items).where((i) => i.kind == 'pep' && i.mode != 'rest');
-    final done = pep.where((i) => i.status == 'done').length;
-    final match = week.days.where((d) => d.matchDay).firstOrNull;
-    final sel = picked ?? week.todayDay?.date;
-    return Panel(
-      padding: const EdgeInsets.fromLTRB(12, 14, 12, 12),
-      child: Column(children: [
-        // The header opens your full schedule (it's how you get there from Home).
-        Pressable(
-          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const WeekScreen())),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            child: Row(children: [
-              Expanded(child: Text(firstWeek ? 'Your first week' : 'This week', style: const TextStyle(fontFamily: TType.display, fontSize: 18, fontWeight: FontWeight.w600, color: Tk.ink))),
-              // A plain count, never "2 of 4" (canvas: counts read as a number).
-              Flexible(
-                child: Text(
-                  firstWeek ? 'Schedule' : '$done done${match == null ? '' : ' · match ${match.weekday.substring(0, 3)}'}',
-                  textAlign: TextAlign.right,
-                  style: const TextStyle(fontFamily: TType.display, fontSize: 14, fontWeight: FontWeight.w600, color: Tk.muted),
-                ),
-              ),
-            ]),
-          ),
+    final g = goals[goal] ?? ('Pick a goal', 'flag', Tk.gold);
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Pressable(
+        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const EditProfileScreen())),
+        semanticLabel: 'Your goal: ${g.$1}. Change it',
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(10, 6, 12, 6),
+          decoration: BoxDecoration(color: Tk.field, borderRadius: BorderRadius.circular(999)),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            TIcon(g.$2, size: 14, color: g.$3),
+            const SizedBox(width: 7),
+            Text(g.$1, style: const TextStyle(fontFamily: TType.display, fontSize: 13, fontWeight: FontWeight.w600, color: Tk.ink)),
+          ]),
         ),
-        const SizedBox(height: 10),
-        Row(children: [
-          for (final d in week.days)
-            Expanded(
-              child: Builder(builder: (context) {
-                final (word, ring, ringOpacity) = _dayKind(context, d);
-                final on = sel != null && DateUtils.isSameDay(d.date, sel);
-                final past = d.date.isBefore(week.today) && !d.isToday;
-                final allDone = d.items.isNotEmpty && d.items.where((i) => i.isPep).every((i) => i.status == 'done') && d.items.any((i) => i.isPep);
-                final cell = Container(
-                  margin: const EdgeInsets.symmetric(horizontal: 1),
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  // Today is lime (you, now); a day you picked is a dark tile.
-                  decoration: BoxDecoration(
-                    color: d.isToday ? a.main : on ? const Color(0xFF1F1F1F) : null,
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: Column(children: [
-                    Text(d.weekday.isEmpty ? '' : d.weekday.substring(0, 1),
-                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: d.isToday ? a.on : on ? Tk.ink : Tk.faint)),
-                    const SizedBox(height: 6),
-                    if (allDone)
-                      Container(
-                        width: 20,
-                        height: 20,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(shape: BoxShape.circle, color: a.main),
-                        child: TIcon('check', size: 12, color: a.on, stroke: 6),
-                      )
-                    else
-                      Opacity(
-                        opacity: ringOpacity,
-                        child: Container(width: 20, height: 20, decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: ring, width: 2))),
-                      ),
-                    const SizedBox(height: 6),
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(word, maxLines: 1, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w500, color: d.isToday ? a.on : on ? Tk.ink : Tk.faint)),
-                    ),
-                  ]),
-                );
-                final shown = Opacity(opacity: past && !allDone && firstWeek ? .35 : 1, child: cell);
-                return Semantics(
-                  button: onPick != null,
-                  selected: on,
-                  label: '${d.weekday}: $word',
-                  excludeSemantics: true,
-                  child: onPick == null ? shown : Pressable(onTap: () => onPick!(d.date), child: shown),
-                );
-              }),
-            ),
-        ]),
-      ]),
+      ),
     );
   }
 }
 
-/// The picked day, under the week (canvas Home: what's on, Pep's focus, go).
-class _DayCard extends StatelessWidget {
-  const _DayCard({required this.week, required this.picked});
+/// What today is about, from the week: the item and its kind.
+(WeekItem?, String) _todayItem(Week w, {WeekDay? day}) {
+  final d = day ?? w.todayDay ?? w.days.first;
+  final item = d.items.where((i) => i.isPep && i.mode != 'rest').firstOrNull ??
+      d.items.where((i) => i.kind == 'test').firstOrNull ??
+      d.items.where((i) => i.kind == 'match').firstOrNull ??
+      d.items.firstOrNull;
+  return (item, item?.kind ?? 'rest');
+}
+
+/// The Today card (canvas: "Today card states"): a photo across the card, what
+/// today is about in big type, details as icon and text, and a frosted play.
+/// Session, Pep test, match day, done, rest (a twilight sky) or nothing planned
+/// (quiet violet, curious Pep). Quiet days use a slimmer card.
+class TodayHero extends StatelessWidget {
+  const TodayHero({super.key, required this.week});
 
   final Week week;
-  final DateTime? picked;
 
   @override
   Widget build(BuildContext context) {
-    final day = week.days.where((d) => DateUtils.isSameDay(d.date, picked ?? week.today)).firstOrNull ?? week.todayDay ?? week.days.first;
-    final item = day.items.where((i) => i.isPep && i.mode != 'rest').firstOrNull ?? day.items.where((i) => i.kind == 'match').firstOrNull ?? day.items.firstOrNull;
-    final (word, _, _) = _dayKind(context, day);
-    final kind = item?.kind ?? 'rest';
-    final icon = switch (kind) {
-      'pep' => 'cone',
-      'test' => 'target',
-      'match' => 'calendar',
-      'rest' => 'clock',
-      _ => 'users',
-    };
-    final label = day.isToday ? 'Today' : day.weekday;
-    final title = item?.title ?? 'Rest day';
-    final sub = [if (item?.time != null) item!.time!, if (item?.durationMin != null) '${item!.durationMin} min'].join(' · ');
-    final focus = switch (kind) {
-      'pep' => 'I picked this from your goal and your latest clips. Go at your own pace.',
-      'test' => "Do it the same way every time, so we see real change. I'll time you from the video.",
-      'match' => 'Match day. Warm up well, scan before you get the ball, and enjoy it.',
-      'rest' => 'Rest is part of training. Sleep well and eat well: your body grows today.',
-      _ => 'Team training. Tell me how it felt after, and I will plan around it.',
-    };
-    final canStart = item != null && item.isPep && item.mode != 'rest' && item.status == 'planned' && !day.date.isBefore(week.today);
-    return Panel(
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          IconTile(icon: icon, size: 44),
-          const SizedBox(width: 12),
+    final (item, kind) = _todayItem(week);
+    void go(Widget p) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => p));
+    if (item == null || kind == 'rest' || item.mode == 'rest') {
+      final none = item == null;
+      return Container(
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(Tk.rCard),
+          gradient: none
+              ? Aura.pep.gradient
+              : const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF1B2050), Color(0xFF3B2A5E), Color(0xFFB0603A)]),
+        ),
+        child: Row(children: [
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('$label · $word'.toUpperCase(), style: TType.eyebrow),
-              const SizedBox(height: 2),
-              Text(title, style: const TextStyle(fontFamily: TType.display, fontSize: 20, fontWeight: FontWeight.w600, height: 1.15, color: Tk.ink)),
-              if (sub.isNotEmpty) Text(sub, style: bNote),
+              Text('TODAY', style: TType.eyebrow.copyWith(color: Colors.white70)),
+              const SizedBox(height: 6),
+              Text(none ? 'Nothing planned' : 'Rest day', style: const TextStyle(fontFamily: TType.display, fontSize: 26, fontWeight: FontWeight.w600, color: Colors.white)),
+              const SizedBox(height: 4),
+              Text(none ? 'Add your football and I will plan around it.' : 'Your body grows on rest days. Sleep and eat well.',
+                  style: const TextStyle(fontSize: 13.5, color: Color(0xDDFFFFFF))),
             ]),
           ),
+          PepFace(none ? PepMood.asking : PepMood.asleep, size: 44, color: Colors.white),
+        ]),
+      );
+    }
+    final done = item.status == 'done';
+    final (label, photo, open) = switch (kind) {
+      'test' => ('Pep test day', Modules.photos['training']!, () => go(TestScreen(drill: item.drill ?? '', name: item.title))),
+      'match' => ('Match day', Modules.photos['match']!, () => openUpload(context)),
+      _ => (done ? 'Done today' : 'Today', Modules.photoFor(item.title), () => go(SessionScreen(sessionKey: item.id))),
+    };
+    final details = [
+      if (item.durationMin != null) ('clock', '${item.durationMin} min'),
+      if (item.time != null) ('calendar', item.time!),
+      if (kind == 'pep') ('ball', item.mode == 'light' ? 'Easy, before your match' : 'Ball control'),
+      if (kind == 'test') ('pep', 'Pep times you'),
+      if (kind == 'match') ('camera', 'Film it for Pep'),
+    ];
+    return Semantics(
+      button: true,
+      label: '$label: ${item.title}',
+      child: Pressable(
+        onTap: open,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(Tk.rCard),
+          child: SizedBox(
+            height: 320,
+            child: Stack(fit: StackFit.expand, children: [
+              Image.asset(photo, fit: BoxFit.cover),
+              const DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, stops: [0, .45, 1], colors: [Color(0x55000000), Color(0x22000000), Color(0xDD000000)]),
+                ),
+              ),
+              Positioned(left: 20, top: 18, child: Text(label.toUpperCase(), style: TType.eyebrow.copyWith(color: Colors.white))),
+              Positioned(
+                left: 20,
+                right: 20,
+                bottom: 20,
+                child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(item.title, style: const TextStyle(fontFamily: TType.display, fontSize: 32, height: 1.02, fontWeight: FontWeight.w600, color: Colors.white)),
+                      const SizedBox(height: 12),
+                      Wrap(spacing: 14, runSpacing: 4, children: [for (final d in details) IconDetail(d.$1, d.$2, color: Colors.white, size: 13.5)]),
+                    ]),
+                  ),
+                  const SizedBox(width: 12),
+                  if (done)
+                    Glass(child: SizedBox(width: 58, height: 58, child: Center(child: TIcon('check', size: 22, color: context.accent.main, stroke: 6))))
+                  else
+                    GlassButton(icon: kind == 'match' ? 'camera' : 'play', label: kind == 'match' ? 'Film it' : 'Start', size: 58, onTap: open),
+                ]),
+              ),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Casual players: the next game near you, as the big card (canvas HCasual "NEXT GAME").
+class _NextGameHero extends StatelessWidget {
+  const _NextGameHero({required this.game});
+
+  final Game game;
+
+  @override
+  Widget build(BuildContext context) {
+    void open() => Navigator.of(context).push(MaterialPageRoute(builder: (_) => GameScreen(game: game)));
+    return Pressable(
+      onTap: open,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(Tk.rCard),
+        child: SizedBox(
+          height: 300,
+          child: Stack(fit: StackFit.expand, children: [
+            Image.asset(Modules.photos['pitch']!, fit: BoxFit.cover),
+            const DecoratedBox(
+              decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x44000000), Color(0xDD000000)])),
+            ),
+            Positioned(left: 20, top: 18, child: Text('NEXT GAME', style: TType.eyebrow.copyWith(color: Colors.white))),
+            Positioned(
+              left: 20,
+              right: 20,
+              bottom: 20,
+              child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(game.title, style: const TextStyle(fontFamily: TType.display, fontSize: 30, height: 1.02, fontWeight: FontWeight.w600, color: Colors.white)),
+                    const SizedBox(height: 10),
+                    Wrap(spacing: 14, runSpacing: 4, children: [
+                      IconDetail('calendar', gameWhen(game.startsAt), color: Colors.white, size: 13.5),
+                      IconDetail('users', '${game.players} players', color: Colors.white, size: 13.5),
+                    ]),
+                  ]),
+                ),
+                GlassButton(icon: 'play', label: 'Open the game', size: 52, onTap: open),
+              ]),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+/// "This week" (canvas Home): the seven days in a row, today in lime, then the
+/// picked day's item with a Start pill or Done.
+class WeekCard extends StatelessWidget {
+  const WeekCard({super.key, required this.week, required this.picked, required this.onPick});
+
+  final Week week;
+  final DateTime? picked;
+  final ValueChanged<DateTime> onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    final a = context.accent;
+    final sel = picked ?? week.todayDay?.date ?? week.days.first.date;
+    final day = week.days.where((d) => DateUtils.isSameDay(d.date, sel)).firstOrNull ?? week.days.first;
+    final (item, kind) = _todayItem(week, day: day);
+    void go(Widget p) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => p));
+    final canStart = item != null && item.isPep && item.mode != 'rest' && item.status == 'planned' && !day.date.isBefore(week.today);
+    return Panel(
+      padding: const EdgeInsets.all(18),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          const Expanded(child: Text('This week', style: TextStyle(fontFamily: TType.display, fontSize: 17, fontWeight: FontWeight.w600, color: Tk.ink))),
+          SeeAll('Schedule', onTap: () => go(const WeekScreen())),
         ]),
         const SizedBox(height: 12),
-        BPepNote(mood: kind == 'rest' ? PepMood.calm : PepMood.reading, text: focus),
+        Row(children: [
+          for (final d in week.days)
+            Expanded(
+              child: Builder(builder: (context) {
+                final on = DateUtils.isSameDay(d.date, sel);
+                final today = d.isToday;
+                final pepItems = d.items.where((i) => i.isPep && i.mode != 'rest');
+                final allDone = pepItems.isNotEmpty && pepItems.every((i) => i.status == 'done');
+                final match = d.matchDay || d.items.any((i) => i.kind == 'match');
+                final fg = today ? a.on : Tk.ink;
+                return Semantics(
+                  button: true,
+                  selected: on,
+                  label: d.weekday,
+                  excludeSemantics: true,
+                  child: Pressable(
+                    onTap: () => onPick(d.date),
+                    child: Container(
+                      margin: const EdgeInsets.symmetric(horizontal: 2),
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      decoration: BoxDecoration(color: today ? a.main : on ? const Color(0xFF1F1F1F) : null, borderRadius: BorderRadius.circular(12)),
+                      child: Column(children: [
+                        Text(d.weekday.isEmpty ? '' : d.weekday.substring(0, 3), style: TextStyle(fontSize: 11, color: today ? a.on : Tk.faint)),
+                        const SizedBox(height: 4),
+                        Text('${d.date.day}', style: TextStyle(fontFamily: TType.display, fontSize: 17, fontWeight: FontWeight.w600, color: fg)),
+                        const SizedBox(height: 4),
+                        SizedBox(
+                          height: 12,
+                          child: allDone
+                              ? TIcon('check', size: 12, color: today ? a.on : a.main, stroke: 6)
+                              : (match || today)
+                                  ? Center(child: Container(width: 6, height: 6, decoration: BoxDecoration(shape: BoxShape.circle, color: today ? a.on : Tk.gold)))
+                                  : null,
+                        ),
+                      ]),
+                    ),
+                  ),
+                );
+              }),
+            ),
+        ]),
         const SizedBox(height: 12),
-        if (canStart)
-          BCta('Start training', height: Tk.btnInCard, onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => SessionScreen(sessionKey: item.id))))
-        else
-          BCta('See your week', ghost: true, height: Tk.btnInCard, onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const WeekScreen()))),
+        Container(
+          constraints: const BoxConstraints(minHeight: 72),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(color: const Color(0xFF1A1A1A), borderRadius: BorderRadius.circular(Tk.rTile)),
+          child: Row(children: [
+            if (item == null || kind == 'rest')
+              Container(width: 48, height: 48, decoration: const BoxDecoration(color: Color(0xFF222222), shape: BoxShape.circle), child: const Center(child: TIcon('clock', size: 20, color: Tk.muted)))
+            else
+              ClipOval(child: SizedBox(width: 48, height: 48, child: Image.asset(Modules.photoFor(item.title), fit: BoxFit.cover))),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(item == null || kind == 'rest' ? 'Rest day' : item.title, style: TType.rowTitle.copyWith(color: Tk.ink)),
+                if (item != null && (item.time != null || item.durationMin != null))
+                  Text([if (item.time != null) item.time!, if (item.durationMin != null) '${item.durationMin} min'].join(' · '), style: bNote),
+              ]),
+            ),
+            if (canStart)
+              Pressable(
+                onTap: () => go(SessionScreen(sessionKey: item.id)),
+                semanticLabel: 'Start',
+                child: Container(
+                  height: 36,
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(color: a.main, borderRadius: BorderRadius.circular(999)),
+                  child: Text('Start', style: TType.rowTitle.copyWith(fontSize: 13.5, color: a.on)),
+                ),
+              )
+            else if (item?.status == 'done')
+              Row(mainAxisSize: MainAxisSize.min, children: [
+                TIcon('check', size: 14, color: a.main, stroke: 6),
+                const SizedBox(width: 6),
+                Text('Done', style: TextStyle(fontSize: 13, color: a.main)),
+              ]),
+          ]),
+        ),
         if (week.health != 'fine') ...[
           const SizedBox(height: 12),
           Pressable(
@@ -496,6 +633,181 @@ class _DayCard extends StatelessWidget {
                 : 'Pep has paused your training. Tap to update how your body feels.'),
           ),
         ],
+      ]),
+    );
+  }
+}
+
+/// "Pep noticed" (canvas Home): one line from your latest clip, in Pep's violet card.
+class PepNoticed extends StatelessWidget {
+  const PepNoticed({super.key, required this.text, required this.onTap});
+
+  final String text;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Pressable(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(gradient: Aura.pep.gradient, borderRadius: BorderRadius.circular(Tk.rCard)),
+          child: Row(children: [
+            const SizedBox(width: 56, child: Center(child: PepFace(PepMood.watching, size: 44, color: Colors.white))),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('PEP NOTICED', style: TType.eyebrow.copyWith(color: Aura.pep.label)),
+                const SizedBox(height: 4),
+                Text(text, maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15, height: 1.4, color: Colors.white)),
+              ]),
+            ),
+          ]),
+        ),
+      );
+}
+
+/// Challenges on Home (canvas): aura cards you swipe sideways, with dots.
+class ChallengeCarousel extends StatefulWidget {
+  const ChallengeCarousel({super.key, required this.state});
+
+  final ChallengesState state;
+
+  @override
+  State<ChallengeCarousel> createState() => _ChallengeCarouselState();
+}
+
+class _ChallengeCarouselState extends State<ChallengeCarousel> {
+  final _c = PageController(viewportFraction: .86);
+  int at = 0;
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final w = widget.state.thisWeek;
+    void go(Widget p) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => p));
+    final pages = <Widget>[
+      ChallengeAura(challenge: w, label: 'Challenge of the week', onTap: () => go(ChallengeRecordScreen(challenge: w))),
+      for (final f in widget.state.fun)
+        AuraCard(
+          aura: Modules.challenge(f.name),
+          image: Modules.photoFor(f.name),
+          label: 'Just for fun',
+          title: f.name,
+          details: [('users', '${f.playersIn}'), ('clock', 'Any time')],
+          onTap: () => openUpload(context, challenge: f.id, title: f.name),
+        ),
+    ];
+    return Column(children: [
+      SizedBox(
+        height: 132,
+        child: PageView(
+          controller: _c,
+          padEnds: false,
+          onPageChanged: (i) => setState(() => at = i),
+          children: [for (final p in pages) Padding(padding: const EdgeInsets.only(right: 10), child: p)],
+        ),
+      ),
+      const SizedBox(height: 10),
+      Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+        for (var i = 0; i < pages.length; i++)
+          AnimatedContainer(
+            duration: Motion.of(context, Motion.select),
+            width: i == at ? 16 : 6,
+            height: 6,
+            margin: const EdgeInsets.symmetric(horizontal: 3),
+            decoration: BoxDecoration(color: i == at ? Colors.white : const Color(0xFF3A3A3A), borderRadius: BorderRadius.circular(9)),
+          ),
+      ]),
+    ]);
+  }
+}
+
+/// "Your progress" (canvas Home): this week against your plan as rings, then
+/// your latest results (a Pep test, clips, a new best, your streak).
+class ProgressCard extends StatelessWidget {
+  const ProgressCard({super.key, required this.p, required this.videos});
+
+  final ProgressState? p;
+  final List<Video> videos;
+
+  @override
+  Widget build(BuildContext context) {
+    final x = p;
+    final rings = (x?.rings.isNotEmpty ?? false)
+        ? x!.rings
+        : [Ring(kind: 'tests', label: 'Pep tests', planned: 1, done: 0), Ring(kind: 'matches', label: 'Matches', planned: 1, done: 0)];
+    final t = x?.tests.firstOrNull;
+    String fmt(double v, String unit) => unit == 's' ? '${v.toStringAsFixed(1)} s' : v.toStringAsFixed(0);
+    final analysed = videos.where((v) => v.status == 'READY').length;
+    final watching = videos.where((v) => v.processing).length;
+    final rows = <(String, Color, String, String, String?, Color?)>[
+      if (t != null) ('pep', Tk.pep, 'Pep test: ${t.label}', '${t.weeks} week${t.weeks == 1 ? '' : 's'} of tests', fmt(t.latest, t.unit), null),
+      if (videos.isNotEmpty)
+        ('clip', context.accent.main, '${videos.length} clip${videos.length == 1 ? '' : 's'} uploaded', '$analysed analysed${watching > 0 ? ', $watching with Pep now' : ''}', '${videos.length}', null),
+      if (t != null && t.better)
+        ('up', Tk.green, 'New best: ${t.label}', 'Down from ${fmt(t.first, t.unit)}', '${fmt(t.change, t.unit)} ${t.unit == 's' ? 'faster' : 'more'}', Tk.green),
+      if ((x?.streakWeeks ?? 0) > 0)
+        ('streak', Tk.gold, '${x!.streakWeeks} week${x.streakWeeks == 1 ? '' : 's'} in a row', x.streakWeeks >= x.bestStreak ? 'Your best run yet' : 'Your best is ${x.bestStreak}', null, null),
+    ];
+    return Panel(
+      padding: const EdgeInsets.all(18),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text('THIS WEEK AGAINST YOUR PLAN', style: TType.eyebrow),
+        const SizedBox(height: 14),
+        Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [for (final r in rings) _BigRing(r)]),
+        if (rows.isNotEmpty) const SizedBox(height: 8),
+        for (final (i, r) in rows.indexed)
+          Container(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            decoration: BoxDecoration(border: i == 0 ? const Border(top: BorderSide(color: Tk.line)) : const Border(top: BorderSide(color: Tk.line))),
+            child: Row(children: [
+              IconTile(icon: r.$1, color: r.$2, size: 40),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(r.$3, style: TType.rowTitle.copyWith(fontSize: 15, color: Tk.ink)),
+                  Text(r.$4, style: bNote),
+                ]),
+              ),
+              if (r.$5 != null) Text(r.$5!, style: TType.rowTitle.copyWith(fontSize: r.$6 == null ? 18 : 14, color: r.$6 ?? Tk.ink)),
+            ]),
+          ),
+        if (x == null || (rows.isEmpty && rings.every((r) => r.done == 0)))
+          const Padding(
+            padding: EdgeInsets.only(top: 12),
+            child: Text('Your results show up here after today\'s sprint and juggling check.', style: TextStyle(fontSize: 13, height: 1.45, color: Tk.muted)),
+          ),
+      ]),
+    );
+  }
+}
+
+class _BigRing extends StatelessWidget {
+  const _BigRing(this.r);
+
+  final Ring r;
+
+  @override
+  Widget build(BuildContext context) {
+    final colour = switch (r.kind) { 'train' => context.accent.main, 'tests' => Tk.pep, _ => Tk.blue };
+    return Semantics(
+      label: '${r.label}: ${r.done} of ${r.planned}',
+      excludeSemantics: true,
+      child: Column(children: [
+        SizedBox.square(
+          dimension: 84,
+          child: CustomPaint(
+            painter: _RingPainter(colour: colour, value: r.planned == 0 ? 0 : r.done / r.planned, width: 9),
+            child: Center(child: Text('${r.done}/${r.planned}', style: TType.rowTitle.copyWith(fontSize: 17, color: Tk.ink))),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text(r.label, style: const TextStyle(fontSize: 12.5, color: Tk.muted)),
       ]),
     );
   }
@@ -581,132 +893,66 @@ class _StartHere extends StatelessWidget {
   }
 }
 
-/// Day one: what your progress will show once you've done your baseline.
-class _ProgressSoon extends StatelessWidget {
-  const _ProgressSoon();
-
-  @override
-  Widget build(BuildContext context) {
-    const items = [
-      ('chart', 'Getting better', 'After 2 tests'),
-      ('trophy', 'Challenges', 'Every Monday'),
-      ('you', 'Profile', 'Not started'),
-      ('streak', 'Streak', 'After week 1'),
-    ];
-    Widget cell((String, String, String) x) => Row(children: [
-          IconTile(icon: x.$1, size: 34),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(x.$2, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Tk.lab)),
-              Text(x.$3, style: const TextStyle(fontSize: 11, color: Tk.muted)),
-            ]),
-          ),
-        ]);
-    return BDashed(
-      child: Column(children: [
-        Row(children: [Expanded(child: cell(items[0])), const SizedBox(width: 12), Expanded(child: cell(items[1]))]),
-        const SizedBox(height: 12),
-        Row(children: [Expanded(child: cell(items[2])), const SizedBox(width: 12), Expanded(child: cell(items[3]))]),
-      ]),
-    );
-  }
-}
-
-/// "Your progress": one card at a time, with dots to switch (canvas Home).
-class _ProgressPager extends StatefulWidget {
-  const _ProgressPager({required this.pages});
-
-  final List<Widget> pages;
-
-  @override
-  State<_ProgressPager> createState() => _ProgressPagerState();
-}
-
-class _ProgressPagerState extends State<_ProgressPager> {
-  int i = 0;
-
-  @override
-  Widget build(BuildContext context) {
-    final a = context.accent;
-    final n = widget.pages.length;
-    final at = i.clamp(0, n - 1);
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Row(children: [
-        const Expanded(child: Text('Your progress', style: TextStyle(fontFamily: TType.display, fontSize: 18, fontWeight: FontWeight.w600, color: Tk.ink))),
-        if (n > 1)
-          for (var k = 0; k < n; k++)
-            Semantics(
-              button: true,
-              selected: k == at,
-              label: 'Progress card ${k + 1} of $n',
-              excludeSemantics: true,
-              child: Pressable(
-                onTap: () => setState(() => i = k),
-                child: Padding(
-                  padding: const EdgeInsets.all(5),
-                  child: AnimatedContainer(
-                    duration: Motion.of(context, Motion.select),
-                    width: k == at ? 18 : 7,
-                    height: 7,
-                    decoration: BoxDecoration(color: k == at ? a.main : const Color(0xFF3A3D36), borderRadius: BorderRadius.circular(9)),
-                  ),
-                ),
-              ),
-            ),
-      ]),
-      const SizedBox(height: 10),
-      GestureDetector(
-        onHorizontalDragEnd: (e) {
-          final v = e.primaryVelocity ?? 0;
-          if (v < -150 && at < n - 1) setState(() => i = at + 1);
-          if (v > 150 && at > 0) setState(() => i = at - 1);
-        },
-        child: AnimatedSwitcher(duration: Motion.of(context, Motion.select), child: KeyedSubtree(key: ValueKey(at), child: widget.pages[at])),
-      ),
-    ]);
-  }
-}
-
-/// Your two newest clips, side by side, with Pep's status on each.
+/// Latest clips (canvas Home): cards you swipe sideways, all one size. Pep's
+/// status and the clip's length sit on the photo in frosted glass.
 class _LatestClips extends StatelessWidget {
   const _LatestClips();
 
   @override
   Widget build(BuildContext context) {
-    final vids = context.watch<AppState>().videos.take(2).toList();
-    Widget tile(Video v) => Pressable(
-          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => VideoScreen(videoId: v.id))),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            BThumb(url: v.thumbnailUrl, height: 150, children: [
-              Positioned(
-                left: 8,
-                bottom: 8,
-                // Labels on photos are frosted glass (never lime, never black).
-                child: Glass(
-                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-                  child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    PepFace(v.processing ? PepMood.watching : PepMood.justHere, size: 14, color: Colors.white),
-                    const SizedBox(width: 5),
-                    Text(v.processing ? 'Pep is watching' : v.status == 'FAILED' ? "Couldn't read" : 'Analysed',
-                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Colors.white)),
+    final vids = context.watch<AppState>().videos.take(8).toList();
+    return SizedBox(
+      height: 196,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        clipBehavior: Clip.none,
+        itemCount: vids.length,
+        separatorBuilder: (_, __) => const SizedBox(width: 10),
+        itemBuilder: (_, i) {
+          final v = vids[i];
+          final label = v.processing ? 'Pep is watching' : v.status == 'FAILED' ? "Couldn't read" : 'Analysed';
+          return SizedBox(
+            width: 150,
+            child: Pressable(
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => VideoScreen(videoId: v.id))),
+              child: Container(
+                decoration: BoxDecoration(color: Tk.card, borderRadius: BorderRadius.circular(Tk.rClip)),
+                clipBehavior: Clip.antiAlias,
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  BThumb(url: v.thumbnailUrl, height: 128, radius: 0, children: [
+                    Positioned(
+                      right: 8,
+                      top: 8,
+                      child: Glass(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [
+                          PepFace(v.processing ? PepMood.watching : PepMood.justHere, size: 12, color: Colors.white, breathe: false),
+                          const SizedBox(width: 5),
+                          Text(label, style: const TextStyle(fontSize: 11, color: Colors.white)),
+                        ]),
+                      ),
+                    ),
                   ]),
-                ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(10, 8, 10, 0),
+                    child: Text(v.displayTitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: TType.rowTitle.copyWith(fontSize: 14, color: Tk.ink)),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(10, 2, 10, 0),
+                    child: Text(DateFormat('EEE d MMM').format(v.createdAt), style: bNote),
+                  ),
+                ]),
               ),
-            ]),
-            const SizedBox(height: 6),
-            Text(v.displayTitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: TType.rowTitle.copyWith(fontSize: 14.5, color: Tk.ink)),
-            Text(v.processing ? 'Ready in about 10 min' : (v.reviewNote ?? 'Tips ready'), maxLines: 1, overflow: TextOverflow.ellipsis, style: bNote),
-          ]),
-        );
-    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      for (final (i, v) in vids.indexed) ...[if (i > 0) const SizedBox(width: 10), Expanded(child: tile(v))],
-      if (vids.length == 1) ...[const SizedBox(width: 10), const Expanded(child: SizedBox())],
-    ]);
+            ),
+          );
+        },
+      ),
+    );
   }
 }
 
-/// Players your age, in a row you scroll sideways (canvas "Worth a watch").
+/// Worth a watch (canvas Home): players your age, cards you swipe sideways.
+/// Respect (likes) top right in frosted glass; who and what at the bottom.
 class _WorthAWatch extends StatelessWidget {
   const _WorthAWatch({required this.posts});
 
@@ -714,7 +960,7 @@ class _WorthAWatch extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SizedBox(
-        height: 180,
+        height: 196,
         child: ListView.separated(
           scrollDirection: Axis.horizontal,
           clipBehavior: Clip.none,
@@ -723,27 +969,49 @@ class _WorthAWatch extends StatelessWidget {
           itemBuilder: (_, i) {
             final p = posts[i];
             return SizedBox(
-              width: 112,
+              width: 140,
               child: Pressable(
                 onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => FeedScreen(posts: posts, startAt: i))),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  BThumb(url: p.thumbnailUrl, height: 136, children: [
-                    if (p.caption.isNotEmpty)
-                      Positioned(
-                        left: 8,
-                        right: 8,
-                        bottom: 8,
-                        child: Text(p.caption, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11.5, height: 1.25, fontWeight: FontWeight.w600, color: Colors.white)),
-                      ),
-                    Positioned(
-                      right: 7,
-                      top: 7,
-                      child: Glass(child: const SizedBox(width: 26, height: 26, child: Center(child: TIcon('play', size: 10, color: Colors.white)))),
+                child: BThumb(url: p.thumbnailUrl, height: 196, children: [
+                  Positioned(
+                    right: 8,
+                    top: 8,
+                    child: Glass(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                        const TIcon('heart', size: 11, color: Tk.red),
+                        const SizedBox(width: 4),
+                        Text(p.respect >= 1000 ? '${(p.respect / 1000).toStringAsFixed(1)}k' : '${p.respect}', style: const TextStyle(fontSize: 11, color: Colors.white)),
+                      ]),
                     ),
-                  ]),
-                  const SizedBox(height: 6),
-                  Text(p.author.shirtName, maxLines: 1, overflow: TextOverflow.ellipsis, style: TType.rowTitle.copyWith(fontSize: 13.5, color: Tk.ink)),
-                  Text(p.author.line, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: Tk.muted)),
+                  ),
+                  Positioned(
+                    left: 10,
+                    right: 10,
+                    bottom: 10,
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Row(children: [
+                        Container(
+                          width: 22,
+                          height: 22,
+                          alignment: Alignment.center,
+                          decoration: const BoxDecoration(color: Color(0xFF8E2C6B), shape: BoxShape.circle),
+                          child: Text(p.author.initials.isEmpty ? '?' : p.author.initials.substring(0, 1), style: const TextStyle(fontSize: 11, color: Colors.white)),
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Text(p.author.shirtName, maxLines: 1, overflow: TextOverflow.ellipsis, style: TType.rowTitle.copyWith(fontSize: 12.5, color: Colors.white)),
+                            if (p.author.region != null) Text(p.author.region!, style: const TextStyle(fontSize: 10.5, color: Color(0xCCFFFFFF))),
+                          ]),
+                        ),
+                      ]),
+                      if (p.caption.isNotEmpty) ...[
+                        const SizedBox(height: 6),
+                        Text(p.caption, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, height: 1.3, color: Colors.white)),
+                      ],
+                    ]),
+                  ),
                 ]),
               ),
             );
@@ -752,180 +1020,6 @@ class _WorthAWatch extends StatelessWidget {
       );
 }
 
-Future<void> openUpload(BuildContext context, {String? drill, String? challenge, String? title}) =>
-    Navigator.of(context).push(MaterialPageRoute(builder: (_) => UploadScreen(drill: drill, challenge: challenge, title: title)));
-
-class _Label extends StatelessWidget {
-  const _Label(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Row(children: [
-        Text(text, style: const TextStyle(fontFamily: TType.display, fontSize: 16, fontWeight: FontWeight.w600, color: Tk.ink)),
-      ]);
-}
-
-class _RoadCard extends StatelessWidget {
-  const _RoadCard();
-
-  static const goals = {
-    'fun': 'play more and have fun',
-    'school': 'make my school team',
-    'academy': 'get into an academy',
-    'standout': 'stand out where I play',
-    'better': 'just get better',
-    'looking': 'look around',
-  };
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.watch<AppState>().me?.profile;
-    final goal = goals[p?.goal];
-    final here = [if (p?.positions.isNotEmpty ?? false) p!.positions.first, if (p?.region != null) p!.region!].join(' · ');
-    return Panel(
-      child: Row(children: [
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const _Label('Your road'),
-            const SizedBox(height: 6),
-            Text.rich(TextSpan(children: [
-              const TextSpan(text: 'Goal: ', style: TextStyle(color: Tk.muted)),
-              TextSpan(text: goal ?? 'pick one in your profile', style: const TextStyle(fontWeight: FontWeight.w600, color: Tk.ink)),
-            ]), style: const TextStyle(fontSize: 15)),
-            if (here.isNotEmpty) Text("You're here: $here", style: const TextStyle(fontSize: 12.5, color: Tk.muted)),
-          ]),
-        ),
-        const IconTile(icon: 'flag', size: 40),
-      ]),
-    );
-  }
-}
-
-class _ProgressCard extends StatelessWidget {
-  const _ProgressCard({required this.p});
-
-  final ProgressState? p;
-
-  @override
-  Widget build(BuildContext context) {
-    final x = p?.tests.firstOrNull;
-    String fmt(double v, String unit) => unit == 's' ? '${v.toStringAsFixed(1)} s' : v.toStringAsFixed(0);
-    return Panel(
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const _Label('Tests and PBs'),
-        const SizedBox(height: 8),
-        if (x == null) ...[
-          const Text('Timed tests, retaken every 2 weeks', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Tk.ink)),
-          const SizedBox(height: 4),
-          const Text('Do a test twice and your progress shows here.', style: TextStyle(fontSize: 13, color: Tk.muted)),
-        ] else ...[
-          Text(x.label, style: const TextStyle(fontSize: 13, color: Tk.muted)),
-          Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            Text(fmt(x.latest, x.unit), style: const TextStyle(fontFamily: TType.display, fontSize: 32, fontWeight: FontWeight.w600, color: Tk.ink)),
-            const SizedBox(width: 10),
-            Flexible(
-              child: Padding(
-                padding: const EdgeInsets.only(bottom: 6),
-                child: Text(
-                  x.better ? '${fmt(x.change, x.unit)} ${x.unit == 's' ? 'faster' : 'more'}' : 'from ${fmt(x.first, x.unit)}',
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: x.better ? context.accent.main : Tk.muted),
-                ),
-              ),
-            ),
-          ]),
-          Text('From ${fmt(x.first, x.unit)} to ${fmt(x.latest, x.unit)} in ${x.weeks} week${x.weeks == 1 ? '' : 's'}.',
-              style: const TextStyle(fontSize: 13, color: Tk.inkSoft)),
-          if (x.line != null) Text(x.line!, style: const TextStyle(fontSize: 13, color: Tk.inkSoft)),
-        ],
-      ]),
-    );
-  }
-}
-
-class _ChallengeCard extends StatelessWidget {
-  const _ChallengeCard({required this.c});
-
-  final ChallengesState? c;
-
-  @override
-  Widget build(BuildContext context) {
-    final w = c?.thisWeek;
-    if (w == null) return const SizedBox.shrink();
-    return ChallengeAura(
-      challenge: w,
-      label: 'Challenge of the week',
-      onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ChallengeRecordScreen(challenge: w))),
-    );
-  }
-}
-
-class _ReadinessCard extends StatelessWidget {
-  const _ReadinessCard({required this.p});
-
-  final ProgressState? p;
-
-  @override
-  Widget build(BuildContext context) {
-    final x = p;
-    if (x == null) return const SizedBox.shrink();
-    return Panel(
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const _Label('Academy-ready profile'),
-        const SizedBox(height: 6),
-        Text('${x.readyDone} done.${x.readyNext == null ? '' : ' Next: ${x.readyNext!.toLowerCase()}.'}',
-            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Tk.ink)),
-        const SizedBox(height: 10),
-        Row(children: [
-          for (final st in x.readySteps)
-            Expanded(
-              child: Container(
-                height: 6,
-                margin: const EdgeInsets.only(right: 4),
-                decoration: BoxDecoration(color: st.done ? context.accent.main : Tk.lineStrong, borderRadius: BorderRadius.circular(999)),
-              ),
-            ),
-        ]),
-      ]),
-    );
-  }
-}
-
-class _StreakCard extends StatelessWidget {
-  const _StreakCard({required this.p});
-
-  final ProgressState? p;
-
-  @override
-  Widget build(BuildContext context) {
-    final x = p;
-    if (x == null) return const SizedBox.shrink();
-    final left = x.weekPlanned - x.weekDone;
-    return Panel(
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const _Label('Training streak'),
-        const SizedBox(height: 6),
-        Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-          Text('${x.streakWeeks}', style: const TextStyle(fontFamily: TType.display, fontSize: 32, fontWeight: FontWeight.w600, color: Tk.ink)),
-          const SizedBox(width: 8),
-          Flexible(
-            child: Padding(
-              padding: const EdgeInsets.only(bottom: 6),
-              child: Text(x.streakWeeks == 1 ? 'week in a row' : 'weeks in a row', style: const TextStyle(fontSize: 13, color: Tk.muted)),
-            ),
-          ),
-        ]),
-        Text(
-          [
-            if (x.bestStreak > x.streakWeeks) 'Your best is ${x.bestStreak} weeks.',
-            if (left > 0) 'One more session this week keeps it going.' else if (x.weekPlanned > 0) 'This week is done. Nice.',
-          ].join(' '),
-          style: const TextStyle(fontSize: 13, color: Tk.inkSoft),
-        ),
-      ]),
-    );
-  }
-}
 
 class CustomiseHomeScreen extends StatelessWidget {
   const CustomiseHomeScreen({super.key});
@@ -997,58 +1091,16 @@ class CustomiseHomeScreen extends StatelessWidget {
 }
 
 
-/// "Your progress" rings (canvas: Home): one small ring per kind you planned
-/// this week, Train (green, sessions), Pep tests (violet, Pep) and Matches
-/// (blue, events). The goal is the week you planned. Do more and the ring
-/// keeps going for a second lap, drawn a little brighter on top.
-class RingsCard extends StatelessWidget {
-  const RingsCard({super.key, required this.rings});
-
-  final List<Ring> rings;
-
-  static Color colourOf(String kind) => switch (kind) {
-        'train' => Tk.green,
-        'tests' => Tk.pep,
-        _ => Tk.blue,
-      };
-
-  @override
-  Widget build(BuildContext context) => Panel(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('THIS WEEK', style: TType.eyebrow),
-          const SizedBox(height: 14),
-          Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
-            for (final r in rings)
-              Semantics(
-                label: '${r.label}: ${r.done} done, ${r.planned} planned',
-                excludeSemantics: true,
-                child: Column(children: [
-                  SizedBox.square(
-                    dimension: 72,
-                    child: CustomPaint(
-                      painter: _RingPainter(colour: colourOf(r.kind), value: r.planned == 0 ? 0 : r.done / r.planned),
-                      child: Center(child: Text('${r.done}', style: TType.stat.copyWith(fontSize: 22, color: Tk.ink))),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(r.label, style: TType.rowTitle.copyWith(fontSize: 13.5, color: Tk.ink)),
-                  Text('${r.planned} planned', style: bNote),
-                ]),
-              ),
-          ]),
-        ]),
-      );
-}
-
 class _RingPainter extends CustomPainter {
-  _RingPainter({required this.colour, required this.value});
+  _RingPainter({required this.colour, required this.value, this.width = 7});
 
   final Color colour;
   final double value;
+  final double width;
 
   @override
   void paint(Canvas canvas, Size size) {
-    const w = 7.0;
+    final w = width;
     final rect = (Offset.zero & size).deflate(w / 2);
     final track = Paint()
       ..color = colour.withValues(alpha: .18)
@@ -1198,3 +1250,6 @@ Future<void> showCountdownSheet(BuildContext context) {
     ),
   );
 }
+
+Future<void> openUpload(BuildContext context, {String? drill, String? challenge, String? title}) =>
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => UploadScreen(drill: drill, challenge: challenge, title: title)));

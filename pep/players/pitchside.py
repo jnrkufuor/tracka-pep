@@ -34,7 +34,7 @@ from functools import cache
 from pathlib import Path
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, ConfigDict, Field
 from pydantic.alias_generators import to_camel
 from sqlalchemy import (
@@ -695,8 +695,19 @@ def report(pid: str, body: ReportIn, user: dict = Depends(auth.current_user)) ->
 
 
 @router.get("/players")
-def search(q: str = "", user: dict = Depends(auth.current_user)) -> dict:
-    """Only players who chose to be seen (and, under 18, whose guardian agreed)."""
+def search(
+    q: str = "",
+    position: str | None = None,
+    age_group: str | None = Query(None, alias="ageGroup"),
+    region: str | None = None,
+    foot: str | None = None,
+    user: dict = Depends(auth.current_user),
+) -> dict:
+    """
+    Only players who chose to be seen (and, under 18, whose guardian agreed).
+    Filters (canvas "Search filters"): position, age group (U15, U17...),
+    region and stronger foot. With a filter and no name, every match shows.
+    """
     me = store.get_profile(user["id"])
     hide = blocked_between(user["id"]) | {user["id"]}
     ids = [r["user_id"] for r in _rows(select(store.profiles.c.user_id))]
@@ -709,9 +720,17 @@ def search(q: str = "", user: dict = Depends(auth.current_user)) -> dict:
         if uid in hide or not findable(uid):
             continue
         a = author(uid) | {"following": uid in following}
-        if q.strip() and q.strip().lower() in a["shirtName"].lower():
-            found.append(a)
         p = store.get_profile(uid)
+        if (
+            (position and position not in (p["positions"] or []))
+            or (age_group and a.get("ageGroup") != age_group)
+            or (region and p["region"] != region)
+            or (foot and p["foot"] != foot)
+        ):
+            continue
+        filtered = bool(position or age_group or region or foot)
+        if (q.strip() and q.strip().lower() in a["shirtName"].lower()) or (filtered and not q.strip()):
+            found.append(a)
         if p["region"] == me["region"] and age_band(_age(p)) == age_band(_age(me)):
             near.append(a)
     return {"players": found[:30], "nearYou": near[:10]}
@@ -743,9 +762,19 @@ def player(uid: str, req: Request, user: dict = Depends(auth.current_user)) -> d
         _rows(select(follows).where(follows.c.follower_id == user["id"], follows.c.followee_id == uid))
     )
     d = details.get(uid)
+    prof = store.get_profile(uid)
     return {
+        # The player card's facts (canvas "Another player's profile"): age group,
+        # stronger foot, positions, style and level. Never age, town or club.
         "player": author(uid)
-        | {"following": following, "style": d["style"], "level": card.LEVEL_WORDS.get(d["level"] or "")},
+        | {
+            "following": following,
+            "style": d["style"],
+            "level": card.LEVEL_WORDS.get(d["level"] or ""),
+            "foot": prof["foot"],
+            "positions": prof["positions"] or [],
+            "shirtNumber": d["shirt_number"],
+        },
         "clips": len(rows),
         "respect": total_respect,
         "followers": followers,
