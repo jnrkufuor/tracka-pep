@@ -155,13 +155,14 @@ class _PressableState extends State<Pressable> {
         onTapUp: (_) => _release(),
         onTapCancel: _release,
         // Pressed: a touch smaller and a little dimmer, then springs back.
+        // YesBut's press: 96%, 120 ms, ease-out both ways; a light dim.
         child: AnimatedOpacity(
-          opacity: _down ? 0.82 : 1,
+          opacity: _down ? 0.88 : 1,
           duration: d,
           child: AnimatedScale(
-            scale: _down ? 0.955 : 1,
+            scale: _down ? 0.96 : 1,
             duration: d,
-            curve: _down ? Curves.easeOut : Curves.elasticOut,
+            curve: Curves.easeOut,
             child: widget.child,
           ),
         ),
@@ -1220,4 +1221,127 @@ class _DriftingPhotoState extends State<DriftingPhoto> with SingleTickerProvider
         },
         child: widget.child,
       );
+}
+
+// ───────────────────────────── entrances (the YesBut recipe)
+
+/// Content arrives one piece after another: each card fades in and rises
+/// 14 px, 35 ms after the one above (a STAGGER). It plays once when a screen
+/// opens; anything built later (you scrolled down to it) just shows, so
+/// scrolling never stutters. Same recipe as the YesBut app.
+class FadeInUp extends StatefulWidget {
+  const FadeInUp({super.key, required this.index, required this.child, this.rise = 14});
+
+  final int index;
+  final Widget child;
+  final double rise;
+
+  @override
+  State<FadeInUp> createState() => _FadeInUpState();
+}
+
+class _FadeInUpState extends State<FadeInUp> with SingleTickerProviderStateMixin {
+  // The wait is part of the animation (no timers): it starts at once, and
+  // nothing moves until this item's turn.
+  late final int _wait = 20 + 35 * widget.index.clamp(0, 10);
+  late final AnimationController _c = AnimationController(vsync: this, duration: Duration(milliseconds: _wait + 380));
+  late final double _from = _wait / (_wait + 380);
+  late final Animation<double> _move = CurvedAnimation(parent: _c, curve: Interval(_from, 1, curve: Curves.easeOutCubic));
+  late final Animation<double> _fade = CurvedAnimation(parent: _c, curve: Interval(_from, _from + (1 - _from) * .6));
+
+  @override
+  void initState() {
+    super.initState();
+    _c.forward();
+  }
+
+  int? _visit;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Opening the tab again replays the entrance (TabVisit counts visits).
+    final v = TabVisit.of(context);
+    if (_visit != null && v != _visit && !Motion.reduced(context)) {
+      _visit = v;
+      _c.forward(from: 0);
+      return;
+    }
+    _visit = v;
+    if (Motion.reduced(context) || EntranceScope.done(context)) _c.value = 1;
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+        animation: _c,
+        builder: (_, child) => Opacity(
+          opacity: _fade.value,
+          child: Transform.translate(offset: Offset(0, (1 - _move.value) * widget.rise), child: child),
+        ),
+        child: widget.child,
+      );
+}
+
+/// Wraps each item in a [FadeInUp] with a growing delay (spacers stay as they are).
+List<Widget> staggered(List<Widget> children, {int start = 0}) => [
+      for (var i = 0; i < children.length; i++)
+        children[i] is SizedBox ? children[i] : FadeInUp(index: start + i, child: children[i]),
+    ];
+
+/// One screen's entrance: after its first second, new items skip the fade.
+class EntranceScope extends StatefulWidget {
+  const EntranceScope({super.key, required this.child});
+
+  final Widget child;
+
+  static final _routeStart = Expando<DateTime>('entrance');
+
+  static bool done(BuildContext context) {
+    final s = context.getInheritedWidgetOfExactType<_EntranceData>();
+    var start = s?.start;
+    if (start == null) {
+      final route = ModalRoute.of(context);
+      if (route == null) return false;
+      start = _routeStart[route] ??= DateTime.now();
+    }
+    return DateTime.now().difference(start).inMilliseconds > 1100;
+  }
+
+  @override
+  State<EntranceScope> createState() => _EntranceScopeState();
+}
+
+class _EntranceScopeState extends State<EntranceScope> {
+  final DateTime _start = DateTime.now();
+
+  @override
+  Widget build(BuildContext context) => _EntranceData(start: _start, child: widget.child);
+}
+
+class _EntranceData extends InheritedWidget {
+  const _EntranceData({required this.start, required super.child});
+
+  final DateTime start;
+
+  @override
+  bool updateShouldNotify(_EntranceData old) => old.start != start;
+}
+
+/// How many times this tab has been opened (the Shell bumps it), so its
+/// cards can play their entrance again each time you come back.
+class TabVisit extends InheritedWidget {
+  const TabVisit({super.key, required this.visit, required super.child});
+
+  final int visit;
+
+  static int? of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<TabVisit>()?.visit;
+
+  @override
+  bool updateShouldNotify(TabVisit old) => old.visit != visit;
 }

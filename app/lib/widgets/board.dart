@@ -468,11 +468,10 @@ class BPage extends StatelessWidget {
       body: SafeArea(
         child: Column(children: [
           Expanded(
-            child: EnterFade(
-              child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 32), children: [
-                for (final (i, w) in items.indexed) ...[if (i > 0) SizedBox(height: i == 1 ? 14 : gap), w],
-              ]),
-            ),
+            // Each piece arrives in turn (staggered), like YesBut.
+            child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 32), children: [
+              for (final (i, w) in items.indexed) ...[if (i > 0) SizedBox(height: i == 1 ? 14 : gap), FadeInUp(index: i, child: w)],
+            ]),
           ),
           if (bottom != null) Padding(padding: const EdgeInsets.fromLTRB(20, 8, 20, 16), child: bottom),
         ]),

@@ -1,5 +1,4 @@
 import 'dart:math' as math;
-import 'dart:ui' show ImageFilter;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -50,13 +49,16 @@ class ShellState extends State<Shell> with SingleTickerProviderStateMixin {
 
   /// Switching tabs: the old tab slides out and the new one slides in
   /// beside it, like turning a page (0.34 s, fast start and a soft stop).
-  late final AnimationController _fade = AnimationController(vsync: this, duration: const Duration(milliseconds: 340), value: 1)
+  late final AnimationController _fade = AnimationController(vsync: this, duration: const Duration(milliseconds: 300), value: 1)
     ..addStatusListener((st) {
       if (st == AnimationStatus.completed && mounted) setState(() => _prev = null);
     });
 
   /// The tab sliding out, while it does.
   int? _prev;
+
+  /// Visits per tab: each new visit replays the tab's card entrance.
+  final _visits = [0, 0, 0, 0];
 
   @override
   void dispose() {
@@ -95,6 +97,7 @@ class ShellState extends State<Shell> with SingleTickerProviderStateMixin {
     setState(() {
       _prev = reduced ? null : index;
       index = i;
+      _visits[i]++;
     });
     if (!reduced) _fade.forward(from: 0);
   }
@@ -131,7 +134,7 @@ class ShellState extends State<Shell> with SingleTickerProviderStateMixin {
                       final x = i == index ? _dir * (1 - t) : (i == _prev ? -_dir * t * .35 : 0.0);
                       return Transform.translate(offset: Offset(x * w, 0), child: child);
                     },
-                    child: RepaintBoundary(child: KeyedSubtree(key: _tabKeys[i], child: tabs[i])),
+                    child: RepaintBoundary(child: TabVisit(visit: _visits[i], child: KeyedSubtree(key: _tabKeys[i], child: tabs[i]))),
                   ),
                 ),
               ),
@@ -199,16 +202,36 @@ class TabBarT extends StatelessWidget {
       );
     }
 
+    // A solid, almost-black bar. (It used to blur what scrolls under it;
+    // that blur is redrawn every frame and made tab switches stutter.)
     return ClipRect(
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 26, sigmaY: 26),
-        child: Container(
-          color: const Color(0x8C0C0C0C),
-          child: SafeArea(
+      child: DecoratedBox(
+        decoration: const BoxDecoration(color: Color(0xF50C0C0C)),
+        child: SafeArea(
             top: false,
             child: Padding(
               padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
-              child: Row(children: [
+              child: Stack(children: [
+                // A soft pill that glides to the open tab with a little
+                // overshoot, like YesBut's bubble (Cubic 0.32, 1.28, 0.45, 1).
+                Positioned.fill(
+                  child: LayoutBuilder(builder: (context, box) {
+                    final slot = box.maxWidth / 5;
+                    final at = const [0, 1, 3, 4][index];
+                    return Stack(children: [
+                      AnimatedPositioned(
+                        duration: Motion.of(context, const Duration(milliseconds: 620)),
+                        curve: const Cubic(0.32, 1.28, 0.45, 1),
+                        left: at * slot + (slot - 60) / 2,
+                        top: 2,
+                        bottom: 2,
+                        width: 60,
+                        child: const DecoratedBox(decoration: BoxDecoration(color: Color(0x1AFFFFFF), borderRadius: BorderRadius.all(Radius.circular(18)))),
+                      ),
+                    ]);
+                  }),
+                ),
+                Row(children: [
                 tab(0),
                 tab(1),
                 Expanded(
@@ -236,9 +259,9 @@ class TabBarT extends StatelessWidget {
                 tab(2),
                 tab(3),
               ]),
+              ]),
             ),
           ),
-        ),
       ),
     );
   }

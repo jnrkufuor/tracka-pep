@@ -152,7 +152,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             await _load();
           },
           child: ListView(padding: EdgeInsets.fromLTRB(16, 14, 16, 110 + MediaQuery.paddingOf(context).bottom), children: [
-            for (final (i, w) in children.indexed) ...[if (i > 0) const SizedBox(height: 14), w],
+            for (final (i, w) in children.indexed) ...[if (i > 0) const SizedBox(height: 14), FadeInUp(index: i, child: w)],
           ]),
         ),
       ),
@@ -204,7 +204,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     return Scaffold(
       body: SafeArea(
         child: ListView(padding: const EdgeInsets.fromLTRB(20, 14, 20, 32), children: [
-          for (final (i, w) in children.indexed) ...[if (i > 0) const SizedBox(height: 18), w],
+          for (final (i, w) in children.indexed) ...[if (i > 0) const SizedBox(height: 18), FadeInUp(index: i, child: w)],
         ]),
       ),
     );
