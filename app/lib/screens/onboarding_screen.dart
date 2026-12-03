@@ -318,12 +318,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         _ => null,
       };
 
+  // One text, so a long label wraps instead of running off the screen.
   Widget _label(String t, {String? hint}) => Padding(
         padding: const EdgeInsets.only(top: 4, bottom: 8),
-        child: Row(children: [
-          Text(t, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Tk.lab)),
-          if (hint != null) Flexible(child: Text(' · $hint', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Tk.lab))),
-        ]),
+        child: Text(hint == null ? t : '$t · $hint', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Tk.lab)),
       );
 
   // ───────────────────────────── Meet Pep

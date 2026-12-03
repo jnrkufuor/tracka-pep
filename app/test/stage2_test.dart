@@ -178,7 +178,9 @@ void main() {
     testWidgets('under-18 sign-up paused: a clear stop, no way past', (tester) async {
       final me = meWith(top: {'under18Signup': false});
       final s = await _pump(tester, const OnboardingScreen(start: 'personal'), extra: {'/v1/me': me});
-      expect(find.textContaining("isn't open to players under 18"), findsOneWidget);
+      final stop = find.textContaining("isn't open to players under 18");
+      await tester.scrollUntilVisible(stop, 300, scrollable: find.byType(Scrollable).first);
+      expect(stop, findsOneWidget);
       expect(find.text('They have already said yes'), findsNothing);
       await tester.tap(find.text('Continue'));
       await _settle(tester);

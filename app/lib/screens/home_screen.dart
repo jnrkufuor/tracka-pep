@@ -341,7 +341,11 @@ class _HomeCards {
       case HomeCard.challenge: {
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           BLab('Challenges', link: 'See all', onLink: () => _go(const AllChallengesScreen())),
-          ChallengeCarousel(state: h.challenges!),
+          ChallengeAura(
+            challenge: h.challenges!.thisWeek,
+            label: 'Challenge of the week',
+            onTap: () => _go(ChallengeRecordScreen(challenge: h.challenges!.thisWeek)),
+          ),
         ]);
       }
       case HomeCard.community: {
