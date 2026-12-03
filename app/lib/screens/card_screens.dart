@@ -575,74 +575,90 @@ class PlayerCardHero extends StatelessWidget {
   final String line;
   final String? photo;
 
+  // Canvas "1 · Me": one rounded card. Black at the top, where the big
+  // outline shirt number sits; your photo, blurred into a warm glow, rises
+  // from the bottom; your name, position and club on top of it. The photo is
+  // a colour wash (MESH), not a portrait: the card stays the same for every
+  // player, and the number and name stay readable.
   @override
   Widget build(BuildContext context) {
     return Semantics(
       label: [if (first != null) first!, last, if (position != null) position!, if (number != null) 'number $number'].join(', '),
       excludeSemantics: true,
-      child: SizedBox(
-        // Room for the shirt number above the card: it peeks out, never hidden.
-        height: photo == null ? 290 : 330,
-        child: Stack(children: [
-          if (number != null)
-            Positioned(
-              left: 30,
-              top: 0,
-              child: Text('$number',
-                  style: TextStyle(
-                    fontFamily: TType.display,
-                    fontSize: 130,
-                    height: 1,
-                    fontWeight: FontWeight.w600,
-                    foreground: Paint()
-                      ..style = PaintingStyle.stroke
-                      ..strokeWidth = 2.2
-                      ..color = Tk.ink,
-                  )),
-            ),
-          Positioned(
-            left: 32,
-            right: 32,
-            bottom: 0,
-            height: photo == null ? 160 : 210,
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(Tk.rTile),
-              child: Stack(fit: StackFit.expand, children: [
-                // Your photo, sharp, face towards the top; the colour comes in
-                // from the bottom so the name stays readable.
-                if (photo != null)
-                  Image.network(photo!, fit: BoxFit.cover, alignment: const Alignment(0, -.4), errorBuilder: (_, __, ___) => const SizedBox()),
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: photo == null
-                          ? const [Color(0x00000000), Color(0xFF7A2E3C), Color(0xFFB0414F)]
-                          : const [Color(0x00000000), Color(0x337A2E3C), Color(0xEE7A2E3C)],
-                    ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 32),
+        child: AspectRatio(
+          aspectRatio: 1,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(Tk.rCard),
+            child: Stack(fit: StackFit.expand, children: [
+              // The warm wash: the photo blurred, or the default wine glow.
+              const DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: RadialGradient(
+                    center: Alignment(-.3, .9),
+                    radius: 1.1,
+                    colors: [Color(0xFFD9774A), Color(0xFF9A3A4E), Color(0xFF3A1622)],
+                    stops: [0, .5, 1],
                   ),
                 ),
-                Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(mainAxisAlignment: MainAxisAlignment.end, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    if (first != null) Text(first!, style: const TextStyle(fontSize: 13, color: Colors.white)),
-                    Row(children: [
-                      Expanded(child: Text(last, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontFamily: TType.display, fontSize: 28, fontWeight: FontWeight.w600, color: Colors.white))),
-                      if (position != null)
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-                          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(999)),
-                          child: Text(position!, style: const TextStyle(fontFamily: TType.display, fontSize: 12, fontWeight: FontWeight.w600, color: Tk.bg)),
-                        ),
-                    ]),
-                    if (line.isNotEmpty) ...[const SizedBox(height: 4), IconDetail('shield', line, color: Colors.white, size: 12)],
-                  ]),
+              ),
+              if (photo != null)
+                Opacity(
+                  opacity: .85,
+                  child: ImageFiltered(
+                    imageFilter: ui.ImageFilter.blur(sigmaX: 28, sigmaY: 28, tileMode: TileMode.decal),
+                    child: Image.network(photo!, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox()),
+                  ),
                 ),
-              ]),
-            ),
+              // Black at the top, clear at the bottom.
+              const DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [Color(0xFF000000), Color(0xEE000000), Color(0x33000000), Color(0x00000000)],
+                    stops: [0, .28, .62, 1],
+                  ),
+                ),
+              ),
+              if (number != null)
+                Positioned(
+                  left: 14,
+                  top: -6,
+                  child: Text('$number',
+                      style: TextStyle(
+                        fontFamily: TType.display,
+                        fontSize: 120,
+                        height: 1,
+                        fontWeight: FontWeight.w600,
+                        foreground: Paint()
+                          ..style = PaintingStyle.stroke
+                          ..strokeWidth = 1.6
+                          ..color = const Color(0xFFBDBDBD),
+                      )),
+                ),
+              Positioned(
+                left: 16,
+                right: 16,
+                bottom: 16,
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  if (first != null) Text(first!, style: const TextStyle(fontSize: 13, color: Colors.white)),
+                  Row(children: [
+                    Expanded(child: Text(last, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontFamily: TType.display, fontSize: 28, fontWeight: FontWeight.w600, color: Colors.white))),
+                    if (position != null)
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(999)),
+                        child: Text(position!, style: const TextStyle(fontFamily: TType.display, fontSize: 12, fontWeight: FontWeight.w600, color: Tk.bg)),
+                      ),
+                  ]),
+                  if (line.isNotEmpty) ...[const SizedBox(height: 4), IconDetail('shield', line, color: Colors.white, size: 12)],
+                ]),
+              ),
+            ]),
           ),
-        ]),
+        ),
       ),
     );
   }

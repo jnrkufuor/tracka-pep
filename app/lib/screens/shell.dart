@@ -48,9 +48,15 @@ class ShellState extends State<Shell> with SingleTickerProviderStateMixin {
     }
   }
 
-  /// Each tab fades in when you open it (canvas: every screen's content
-  /// arrives with a 0.35 s fade).
-  late final AnimationController _fade = AnimationController(vsync: this, duration: Motion.enter, value: 1);
+  /// Switching tabs: the old tab slides out and the new one slides in
+  /// beside it, like turning a page (0.34 s, fast start and a soft stop).
+  late final AnimationController _fade = AnimationController(vsync: this, duration: const Duration(milliseconds: 340), value: 1)
+    ..addStatusListener((st) {
+      if (st == AnimationStatus.completed && mounted) setState(() => _prev = null);
+    });
+
+  /// The tab sliding out, while it does.
+  int? _prev;
 
   @override
   void dispose() {
@@ -85,9 +91,12 @@ class ShellState extends State<Shell> with SingleTickerProviderStateMixin {
     if (i == index) return;
     _toTop(i);
     _dir = i > index ? 1 : -1;
-    setState(() => index = i);
-    if (Motion.reduced(context)) return;
-    _fade.forward(from: 0);
+    final reduced = Motion.reduced(context);
+    setState(() {
+      _prev = reduced ? null : index;
+      index = i;
+    });
+    if (!reduced) _fade.forward(from: 0);
   }
 
   /// The + button (canvas: The + button): what do you want to do?
@@ -100,17 +109,34 @@ class ShellState extends State<Shell> with SingleTickerProviderStateMixin {
       // The tab bar is frosted glass, so the screens scroll on under it.
       extendBody: true,
       body: ClipRect(
-        child: SlideTransition(
-          // Feedback: tabs glide sideways, no fade. The new tab slides in
-          // from the side it sits on in the bar.
-          position: Tween(begin: Offset(.18 * _dir, 0), end: Offset.zero).animate(CurvedAnimation(parent: _fade, curve: Curves.easeOutCubic)),
-          child: IndexedStack(index: index, children: [
-          // TickerMode: hidden tabs stay alive (they keep their scroll) but stop
-          // animating, so Pep on a tab you can't see doesn't use the phone's time.
-          for (final (i, tab) in [HomeScreen(onOpenTab: go), const PitchsideScreen(), const PepScreen(), const ProfileScreen()].indexed)
-            TickerMode(enabled: i == index, child: KeyedSubtree(key: _tabKeys[i], child: tab)),
-        ]),
-        ),
+        child: LayoutBuilder(builder: (context, box) {
+          final w = box.maxWidth;
+          final tabs = [HomeScreen(onOpenTab: go), const PitchsideScreen(), const PepScreen(), const ProfileScreen()];
+          // The incoming tab paints on top of the one leaving.
+          final order = [for (var j = 0; j < 4; j++) if (j != index && j != _prev) j, if (_prev != null) _prev!, index];
+          return Stack(children: [
+            for (final i in order)
+              // Hidden tabs stay alive (Offstage keeps their state and scroll)
+              // but don't paint or animate. The open tab and the one leaving
+              // are both on screen while they slide.
+              Offstage(
+                key: ValueKey('tab$i'),
+                offstage: i != index && i != _prev,
+                child: TickerMode(
+                  enabled: i == index,
+                  child: AnimatedBuilder(
+                    animation: _fade,
+                    builder: (_, child) {
+                      final t = Curves.easeOutCubic.transform(_fade.value);
+                      final x = i == index ? _dir * (1 - t) : (i == _prev ? -_dir * t * .35 : 0.0);
+                      return Transform.translate(offset: Offset(x * w, 0), child: child);
+                    },
+                    child: RepaintBoundary(child: KeyedSubtree(key: _tabKeys[i], child: tabs[i])),
+                  ),
+                ),
+              ),
+          ]);
+        }),
       ),
       bottomNavigationBar: TabBarT(index: index, onTab: go, onAdd: _add),
     );

@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' as cup;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
@@ -166,16 +167,32 @@ ThemeData trackaTheme({MainColour colour = MainColour.volt}) {
     // Canvas: a new screen's content fades in (0.35 s, ease-out). Same on
     // every phone, so Android and iPhone feel like the design.
     pageTransitionsTheme: const PageTransitionsTheme(builders: {
-      TargetPlatform.android: FadeInPageTransitionsBuilder(),
-      TargetPlatform.iOS: FadeInPageTransitionsBuilder(),
-      TargetPlatform.linux: FadeInPageTransitionsBuilder(),
-      TargetPlatform.macOS: FadeInPageTransitionsBuilder(),
-      TargetPlatform.windows: FadeInPageTransitionsBuilder(),
-      TargetPlatform.fuchsia: FadeInPageTransitionsBuilder(),
+      // The iPhone way on every phone: the new page slides in from the right
+      // over the old one (which drifts left, dimmed), and you can swipe from
+      // the left edge to go back. It follows your finger, so it feels smooth.
+      TargetPlatform.android: SmoothPageTransitionsBuilder(),
+      TargetPlatform.iOS: SmoothPageTransitionsBuilder(),
+      TargetPlatform.linux: SmoothPageTransitionsBuilder(),
+      TargetPlatform.macOS: SmoothPageTransitionsBuilder(),
+      TargetPlatform.windows: SmoothPageTransitionsBuilder(),
+      TargetPlatform.fuchsia: SmoothPageTransitionsBuilder(),
     }),
   );
 }
 
+
+/// Pages open the iPhone way on every phone: the new page slides in from
+/// the right over the old one, which drifts left and dims (Flutter's own
+/// CupertinoPageTransition, so it's tuned and smooth).
+class SmoothPageTransitionsBuilder extends PageTransitionsBuilder {
+  const SmoothPageTransitionsBuilder();
+
+  @override
+  Widget buildTransitions<T>(PageRoute<T> route, BuildContext context, Animation<double> animation, Animation<double> secondary, Widget child) {
+    if (Motion.reduced(context)) return child;
+    return cup.CupertinoPageTransition(primaryRouteAnimation: animation, secondaryRouteAnimation: secondary, linearTransition: false, child: child);
+  }
+}
 
 /// Page transition: the new screen fades in while gliding in from the right;
 /// the old one drifts left underneath. With reduce motion the
