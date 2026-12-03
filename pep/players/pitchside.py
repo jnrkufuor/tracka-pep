@@ -493,6 +493,11 @@ def attempt_result(uid: str, video_id: str) -> dict | None:
     }
 
 
+def posted(uid: str) -> dict[str, str]:
+    """Which of this player's clips are on Pitchside: video id -> post id (the clip menu)."""
+    return {r["video_id"]: r["id"] for r in _rows(select(posts.c.id, posts.c.video_id).where(posts.c.user_id == uid))}
+
+
 def challenge_of(video_id: str) -> str | None:
     """The challenge this clip was a try at, if any."""
     rows = _rows(select(challenge_attempts.c.challenge_id).where(challenge_attempts.c.video_id == video_id))

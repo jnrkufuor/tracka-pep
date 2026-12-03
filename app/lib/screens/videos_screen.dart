@@ -1,13 +1,12 @@
-import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../api/models.dart';
 import '../state/app_state.dart';
 import '../theme/theme.dart';
+import '../widgets/clip_card.dart';
 import '../widgets/ds.dart';
 import 'home_screen.dart' show openUpload;
-import 'video_screen.dart';
 
 /// Your clips: every clip, newest first, as a grid you can filter by kind.
 /// Only you can see them until you post one on Pitchside. No scores here:
@@ -51,59 +50,11 @@ class _VideosScreenState extends State<VideosScreen> {
               onAction: () => openUpload(context),
             )
           else
-            GridView.count(
-              crossAxisCount: 3,
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              mainAxisSpacing: 8,
-              crossAxisSpacing: 8,
-              childAspectRatio: 0.6,
-              children: [for (final v in shown) ClipTile(video: v)],
-            ),
+            ClipGrid(videos: shown),
+          const SizedBox(height: 14),
+          if (shown.isNotEmpty) const Text('Press and hold a clip to rename, post or delete it.', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: Tk.faint)),
         ]),
       ),
-    );
-  }
-}
-
-class ClipTile extends StatelessWidget {
-  const ClipTile({super.key, required this.video});
-
-  final Video video;
-
-  @override
-  Widget build(BuildContext context) {
-    final v = video;
-    final (label, colour) = (v.statusLabel, v.processing ? Tk.pep : v.status == 'FAILED' ? Tk.gold : Tk.inkSoft);
-    // The clip, then its name and kind under it (feedback: the name goes
-    // under the video, not on it). The status stays on the picture, frosted.
-    return Pressable(
-      onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => VideoScreen(videoId: v.id))),
-      semanticLabel: '${v.displayTitle}, $label',
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Expanded(
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(Tk.rClip),
-            child: Stack(fit: StackFit.expand, children: [
-              if (v.thumbnailUrl != null)
-                Image.network(v.thumbnailUrl!, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const ColoredBox(color: Tk.card2))
-              else
-                const ColoredBox(color: Tk.card2, child: Center(child: TIcon('play', size: 18, color: Tk.faint))),
-              Positioned(
-                left: 8,
-                top: 8,
-                child: Glass(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  child: Text(label, style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w500, color: colour == Tk.inkSoft ? Colors.white : colour)),
-                ),
-              ),
-            ]),
-          ),
-        ),
-        const SizedBox(height: 8),
-        Text(v.displayTitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: TType.rowTitle.copyWith(fontSize: 14, color: Tk.ink)),
-        Text(DateFormat('d MMM').format(v.createdAt), style: const TextStyle(fontSize: 12, color: Tk.muted)),
-      ]),
     );
   }
 }

@@ -175,18 +175,35 @@ class _PepScreenState extends State<PepScreen> {
     if (key.isEmpty) return const [];
     return [
       const BLab('Keep working on'),
-      for (final (k, i) in key.indexed)
-        Padding(
-          padding: EdgeInsets.only(bottom: k == key.length - 1 ? 0 : 10),
-          child: SkillAura(
-            name: i.name,
-            label: 'Key skill',
-            index: k,
-            trend: i.measured ? 'Measured' : 'Not seen yet',
-            line: i.measured ? 'Keep training it. Film it again in a week.' : (i.howToMeasure ?? 'Film a match so Pep can see it.'),
-            onTap: () => _go(SkillScreen(item: i, group: '', comparedWith: areas!.comparedWith)),
-          ),
-        ),
+      Panel(
+        padding: EdgeInsets.zero,
+        child: Column(children: [
+          for (final (k, i) in key.indexed) ...[
+            if (k > 0) const Padding(padding: EdgeInsets.only(left: 38), child: Divider(height: 1)),
+            Pressable(
+              onTap: () => _go(SkillScreen(item: i, group: '', comparedWith: areas!.comparedWith)),
+              semanticLabel: i.name,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 13, 14, 13),
+                child: Row(children: [
+                  Container(width: 8, height: 8, decoration: BoxDecoration(color: context.accent.main, shape: BoxShape.circle)),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(i.name, style: TType.rowTitle.copyWith(fontSize: 15, color: Tk.ink)),
+                      Text(
+                        i.measured ? 'Keep training it. Film it again in a week.' : (i.howToMeasure ?? 'Film a match so Pep can see it.'),
+                        style: bNote,
+                      ),
+                    ]),
+                  ),
+                  const TIcon('chevron', size: 12, color: Tk.muted),
+                ]),
+              ),
+            ),
+          ],
+        ]),
+      ),
     ];
   }
 
@@ -748,13 +765,26 @@ class _FocusScreenState extends State<FocusScreen> {
         if (v.focus.isEmpty)
           const EmptyNote('Nothing to show yet.')
         else
-          Column(children: [
-            for (final (i, x) in v.focus.indexed)
-              Padding(
-                padding: EdgeInsets.only(top: i == 0 ? 0 : 10),
-                child: SkillAura(name: x.name, label: x.group, index: i, trend: x.trendWords, line: 'I check this in your clips.'),
-              ),
-          ]),
+          // Canvas "9. Focus and tests": one compact card per skill: name and
+          // trend bars, how it's going, what the skill is, and where Pep checks it.
+          for (final x in v.focus)
+            Panel(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  IconTile(icon: _areaIcon(x.group), size: 36),
+                  const SizedBox(width: 12),
+                  Expanded(child: Text(x.name, style: TType.rowTitle.copyWith(fontSize: 16, color: Tk.ink))),
+                ]),
+                const SizedBox(height: 10),
+                Align(alignment: Alignment.centerLeft, child: TrendPill(x)),
+                if (x.what != null) ...[
+                  const SizedBox(height: 10),
+                  Text(x.what!, style: const TextStyle(fontSize: 14, height: 1.45, color: Tk.inkSoft)),
+                ],
+                const SizedBox(height: 8),
+                Text('${x.group} · I check this in your clips.', style: bNote),
+              ]),
+            ),
         const BPepNote(mood: PepMood.reading, text: 'I pick these from your goal and your clips. When one is going well, we move on to the next.'),
         if (v.nextTest != null) ...[
           const BLab('Next test'),
@@ -920,8 +950,25 @@ class NextTestCard extends StatelessWidget {
       label: 'Next Pep test',
       title: test.name,
       details: [('calendar', when), ('clock', '20 min')],
-      body: const Text('Done the same way each time, so you can see real change.', style: TextStyle(fontSize: 14, height: 1.45)),
-      trailing: GlassButton(icon: 'play', label: 'Open the test', size: 48, onTap: onTap),
+      // Same as the challenge cards: a short line, then a full-width frosted button.
+      body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        const Text('Done the same way each time, so you can see real change.', style: TextStyle(fontSize: 14, height: 1.45)),
+        const SizedBox(height: 14),
+        Pressable(
+          onTap: onTap,
+          semanticLabel: 'Start the test',
+          child: Container(
+            height: 52,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(color: const Color(0x33FFFFFF), borderRadius: BorderRadius.circular(999)),
+            child: const Row(mainAxisSize: MainAxisSize.min, children: [
+              TIcon('play', size: 16, color: Colors.white),
+              SizedBox(width: 8),
+              Text('Start the test', style: TextStyle(fontFamily: TType.display, fontSize: 16, fontWeight: FontWeight.w600, color: Colors.white)),
+            ]),
+          ),
+        ),
+      ]),
       onTap: onTap,
     );
   }
@@ -934,36 +981,4 @@ class NextTestCard extends StatelessWidget {
     if (days == 1) return 'Tomorrow';
     return '$name, in $days days';
   }
-}
-
-
-/// A skill as a big colour card, the same shape as the challenge cards
-/// (feedback 7): photo, label, name, how it's going, one line on what to do.
-/// Colours rotate so neighbours never match; orange stays the challenges'
-/// colour and violet stays Pep's.
-class SkillAura extends StatelessWidget {
-  const SkillAura({super.key, required this.name, required this.label, required this.index, required this.trend, required this.line, this.onTap});
-
-  final String name;
-  final String label;
-  final int index;
-  final String trend;
-  final String line;
-  final VoidCallback? onTap;
-
-  static const colours = [Aura.teal, Aura.indigo, Aura.cyan, Aura.magenta, Aura.pink];
-
-  @override
-  Widget build(BuildContext context) => AuraCard(
-        aura: colours[index % colours.length],
-        icon: _areaIcon(label),
-        image: Modules.photoFor(name),
-        big: true,
-        label: label,
-        title: name,
-        details: [('chart', trend)],
-        body: Text(line, style: const TextStyle(fontSize: 14, height: 1.45)),
-        trailing: onTap == null ? null : GlassButton(icon: 'chevron', label: 'Open $name', size: 48, onTap: onTap),
-        onTap: onTap,
-      );
 }

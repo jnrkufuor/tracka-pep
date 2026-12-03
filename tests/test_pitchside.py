@@ -32,6 +32,8 @@ def test_post_feed_respect_follow_block_report(blank_video, fake_perceiver):
             "/v1/posts", json={"videoId": vid, "caption": "Took me weeks."}, headers=headers(a)
         ).json()
         assert client.post("/v1/posts", json={"videoId": vid}, headers=headers(a)).status_code == 409
+        mine = client.get("/v1/videos", headers=headers(a)).json()
+        assert mine[0]["postId"] == post["id"]  # the clip menu knows it's on Pitchside
         feed = client.get("/v1/feed", headers=headers(b)).json()["posts"]
         assert [p["id"] for p in feed] == [post["id"]]
         item = feed[0]

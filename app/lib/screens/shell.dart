@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -202,35 +203,18 @@ class TabBarT extends StatelessWidget {
       );
     }
 
-    // A solid, almost-black bar. (It used to blur what scrolls under it;
-    // that blur is redrawn every frame and made tab switches stutter.)
+    // Frosted glass (canvas "Navbar"): what scrolls under it shows through,
+    // blurred, on every tab. No box behind the open tab: its icon fills in.
     return ClipRect(
-      child: DecoratedBox(
-        decoration: const BoxDecoration(color: Color(0xF50C0C0C)),
+      child: BackdropFilter(
+        filter: ui.ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+        child: DecoratedBox(
+        decoration: const BoxDecoration(color: Color(0xB80C0C0C), border: Border(top: BorderSide(color: Color(0x14FFFFFF)))),
         child: SafeArea(
             top: false,
             child: Padding(
               padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
               child: Stack(children: [
-                // A soft pill that glides to the open tab with a little
-                // overshoot, like YesBut's bubble (Cubic 0.32, 1.28, 0.45, 1).
-                Positioned.fill(
-                  child: LayoutBuilder(builder: (context, box) {
-                    final slot = box.maxWidth / 5;
-                    final at = const [0, 1, 3, 4][index];
-                    return Stack(children: [
-                      AnimatedPositioned(
-                        duration: Motion.of(context, const Duration(milliseconds: 620)),
-                        curve: const Cubic(0.32, 1.28, 0.45, 1),
-                        left: at * slot + (slot - 60) / 2,
-                        top: 2,
-                        bottom: 2,
-                        width: 60,
-                        child: const DecoratedBox(decoration: BoxDecoration(color: Color(0x1AFFFFFF), borderRadius: BorderRadius.all(Radius.circular(18)))),
-                      ),
-                    ]);
-                  }),
-                ),
                 Row(children: [
                 tab(0),
                 tab(1),
@@ -262,6 +246,7 @@ class TabBarT extends StatelessWidget {
               ]),
             ),
           ),
+        ),
       ),
     );
   }
@@ -300,7 +285,8 @@ class _TabIconState extends State<_TabIcon> with SingleTickerProviderStateMixin 
   Widget build(BuildContext context) {
     final icon = AnimatedSwitcher(
       duration: Motion.of(context, Motion.select),
-      child: TIcon(widget.name, key: ValueKey(widget.colour), size: 22, color: widget.colour, stroke: widget.on ? 4 : 3.4),
+      // The open tab's icon is the filled version (home-on, clip-on, you-on).
+      child: TIcon(widget.on ? '${widget.name}-on' : widget.name, key: ValueKey(widget.on), size: 22, color: widget.colour, stroke: 3.4),
     );
     return AnimatedBuilder(
       animation: _c,

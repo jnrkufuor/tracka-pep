@@ -107,6 +107,9 @@ def _item(spec: dict, videos: list[dict], age: int | None, sex: str | None, posi
         "trend": "new",
         "measurements": 0,
         "howToMeasure": spec.get("how"),
+        # What the skill is and why it matters, in plain words (added fields).
+        "what": spec.get("what"),
+        "why": spec.get("why"),
     }
     if "metrics" not in spec:
         return out

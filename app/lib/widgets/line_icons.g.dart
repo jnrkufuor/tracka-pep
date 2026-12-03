@@ -66,4 +66,8 @@ const Map<String, String> linePaths = {
   'users': r'<circle cx="18" cy="17" r="6"/><path d="M6 38 A12 12 0 0 1 30 38"/><circle cx="33" cy="19" r="5"/><path d="M33 29 A10 10 0 0 1 42 38"/>',
   'vision': r'<path d="M5 24 C11 14 17 11 24 11 S37 14 43 24 C37 34 31 37 24 37 S11 34 5 24 Z"/><circle cx="24" cy="24" r="5" fill="C" stroke="none"/>',
   'you': r'<circle cx="24" cy="17" r="7"/><path d="M10 40 A14 13 0 0 1 38 40"/>',
+  'home-on': r'<path d="M9 22 L24 9 L39 22 V39 H28 V29 H20 V39 H9 Z" fill="C"/>',
+  'clip-on': r'<path fill="C" stroke="none" fill-rule="evenodd" d="M9 9 H39 Q43 9 43 13 V35 Q43 39 39 39 H9 Q5 39 5 35 V13 Q5 9 9 9 Z M20 17 V31 L31 24 Z"/>',
+  'you-on': r'<circle cx="24" cy="17" r="7" fill="C"/><path d="M10 40 A14 13 0 0 1 38 40 Z" fill="C"/>',
+  'turn': r'<path d="M9 24 A15 15 0 0 1 36 15"/><path d="M39 24 A15 15 0 0 1 12 33"/><path d="M36 7 V15 H28"/><path d="M12 41 V33 H20"/>',
 };

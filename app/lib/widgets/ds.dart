@@ -107,11 +107,14 @@ class _EnterFadeState extends State<EnterFade> with SingleTickerProviderStateMix
 
 /// Anything tappable that should feel pressed: shrinks to 97% while held.
 class Pressable extends StatefulWidget {
-  const Pressable({super.key, required this.child, required this.onTap, this.semanticLabel});
+  const Pressable({super.key, required this.child, required this.onTap, this.semanticLabel, this.onLongPress});
 
   final Widget child;
   final VoidCallback? onTap;
   final String? semanticLabel;
+
+  /// Press and hold (a menu, like on clips).
+  final VoidCallback? onLongPress;
 
   @override
   State<Pressable> createState() => _PressableState();
@@ -122,7 +125,7 @@ class _PressableState extends State<Pressable> {
   DateTime _since = DateTime(0);
 
   void _press() {
-    if (widget.onTap == null || _down) return;
+    if ((widget.onTap == null && widget.onLongPress == null) || _down) return;
     _since = DateTime.now();
     setState(() => _down = true);
   }
@@ -132,7 +135,7 @@ class _PressableState extends State<Pressable> {
   void _release() {
     if (!_down) return;
     final shown = DateTime.now().difference(_since);
-    const minimum = Duration(milliseconds: 110);
+    const minimum = Duration(milliseconds: 140);
     if (shown >= minimum) {
       if (mounted) setState(() => _down = false);
     } else {
@@ -144,25 +147,29 @@ class _PressableState extends State<Pressable> {
 
   @override
   Widget build(BuildContext context) {
-    final d = Motion.of(context, Motion.press);
+    // Feedback 8: a press you can feel without sound or buzz. In: quick and
+    // clear (93%, a little dimmer, 90 ms). Out: springs back past 100% and
+    // settles (easeOutBack, 380 ms), so every tap visibly "lands".
+    final reduced = Motion.reduced(context);
+    final dIn = reduced ? Duration.zero : const Duration(milliseconds: 90);
+    final dOut = reduced ? Duration.zero : const Duration(milliseconds: 380);
     return Semantics(
       button: widget.onTap != null,
       label: widget.semanticLabel,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: widget.onTap,
+        onLongPress: widget.onLongPress,
         onTapDown: (_) => _press(),
         onTapUp: (_) => _release(),
         onTapCancel: _release,
-        // Pressed: a touch smaller and a little dimmer, then springs back.
-        // YesBut's press: 96%, 120 ms, ease-out both ways; a light dim.
         child: AnimatedOpacity(
-          opacity: _down ? 0.88 : 1,
-          duration: d,
+          opacity: _down ? 0.8 : 1,
+          duration: _down ? dIn : dOut,
           child: AnimatedScale(
-            scale: _down ? 0.96 : 1,
-            duration: d,
-            curve: Curves.easeOut,
+            scale: _down ? 0.93 : 1,
+            duration: _down ? dIn : dOut,
+            curve: _down ? Curves.easeOut : Curves.easeOutBack,
             child: widget.child,
           ),
         ),
@@ -786,11 +793,20 @@ class InfoNote extends StatelessWidget {
 
   final String text;
 
+  /// On full pages (BPage) the note sits fixed at the bottom as one quiet
+  /// line instead of a box at the end of the list (feedback 8).
+  static Widget footer(String text) => Padding(
+        padding: const EdgeInsets.fromLTRB(22, 8, 22, 6),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Padding(padding: EdgeInsets.only(top: 1), child: TIcon('info', size: 13, color: Tk.faint)),
+          const SizedBox(width: 8),
+          Expanded(child: Text(text, style: const TextStyle(fontSize: 11.5, height: 1.4, color: Tk.faint))),
+        ]),
+      );
+
   /// The standard wording, so it's the same everywhere.
-  static const pep = 'Pep is an AI and can get things wrong. Use its tips as a guide, '
-      'and check with your coach before big changes.';
-  static const measured = 'Measured from your clips by Tracka. Video can be off if the camera is far away, '
-      'shaky or in poor light. Retests make it more accurate.';
+  static const pep = 'Pep is an AI and can be wrong. Check big changes with your coach.';
+  static const measured = 'Measured from your clips. A far, shaky or dark video can be off. Retests help.';
 
   @override
   Widget build(BuildContext context) => _Note(
