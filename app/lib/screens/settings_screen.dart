@@ -139,7 +139,7 @@ class SettingsScreen extends StatelessWidget {
         group([
           BRow(icon: 'help', title: 'Help and legal', onTap: () => _go(context, const HelpScreen())),
         ]),
-        BCta('Sign out', ghost: true, icon: 'logout', onTap: () {
+        BCta('Sign out', ghost: true, icon: 'signout', onTap: () {
           Navigator.of(context).maybePop();
           s.logOut();
         }),
@@ -363,28 +363,53 @@ class DataScreen extends StatelessWidget {
     final s = context.watch<AppState>();
     final minor = s.me?.profile.age != null && s.me!.profile.age! < 18;
     return BPage(
+      eyebrow: 'Settings',
       title: 'Your data',
       children: [
+        // Canvas "Your data": how much you have, big, then what you can do with it.
+        Panel(
+          child: Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+            Text('${s.videos.length}', style: TType.stat.copyWith(fontSize: 40, color: Tk.ink)),
+            const SizedBox(width: 8),
+            Text(s.videos.length == 1 ? 'clip' : 'clips', style: const TextStyle(fontSize: 15, color: Tk.muted)),
+          ]),
+        ),
+        Panel(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+          child: Column(children: [
+            BRow(icon: 'download', title: 'Download your data', value: 'One file', chevron: true, onTap: () => _download(context)),
+            BRow(icon: 'trash', title: 'Delete clips', value: 'Choose', chevron: true, divider: false, onTap: () => _deleteClips(context)),
+          ]),
+        ),
         BGroup([
-          BSettingRow(title: 'Clips on Tracka', value: '${s.videos.length}'),
           BSettingRow(
             title: 'Upload on Wi-Fi only',
             sub: 'Clips wait on your phone until Wi-Fi',
             toggle: s.settings.uploadOnWifiOnly,
             onToggle: (v) => s.saveSettings({'uploadOnWifiOnly': v}),
-          ),
-          BSettingRow(title: 'Download your data', sub: 'Everything Tracka holds about you, in one file', onTap: () => _download(context)),
-          BSettingRow(title: 'Delete clips', sub: 'Choose clips', onTap: () => _deleteClips(context), divider: false),
-        ]),
-        BGroup([
-          BSettingRow(
-            title: 'Delete account',
-            sub: minor ? "Your guardian has to agree. You can't undo this." : "You can't undo this.",
-            danger: true,
-            onTap: () => _deleteAccount(context),
             divider: false,
           ),
         ]),
+        // Attention is gold (colour jobs).
+        Pressable(
+          onTap: () => _deleteAccount(context),
+          semanticLabel: 'Delete account',
+          child: Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(color: Tk.goldTile, borderRadius: BorderRadius.circular(20), border: Border.all(color: const Color(0x38FFC21A))),
+            child: Row(children: [
+              const TIcon('trash', size: 18, color: Tk.gold),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('Delete account', style: TType.rowTitle.copyWith(fontSize: 15, color: Tk.gold)),
+                  const SizedBox(height: 2),
+                  Text(minor ? "Your guardian has to agree. You can't undo this." : "You can't undo this.", style: const TextStyle(fontSize: 12.5, color: Tk.goldInk)),
+                ]),
+              ),
+            ]),
+          ),
+        ),
         const InfoNote('Tracka never sells your data. Only your region is ever shown to others.'),
       ],
     );

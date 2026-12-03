@@ -227,7 +227,19 @@ class _ShareCardScreenState extends State<ShareCardScreen> {
             child: Padding(
               padding: const EdgeInsets.all(4),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                PlayerCardView(card: v.card),
+                Builder(builder: (_) {
+                  final full = (s.me?.profile.displayName ?? '').trim().isNotEmpty ? s.me!.profile.displayName : v.card.shirtName;
+                  final names = full.split(RegExp(r'[ .]+')).where((x) => x.isNotEmpty).toList();
+                  String cap(String x) => x.isEmpty ? x : '${x[0].toUpperCase()}${x.substring(1).toLowerCase()}';
+                  return PlayerCardHero(
+                    number: v.card.shirtNumber,
+                    first: names.length > 1 ? cap(names.first) : null,
+                    last: cap(names.isEmpty ? v.card.shirtName : names.last),
+                    position: v.card.positions.isEmpty ? null : v.card.positions.first,
+                    line: [if (v.card.level != null) v.card.level!, if (v.card.region != null) v.card.region!].join(', '),
+                    photo: s.me?.profile.photoUrl,
+                  );
+                }),
                 const SizedBox(height: 6),
                 const Text('tracka.app', textAlign: TextAlign.right, style: TextStyle(fontSize: 11, color: Tk.faint)),
               ]),
@@ -258,33 +270,22 @@ class _ShareCardScreenState extends State<ShareCardScreen> {
             ]),
           ),
         ] else ...[
-          if (v.linkOn && v.url != null) ...[
-            Row(children: [
-              Expanded(
-                child: FilledButton.icon(
-                  onPressed: () => Share.share('My Tracka player card: ${v.url}', subject: 'My Tracka player card'),
-                  icon: TIcon('share', size: 18, color: context.accent.on),
-                  label: const Text('Share'),
-                ),
+          // Canvas "Share your card": four round buttons, the way people share here.
+          Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
+            if (v.linkOn && v.url != null) ...[
+              _ShareAction(icon: 'share', label: 'WhatsApp', onTap: () => Share.share('My Tracka player card: ${v.url}', subject: 'My Tracka player card')),
+              _ShareAction(icon: 'cover', label: 'Status', onTap: () => _saveImage(v)),
+              _ShareAction(
+                icon: 'doc',
+                label: 'Copy link',
+                onTap: () async {
+                  await Clipboard.setData(ClipboardData(text: v.url!));
+                  if (context.mounted) showToast(context, 'Link copied', aboveTabs: false);
+                },
               ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: OutlinedButton(
-                  onPressed: () async {
-                    await Clipboard.setData(ClipboardData(text: v.url!));
-                    if (context.mounted) showToast(context, 'Link copied', aboveTabs: false);
-                  },
-                  child: const Text('Copy link'),
-                ),
-              ),
-            ]),
-            const SizedBox(height: 8),
-          ],
-          OutlinedButton.icon(
-            onPressed: () => _saveImage(v),
-            icon: const TIcon('download', size: 18, color: Tk.ink),
-            label: const Text('Save image'),
-          ),
+            ],
+            _ShareAction(icon: 'download', label: 'Save image', onTap: () => _saveImage(v)),
+          ]),
           const SizedBox(height: 8),
           BGroup([
             BSettingRow(
@@ -486,20 +487,29 @@ class _PrivacyScreenState extends State<PrivacyScreen> {
             onTap: () => choose(v),
             child: AnimatedContainer(
               duration: Motion.of(context, Motion.select),
-              constraints: const BoxConstraints(minHeight: 52),
+              constraints: const BoxConstraints(minHeight: 56),
               padding: const EdgeInsets.symmetric(horizontal: 18),
-              decoration: BoxDecoration(
-                color: on ? a.main : Tk.field,
-                borderRadius: BorderRadius.circular(999),
-              ),
+              decoration: BoxDecoration(color: Tk.field, borderRadius: BorderRadius.circular(20)),
               child: Row(children: [
-                if (on) ...[TIcon('check', size: 14, color: a.on, stroke: 6), const SizedBox(width: 8)],
-                Flexible(child: Text(t, style: TextStyle(fontSize: 15, fontWeight: on ? FontWeight.w600 : FontWeight.w500, color: on ? a.on : Tk.ink))),
+                Expanded(child: Text(t, style: TType.rowTitle.copyWith(fontSize: 15, color: Tk.ink))),
+                // A radio dot on the right: lime when picked.
+                AnimatedContainer(
+                  duration: Motion.of(context, Motion.select),
+                  width: 22,
+                  height: 22,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: on ? a.main : Colors.transparent,
+                    border: Border.all(color: on ? a.main : const Color(0xFF3A3A3A), width: 2),
+                  ),
+                  child: on ? Center(child: Container(width: 8, height: 8, decoration: const BoxDecoration(color: Colors.black, shape: BoxShape.circle))) : null,
+                ),
               ]),
             ),
           ),
         );
     return BPage(
+      eyebrow: 'Privacy',
       title: 'Who can see your profile',
       gap: 14,
       children: [
@@ -663,4 +673,31 @@ class FactsGrid extends StatelessWidget {
       ]),
     );
   }
+}
+
+
+/// One round share button with its name under it (canvas "Share your card").
+class _ShareAction extends StatelessWidget {
+  const _ShareAction({required this.icon, required this.label, required this.onTap});
+
+  final String icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Pressable(
+        onTap: onTap,
+        semanticLabel: label,
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Container(
+            width: 56,
+            height: 56,
+            alignment: Alignment.center,
+            decoration: const BoxDecoration(color: Tk.field, shape: BoxShape.circle),
+            child: TIcon(icon, size: 20, color: Tk.ink),
+          ),
+          const SizedBox(height: 8),
+          Text(label, style: const TextStyle(fontSize: 12.5, color: Tk.inkSoft)),
+        ]),
+      );
 }

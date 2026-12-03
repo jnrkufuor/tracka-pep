@@ -90,7 +90,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final p = me.profile;
     final cc = c?.card;
     final shirt = cc?.shirtName ?? p.shirtName ?? p.displayName;
-    final names = shirt.split(RegExp(r'[ .]+')).where((x) => x.isNotEmpty).toList();
+    // The card shows the first name small and the last name big, from the
+    // player's name (the shirt name is often "K. ASANTE").
+    final full = p.displayName.trim().isNotEmpty ? p.displayName : shirt;
+    final names = full.split(RegExp(r'[ .]+')).where((x) => x.isNotEmpty).toList();
     String cap(String x) => x.isEmpty ? x : '${x[0].toUpperCase()}${x.substring(1)}';
     // Canvas "1 · Me": the player card, Edit and Share, your facts, then
     // Skills · Clips · About.
