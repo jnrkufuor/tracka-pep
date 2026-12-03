@@ -225,7 +225,7 @@ class _HomeScreenState extends State<HomeScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
             child: Column(children: [
               for (final (i, n) in p!.numbers.take(3).indexed)
-                NumberRow(n: n, divider: i < p!.numbers.take(3).length - 1, onTap: () => _go(NumberScreen(n: n))),
+                NumberRow(n: n, divider: i < p.numbers.take(3).length - 1, onTap: () => _go(NumberScreen(n: n))),
             ]),
           ),
         ],
