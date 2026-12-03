@@ -361,7 +361,7 @@ class _GoalPill extends StatelessWidget {
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             TIcon(g.$2, size: 14, color: g.$3),
             const SizedBox(width: 7),
-            Text(g.$1, style: const TextStyle(fontFamily: TType.display, fontSize: 13, fontWeight: FontWeight.w600, color: Tk.ink)),
+            Flexible(child: Text(g.$1, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontFamily: TType.display, fontSize: 13, fontWeight: FontWeight.w600, color: Tk.ink))),
           ]),
         ),
       ),
@@ -1153,7 +1153,7 @@ class CountdownCard extends StatelessWidget {
         Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
           Text('${c.daysLeft}', style: TType.stat.copyWith(fontSize: 56, color: Tk.ink)),
           const SizedBox(width: 8),
-          Text(c.daysLeft == 0 ? "It's today" : c.daysLeft == 1 ? 'day to go' : 'days to go', style: const TextStyle(fontSize: 15, color: Tk.inkSoft)),
+          Flexible(child: Text(c.daysLeft == 0 ? "It's today" : c.daysLeft == 1 ? 'day to go' : 'days to go', style: const TextStyle(fontSize: 15, color: Tk.inkSoft))),
         ]),
         const SizedBox(height: 12),
         Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
