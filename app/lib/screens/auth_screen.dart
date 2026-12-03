@@ -203,19 +203,17 @@ class PitchPainter extends CustomPainter {
 
 /// The board's big rounded buttons: main colour, or dark with a border.
 class _Cta extends StatelessWidget {
-  const _Cta({required this.label, required this.onTap, this.icon, this.ghost = false, this.busy = false});
+  const _Cta({required this.label, required this.onTap, this.busy = false});
 
   final String label;
   final VoidCallback? onTap;
-  final String? icon;
-  final bool ghost;
   final bool busy;
   static const double size = 15;
 
   @override
   Widget build(BuildContext context) {
     final a = context.accent;
-    final fg = ghost ? Tk.ink : a.on;
+    final fg = a.on;
     return Semantics(
       button: true,
       child: Pressable(
@@ -225,13 +223,12 @@ class _Cta extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: ghost ? Tk.pill : (onTap == null ? a.main.withValues(alpha: 0.45) : a.main),
+            color: onTap == null ? a.main.withValues(alpha: 0.45) : a.main,
             borderRadius: BorderRadius.circular(999),
           ),
           child: busy
               ? SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: fg))
               : Row(mainAxisSize: MainAxisSize.min, children: [
-                  if (icon != null) ...[TIcon(icon!, size: 16, color: fg, stroke: 4), const SizedBox(width: 8)],
                   Flexible(
                     child: Text(label,
                         textAlign: TextAlign.center,
