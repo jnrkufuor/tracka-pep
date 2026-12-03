@@ -167,8 +167,15 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   Widget build(BuildContext context) {
     final (n, total) = stepOf;
     final showSteps = page != _Page.meet && page != _Page.ready;
+    final meet = page == _Page.meet;
+    // Meet Pep is Pep's own page, so it's violet all over (colour jobs).
     return Scaffold(
-      body: SafeArea(
+      backgroundColor: meet ? const Color(0xFF7C4DFF) : null,
+      body: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: meet ? const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF8B5CF6), Color(0xFF5B2FE0)]) : null,
+        ),
+        child: SafeArea(
         child: Column(children: [
           if (showSteps)
             Padding(
@@ -206,7 +213,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   ]),
                 ),
                 const SizedBox(width: 14),
-                Text('Step $n of $total', style: const TextStyle(fontSize: 12, color: Color(0xFFC2C6BA), fontWeight: FontWeight.w600)),
+                Text('$n of $total', style: const TextStyle(fontSize: 12, color: Color(0xFFC2C6BA), fontWeight: FontWeight.w600)),
               ]),
             ),
           Expanded(
@@ -219,7 +226,19 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
               child: Column(children: [
-                BCta(busy ? 'Saving…' : (page == _Page.meet ? "Let's go" : 'Continue'), onTap: canContinue && !busy ? _continue : null),
+                if (meet)
+                  Pressable(
+                    onTap: _continue,
+                    semanticLabel: "Let's go",
+                    child: Container(
+                      height: Tk.btnMain,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(color: const Color(0x33FFFFFF), borderRadius: BorderRadius.circular(999)),
+                      child: const Text("Let's go", style: TextStyle(fontFamily: TType.display, fontSize: 16, fontWeight: FontWeight.w600, color: Colors.white)),
+                    ),
+                  )
+                else
+                  BCta(busy ? 'Saving…' : 'Continue', onTap: canContinue && !busy ? _continue : null),
                 if (page == _Page.schedule)
                   TextButton(
                     onPressed: busy
@@ -234,6 +253,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               ]),
             ),
         ]),
+        ),
       ),
     );
   }
@@ -254,7 +274,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         children: [
           // The step's name above its question (canvas: "Personal details").
           if (_eyebrow != null) ...[
-            Text(_eyebrow!, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: context.accent.main)),
+            Text(_eyebrow!.toUpperCase(), style: TType.eyebrow),
             const SizedBox(height: 6),
           ],
           EnterFade(child: Text(title, style: Theme.of(context).textTheme.headlineLarge)),
@@ -287,29 +307,41 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   /// Meet Pep (canvas: Meet Pep): Pep big and alone at the top, breathing,
   /// then what he does in three lines.
   Widget _meet() {
+    // Canvas "Meet Pep": violet page, Pep big and white, then what he does as
+    // three frosted rows.
     Widget row(String ic, String t, String sub) => Padding(
-          padding: const EdgeInsets.only(bottom: 14),
-          child: Row(children: [
-            IconTile(icon: ic, size: 40),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(t, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Tk.ink)),
-                Text(sub, style: const TextStyle(fontSize: 13, color: Tk.muted)),
-              ]),
-            ),
-          ]),
+          padding: const EdgeInsets.only(bottom: 10),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            decoration: BoxDecoration(color: const Color(0x24FFFFFF), borderRadius: BorderRadius.circular(20)),
+            child: Row(children: [
+              Container(
+                width: 40,
+                height: 40,
+                alignment: Alignment.center,
+                decoration: const BoxDecoration(color: Color(0x26FFFFFF), shape: BoxShape.circle),
+                child: TIcon(ic, size: 16, color: Colors.white),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(t, style: TType.rowTitle.copyWith(fontSize: 15.5, color: Colors.white)),
+                  Text(sub, style: const TextStyle(fontSize: 13, color: Color(0xD9FFFFFF))),
+                ]),
+              ),
+            ]),
+          ),
         );
     final h = MediaQuery.sizeOf(context).height;
-    final top = (h * 0.42).clamp(220.0, 400.0); // the board's 430 on an 844 phone, less on short ones
-    return ListView(padding: const EdgeInsets.fromLTRB(24, 0, 24, 24), children: [
+    final top = (h * 0.36).clamp(200.0, 340.0);
+    return ListView(padding: const EdgeInsets.fromLTRB(20, 0, 20, 24), children: [
       SizedBox(
         height: top,
-        child: Center(child: EnterFade(child: PepFace(PepMood.justHere, size: (top * 0.42).clamp(110.0, 170.0)))),
+        child: Center(child: EnterFade(child: PepFace(PepMood.justHere, size: (top * 0.5).clamp(110.0, 170.0), color: Colors.white))),
       ),
-      const Center(child: Text('YOUR AI GUIDE', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Tk.pep, letterSpacing: 0.8))),
+      const Center(child: Text('YOUR AI GUIDE', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xD9FFFFFF), letterSpacing: 0.8))),
       const SizedBox(height: 6),
-      Center(child: Text('Meet Pep.', style: Theme.of(context).textTheme.displayMedium?.copyWith(fontSize: 36))),
+      Center(child: Text('Meet Pep', style: Theme.of(context).textTheme.displayMedium?.copyWith(fontSize: 36, color: Colors.white))),
       const SizedBox(height: 24),
       row('clip', 'I watch your clips', 'And show you what to work on'),
       row('calendar', 'I plan your week', 'Around your team and your time'),
