@@ -57,7 +57,7 @@ class WelcomeScreen extends StatelessWidget {
                     EnterFade(child: Text('Keep moving\nforward.', style: t.displayMedium)),
                     const SizedBox(height: 10),
                     const Text(
-                      'Track your progress, train with purpose and take the next step in your football.',
+                      "Train with a plan, get Pep's read on your clips and show how far you've come.",
                       style: TextStyle(fontSize: 15, height: 1.45, color: Tk.muted),
                     ),
                   ]),
@@ -67,11 +67,9 @@ class WelcomeScreen extends StatelessWidget {
               Padding(
                 padding: EdgeInsets.fromLTRB(24, 8, 24, 24 + mq.padding.bottom),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  _Cta(icon: 'you', label: 'Start with your phone number', onTap: () => go(const PhoneScreen())),
-                  const SizedBox(height: 10),
-                  _Cta(icon: 'mail', label: 'Continue with email', ghost: true, onTap: () => go(const AuthScreen(signUp: true))),
-                  const SizedBox(height: 10),
-                  const _SocialRow(),
+                  // Canvas "Welcome": one button, then Log in. The ways to sign up
+                  // (phone, email, Google, Apple, Facebook) are on the next page.
+                  _Cta(label: 'Get started', onTap: () => go(const PhoneScreen())),
                   const SizedBox(height: 12),
                   _SwitchLine(lead: 'Already have an account?', action: 'Log in', onTap: () => go(const AuthScreen(signUp: false)), colour: a.main),
                 ]),
@@ -247,7 +245,10 @@ class _Cta extends StatelessWidget {
 }
 
 class _SocialRow extends StatefulWidget {
-  const _SocialRow();
+  const _SocialRow({this.withEmail = false});
+
+  /// Sign up also offers email as the first circle (canvas: Sign up: phone).
+  final bool withEmail;
 
   @override
   State<_SocialRow> createState() => _SocialRowState();
@@ -270,31 +271,30 @@ class _SocialRowState extends State<_SocialRow> {
 
   @override
   Widget build(BuildContext context) {
-    // Canvas: three round dark pills, each with its mark.
+    // Canvas: round dark buttons with just the mark, side by side.
     final ways = <(String, VoidCallback)>[
+      if (widget.withEmail)
+        ('Email', () => Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => const AuthScreen(signUp: true)))),
       ('Google', _google),
       ('Apple', () => _comingSoon(context, 'Apple sign-in')),
       ('Facebook', () => _comingSoon(context, 'Facebook sign-in')),
     ];
-    return Row(children: [
+    return Row(mainAxisAlignment: MainAxisAlignment.center, children: [
       for (final (i, (name, onTap)) in ways.indexed) ...[
-        if (i > 0) const SizedBox(width: 8),
-        Expanded(
-          child: Pressable(
-            onTap: busy ? null : onTap,
-            semanticLabel: 'Continue with $name',
-            child: Container(
-              constraints: const BoxConstraints(minHeight: Tk.btnMain),
-              alignment: Alignment.center,
-              decoration: BoxDecoration(color: Tk.pill, borderRadius: BorderRadius.circular(999)),
-              child: busy && name == 'Google'
-                  ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.5, color: Tk.ink))
-                  : Row(mainAxisSize: MainAxisSize.min, children: [
-                      SignInMark(name),
-                      const SizedBox(width: 8),
-                      Flexible(child: Text(name, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Tk.ink))),
-                    ]),
-            ),
+        if (i > 0) const SizedBox(width: 12),
+        Pressable(
+          onTap: busy ? null : onTap,
+          semanticLabel: 'Continue with $name',
+          child: Container(
+            width: 52,
+            height: 52,
+            alignment: Alignment.center,
+            decoration: const BoxDecoration(color: Tk.pill, shape: BoxShape.circle),
+            child: busy && name == 'Google'
+                ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.5, color: Tk.ink))
+                : name == 'Email'
+                    ? const TIcon('mail', size: 20, color: Tk.ink)
+                    : SignInMark(name, size: 22),
           ),
         ),
       ],
@@ -374,17 +374,13 @@ class PhoneScreen extends StatelessWidget {
             const _PhoneField(),
             const SizedBox(height: 10),
             const Text("We'll text you a 6-digit code.", style: TextStyle(fontSize: 13.5, color: Tk.muted)),
-            const SizedBox(height: 14),
-            const InfoNote('Signing up by text is coming soon. Use your email for now: it takes a minute.'),
-            const SizedBox(height: 22),
+            const SizedBox(height: 28),
             _Cta(label: 'Send code', onTap: () => _comingSoon(context, 'Signing up by text')),
-            const SizedBox(height: 6),
-            Center(
-              child: TextButton(
-                onPressed: () => Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => const AuthScreen(signUp: true))),
-                child: const Text('Use email instead'),
-              ),
-            ),
+            const SizedBox(height: 22),
+            // Canvas: "Or sign up with", then round buttons: email, Google, Apple, Facebook.
+            const Center(child: Text('Or sign up with', style: TextStyle(fontSize: 13.5, color: Tk.muted))),
+            const SizedBox(height: 12),
+            const _SocialRow(withEmail: true),
           ]),
         ),
       );
@@ -519,12 +515,8 @@ class _AuthScreenState extends State<AuthScreen> {
               const InfoNote("Under 18? You can sign up. We'll ask a parent or guardian to say yes before your account opens up."),
             ] else ...[
               const SizedBox(height: 18),
-              const Row(children: [
-                Expanded(child: Divider(color: Tk.line)),
-                Padding(padding: EdgeInsets.symmetric(horizontal: 12), child: Text('or', style: TextStyle(color: Tk.faint))),
-                Expanded(child: Divider(color: Tk.line)),
-              ]),
-              const SizedBox(height: 18),
+              const Center(child: Text('Or log in with', style: TextStyle(fontSize: 13.5, color: Tk.muted))),
+              const SizedBox(height: 12),
               const _SocialRow(),
               const SizedBox(height: 10),
               _SwitchLine(lead: 'New here?', action: 'Sign up', onTap: () => swap(const AuthScreen(signUp: true)), colour: a.main),
