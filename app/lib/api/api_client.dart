@@ -157,6 +157,10 @@ class ApiClient {
       _saveTokens(await _send('POST', '/v1/auth/signup', body: {'email': email, 'password': password}, auth: false)
           as Map<String, dynamic>);
 
+  /// Sign in with Google: the ID token Google gave the phone, checked by the API.
+  Future<void> logInWithGoogle(String idToken) async =>
+      _saveTokens(await _send('POST', '/v1/auth/google', body: {'idToken': idToken}, auth: false) as Map<String, dynamic>);
+
   Future<void> logIn(String email, String password) async =>
       _saveTokens(await _send('POST', '/v1/auth/login', body: {'email': email, 'password': password}, auth: false)
           as Map<String, dynamic>);

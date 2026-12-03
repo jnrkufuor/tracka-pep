@@ -121,6 +121,10 @@ void main() {
     testWidgets('shows bands for measured areas only, and no overall score', (tester) async {
       await tester.pumpWidget(app(SingleChildScrollView(child: SkillAreasView(areas: areas))));
       expect(find.text('Good'), findsOneWidget);
+      // Each skill opens in place: tap it to see what Pep measured.
+      expect(find.textContaining('10 m in 1.92 s'), findsNothing);
+      await tester.tap(find.text('Speed over short distances'));
+      await tester.pumpAndSettle();
       expect(find.textContaining('10 m in 1.92 s'), findsOneWidget);
       expect(find.text('Not seen yet'), findsOneWidget);
       expect(find.textContaining('/100'), findsNothing);

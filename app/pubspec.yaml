@@ -23,7 +23,9 @@ dependencies:
   shared_preferences: ^2.3.2     # the upload queue and saved screens for offline use
   connectivity_plus: ^6.1.0      # Wi-Fi or mobile data (upload on Wi-Fi only), offline or not
   share_plus: ^10.1.4
-  url_launcher: ^6.3.1           # Open in Google Maps (a link, no location permission)
+  url_launcher: ^6.3.1
+  google_sign_in: ^6.2.2              # Sign in with Google (lib/state/google_login.dart)
+  font_awesome_flutter: ^10.8.0       # Google, Apple and Facebook marks on the sign-in buttons           # Open in Google Maps (a link, no location permission)
   firebase_core: '>=3.6.0 <6.0.0'      # push notifications (set up: docs/PUSH_SETUP.md)
   firebase_messaging: '>=15.1.0 <18.0.0'            # share your card link (WhatsApp, Status, anything)
 

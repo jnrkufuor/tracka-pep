@@ -8,6 +8,7 @@ import '../api/models.dart';
 import '../config.dart';
 import 'net.dart';
 import 'push.dart';
+import 'google_login.dart';
 import 'upload_queue.dart';
 
 enum Stage { starting, signedOut, onboarding, ready }
@@ -121,6 +122,15 @@ class AppState extends ChangeNotifier {
   Future<void> signUp(String email, String password) async {
     await api.signUp(email, password);
     await _afterLogin();
+  }
+
+  /// Google sign-in. False when the player closed Google's account picker.
+  Future<bool> logInWithGoogle() async {
+    final token = await googleIdToken();
+    if (token == null) return false;
+    await api.logInWithGoogle(token);
+    await _afterLogin();
+    return true;
   }
 
   Future<void> logIn(String email, String password) async {

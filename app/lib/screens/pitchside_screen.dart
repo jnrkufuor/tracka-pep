@@ -334,7 +334,10 @@ class _Challenges extends StatelessWidget {
 /// This week's challenge (big, with what to do and a frosted camera), then the
 /// ones just for fun (compact). Shared by Pitchside and All challenges.
 class ChallengeList extends StatelessWidget {
-  const ChallengeList({super.key, required this.state, required this.reload, this.funTitle});
+  const ChallengeList({super.key, required this.state, required this.reload, this.funTitle, this.list = false});
+
+  /// The Challenges page shows the fun ones as a list; Pitchside as a swipe row.
+  final bool list;
 
   final ChallengesState state;
   final Future<void> Function() reload;
@@ -355,7 +358,20 @@ class ChallengeList extends StatelessWidget {
       if (funTitle != null && c.fun.isNotEmpty) ...[const SizedBox(height: 18), BLab(funTitle!), const SizedBox(height: 2)],
       // The other challenges side by side: the next card peeks in and fades
       // at the right edge, so it's clear you can swipe.
-      if (c.fun.isNotEmpty) ...[
+      if (list)
+        for (final f in c.fun) ...[
+          const SizedBox(height: 10),
+          AuraCard(
+            aura: Modules.challenge(f.name),
+            icon: 'trophy',
+            image: Modules.photoFor(f.name),
+            label: 'Just for fun',
+            title: f.name,
+            details: [('users', count(f.playersIn)), ('clock', 'Any time')],
+            onTap: () => openUpload(context, challenge: f.id, title: f.name).then((_) => reload()),
+          ),
+        ]
+      else if (c.fun.isNotEmpty) ...[
         const SizedBox(height: 10),
         LayoutBuilder(builder: (context, box) {
           final cardW = box.maxWidth * .8;
@@ -549,8 +565,9 @@ class _AllChallengesScreenState extends State<AllChallengesScreen> {
         if (x == null)
           const Skeleton(height: 200)
         else ...[
-          ChallengeList(state: x, reload: _load, funTitle: 'Just for fun'),
-          if (x.past.isNotEmpty) ...[const BLab('Your past challenges'), PastChallenges(past: x.past)],
+          ChallengeList(state: x, reload: _load, funTitle: 'Just for fun', list: true),
+          const BLab('Your past challenges'),
+          if (x.past.isEmpty) const EmptyNote('None yet.') else PastChallenges(past: x.past),
           InfoNote('Compared with ${x.comparedWith.isEmpty ? 'players your age' : x.comparedWith} who tried it. Your attempts stay private unless you post them.'),
         ],
       ],

@@ -599,3 +599,8 @@ router.include_router(app_errors_router)
 
 # Your profile photo (PUT/DELETE /v1/me/photo): pep/players/photos.py
 router.include_router(photos.router)
+
+# Sign in with Google (POST /v1/auth/google): pep/players/google_auth.py
+from .google_auth import router as google_router  # noqa: E402
+
+router.include_router(google_router)
