@@ -581,7 +581,8 @@ class PlayerCardHero extends StatelessWidget {
       label: [if (first != null) first!, last, if (position != null) position!, if (number != null) 'number $number'].join(', '),
       excludeSemantics: true,
       child: SizedBox(
-        height: 290,
+        // Room for the shirt number above the card: it peeks out, never hidden.
+        height: photo == null ? 290 : 330,
         child: Stack(children: [
           if (number != null)
             Positioned(

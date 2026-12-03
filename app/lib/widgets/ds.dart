@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'dart:ui' show ImageFilter;
 
@@ -119,27 +120,56 @@ class Pressable extends StatefulWidget {
 
 class _PressableState extends State<Pressable> {
   bool _down = false;
+  DateTime _since = DateTime(0);
 
-  void _set(bool v) {
-    if (widget.onTap != null && _down != v) setState(() => _down = v);
+  void _press() {
+    if (widget.onTap == null || _down) return;
+    _since = DateTime.now();
+    setState(() => _down = true);
+  }
+
+  /// Let go: a quick tap still shows the press for a moment (feedback: every
+  /// element should visibly react), then springs back.
+  void _release() {
+    if (!_down) return;
+    final shown = DateTime.now().difference(_since);
+    const minimum = Duration(milliseconds: 110);
+    if (shown >= minimum) {
+      if (mounted) setState(() => _down = false);
+    } else {
+      Future.delayed(minimum - shown, () {
+        if (mounted) setState(() => _down = false);
+      });
+    }
   }
 
   @override
   Widget build(BuildContext context) {
+    final d = Motion.of(context, Motion.press);
     return Semantics(
       button: widget.onTap != null,
       label: widget.semanticLabel,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: widget.onTap,
-        onTapDown: (_) => _set(true),
-        onTapUp: (_) => _set(false),
-        onTapCancel: () => _set(false),
-        child: AnimatedScale(
-          scale: _down ? 0.97 : 1,
-          duration: Motion.of(context, Motion.press),
-          curve: Motion.arrive,
-          child: widget.child,
+        onTap: widget.onTap == null
+            ? null
+            : () {
+                HapticFeedback.selectionClick(); // a tiny tick under the finger
+                widget.onTap!();
+              },
+        onTapDown: (_) => _press(),
+        onTapUp: (_) => _release(),
+        onTapCancel: _release,
+        // Pressed: a touch smaller and a little dimmer, then springs back.
+        child: AnimatedOpacity(
+          opacity: _down ? 0.82 : 1,
+          duration: d,
+          child: AnimatedScale(
+            scale: _down ? 0.955 : 1,
+            duration: d,
+            curve: _down ? Curves.easeOut : Curves.elasticOut,
+            child: widget.child,
+          ),
         ),
       ),
     );
@@ -586,8 +616,9 @@ class _Chip extends StatelessWidget {
         child: AnimatedContainer(
           duration: Motion.of(context, Motion.select),
           curve: Motion.change,
-          constraints: const BoxConstraints(minHeight: Tk.btnSmall), // grows with big text
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+          // Taller pills (feedback): easier to hit, and they grow with big text.
+          constraints: const BoxConstraints(minHeight: Tk.btnSmall + 8),
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
           decoration: BoxDecoration(
             color: selected ? a.main : Tk.field,
             borderRadius: BorderRadius.circular(999),
@@ -940,7 +971,9 @@ void showToast(BuildContext context, String title,
     ..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(
       duration: Motion.toastStay,
-      margin: EdgeInsets.fromLTRB(12, 0, 12, aboveTabs ? 96 : 16),
+      // The Scaffold already lifts a toast above the tab bar, so a small gap
+      // is enough: it sits at the bottom like a normal toast.
+      margin: const EdgeInsets.fromLTRB(12, 0, 12, 12),
       padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
       content: Row(children: [
         Container(

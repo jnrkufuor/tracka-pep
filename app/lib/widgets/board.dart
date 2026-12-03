@@ -97,10 +97,11 @@ class EmptyNote extends StatelessWidget {
 
   final String text;
 
+  // Just grey words, no card (feedback: an empty card looks flat).
   @override
-  Widget build(BuildContext context) => BDashed(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        child: Text(text, style: const TextStyle(fontSize: 14, color: Tk.muted)),
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+        child: Text(text, style: const TextStyle(fontSize: 14.5, color: Tk.faint)),
       );
 }
 
@@ -579,7 +580,7 @@ class BSeg<V> extends StatelessWidget {
                 child: AnimatedContainer(
                   duration: Motion.of(context, Motion.select),
                   curve: Motion.change,
-                  padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 4),
+                  padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
                   alignment: Alignment.center,
                   decoration: BoxDecoration(color: e.key == value ? a.main : Colors.transparent, borderRadius: BorderRadius.circular(999)),
                   child: FittedBox(

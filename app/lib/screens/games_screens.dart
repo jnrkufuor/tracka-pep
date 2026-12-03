@@ -639,7 +639,7 @@ class _PitchGamesScreenState extends State<PitchGamesScreen> {
         ]),
         const BLab('Coming up here'),
         if (games!.isEmpty)
-          const EmptyNote('No games planned here yet.')
+          const EmptyNote('Nothing yet')
         else
           for (final g in games!) GameCard(game: g, onChanged: (_) => _load()),
       ],
@@ -698,7 +698,7 @@ class _GamesNearYouState extends State<GamesNearYou> {
       if (x == null)
         const Skeleton(height: 110)
       else if (x.games.isEmpty)
-        const EmptyNote('No games near you yet.')
+        const EmptyNote('Nothing yet')
       else
         for (final g in x.games) Padding(padding: const EdgeInsets.only(bottom: 10), child: GameCard(game: g, onChanged: (_) => _load())),
       const SizedBox(height: 8),

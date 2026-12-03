@@ -30,7 +30,7 @@ List<TourStep> get tourSteps => [
       TourStep(TourKeys.road, 'Your goal and your week',
           'I built your first week around your football. Ticks fill in as you go, and your goal stays up here.'),
       TourStep(TourKeys.progress, 'Start here',
-          'Do your baseline tests first, so I know where you are now. Then I can show you how you grow.'),
+          'Do your first test, so I know where you are now. Then I can show you how you grow.'),
       TourStep(TourKeys.plus, 'Film anything with +', "Any game or drill, even 20 seconds. I'll watch it and send you tips."),
       TourStep(TourKeys.pepTab, 'Find me here',
           "Your plan, tests and tips live in the Pep tab. Tap me any time you're not sure what to do."),

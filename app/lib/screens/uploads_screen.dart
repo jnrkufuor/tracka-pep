@@ -197,12 +197,10 @@ class _PepStatusCard extends StatelessWidget {
     final s = state;
     final a = context.accent;
     final watching = s.videos.where((v) => v.processing).firstOrNull;
-    final ready = s.videos.where((v) => s.justReady.contains(v.id)).firstOrNull;
+    final ready = s.doneToShow;
     if (watching == null && ready == null) return const SizedBox.shrink();
-    void open(String id) {
-      s.seenReady(id);
-      Navigator.of(context).push(MaterialPageRoute(builder: (_) => VideoScreen(videoId: id)));
-    }
+    // Tapping opens the clip; the card stays until you swipe it away.
+    void open(String id) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => VideoScreen(videoId: id)));
 
     if (watching != null) {
       final mins = DateTime.now().difference(watching.createdAt).inMinutes;
@@ -229,7 +227,18 @@ class _PepStatusCard extends StatelessWidget {
       );
     }
     final failed = ready!.status == 'FAILED';
-    return Panel(
+    // Swipe it right to clear it from Home.
+    return Dismissible(
+      key: ValueKey('done-${ready.id}'),
+      direction: DismissDirection.startToEnd,
+      onDismissed: (_) => s.dismissDone(ready.id),
+      background: Container(
+        alignment: Alignment.centerLeft,
+        padding: const EdgeInsets.only(left: 24),
+        decoration: BoxDecoration(color: Tk.goldTile, borderRadius: BorderRadius.circular(Tk.rCard)),
+        child: const TIcon('trash', size: 20, color: Tk.gold),
+      ),
+      child: Panel(
       onTap: () => open(ready.id),
       padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
       child: Row(children: [
@@ -248,6 +257,7 @@ class _PepStatusCard extends StatelessWidget {
           child: Text(failed ? 'View' : 'See it', style: TextStyle(fontFamily: TType.display, fontSize: 14, fontWeight: FontWeight.w600, color: failed ? Tk.ink : a.on)),
         ),
       ]),
+      ),
     );
   }
 }
