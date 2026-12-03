@@ -271,7 +271,7 @@ class _ShareCardScreenState extends State<ShareCardScreen> {
           ),
         ] else ...[
           // Canvas "Share your card": four round buttons, the way people share here.
-          Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
+          Row(children: [
             if (v.linkOn && v.url != null) ...[
               _ShareAction(icon: 'share', label: 'WhatsApp', onTap: () => Share.share('My Tracka player card: ${v.url}', subject: 'My Tracka player card')),
               _ShareAction(icon: 'cover', label: 'Status', onTap: () => _saveImage(v)),
@@ -685,7 +685,8 @@ class _ShareAction extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => Pressable(
+  Widget build(BuildContext context) => Expanded(
+          child: Pressable(
         onTap: onTap,
         semanticLabel: label,
         child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -697,7 +698,7 @@ class _ShareAction extends StatelessWidget {
             child: TIcon(icon, size: 20, color: Tk.ink),
           ),
           const SizedBox(height: 8),
-          Text(label, style: const TextStyle(fontSize: 12.5, color: Tk.inkSoft)),
+          Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5, color: Tk.inkSoft)),
         ]),
-      );
+      ));
 }
