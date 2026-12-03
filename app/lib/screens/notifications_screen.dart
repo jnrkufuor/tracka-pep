@@ -101,7 +101,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
   List<Widget> _grouped(List<AppNotification> list) {
     if (list.isEmpty) {
-      return const [Panel(child: Text("Nothing here yet. When Pep finishes a clip or someone gives you respect, it shows here.", style: TextStyle(color: Tk.inkSoft)))];
+      return const [EmptyNote('Nothing here yet.')];
     }
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);

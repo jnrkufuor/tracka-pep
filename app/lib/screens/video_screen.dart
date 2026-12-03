@@ -9,7 +9,8 @@ import '../api/models.dart';
 import '../state/app_state.dart';
 import '../theme/theme.dart';
 import '../widgets/ds.dart';
-import '../widgets/board.dart' show BCta;
+import '../widgets/pep.dart';
+import '../widgets/board.dart' show BCta, BPepNote;
 import 'feed_screens.dart' show showPostSheet;
 import 'pitchside_screen.dart' show ChallengeResultScreen;
 import 'home_screen.dart' show openUpload;
@@ -209,6 +210,22 @@ class _VideoScreenState extends State<VideoScreen> {
                 const SizedBox(height: 14),
               ],
               if (v.processing) const _Watching(),
+              // Saved to your profile only: Pep watches it if you ask.
+              if (v.saved)
+                BPepNote(
+                  mood: PepMood.asking,
+                  title: 'Want me to watch this?',
+                  text: "I'll tell you what went well and what to work on.",
+                  chip: 'Let Pep watch it',
+                  onTap: () async {
+                    try {
+                      await context.read<AppState>().api.askPep(v.id);
+                      await _load();
+                    } catch (e) {
+                      if (context.mounted) showToast(context, "Couldn't send it to Pep", detail: '$e', ok: false, aboveTabs: false);
+                    }
+                  },
+                ),
               if (v.status == 'FAILED')
                 StateView(
                   icon: 'camera',

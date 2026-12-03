@@ -207,6 +207,18 @@ def readyz() -> dict:
     return {"ok": True}
 
 
+@app.get("/readyz/storage")
+def readyz_storage() -> dict:
+    """Can we save files? Writes and deletes a tiny file. Open it in a browser
+    when uploads fail: it names the error without leaking any settings."""
+    from ..storage import check
+
+    err = check()
+    if err:
+        raise HTTPException(503, f"storage not working: {err}")
+    return {"ok": True}
+
+
 @app.get("/metrics")
 def metrics() -> Response:
     counts = db.status_counts()

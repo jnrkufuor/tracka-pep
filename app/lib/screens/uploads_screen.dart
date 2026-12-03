@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../state/app_state.dart';
 import '../state/upload_queue.dart';
 import '../theme/theme.dart';
+import '../widgets/board.dart';
 import '../widgets/ds.dart';
 import 'guardian_screens.dart';
 import 'video_screen.dart';
@@ -18,31 +19,26 @@ class UploadsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
     final items = s.queue.items.reversed.toList();
-    return Scaffold(
-      appBar: AppBar(),
-      body: ListView(padding: const EdgeInsets.fromLTRB(20, 0, 20, 32), children: [
-        Text('Uploads', style: Theme.of(context).textTheme.headlineLarge),
-        const SizedBox(height: 16),
-        if (s.offline) ...[const OfflineBanner(), const SizedBox(height: 12)],
-        if (items.isEmpty)
-          const Panel(child: Text('Nothing waiting. Clips you add show here until they reach Pep.', style: TextStyle(color: Tk.inkSoft))),
-        for (final it in items) ...[UploadRow(item: it), const SizedBox(height: 10)],
-        const SizedBox(height: 8),
-        Panel(
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-          child: SwitchListTile(
-            title: const Text('Upload on Wi-Fi only'),
-            subtitle: const Text('Saves your data.'),
-            value: s.settings.uploadOnWifiOnly,
-            onChanged: (v) async {
+    return BPage(
+      title: 'Uploads',
+      children: [
+        if (s.offline) const OfflineBanner(),
+        if (items.isEmpty) const EmptyNote('Nothing waiting.'),
+        for (final it in items) UploadRow(item: it),
+        BGroup([
+          BSettingRow(
+            title: 'Upload on Wi-Fi only',
+            sub: 'Saves your data',
+            toggle: s.settings.uploadOnWifiOnly,
+            onToggle: (v) async {
               await s.saveSettings({'uploadOnWifiOnly': v});
               await s.queue.pump(retryFailed: true);
             },
+            divider: false,
           ),
-        ),
-        const SizedBox(height: 12),
+        ]),
         const InfoNote('Clips stay on your phone until they finish uploading. Nothing is lost if you close the app.'),
-      ]),
+      ],
     );
   }
 }
@@ -58,17 +54,26 @@ class UploadRow extends StatelessWidget {
     final a = context.accent;
     final it = item;
     final (sub, tag, colour) = switch (it.status) {
+      UploadStatus.uploading when it.progress >= 0.99 => ('Sent. Saving it now…', 'Saving', a.main),
       UploadStatus.uploading => ('${(it.progress * 100).round()}% · ${(it.bytes * it.progress / 1e6).round()} of ${it.size}', 'Uploading', a.main),
       UploadStatus.waitingWifi => ('${it.size} · waiting for Wi-Fi', 'Waiting', Tk.stone),
       UploadStatus.waitingOnline => ("${it.size} · goes when you're back online", 'Waiting', Tk.stone),
       UploadStatus.waitingGuardian => ('${it.size} · goes once your guardian says yes', 'Waiting', Tk.stone),
-      UploadStatus.failed => (it.error ?? 'Stopped', 'Stopped', Tk.gold),
-      UploadStatus.done => ('Uploaded · Pep is watching it', 'Done', a.main),
+      UploadStatus.failed => (it.error ?? "It stopped, and we don't know why.", 'Stopped', Tk.gold),
+      UploadStatus.done => ('Uploaded', 'Done', a.main),
     };
     Widget? action = switch (it.status) {
       UploadStatus.waitingWifi => TextButton(onPressed: () => s.queue.useMobileData(it.id), child: const Text('Use mobile data instead')),
-      UploadStatus.failed when it.retryable => TextButton(onPressed: () => s.queue.retry(it.id), child: const Text('Try again')),
-      UploadStatus.failed => TextButton(onPressed: () => s.queue.remove(it.id), child: const Text('Remove')),
+      // A stopped upload: one big obvious button, and a quiet way to give up.
+      UploadStatus.failed when it.retryable => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const SizedBox(height: 12),
+          BCta('Try again', icon: 'refresh', onTap: () => s.queue.retry(it.id)),
+          TextButton(onPressed: () => s.queue.remove(it.id), child: const Text('Remove', style: TextStyle(color: Tk.muted))),
+        ]),
+      UploadStatus.failed => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const SizedBox(height: 12),
+          BCta('Remove', ghost: true, onTap: () => s.queue.remove(it.id)),
+        ]),
       UploadStatus.waitingGuardian => TextButton(
           onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const GuardianScreen())),
           child: const Text('Your guardian'),
@@ -82,7 +87,7 @@ class UploadRow extends StatelessWidget {
     return Panel(
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          Expanded(child: Text(it.title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Tk.ink))),
+          Expanded(child: Text(it.title, style: TType.rowTitle.copyWith(fontSize: 15.5, color: Tk.ink))),
           Text(tag, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: colour)),
         ]),
         const SizedBox(height: 4),
@@ -91,7 +96,7 @@ class UploadRow extends StatelessWidget {
           const SizedBox(height: 10),
           ClipRRect(borderRadius: BorderRadius.circular(999), child: LinearProgressIndicator(value: it.progress, minHeight: 4)),
         ],
-        if (action != null) Align(alignment: Alignment.centerLeft, child: action),
+        if (action is Column) action else if (action != null) Align(alignment: Alignment.centerLeft, child: action),
       ]),
     );
   }
@@ -113,25 +118,26 @@ class UploadsCard extends StatelessWidget {
         : stopped > 0
             ? '$stopped upload${stopped == 1 ? '' : 's'} stopped'
             : '${active.length} clip${active.length == 1 ? '' : 's'} waiting to upload';
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Panel(
-        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const UploadsScreen())),
-        child: Row(children: [
-          IconTile(icon: 'upload', size: 40),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Tk.ink)),
-              if (going != null) ...[
-                const SizedBox(height: 8),
-                ClipRRect(borderRadius: BorderRadius.circular(999), child: LinearProgressIndicator(value: going.progress, minHeight: 4)),
-              ] else
-                const Text('Tap to see them', style: TextStyle(fontSize: 13, color: Tk.muted)),
-            ]),
-          ),
-        ]),
-      ),
+    final failed = active.where((i) => i.status == UploadStatus.failed).firstOrNull;
+    // Canvas: sits under Pep's card on Home. A stopped upload says why and
+    // has a big Try again right there.
+    if (going == null && failed != null) return UploadRow(item: failed);
+    return Panel(
+      onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const UploadsScreen())),
+      child: Row(children: [
+        const IconTile(icon: 'upload', size: 40),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(going != null && going.progress >= 0.99 ? 'Saving ${going.title}…' : title, style: TType.rowTitle.copyWith(fontSize: 15, color: Tk.ink)),
+            if (going != null) ...[
+              const SizedBox(height: 8),
+              ClipRRect(borderRadius: BorderRadius.circular(999), child: LinearProgressIndicator(value: going.progress, minHeight: 4)),
+            ] else
+              const Text('Tap to see them', style: TextStyle(fontSize: 13, color: Tk.muted)),
+          ]),
+        ),
+      ]),
     );
   }
 }

@@ -8,10 +8,10 @@ import '../api/models.dart';
 import '../state/app_state.dart';
 import '../theme/theme.dart';
 import '../util/local_video.dart';
-import '../widgets/board.dart' show BCta;
+import '../widgets/board.dart' show BCta, BGroup, BSettingRow;
 import '../widgets/ds.dart';
+import '../widgets/pep.dart';
 import '../widgets/profile_fields.dart' show FieldLabel;
-import 'uploads_screen.dart';
 
 /// Upload a clip: pick it, say what it is, tap yourself (and the cones, for a drill), send it to Pep.
 class UploadScreen extends StatefulWidget {
@@ -32,6 +32,11 @@ class _UploadScreenState extends State<UploadScreen> {
   VideoPlayerController? _video;
   final _title = TextEditingController();
   String _clipType = 'match';
+
+  /// Let Pep watch it (a review). Off by default for a clip you're adding to
+  /// your profile; tests and challenges always go to Pep, because Pep counts them.
+  bool _pep = false;
+  bool get _pepAlways => _clipType == 'drill' || widget.challenge != null;
   String? _drill;
   Offset? _target; // where you are, as a share of the frame (0..1)
   double _targetAt = 0;
@@ -80,6 +85,11 @@ class _UploadScreenState extends State<UploadScreen> {
   void _tap(TapUpDetails d, Size size) {
     final v = _video;
     if (v == null) return;
+    if (!_pep && !_pepAlways) {
+      // No marker needed when Pep isn't watching: a tap just plays or pauses.
+      v.value.isPlaying ? v.pause() : v.play();
+      return;
+    }
     v.pause();
     final p = Offset((d.localPosition.dx / size.width).clamp(0, 1), (d.localPosition.dy / size.height).clamp(0, 1));
     final seconds = v.value.position.inMilliseconds / 1000;
@@ -100,6 +110,7 @@ class _UploadScreenState extends State<UploadScreen> {
       return 'Pause on a clear frame, then tap cone ${_cones.length + 1} of $_conesNeeded: '
           '${c[0].toStringAsFixed(0)} m along, ${c[1].toStringAsFixed(0)} m across.';
     }
+    if (!_pep && !_pepAlways) return '';
     return _target == null
         ? 'Pause where you\'re clearly in shot and tap yourself, so Pep follows the right player.'
         : 'Got you. Tap again to move the marker.';
@@ -113,6 +124,7 @@ class _UploadScreenState extends State<UploadScreen> {
     final meta = <String, dynamic>{
       'title': _title.text.trim(),
       'clipType': _clipType,
+      'review': _pep || _pepAlways,
       if (_clipType == 'drill') 'drill': _drill,
       if (widget.challenge != null) 'challenge': widget.challenge,
       if (_target != null) 'target': {'x': _target!.dx, 'y': _target!.dy},
@@ -129,7 +141,9 @@ class _UploadScreenState extends State<UploadScreen> {
     try {
       // Saved to the queue first; it sends now, on Wi-Fi, or when you're back online.
       await s.upload(_file!, meta);
-      nav.pushReplacement(MaterialPageRoute(builder: (_) => const UploadsScreen()));
+      // Back to where you were: the upload carries on, and Home shows it.
+      nav.popUntil((r) => r.isFirst);
+      if (mounted) showToast(context, 'Uploading your clip', detail: 'You can keep using the app.', aboveTabs: true);
     } catch (e) {
       if (mounted) {
         setState(() => _progress = null);
@@ -147,10 +161,9 @@ class _UploadScreenState extends State<UploadScreen> {
       body: SafeArea(
         child: ListView(padding: const EdgeInsets.fromLTRB(20, 4, 20, 28), children: [
           if (_video == null) ...[
-            Text('New clip', style: t.headlineLarge),
+            Text('Add a clip', style: t.headlineLarge),
             const SizedBox(height: 4),
-            const Text('3 seconds to 3 minutes. Daylight, camera on you, and the whole of you in shot works best.',
-                style: TextStyle(fontSize: 13.5, color: Tk.muted)),
+            const Text('Up to 3 minutes.', style: TextStyle(fontSize: 13.5, color: Tk.muted)),
             const SizedBox(height: 16),
             // Two pills side by side, like Warm-up / Plan a game on Home:
             // Film now is the main action (lime), From your phone is black and lime.
@@ -219,6 +232,26 @@ class _UploadScreenState extends State<UploadScreen> {
             decoration: const InputDecoration(labelText: 'Title (optional)', hintText: 'e.g. Sunday league vs Hearts U17'),
           ),
           const SizedBox(height: 8),
+          // Pep is optional: a clip can just go on your profile.
+          if (_pepAlways)
+            const Panel(
+              child: Row(children: [
+                PepFace(PepMood.counting, size: 26),
+                SizedBox(width: 12),
+                Expanded(child: Text('Pep will watch this and count it.', style: TextStyle(fontSize: 14, color: Tk.ink))),
+              ]),
+            )
+          else
+            BGroup([
+              BSettingRow(
+                title: 'Let Pep watch it',
+                sub: 'Get tips on what went well and what to work on',
+                toggle: _pep,
+                onToggle: (v) => setState(() => _pep = v),
+                divider: false,
+              ),
+            ]),
+          const SizedBox(height: 12),
           if (_progress != null) ...[
             const Text('Saving your clip…', style: TextStyle(fontWeight: FontWeight.w600)),
             const SizedBox(height: 8),
@@ -228,10 +261,10 @@ class _UploadScreenState extends State<UploadScreen> {
           FilledButton(
             onPressed: _ready && _progress == null ? _upload : null,
             style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56)),
-            child: const Text('Send to Pep'),
+            child: Text(_pep || _pepAlways ? 'Add and send to Pep' : 'Add clip'),
           ),
           const SizedBox(height: 10),
-          const InfoNote('Only you and Pep see this clip unless you post it.'),
+          const InfoNote('Only you see this clip unless you post it.'),
         ]),
       ),
     );
@@ -302,6 +335,7 @@ class _Preview extends StatelessWidget {
           ),
         ),
       ]),
+      if (hint.isNotEmpty)
       Panel(
         padding: const EdgeInsets.all(12),
         child: Row(children: [

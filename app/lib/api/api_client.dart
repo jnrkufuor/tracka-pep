@@ -115,8 +115,16 @@ class ApiClient {
 
   dynamic _decode(http.Response res, {bool auth = true}) {
     if (res.statusCode == 204) return null;
-    final text = utf8.decode(res.bodyBytes);
-    final data = text.isEmpty ? null : jsonDecode(text);
+    final text = utf8.decode(res.bodyBytes, allowMalformed: true);
+    // A server or proxy error can come back as plain text ("Internal Server
+    // Error"). Never show the parser's error to a player: say it plainly.
+    dynamic data;
+    try {
+      data = text.isEmpty ? null : jsonDecode(text);
+    } on FormatException {
+      if (res.statusCode >= 200 && res.statusCode < 300) throw ApiError(res.statusCode, 'The server sent something odd. Try again.');
+      throw ApiError(res.statusCode, res.statusCode >= 500 ? 'Our server had a problem. Try again in a few minutes.' : 'Something went wrong (${res.statusCode}).');
+    }
     if (res.statusCode >= 200 && res.statusCode < 300) return data;
     if (res.statusCode == 401 && auth) {
       clearTokens();
@@ -180,6 +188,9 @@ class ApiClient {
 
   Future<List<Video>> videos() async =>
       (await _send('GET', '/v1/videos') as List).map((e) => Video.fromJson(e as Map<String, dynamic>)).toList();
+
+  /// Ask Pep to watch a clip you saved without a review.
+  Future<void> askPep(String id) => _send('POST', '/v1/videos/$id/review');
 
   Future<Video> video(String id) async => Video.fromJson(await _send('GET', '/v1/videos/$id') as Map<String, dynamic>);
 

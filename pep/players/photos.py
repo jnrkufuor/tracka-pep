@@ -26,7 +26,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from sqlalchemy import Column, DateTime, ForeignKey, String, Table, delete, insert, select, update
 
 from .. import db
-from ..storage import storage
+from ..storage import StorageDown, save, storage
 from . import auth
 
 MAX_PHOTO_BYTES = 5 * 1024 * 1024
@@ -83,7 +83,12 @@ async def set_photo(photo: UploadFile = File(...), user: dict = Depends(auth.cur
     with tempfile.NamedTemporaryFile(suffix=suffix) as tmp:
         tmp.write(data)
         tmp.flush()
-        storage().put(key, Path(tmp.name), photo.content_type or "image/jpeg")
+        try:
+            save(key, Path(tmp.name), photo.content_type or "image/jpeg")
+        except StorageDown:
+            raise HTTPException(
+                503, "We couldn't save your picture right now. Try again in a few minutes."
+            ) from None
     old = photo_key(user["id"])
     with db.engine().begin() as c:
         if old is None:

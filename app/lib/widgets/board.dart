@@ -77,31 +77,31 @@ class BDashed extends StatelessWidget {
   final Widget child;
   final EdgeInsets padding;
 
+  // Empty and "coming later" spots: a quiet grey block, faded. No dotted
+  // outline (feedback: it read as unfinished).
   @override
-  Widget build(BuildContext context) => CustomPaint(
-        painter: _DashPainter(),
-        child: Padding(padding: padding, child: SizedBox(width: double.infinity, child: child)),
+  Widget build(BuildContext context) => Opacity(
+        opacity: .7,
+        child: Container(
+          width: double.infinity,
+          padding: padding,
+          decoration: BoxDecoration(color: Tk.field, borderRadius: BorderRadius.circular(20)),
+          child: child,
+        ),
       );
 }
 
-class _DashPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final r = RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(Tk.rCard)).deflate(.75);
-    final path = Path()..addRRect(r);
-    final paint = Paint()
-      ..color = const Color(0xFF2E2E2E)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.5;
-    for (final m in path.computeMetrics()) {
-      for (var d = 0.0; d < m.length; d += 9) {
-        canvas.drawPath(m.extractPath(d, d + 5), paint);
-      }
-    }
-  }
+/// "Nothing here yet": one short grey line where a list would be.
+class EmptyNote extends StatelessWidget {
+  const EmptyNote(this.text, {super.key});
+
+  final String text;
 
   @override
-  bool shouldRepaint(_DashPainter old) => false;
+  Widget build(BuildContext context) => BDashed(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        child: Text(text, style: const TextStyle(fontSize: 14, color: Tk.muted)),
+      );
 }
 
 /// Pep's note: a violet aura card (Pep's colour) with his face, a line and his words.

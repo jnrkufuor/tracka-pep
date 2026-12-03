@@ -74,11 +74,7 @@ class ClipTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final v = video;
-    final (label, colour) = v.processing
-        ? ('Pep is watching', Tk.pep)
-        : v.status == 'FAILED'
-            ? ("Couldn't read it", Tk.gold)
-            : ('Analysed', Tk.inkSoft);
+    final (label, colour) = (v.statusLabel, v.processing ? Tk.pep : v.status == 'FAILED' ? Tk.gold : Tk.inkSoft);
     return Semantics(
       button: true,
       label: '${v.displayTitle}, $label',

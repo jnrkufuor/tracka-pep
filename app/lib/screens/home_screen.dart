@@ -151,7 +151,6 @@ class _HomeScreenState extends State<HomeScreen> {
         : <Widget>[
             if (s.offline) const OfflineBanner(),
             const GuardianCard(),
-            const UploadsCard(),
             _top(s, name, welcome: dayOne),
             _GoalPill(goal: goal),
             if (p?.countdown != null) CountdownCard(c: p!.countdown!),
@@ -166,6 +165,8 @@ class _HomeScreenState extends State<HomeScreen> {
               _NextGameHero(game: games!.games.first)
             else if (s.week != null)
               KeyedSubtree(key: TourKeys.road, child: TodayHero(week: s.week!)),
+            // Uploads sit under Pep's card, not at the top of the page.
+            const UploadsCard(),
             // Casual players: two quick actions as pills.
             if (goal == 'fun')
               ActionPills(
@@ -910,7 +911,7 @@ class _LatestClips extends StatelessWidget {
         separatorBuilder: (_, __) => const SizedBox(width: 10),
         itemBuilder: (_, i) {
           final v = vids[i];
-          final label = v.processing ? 'Pep is watching' : v.status == 'FAILED' ? "Couldn't read" : 'Analysed';
+          final label = v.statusLabel;
           return SizedBox(
             width: 150,
             child: Pressable(

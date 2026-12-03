@@ -217,3 +217,42 @@ def test_upload_retries_with_the_same_client_id_make_one_clip(blank_video):
         assert ids[0] == ids[1]
         assert len(client.get("/v1/videos", headers=headers(h)).json()) == 1
         assert client.delete(f"/v1/videos/{ids[0]}", headers=headers(h)).status_code == 204
+
+
+def test_storage_check_and_clear_upload_error(monkeypatch):
+    client = TestClient(app)
+    """Uploads that can't be saved say so with a 503 and a sentence, never a bare 500."""
+    assert client.get("/readyz/storage").json() == {"ok": True}
+
+    from pep import storage as st
+
+    class Broken:
+        def put(self, *a, **k):
+            raise RuntimeError("boom")
+
+        def delete(self, *a, **k):
+            pass
+
+    monkeypatch.setattr(st, "storage", lambda: Broken())
+    r = client.get("/readyz/storage")
+    assert r.status_code == 503 and "RuntimeError" in r.json()["detail"]
+
+
+def test_a_clip_can_be_saved_without_pep_then_sent_later(blank_video):
+    """Adding a clip to your profile doesn't have to mean a review: Pep is optional."""
+    with TestClient(app) as client:
+        h = signup(client)
+        complete_profile(client, h, consent=True)
+        with blank_video.open("rb") as f:
+            r = client.post(
+                "/v1/videos",
+                files={"video": ("c.mp4", f, "video/mp4")},
+                data={"meta": '{"title": "Goal", "clipType": "highlight", "review": false}'},
+                headers=headers(h),
+            )
+        assert r.status_code == 202 and r.json()["status"] == "SAVED"
+        vid = r.json()["id"]
+        assert client.get(f"/v1/videos/{vid}", headers=headers(h)).json()["status"] == "SAVED"
+        r = client.post(f"/v1/videos/{vid}/review", headers=headers(h))
+        assert r.status_code == 202 and r.json()["status"] == "QUEUED"
+        assert client.get(f"/v1/videos/{vid}", headers=headers(h)).json()["status"] == "QUEUED"

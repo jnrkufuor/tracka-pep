@@ -47,7 +47,7 @@ from ..config import settings
 from ..contracts import POSITIONS, AnalysisRequest, Calibration, Point
 from ..drills.runner import drill_catalogue
 from ..log import get_logger
-from ..storage import storage
+from ..storage import StorageDown, save, storage
 from . import auth, details, guardian, photos, pitchside, review, sms, store
 from .coach import summary
 from .skill_areas import skill_areas
@@ -321,6 +321,11 @@ class UploadMeta(Body):
     client_id: str | None = Field(None, max_length=40)
     # A Pitchside challenge attempt (pep/data/challenges.json). Weekly ones are Tracka drills.
     challenge: str | None = Field(None, max_length=40)
+    # Let Pep watch it? False keeps the clip on your profile only, with no
+    # analysis (you can ask later: POST /videos/{id}/review). Tests and
+    # challenges are always watched: Pep counts them. Default True, so apps
+    # from before this field behave as they did.
+    review: bool = True
 
 
 def _video_view(v: dict, base: str, full: bool = False, kit: list[str] | None = None) -> dict:
@@ -338,7 +343,7 @@ def _video_view(v: dict, base: str, full: bool = False, kit: list[str] | None = 
         "clipType": v["clip_type"],
         "drill": v.get("drill"),
         "createdAt": v["created_at"].isoformat(),
-        "status": v.get("status") or "QUEUED",
+        "status": v.get("status") or ("QUEUED" if v.get("job_id") else "SAVED"),
         "overallScore": r.get("overallScore"),
         "confidence": r.get("confidence"),
         "thumbnailUrl": link(v["thumb_key"]) if v.get("thumb_key") else None,
@@ -414,8 +419,45 @@ async def upload(
         tmp.flush()
         if size == 0:
             raise HTTPException(422, "The file is empty.")
-        storage().put(key, Path(tmp.name), video.content_type or "video/mp4")
+        try:
+            save(key, Path(tmp.name), video.content_type or "video/mp4")
+        except StorageDown:
+            raise HTTPException(
+                503,
+                "We couldn't save your clip right now. It's still on your phone: try again in a few minutes.",
+            ) from None
 
+    watch = m.review or m.clip_type == "drill" or bool(m.challenge)
+    job_id = None
+    if watch:
+        job_id = _queue_review(me_, video_id, key, m)
+    store.add_video(
+        user["id"],
+        video_id,
+        m.title or "",
+        key,
+        m.clip_type,
+        m.drill if m.clip_type == "drill" else None,
+        size,
+        job_id,
+    )
+    if m.client_id:
+        store.remember_client_id(user["id"], m.client_id, video_id)
+    if m.challenge:
+        pitchside.record_attempt(user["id"], video_id, m.challenge)
+    if not watch:
+        log.info("player.upload", user_id=user["id"], video_id=video_id, bytes=size, review=False)
+        return {"id": video_id, "status": "SAVED"}
+
+    from ..api.app import kick_workers
+
+    background.add_task(kick_workers)
+    log.info("player.upload", user_id=user["id"], video_id=video_id, bytes=size)
+    return {"id": video_id, "status": "QUEUED"}
+
+
+def _queue_review(me_: dict, video_id: str, key: str, m: UploadMeta) -> str:
+    """Put a clip in Pep's queue (the jobs table) and return the job's id."""
     p = me_["profile"]
     request = AnalysisRequest(
         analysis_id=video_id,
@@ -432,17 +474,22 @@ async def upload(
         player_label=p["displayName"],
         coach_notes=bool(me_["settings"].get("coachNotes", True)),
     )
-    job = db.enqueue(request.to_wire(), source="app", video_key=key)
-    store.add_video(user["id"], video_id, m.title or "", key, m.clip_type, request.drill, size, job["id"])
-    if m.client_id:
-        store.remember_client_id(user["id"], m.client_id, video_id)
-    if m.challenge:
-        pitchside.record_attempt(user["id"], video_id, m.challenge)
+    return str(db.enqueue(request.to_wire(), source="app", video_key=key)["id"])
 
+
+@router.post("/videos/{video_id}/review", status_code=202)
+def ask_pep(video_id: str, background: BackgroundTasks, user: dict = Depends(auth.current_user)) -> dict:
+    """Ask Pep to watch a clip you saved without a review. Once only."""
+    v = store.get_video(user["id"], video_id)
+    if v is None:
+        raise HTTPException(404, "Video not found.")
+    if v.get("job_id"):
+        return {"id": video_id, "status": v.get("status") or "QUEUED"}
+    m = UploadMeta(clip_type=v["clip_type"], drill=v.get("drill"))
+    store.set_video_job(user["id"], video_id, _queue_review(_me(user), video_id, v["video_key"], m))
     from ..api.app import kick_workers
 
     background.add_task(kick_workers)
-    log.info("player.upload", user_id=user["id"], video_id=video_id, bytes=size)
     return {"id": video_id, "status": "QUEUED"}
 
 

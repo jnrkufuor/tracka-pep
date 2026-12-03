@@ -458,7 +458,7 @@ class _NumbersScreenState extends State<NumbersScreen> {
         if (n == null)
           const Skeleton(height: 200)
         else if (n.isEmpty)
-          const BDashed(child: Text('No numbers yet. Do your first Pep test and they start here.', style: TextStyle(fontSize: 13.5, height: 1.45, color: Tk.muted)))
+          const EmptyNote('No numbers yet.')
         else ...[
           SingleChips<String>(options: {'All': 'All', for (final a in areas) a: a}, value: area, onChanged: (v) => setState(() => area = v)),
           for (final a in areas)
@@ -674,7 +674,7 @@ class _FocusScreenState extends State<FocusScreen> {
       children: [
         const BLab('Working on now'),
         if (v.focus.isEmpty)
-          const BDashed(child: Text("Send a clip or do a test and I'll pick your focus.", style: TextStyle(fontSize: 13, height: 1.45, color: Tk.muted)))
+          const EmptyNote('Nothing to show yet.')
         else
           Panel(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
@@ -709,7 +709,7 @@ class _FocusScreenState extends State<FocusScreen> {
         ],
         const BLab('Your best so far'),
         if (v.bests.isEmpty)
-          const BDashed(child: Text('No tests yet. Your first one sets your starting point.', style: TextStyle(fontSize: 13, height: 1.45, color: Tk.muted)))
+          const EmptyNote('No tests yet.')
         else
           Panel(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),

@@ -70,15 +70,26 @@ class LocalStorage:
 class S3Storage:
     def __init__(self) -> None:
         import boto3
+        from botocore.config import Config
 
         s = settings()
         self.bucket = s.s3_bucket
+        # CHECKSUMS: since boto3 1.36, every upload adds new CRC checksum
+        # headers by default ("integrity protection"). Some S3-compatible
+        # stores, Cloudflare R2 among them for a while, reject those headers,
+        # so every upload failed with a 500. "when_required" sends them only
+        # when the API demands it, which works with Amazon S3 and R2 alike.
         self.client = boto3.client(
             "s3",
             endpoint_url=s.s3_endpoint or None,
             aws_access_key_id=s.s3_access_key,
             aws_secret_access_key=s.s3_secret_key,
             region_name=s.s3_region,
+            config=Config(
+                request_checksum_calculation="when_required",
+                response_checksum_validation="when_required",
+                retries={"max_attempts": 3, "mode": "standard"},
+            ),
         )
 
     def put(self, key: str, src: Path, content_type: str = "video/mp4") -> None:
@@ -107,6 +118,39 @@ def verify_local(key: str, exp: int, sig: str) -> bool:
     same time whether the first or last character differs, so attackers learn nothing
     from timing (a "timing attack")."""
     return exp >= time.time() and hmac.compare_digest(_sign(key, exp), sig)
+
+
+class StorageDown(Exception):
+    """Saving a file failed. The routes turn this into a clear 503 instead of
+    a bare 500, and the log says why (SRE: errors should say what to fix)."""
+
+
+def save(key: str, src: Path, content_type: str) -> None:
+    """storage().put, but any failure becomes StorageDown with the cause logged."""
+    import logging
+
+    try:
+        storage().put(key, src, content_type)
+    except Exception as exc:
+        logging.getLogger("pep.storage").exception("storage put failed for %s", key)
+        raise StorageDown(type(exc).__name__) from exc
+
+
+def check() -> str | None:
+    """Write and delete a tiny file. None when storage works, else the error's name
+    (never the message: it can hold the bucket address)."""
+    import tempfile
+
+    key = "health/check.txt"
+    try:
+        with tempfile.NamedTemporaryFile(suffix=".txt") as tmp:
+            tmp.write(b"ok")
+            tmp.flush()
+            storage().put(key, Path(tmp.name), "text/plain")
+        storage().delete(key)
+    except Exception as exc:
+        return type(exc).__name__
+    return None
 
 
 @cache
