@@ -120,6 +120,14 @@ class AppState extends ChangeNotifier {
   /// Pep's tour ("Show me around") is showing over Home.
   bool tourPending = false;
 
+  /// A tab the shell should open next (0 Home … 3 Me), e.g. after a goal switch.
+  int? tabRequest;
+
+  void openTab(int i) {
+    tabRequest = i;
+    notifyListeners();
+  }
+
   void startTour() {
     tourPending = true;
     notifyListeners();

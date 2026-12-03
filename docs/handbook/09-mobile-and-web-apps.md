@@ -146,3 +146,26 @@ Exercises added as features were built. Each one points at real code.
    `/v1/games`. Open `test/screens_test.dart` and find the fixtures that
    stand in for them. Change the countdown's `daysLeft` to 0 and run the
    screen pictures: what does the card say, and which line decides?
+18. **Press and hold.** A clip card (`lib/widgets/clip_card.dart`) does one
+   thing on tap (open the clip) and another on press-and-hold (a menu that
+   slides up: rename, portfolio, Pitchside, delete). How does the menu know
+   whether the clip is already on Pitchside, without asking the feed?
+   Why must every hold-only action also be reachable another way?
+
+   *Answer:* `GET /v1/videos` now adds `postId` to each clip (an added
+   field, so older apps ignore it), and the menu shows "Take it off
+   Pitchside" when it's set. Holding is hidden: nothing on screen says it's
+   there, and screen readers can't easily do it, so the same actions stay
+   on the clip's own page and the hint "Press and hold a clip…" sits under
+   the grid.
+19. **Ask before a big change.** Switching goals rebuilds Home and changes
+   how Pep talks to you (`lib/widgets/goal_switch.dart`). Find the three
+   steps: the dropdown, the question, and the switch. Why does the question
+   show Pep's *mode* text from onboarding instead of new words?
+
+   *Answer:* `pickGoal` opens the dropdown under the pill, `changeGoal`
+   asks ("This changes what you see on Home and how I work with you"), and
+   `_apply` saves, blurs the screen while Pep rearranges, goes Home and says
+   what changed. One source of words (`Goals.mode`) means onboarding, the
+   question and the result always agree, so the player is never told two
+   different things.

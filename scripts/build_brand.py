@@ -414,11 +414,31 @@ def _launcher_pngs(app: Path) -> None:
     for name, px in android.items():
         out = overlay / "android/app/src/main/res" / f"mipmap-{name}" / "ic_launcher.png"
         cairosvg.svg2png(bytestring=rounded.encode(), write_to=str(out), output_width=px, output_height=px)
-    cairosvg.svg2png(bytestring=square.encode(), write_to=str(app / "tool/icon-ios-1024.png"), output_width=1024, output_height=1024)
-    for name, px in {"Icon-192.png": 192, "Icon-512.png": 512, "Icon-maskable-192.png": 192, "Icon-maskable-512.png": 512}.items():
+    cairosvg.svg2png(
+        bytestring=square.encode(),
+        write_to=str(app / "tool/icon-ios-1024.png"),
+        output_width=1024,
+        output_height=1024,
+    )
+    for name, px in {
+        "Icon-192.png": 192,
+        "Icon-512.png": 512,
+        "Icon-maskable-192.png": 192,
+        "Icon-maskable-512.png": 512,
+    }.items():
         svg = square if "maskable" in name else rounded
-        cairosvg.svg2png(bytestring=svg.encode(), write_to=str(overlay / "web/icons" / name), output_width=px, output_height=px)
-    cairosvg.svg2png(bytestring=rounded.encode(), write_to=str(overlay / "web/favicon.png"), output_width=64, output_height=64)
+        cairosvg.svg2png(
+            bytestring=svg.encode(),
+            write_to=str(overlay / "web/icons" / name),
+            output_width=px,
+            output_height=px,
+        )
+    cairosvg.svg2png(
+        bytestring=rounded.encode(),
+        write_to=str(overlay / "web/favicon.png"),
+        output_width=64,
+        output_height=64,
+    )
 
 
 if __name__ == "__main__":

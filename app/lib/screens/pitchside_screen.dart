@@ -324,10 +324,6 @@ class _Challenges extends StatelessWidget {
         const SizedBox(height: 10),
         PastChallenges(past: c.past),
       ],
-      const SizedBox(height: 20),
-      const BLab('Events near you'),
-      const SizedBox(height: 10),
-      const EventsNearYou(),
     ]);
   }
 }
@@ -705,8 +701,13 @@ class _Near extends StatelessWidget {
     final s = context.read<AppState>();
     if (p == null) return const Skeleton(height: 200);
     final region = s.me?.profile.region;
+    // Feedback 8: events live here with games and places, not under Challenges.
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       const GamesNearYou(),
+      const BLab('Events near you'),
+      const SizedBox(height: 10),
+      const EventsNearYou(),
+      const SizedBox(height: 20),
       SectionLabel(region == null ? 'Places to play' : 'Places to play · $region'),
       if (p.isEmpty)
         const EmptyNote('Nothing yet'),
@@ -751,65 +752,9 @@ class _Near extends StatelessWidget {
             ]),
           ),
         ),
-      const SizedBox(height: 6),
-      const Text('Pitches players add show here once 2 other players confirm them.', style: TextStyle(fontSize: 12, color: Tk.faint)),
-      const SizedBox(height: 12),
-      OutlinedButton(
-        onPressed: () async {
-          final p = await showAddPitchSheet(context);
-          if (p != null) onChanged(p);
-        },
-        child: const Text('Add a pitch'),
-      ),
     ]);
   }
 
-}
-
-/// Add a pitch (Near you, and the pitch picker when you plan a game). Returns
-/// the pitches near you afterwards, or null if you closed the sheet.
-Future<List<Pitch>?> showAddPitchSheet(BuildContext context) async {
-    List<Pitch>? out;
-    final s = context.read<AppState>();
-    var name = '', town = '', surface = 'grass', size = '5-a-side';
-    await showEditSheet<void>(
-      context,
-      title: 'Add a pitch',
-      child: StatefulBuilder(
-        builder: (ctx, setSheet) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          TextField(decoration: const InputDecoration(labelText: 'Name', hintText: 'Bantama community field'), onChanged: (v) => setSheet(() => name = v)),
-          const SizedBox(height: 10),
-          TextField(decoration: const InputDecoration(labelText: 'Town', hintText: 'Kumasi'), onChanged: (v) => setSheet(() => town = v)),
-          const SizedBox(height: 14),
-          SingleChips<String>(
-            options: const {'grass': 'Grass', 'astro': 'Astro', 'dirt': 'Dirt', 'sand': 'Sand', 'indoor': 'Indoor'},
-            value: surface,
-            onChanged: (v) => setSheet(() => surface = v),
-          ),
-          const SizedBox(height: 10),
-          SingleChips<String>(
-            options: const {'5-a-side': '5-a-side', '7-a-side': '7-a-side', 'full size': 'Full size'},
-            value: size,
-            onChanged: (v) => setSheet(() => size = v),
-          ),
-          const SizedBox(height: 16),
-          FilledButton(
-            onPressed: name.trim().length < 3 || town.trim().length < 2
-                ? null
-                : () async {
-                    try {
-                      out = await s.api.addPitch(name: name.trim(), surface: surface, size: size, town: town.trim());
-                      if (ctx.mounted) Navigator.of(ctx).pop();
-                    } catch (e) {
-                      if (ctx.mounted) showToast(ctx, "Couldn't add it", detail: '$e', ok: false, aboveTabs: false);
-                    }
-                  },
-            child: const Text('Add pitch'),
-          ),
-        ]),
-      ),
-    );
-    return out;
 }
 
 // ---------------------------------------------------------------- opportunities

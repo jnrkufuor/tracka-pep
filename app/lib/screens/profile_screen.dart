@@ -10,6 +10,7 @@ import '../state/app_state.dart';
 import '../theme/theme.dart';
 import '../widgets/board.dart';
 import '../widgets/clip_card.dart';
+import '../widgets/goal_switch.dart';
 import '../widgets/ds.dart';
 import '../widgets/pep.dart';
 import '../widgets/pitch_picker.dart';
@@ -372,91 +373,6 @@ class _GlassButton extends StatelessWidget {
 }
 
 /// Your photo in a main-colour ring, or your initials when there's none.
-/// Changing your goal (feedback: show it happening). Pep looks busy while
-/// the lines tick over, and meanwhile your Home is set to his suggested
-/// layout for that goal (defaultHomeCards). Then it says it's ready.
-Future<void> showGoalSwitch(BuildContext context, String goal, String label) async {
-  final s = context.read<AppState>();
-  final save = s.saveSettings({'homeCards': defaultHomeCards(goal)}).catchError((_) {});
-  await showGeneralDialog<void>(
-    context: context,
-    barrierDismissible: false,
-    barrierColor: const Color(0xE6000000),
-    transitionDuration: Motion.of(context, const Duration(milliseconds: 260)),
-    transitionBuilder: (_, a, __, child) => FadeTransition(opacity: a, child: ScaleTransition(scale: Tween(begin: .96, end: 1.0).animate(CurvedAnimation(parent: a, curve: Curves.easeOutCubic)), child: child)),
-    pageBuilder: (ctx, _, __) => _GoalSwitch(label: label, done: save),
-  );
-}
-
-class _GoalSwitch extends StatefulWidget {
-  const _GoalSwitch({required this.label, required this.done});
-
-  final String label;
-  final Future<void> done;
-
-  @override
-  State<_GoalSwitch> createState() => _GoalSwitchState();
-}
-
-class _GoalSwitchState extends State<_GoalSwitch> {
-  static const _lines = ['Reading your new goal…', 'Choosing your Home cards…', 'Putting them in order…', 'Tuning your week…'];
-  int i = 0;
-  bool ready = false;
-  Timer? _t;
-
-  @override
-  void initState() {
-    super.initState();
-    _t = Timer.periodic(const Duration(milliseconds: 700), (t) {
-      if (!mounted) return;
-      if (i < _lines.length - 1) {
-        setState(() => i++);
-      } else {
-        t.cancel();
-        widget.done.whenComplete(() {
-          if (!mounted) return;
-          setState(() => ready = true);
-          Future.delayed(const Duration(milliseconds: 900), () {
-            if (mounted) Navigator.of(context).pop();
-          });
-        });
-      }
-    });
-  }
-
-  @override
-  void dispose() {
-    _t?.cancel();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => Center(
-        child: Padding(
-          padding: const EdgeInsets.all(32),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            PepFace(ready ? PepMood.happy : PepMood.analysing, size: 96),
-            const SizedBox(height: 24),
-            Text(widget.label, textAlign: TextAlign.center, style: const TextStyle(fontFamily: TType.display, fontSize: 24, fontWeight: FontWeight.w600, color: Tk.ink, decoration: TextDecoration.none)),
-            const SizedBox(height: 10),
-            AnimatedSwitcher(
-              duration: Motion.of(context, const Duration(milliseconds: 260)),
-              transitionBuilder: (c, a) => FadeTransition(
-                opacity: a,
-                child: SlideTransition(position: Tween(begin: const Offset(0, .4), end: Offset.zero).animate(a), child: c),
-              ),
-              child: Text(
-                ready ? 'Your new Home is ready.' : _lines[i],
-                key: ValueKey(ready ? -1 : i),
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 15, color: ready ? context.accent.main : Tk.inkSoft, decoration: TextDecoration.none, fontWeight: FontWeight.w500),
-              ),
-            ),
-          ]),
-        ),
-      );
-}
-
 String _posName(String? code) => switch (code) {
       null => 'Not set',
       'GK' => 'Goalkeeper',
@@ -792,12 +708,11 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         }),
         gap(),
         const FieldLabel('Your goal'),
-        SingleChips<String>(options: _goals, value: goal ?? '', scroll: false, onChanged: (v) {
+        SingleChips<String>(options: _goals, value: goal ?? '', scroll: false, onChanged: (v) async {
           if (v == goal) return;
-          setState(() => goal = v);
-          _set('goal', v, now: true);
-          // A new goal means a new Home: Pep rearranges it, and shows it.
-          showGoalSwitch(context, v, _goals[v] ?? v);
+          // A new goal means a new Home: Pep asks first, then rearranges it,
+          // takes you Home and says what changed (widgets/goal_switch.dart).
+          if (await changeGoal(context, v) && mounted) setState(() => goal = v);
         }),
         ],
         const SizedBox(height: 14),

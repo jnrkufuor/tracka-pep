@@ -109,6 +109,14 @@ class ShellState extends State<Shell> with SingleTickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
+    // Another screen asked for a tab (a goal switch goes back to Home).
+    final want = s.tabRequest;
+    if (want != null) {
+      s.tabRequest = null;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) go(want);
+      });
+    }
     final scaffold = Scaffold(
       // The tab bar is frosted glass, so the screens scroll on under it.
       extendBody: true,
