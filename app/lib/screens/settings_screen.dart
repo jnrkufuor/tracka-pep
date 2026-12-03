@@ -90,7 +90,7 @@ class SettingsScreen extends StatelessWidget {
               height: 52,
               alignment: Alignment.center,
               clipBehavior: Clip.antiAlias,
-              decoration: BoxDecoration(shape: BoxShape.circle, color: a.main),
+              decoration: BoxDecoration(shape: BoxShape.circle, color: p?.photoUrl != null ? Tk.field : a.main),
               // Your photo when you have one, else your initials.
               child: p?.photoUrl != null
                   ? Image.network(p!.photoUrl!, width: 52, height: 52, fit: BoxFit.cover,

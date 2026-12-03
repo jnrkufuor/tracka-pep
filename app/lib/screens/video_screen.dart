@@ -226,14 +226,34 @@ class _VideoScreenState extends State<VideoScreen> {
                     }
                   },
                 ),
+              // Pep couldn't read it: say why, and offer to try again.
               if (v.status == 'FAILED')
-                StateView(
-                  icon: 'camera',
-                  kind: StateKind.watchOut,
-                  title: "Pep couldn't read this clip",
-                  message: v.error ?? 'Something went wrong.',
-                  actionLabel: 'Film it again',
-                  onAction: () => openUpload(context),
+                Panel(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    Row(children: [
+                      const PepFace(PepMood.sorry, size: 30),
+                      const SizedBox(width: 12),
+                      Expanded(child: Text("Pep couldn't read this clip", style: TType.rowTitle.copyWith(fontSize: 16, color: Tk.ink))),
+                    ]),
+                    const SizedBox(height: 8),
+                    Text('Something went wrong on our side. Ask Pep again, or upload it again.', style: bNote.copyWith(fontSize: 13.5, color: Tk.inkSoft)),
+                    // The technical reason, small, for reporting a problem.
+                    if (v.error != null) ...[
+                      const SizedBox(height: 6),
+                      Text(v.error!, maxLines: 3, overflow: TextOverflow.ellipsis, style: bNote.copyWith(fontSize: 11, color: Tk.faint)),
+                    ],
+                    const SizedBox(height: 14),
+                    BCta('Ask Pep Again', onTap: () async {
+                      try {
+                        await context.read<AppState>().api.askPep(v.id);
+                        await _load();
+                      } catch (e) {
+                        if (context.mounted) showToast(context, "Couldn't send it to Pep", detail: '$e', ok: false, aboveTabs: false);
+                      }
+                    }),
+                    const SizedBox(height: 8),
+                    BCta('Upload Again', ghost: true, onTap: () => openUpload(context)),
+                  ]),
                 ),
               if (v.review != null) ...[
                 ReviewView(review: v.review!, onSeek: _seek),

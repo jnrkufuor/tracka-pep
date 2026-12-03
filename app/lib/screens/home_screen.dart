@@ -288,7 +288,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             // Your clip's progress, just above the schedule: uploading, then
             // Pep watching, then ready (it changes by itself).
-            if (s.queue.active.isNotEmpty || s.videos.any((v) => v.processing) || s.justReady.isNotEmpty) const UploadsCard(),
+            if (s.queue.active.isNotEmpty || s.videos.any((v) => v.processing) || s.doneToShow != null) const UploadsCard(),
             if (s.week != null)
               KeyedSubtree(
                 key: dayOne ? TourKeys.road : null,
@@ -904,7 +904,7 @@ class _StartHere extends StatelessWidget {
     final n = items.where((x) => x.done).length;
     final next = items.where((x) => !x.done).firstOrNull;
     final cta = switch (next?.title) {
-      'Do your baseline tests' => 'Start baseline tests',
+      'Do your baseline tests' => 'Start your first test',
       'Upload your first clip' => 'Film your first clip',
       'Follow 3 players' => 'Find players to follow',
       _ => null,

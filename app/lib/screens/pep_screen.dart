@@ -202,7 +202,7 @@ class _PepScreenState extends State<PepScreen> {
               ),
           ]),
         ),
-      BCta('Start baseline tests', onTap: _test),
+      BCta('Start your first test', onTap: _test),
       const BLab('No tips yet'),
       const BDashed(
         padding: EdgeInsets.all(16),

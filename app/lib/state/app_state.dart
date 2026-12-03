@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../api/api_client.dart';
 import '../api/models.dart';
@@ -82,6 +83,33 @@ class AppState extends ChangeNotifier {
   void seenReady(String id) {
     if (justReady.remove(id)) notifyListeners();
   }
+
+  /// Done cards you swiped away on Home (kept on the phone).
+  Set<String> dismissedDone = {};
+
+  /// The clip whose result card stays on Home until you swipe it away: the
+  /// newest one Pep finished (or couldn't read) in the last day.
+  Video? get doneToShow => videos
+      .where((v) => (v.status == 'READY' || v.status == 'FAILED') && !dismissedDone.contains(v.id))
+      .where((v) => justReady.contains(v.id) || DateTime.now().difference(v.createdAt) < const Duration(hours: 24))
+      .firstOrNull;
+
+  Future<void> dismissDone(String id) async {
+    dismissedDone.add(id);
+    justReady.remove(id);
+    notifyListeners();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList('dismissedDone', dismissedDone.toList());
+    } catch (_) {}
+  }
+
+  Future<void> _loadDismissed() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      dismissedDone = {...?prefs.getStringList('dismissedDone')};
+    } catch (_) {}
+  }
   CoachSummary? coach;
 
   /// This week's plan (football + Pep sessions + tests) and how the body feels.
@@ -142,6 +170,7 @@ class AppState extends ChangeNotifier {
     stage = me!.profileComplete ? Stage.ready : Stage.onboarding;
     notifyListeners();
     await queue.load();
+    await _loadDismissed();
     if (stage == Stage.ready) await refresh();
     unawaited(api.warmUp());
     unawaited(Push.start(api, onOpen: (data) => onPushOpened?.call(data), onMessage: loadUnread));

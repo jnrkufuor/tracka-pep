@@ -172,7 +172,7 @@ class _UploadScreenState extends State<UploadScreen> {
             else
               ActionPills(
                 first: ('camera', 'Film now', () => _pick(ImageSource.camera)),
-                second: ('clip', 'From your phone', () => _pick(ImageSource.gallery)),
+                second: ('clip', 'Upload', () => _pick(ImageSource.gallery)),
               ),
           ] else ...[
             _Preview(video: _video!, target: _target, cones: _cones, hint: _hint, onTap: _tap),
@@ -261,7 +261,7 @@ class _UploadScreenState extends State<UploadScreen> {
           FilledButton(
             onPressed: _ready && _progress == null ? _upload : null,
             style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56)),
-            child: Text(_pep || _pepAlways ? 'Add and send to Pep' : 'Add clip'),
+            child: Text(_pep || _pepAlways ? 'Add & Send To Pep' : 'Add Clip'),
           ),
           const SizedBox(height: 10),
         ]),

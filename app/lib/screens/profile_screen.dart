@@ -220,13 +220,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
       if (areas != null) ...[
         BLab('Your skill profile', link: 'About the areas', onLink: () => _go(const AreasScreen())),
         // One small grey line (canvas Me): your position decides which skills count most.
-        Pressable(
-          onTap: () => _go(const EditProfileScreen(tab: 'football')),
-          semanticLabel: 'Change main position',
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 4),
-            child: Text('Change main position', style: TType.rowTitle.copyWith(fontSize: 14, color: context.accent.main)),
-          ),
+        // Main position, then Change (it decides which skills Pep rates).
+        Panel(
+          padding: const EdgeInsets.fromLTRB(16, 12, 10, 12),
+          child: Row(children: [
+            const Text('Main position', style: TextStyle(fontSize: 14, color: Tk.muted)),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(_posName(context.read<AppState>().me?.profile.positions.firstOrNull),
+                  style: TType.rowTitle.copyWith(fontSize: 15, color: Tk.ink)),
+            ),
+            SeeAll('Change', onTap: () => _go(const EditProfileScreen(tab: 'football'))),
+            const SizedBox(width: 6),
+          ]),
         ),
         SkillAreasView(areas: areas, onOpen: (i) => _openSkill(areas, i)),
       ],
@@ -264,14 +270,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final portfolio = [for (final id in card?.portfolio ?? const <String>[]) ...ready.where((v) => v.id == id)];
     return [
       BLab('Portfolio', link: 'Manage', onLink: () => _go(const ShareCardScreen())),
-      Transform.translate(
-        offset: const Offset(0, -10),
-        child: const Text('Your best clips, picked by you. This is what people see when you share your card.', style: bNote),
-      ),
-      _ClipStrip(videos: portfolio, empty: 'Pick your best clips in Share your card.'),
+      _ClipStrip(videos: portfolio, empty: 'Nothing yet'),
       BLab('All your clips', link: 'See all', onLink: () => _go(const VideosScreen())),
-      Transform.translate(offset: const Offset(0, -10), child: const Text('Only you can see these until you post them.', style: bNote)),
-      _ClipStrip(videos: s.videos.take(8).toList(), empty: 'No clips yet.'),
+      _ClipStrip(videos: s.videos.take(8).toList(), empty: 'No videos yet'),
     ];
   }
 
@@ -347,6 +348,26 @@ class _GlassButton extends StatelessWidget {
 }
 
 /// Your photo in a main-colour ring, or your initials when there's none.
+String _posName(String? code) => switch (code) {
+      null => 'Not set',
+      'GK' => 'Goalkeeper',
+      'CB' => 'Centre back',
+      'RB' => 'Right back',
+      'LB' => 'Left back',
+      'RWB' => 'Right wing back',
+      'LWB' => 'Left wing back',
+      'CDM' || 'DM' => 'Defensive midfield',
+      'CM' => 'Central midfield',
+      'CAM' || 'AM' => 'Attacking midfield',
+      'RM' => 'Right midfield',
+      'LM' => 'Left midfield',
+      'RW' => 'Right winger',
+      'LW' => 'Left winger',
+      'CF' => 'Centre forward',
+      'ST' => 'Striker',
+      _ => code,
+    };
+
 class _Avatar extends StatelessWidget {
   const _Avatar({required this.url, required this.initials, required this.size, required this.ring});
 
@@ -360,7 +381,9 @@ class _Avatar extends StatelessWidget {
         width: size,
         height: size,
         alignment: Alignment.center,
-        decoration: BoxDecoration(shape: BoxShape.circle, color: const Color(0xFF1A1A1A), border: Border.all(color: ring, width: 2.5)),
+        // A photo fills the circle with no coloured ring around it; the ring
+        // only frames initials.
+        decoration: BoxDecoration(shape: BoxShape.circle, color: const Color(0xFF1A1A1A), border: url == null ? Border.all(color: ring, width: 2.5) : null),
         clipBehavior: Clip.antiAlias,
         child: url == null
             ? Text(initials, style: TextStyle(fontFamily: TType.display, fontSize: size * .36, fontWeight: FontWeight.w600, color: Tk.ink))
@@ -437,7 +460,7 @@ class _ClipStrip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (videos.isEmpty) return Text(empty, style: const TextStyle(fontSize: 13.5, color: Tk.inkSoft));
+    if (videos.isEmpty) return EmptyNote(empty);
     return SizedBox(
       height: 120,
       child: ListView.separated(

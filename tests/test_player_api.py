@@ -256,3 +256,21 @@ def test_a_clip_can_be_saved_without_pep_then_sent_later(blank_video):
         r = client.post(f"/v1/videos/{vid}/review", headers=headers(h))
         assert r.status_code == 202 and r.json()["status"] == "QUEUED"
         assert client.get(f"/v1/videos/{vid}", headers=headers(h)).json()["status"] == "QUEUED"
+
+
+def test_a_failed_read_can_be_tried_again(blank_video):
+    """If Pep couldn't read a clip, asking again queues a fresh job."""
+    from pep import db
+
+    with TestClient(app) as client:
+        h = signup(client)
+        complete_profile(client, h, consent=True)
+        vid = upload(client, h, blank_video)
+        job = client.get(f"/v1/videos/{vid}", headers=headers(h)).json()
+        assert job["status"] == "QUEUED"
+        with db.engine().begin() as c:
+            c.execute(db.jobs.update().values(status="FAILED"))
+        assert client.get(f"/v1/videos/{vid}", headers=headers(h)).json()["status"] == "FAILED"
+        r = client.post(f"/v1/videos/{vid}/review", headers=headers(h))
+        assert r.json()["status"] == "QUEUED"
+        assert client.get(f"/v1/videos/{vid}", headers=headers(h)).json()["status"] == "QUEUED"

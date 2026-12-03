@@ -58,6 +58,9 @@ class ShellState extends State<Shell> with SingleTickerProviderStateMixin {
     super.dispose();
   }
 
+  /// Which way the new tab glides in: from the right when it's to the right.
+  int _dir = 1;
+
   /// One key per tab, so a tab's scroll can be found and reset.
   final _tabKeys = List.generate(4, (_) => GlobalKey());
 
@@ -81,6 +84,7 @@ class ShellState extends State<Shell> with SingleTickerProviderStateMixin {
   void go(int i) {
     if (i == index) return;
     _toTop(i);
+    _dir = i > index ? 1 : -1;
     setState(() => index = i);
     if (Motion.reduced(context)) return;
     _fade.forward(from: 0);
@@ -95,11 +99,11 @@ class ShellState extends State<Shell> with SingleTickerProviderStateMixin {
     final scaffold = Scaffold(
       // The tab bar is frosted glass, so the screens scroll on under it.
       extendBody: true,
-      body: FadeTransition(
-        opacity: CurvedAnimation(parent: _fade, curve: Curves.easeOut),
+      body: ClipRect(
         child: SlideTransition(
-          // The tab's content rises a touch as it fades in.
-          position: Tween(begin: const Offset(0, .02), end: Offset.zero).animate(CurvedAnimation(parent: _fade, curve: Curves.easeOutCubic)),
+          // Feedback: tabs glide sideways, no fade. The new tab slides in
+          // from the side it sits on in the bar.
+          position: Tween(begin: Offset(.18 * _dir, 0), end: Offset.zero).animate(CurvedAnimation(parent: _fade, curve: Curves.easeOutCubic)),
           child: IndexedStack(index: index, children: [
           // TickerMode: hidden tabs stay alive (they keep their scroll) but stop
           // animating, so Pep on a tab you can't see doesn't use the phone's time.

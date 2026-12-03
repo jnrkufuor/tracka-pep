@@ -218,11 +218,11 @@ class _FeedButton extends StatelessWidget {
               child: AnimatedContainer(
                 duration: d,
                 curve: curve,
+                // Feedback: a plain see-through rectangle, no border.
                 decoration: BoxDecoration(
-                  color: Tk.card2,
+                  color: const Color(0xB3222222),
                   borderRadius: BorderRadius.circular(folded ? 22 : 14),
-                  border: Border.all(color: const Color(0x29FFFFFF)),
-                  boxShadow: const [BoxShadow(color: Color(0xA6000000), blurRadius: 34, offset: Offset(0, 14))],
+                  boxShadow: const [BoxShadow(color: Color(0x66000000), blurRadius: 24, offset: Offset(0, 10))],
                 ),
               ),
             ),
@@ -237,12 +237,7 @@ class _FeedButton extends StatelessWidget {
                 duration: d,
                 curve: curve,
                 padding: EdgeInsets.all(folded ? 1.5 : 3),
-                // A dark phone frame with a thin light edge (feedback: no solid white behind it).
-                decoration: BoxDecoration(
-                  color: const Color(0xFF1E1E1E),
-                  borderRadius: BorderRadius.circular(folded ? 6 : 14),
-                  border: Border.all(color: const Color(0x59FFFFFF), width: 1),
-                ),
+                decoration: BoxDecoration(color: const Color(0x33FFFFFF), borderRadius: BorderRadius.circular(folded ? 6 : 14)),
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(folded ? 4.5 : 11),
                   child: Stack(fit: StackFit.expand, children: [
@@ -283,9 +278,8 @@ class _FeedButton extends StatelessWidget {
                 padding: EdgeInsets.symmetric(horizontal: folded ? 4 : 10),
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: folded ? const Color(0x00121212) : Tk.card2,
+                  color: folded ? const Color(0x00121212) : const Color(0xB3222222),
                   borderRadius: BorderRadius.circular(999),
-                  border: Border.all(color: folded ? const Color(0x00FFFFFF) : const Color(0x33FFFFFF)),
                 ),
                 child: const Text('Feed', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Tk.ink)),
               ),
@@ -359,7 +353,7 @@ class ChallengeList extends StatelessWidget {
       ChallengeAura(
         challenge: w,
         big: true,
-        wide: list,
+        wide: true,
         label: 'This week',
         onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ChallengeRecordScreen(challenge: w))).then((_) => reload()),
       ),
@@ -484,14 +478,7 @@ class _EventsNearYouState extends State<EventsNearYou> {
     final g = games;
     if (g == null) return const Skeleton(height: 80);
     if (g.isEmpty) {
-      return Panel(
-        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CreateGameScreen())).then((_) => _load()),
-        child: const Row(children: [
-          IconTile(icon: 'calendar', size: 44),
-          SizedBox(width: 12),
-          Expanded(child: Text('No games near you yet. Plan one and players nearby can join.', style: TextStyle(fontSize: 13.5, height: 1.4, color: Tk.muted))),
-        ]),
-      );
+      return const EmptyNote('Nothing yet');
     }
     return Column(children: [for (final x in g) Padding(padding: const EdgeInsets.only(bottom: 8), child: EventRow(game: x, onBack: _load))]);
   }
@@ -722,7 +709,7 @@ class _Near extends StatelessWidget {
       const GamesNearYou(),
       SectionLabel(region == null ? 'Places to play' : 'Places to play · $region'),
       if (p.isEmpty)
-        const Panel(child: Text('No pitches added near you yet. Add the one you play on.', style: TextStyle(color: Tk.inkSoft))),
+        const EmptyNote('Nothing yet'),
       for (final x in p)
         Padding(
           padding: const EdgeInsets.only(bottom: 8),

@@ -34,7 +34,6 @@ class _VideosScreenState extends State<VideosScreen> {
         child: ListView(padding: const EdgeInsets.fromLTRB(20, 0, 20, 32), children: [
           Text('Your clips', style: Theme.of(context).textTheme.headlineLarge),
           const SizedBox(height: 4),
-          const Text('Only you can see these until you post them.', style: TextStyle(fontSize: 13, color: Tk.muted)),
           const SizedBox(height: 14),
           SingleChips<String>(
             options: const {'all': 'All', 'match': 'Matches', 'training': 'Training', 'drill': 'Tests and drills', 'highlight': 'Highlights'},

@@ -483,7 +483,9 @@ def ask_pep(video_id: str, background: BackgroundTasks, user: dict = Depends(aut
     v = store.get_video(user["id"], video_id)
     if v is None:
         raise HTTPException(404, "Video not found.")
-    if v.get("job_id"):
+    # Already with Pep (or done): nothing to do. A failed read can be tried
+    # again: it gets a fresh job (the old one stays, for the record).
+    if v.get("job_id") and v.get("status") != "FAILED":
         return {"id": video_id, "status": v.get("status") or "QUEUED"}
     m = UploadMeta(clip_type=v["clip_type"], drill=v.get("drill"))
     store.set_video_job(user["id"], video_id, _queue_review(_me(user), video_id, v["video_key"], m))

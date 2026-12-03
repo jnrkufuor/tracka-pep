@@ -37,7 +37,9 @@ class WelcomeScreen extends StatelessWidget {
     final mq = MediaQuery.of(context);
     // The board is 900 tall. On shorter phones the picture gives up height
     // first, so the buttons always fit without scrolling.
-    final heroH = (mq.size.height - 440 - mq.padding.top - mq.padding.bottom).clamp(280.0, 460.0);
+    // The photo runs most of the way down (feedback: less empty black); the
+    // words sit over its faded bottom.
+    final heroH = (mq.size.height - 330 - mq.padding.top - mq.padding.bottom).clamp(300.0, 640.0);
     void go(Widget page) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
     return Scaffold(
       backgroundColor: Tk.bg,
@@ -50,7 +52,7 @@ class WelcomeScreen extends StatelessWidget {
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               _Hero(height: heroH, topInset: mq.padding.top),
               Transform.translate(
-                offset: const Offset(0, -14),
+                offset: const Offset(0, -90),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 24),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
