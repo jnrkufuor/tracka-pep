@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:provider/provider.dart';
 
 import '../state/app_state.dart';
@@ -245,16 +246,60 @@ class _Cta extends StatelessWidget {
   }
 }
 
-class _SocialRow extends StatelessWidget {
+class _SocialRow extends StatefulWidget {
   const _SocialRow();
 
   @override
-  Widget build(BuildContext context) => Row(children: [
-        for (final (i, name) in const ['Google', 'Apple', 'Facebook'].indexed) ...[
-          if (i > 0) const SizedBox(width: 8),
-          Expanded(child: _Cta(label: name, ghost: true, size: 14, onTap: () => _comingSoon(context, '$name sign-in'))),
-        ],
-      ]);
+  State<_SocialRow> createState() => _SocialRowState();
+}
+
+class _SocialRowState extends State<_SocialRow> {
+  bool busy = false;
+
+  /// Google works now (lib/state/google_login.dart); Apple and Facebook are on the way.
+  Future<void> _google() async {
+    setState(() => busy = true);
+    try {
+      await context.read<AppState>().logInWithGoogle();
+    } catch (e) {
+      if (mounted) showToast(context, "Couldn't sign in with Google", detail: '$e', ok: false, aboveTabs: false);
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // Canvas: three round dark pills, each with its mark.
+    final ways = <(String, IconData, VoidCallback)>[
+      ('Google', FontAwesomeIcons.google, _google),
+      ('Apple', FontAwesomeIcons.apple, () => _comingSoon(context, 'Apple sign-in')),
+      ('Facebook', FontAwesomeIcons.facebookF, () => _comingSoon(context, 'Facebook sign-in')),
+    ];
+    return Row(children: [
+      for (final (i, (name, icon, onTap)) in ways.indexed) ...[
+        if (i > 0) const SizedBox(width: 8),
+        Expanded(
+          child: Pressable(
+            onTap: busy ? null : onTap,
+            semanticLabel: 'Continue with $name',
+            child: Container(
+              constraints: const BoxConstraints(minHeight: Tk.btnMain),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(color: Tk.pill, borderRadius: BorderRadius.circular(999)),
+              child: busy && name == 'Google'
+                  ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.5, color: Tk.ink))
+                  : Row(mainAxisSize: MainAxisSize.min, children: [
+                      FaIcon(icon, size: 16, color: Tk.ink),
+                      const SizedBox(width: 8),
+                      Flexible(child: Text(name, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Tk.ink))),
+                    ]),
+            ),
+          ),
+        ),
+      ],
+    ]);
+  }
 }
 
 class _SwitchLine extends StatelessWidget {
