@@ -603,15 +603,14 @@ class PlayerCardHero extends StatelessWidget {
             left: 32,
             right: 32,
             bottom: 0,
-            height: 160,
+            height: photo == null ? 160 : 210,
             child: ClipRRect(
               borderRadius: BorderRadius.circular(Tk.rTile),
               child: Stack(fit: StackFit.expand, children: [
+                // Your photo, sharp, face towards the top; the colour comes in
+                // from the bottom so the name stays readable.
                 if (photo != null)
-                  ImageFiltered(
-                    imageFilter: ui.ImageFilter.blur(sigmaX: 30, sigmaY: 30),
-                    child: Image.network(photo!, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox()),
-                  ),
+                  Image.network(photo!, fit: BoxFit.cover, alignment: const Alignment(0, -.4), errorBuilder: (_, __, ___) => const SizedBox()),
                 DecoratedBox(
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
@@ -619,7 +618,7 @@ class PlayerCardHero extends StatelessWidget {
                       end: Alignment.bottomCenter,
                       colors: photo == null
                           ? const [Color(0x00000000), Color(0xFF7A2E3C), Color(0xFFB0414F)]
-                          : const [Color(0x22000000), Color(0x997A2E3C), Color(0xCCB0414F)],
+                          : const [Color(0x00000000), Color(0x337A2E3C), Color(0xEE7A2E3C)],
                     ),
                   ),
                 ),

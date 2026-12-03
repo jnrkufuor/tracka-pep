@@ -55,6 +55,33 @@ class AppState extends ChangeNotifier {
   Me? me;
   Meta? meta;
   List<Video> videos = [];
+
+  /// Clips Pep finished while you were in the app: Home shows "ready" until you open one.
+  final Set<String> justReady = {};
+  Timer? _watchPoll;
+
+  /// While Pep is watching a clip, ask every 20 s how it's going, so the
+  /// status card on Home changes by itself when he's done (POLLING: simple,
+  /// and fine for a few clips; push notifications also tell you).
+  void _pollWhileWatching() {
+    _watchPoll?.cancel();
+    if (!videos.any((v) => v.processing)) return;
+    _watchPoll = Timer(const Duration(seconds: 20), () async {
+      try {
+        final before = {for (final v in videos) v.id: v.processing};
+        videos = await api.videos();
+        for (final v in videos) {
+          if ((before[v.id] ?? false) && !v.processing) justReady.add(v.id);
+        }
+        notifyListeners();
+      } catch (_) {}
+      _pollWhileWatching();
+    });
+  }
+
+  void seenReady(String id) {
+    if (justReady.remove(id)) notifyListeners();
+  }
   CoachSummary? coach;
 
   /// This week's plan (football + Pep sessions + tests) and how the body feels.
@@ -116,6 +143,7 @@ class AppState extends ChangeNotifier {
     notifyListeners();
     await queue.load();
     if (stage == Stage.ready) await refresh();
+    unawaited(api.warmUp());
     unawaited(Push.start(api, onOpen: (data) => onPushOpened?.call(data), onMessage: loadUnread));
   }
 
@@ -221,11 +249,13 @@ class AppState extends ChangeNotifier {
 
   /// Reload the library and the coach summary.
   Future<void> refresh() async {
+    api.forget();
     loadingVideos = true;
     notifyListeners();
     try {
       final results = await Future.wait([api.videos(), api.coach(), api.me()]);
       videos = results[0] as List<Video>;
+      _pollWhileWatching();
       coach = results[1] as CoachSummary;
       me = results[2] as Me;
       error = null;

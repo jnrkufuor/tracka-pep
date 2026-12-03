@@ -264,7 +264,6 @@ class _UploadScreenState extends State<UploadScreen> {
             child: Text(_pep || _pepAlways ? 'Add and send to Pep' : 'Add clip'),
           ),
           const SizedBox(height: 10),
-          const InfoNote('Only you see this clip unless you post it.'),
         ]),
       ),
     );

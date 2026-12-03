@@ -13,8 +13,9 @@ import 'feed_screens.dart';
 import 'games_screens.dart' show CreateGameScreen, GameScreen, gameWhen;
 import 'guardian_screens.dart' show GuardianCard;
 import 'notifications_screen.dart' show NotificationsScreen;
-import 'pep_screen.dart' show FocusScreen, NumbersScreen, TestScreen;
-import 'pitchside_screen.dart' show AllChallengesScreen, ChallengeAura, ChallengeRecordScreen;
+import 'pep_screen.dart' show FocusScreen, NumberRow, NumberScreen, NumbersScreen, TestScreen;
+import 'pitchside_screen.dart' show AllChallengesScreen, ChallengeAura, ChallengeRecordScreen, EventsNearYou;
+import 'review_screens.dart' show ReviewsScreen;
 import 'profile_screen.dart' show EditProfileScreen;
 import 'training_screens.dart';
 import 'upload_screen.dart';
@@ -47,11 +48,15 @@ const homeCardInfo = <String, (String, String)>{
   'streak': ('Training streak', 'Weeks in a row you hit your plan'),
   'clips': ('Latest clips', 'Your newest 2'),
   'pitchside': ('Worth a watch', 'Players your age on Pitchside'),
+  'games': ('Games near you', 'Pickup games and 5-a-sides close by'),
+  'events': ('Events near you', 'Matches and meet-ups in your area'),
+  'numbers': ('Your numbers', 'Your latest results, and which way they go'),
+  'reviews': ("Pep's reviews", 'Your newest reads from Pep'),
 };
 
 /// Pep's suggestion, by goal. Casual players see less training and more Pitchside.
 List<String> defaultHomeCards(String? goal) => switch (goal) {
-      'fun' || 'looking' => ['road', 'week', 'pitchside', 'challenge', 'clips'],
+      'fun' || 'looking' => ['road', 'week', 'games', 'pitchside', 'challenge', 'clips'],
       'academy' => ['road', 'week', 'noticed', 'progress', 'readiness', 'challenge', 'streak', 'clips', 'pitchside'],
       _ => ['road', 'week', 'noticed', 'progress', 'challenge', 'streak', 'clips', 'pitchside'],
     };
@@ -191,6 +196,59 @@ class _HomeScreenState extends State<HomeScreen> {
                 const _LatestClips(),
             ],
       ],
+      'games': [
+            if (games?.games.isNotEmpty ?? false) ...[
+              BLab('Games near you', link: 'See all', onLink: () => widget.onOpenTab(1)),
+              Panel(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                child: Column(children: [
+                  for (final (i, g) in games!.games.take(3).indexed)
+                    BRow(
+                      icon: 'users',
+                      title: g.title,
+                      sub: '${gameWhen(g.startsAt)} · ${g.interested} interested',
+                      divider: i < games!.games.take(3).length - 1,
+                      onTap: () => _go(GameScreen(game: g)),
+                    ),
+                ]),
+              ),
+            ],
+      ],
+      'events': [
+        BLab('Events near you', link: 'Pitchside', onLink: () => widget.onOpenTab(1)),
+        const EventsNearYou(),
+      ],
+      'numbers': [
+        if (p?.numbers.isNotEmpty ?? false) ...[
+          BLab('Your numbers', link: 'See all', onLink: () => _go(const NumbersScreen())),
+          Panel(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+            child: Column(children: [
+              for (final (i, n) in p!.numbers.take(3).indexed)
+                NumberRow(n: n, divider: i < p.numbers.take(3).length - 1, onTap: () => _go(NumberScreen(n: n))),
+            ]),
+          ),
+        ],
+      ],
+      'reviews': [
+        if (s.videos.any((v) => v.status == 'READY')) ...[
+          BLab("Pep's reviews", link: 'See all', onLink: () => _go(const ReviewsScreen())),
+          Panel(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+            child: Column(children: [
+              for (final (i, v) in s.videos.where((v) => v.status == 'READY').take(2).indexed)
+                BRow(
+                  icon: 'pep',
+                  iconColor: Tk.pep,
+                  title: v.displayTitle,
+                  sub: v.reviewNote ?? 'Tap to see what Pep saw',
+                  divider: i == 0 && s.videos.where((v) => v.status == 'READY').length > 1,
+                  onTap: () => _go(VideoScreen(videoId: v.id)),
+                ),
+            ]),
+          ),
+        ],
+      ],
       'pitchside': [
             if (feed?.isNotEmpty ?? false) ...[
               BLab('Worth a watch', link: 'Pitchside', onLink: () => widget.onOpenTab(1)),
@@ -222,36 +280,21 @@ class _HomeScreenState extends State<HomeScreen> {
               _NextGameHero(game: games!.games.first)
             else if (s.week != null)
               KeyedSubtree(key: TourKeys.road, child: TodayHero(week: s.week!)),
-            // Uploads sit under Pep's card, not at the top of the page.
-            const UploadsCard(),
             // Casual players: two quick actions as pills.
             if (goal == 'fun')
               ActionPills(
                 first: ('pace', 'Warm-up', () => _go(const SessionsScreen())),
                 second: ('plus', 'Plan a game', () => _go(const CreateGameScreen())),
               ),
+            // Your clip's progress, just above the schedule: uploading, then
+            // Pep watching, then ready (it changes by itself).
+            if (s.queue.active.isNotEmpty || s.videos.any((v) => v.processing) || s.justReady.isNotEmpty) const UploadsCard(),
             if (s.week != null)
               KeyedSubtree(
                 key: dayOne ? TourKeys.road : null,
                 child: WeekCard(week: s.week!, picked: picked, onPick: (d) => setState(() => picked = d)),
               ),
             if (startOpen) KeyedSubtree(key: TourKeys.progress, child: _StartHere(items: start)),
-            if (goal == 'fun' && (games?.games.isNotEmpty ?? false)) ...[
-              BLab('Games near you', link: 'See all', onLink: () => widget.onOpenTab(1)),
-              Panel(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                child: Column(children: [
-                  for (final (i, g) in games!.games.take(3).indexed)
-                    BRow(
-                      icon: 'users',
-                      title: g.title,
-                      sub: '${gameWhen(g.startsAt)} · ${g.interested} interested',
-                      divider: i < games!.games.take(3).length - 1,
-                      onTap: () => _go(GameScreen(game: g)),
-                    ),
-                ]),
-              ),
-            ],
             // The cards you picked, in your order (Customise home: drag to move).
             for (final id in order) ...?sections[id],
           ];
@@ -413,29 +456,44 @@ class TodayHero extends StatelessWidget {
   Widget build(BuildContext context) {
     final (item, kind) = _todayItem(week);
     void go(Widget p) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => p));
+    // Canvas "Today card states": rest day (night sky, a light stretch) and
+    // no plan yet (Pep's violet: let's plan your week). Same size and layout
+    // as the photo cards, so Home never jumps.
     if (item == null || kind == 'rest' || item.mode == 'rest') {
       final none = item == null;
-      return Container(
-        padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(Tk.rCard),
-          gradient: none
-              ? Aura.pep.gradient
-              : const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF1B2050), Color(0xFF3B2A5E), Color(0xFFB0603A)]),
-        ),
-        child: Row(children: [
-          Expanded(
+      final open = none ? () => go(const WeekScreen()) : () => go(const SessionsScreen());
+      return Semantics(
+        button: true,
+        label: none ? "Let's plan your week" : 'Rest day',
+        child: Pressable(
+          onTap: open,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 220),
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(Tk.rCard),
+              gradient: none
+                  ? const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF9468FF), Color(0xFF5B2FE0), Color(0xFF33197D)])
+                  : const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF141B46), Color(0xFF2B2466), Color(0xFF4A3180)]),
+            ),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('TODAY', style: TType.eyebrow.copyWith(color: Colors.white70)),
-              const SizedBox(height: 6),
-              Text(none ? 'Nothing planned' : 'Rest day', style: const TextStyle(fontFamily: TType.display, fontSize: 26, fontWeight: FontWeight.w600, color: Colors.white)),
-              const SizedBox(height: 4),
-              Text(none ? 'Add your football and I will plan around it.' : 'Your body grows on rest days. Sleep and eat well.',
-                  style: const TextStyle(fontSize: 13.5, color: Color(0xDDFFFFFF))),
+              Row(children: [
+                Expanded(child: Text(none ? 'PEP' : 'TODAY', style: TType.eyebrow.copyWith(color: Colors.white70))),
+                if (none) const PepFace(PepMood.asking, size: 34, color: Colors.white) else const _Moon(),
+              ]),
+              const SizedBox(height: 28),
+              Text(none ? "Let's plan\nyour week" : 'Rest day', style: const TextStyle(fontFamily: TType.display, fontSize: 30, height: 1.05, fontWeight: FontWeight.w600, color: Colors.white)),
+              const SizedBox(height: 8),
+              Text(none ? 'Pep fits sessions around your matches and school.' : 'Rest helps your legs get stronger.',
+                  style: const TextStyle(fontSize: 14, height: 1.4, color: Color(0xE6FFFFFF))),
+              const SizedBox(height: 14),
+              Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                Expanded(child: IconDetail('clock', none ? 'Takes 2 minutes' : 'Light stretch, 15 min', color: Colors.white, size: 13.5)),
+                GlassButton(icon: none ? 'chevron' : 'play', label: none ? 'Plan my week' : 'Light stretch', size: 52, onTap: open),
+              ]),
             ]),
           ),
-          PepFace(none ? PepMood.asking : PepMood.asleep, size: 44, color: Colors.white),
-        ]),
+        ),
       );
     }
     final done = item.status == 'done';
@@ -713,9 +771,9 @@ class _ChallengeCarouselState extends State<ChallengeCarousel> {
     void go(Widget p) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => p));
     final pages = <Widget>[
       ChallengeAura(challenge: w, label: 'Challenge of the week', onTap: () => go(ChallengeRecordScreen(challenge: w))),
-      for (final f in widget.state.fun)
+      for (final (n, f) in widget.state.fun.indexed)
         AuraCard(
-          aura: Modules.challenge(f.name),
+          aura: Modules.challengeAt(n + 1),
           image: Modules.photoFor(f.name),
           label: 'Just for fun',
           title: f.name,
@@ -1322,3 +1380,19 @@ Future<void> showCountdownSheet(BuildContext context) {
 
 Future<void> openUpload(BuildContext context, {String? drill, String? challenge, String? title}) =>
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => UploadScreen(drill: drill, challenge: challenge, title: title)));
+
+
+/// A crescent moon for the rest-day card: a white circle with a darker one over it.
+class _Moon extends StatelessWidget {
+  const _Moon();
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        width: 30,
+        height: 30,
+        child: Stack(children: [
+          Container(decoration: const BoxDecoration(color: Color(0xFFFFF4D6), shape: BoxShape.circle)),
+          Positioned(left: 9, top: -4, child: Container(width: 28, height: 28, decoration: const BoxDecoration(color: Color(0xFF141B46), shape: BoxShape.circle))),
+        ]),
+      );
+}

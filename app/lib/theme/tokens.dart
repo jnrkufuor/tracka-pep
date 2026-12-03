@@ -97,7 +97,13 @@ enum Aura {
   red(Color(0xFFFF6A4D), Color(0xFFD9402A), Color(0xFF8E1E10), Color(0xFFFFE0DA), Color(0xFFFFF0EC)),
   blue(Color(0xFF5AB0F5), Color(0xFF2A78C0), Color(0xFF123E6B), Color(0xFFDCEEFF), Color(0xFFF0F8FF)),
   green(Color(0xFF3FD58A), Color(0xFF1E9E5E), Color(0xFF0C5A34), Color(0xFFD9FFEA), Color(0xFFF0FFF6)),
-  amber(Color(0xFFFFB547), Color(0xFFE0861A), Color(0xFF8A4A06), Color(0xFFFFF0D6), Color(0xFFFFF8EC));
+  amber(Color(0xFFFFB547), Color(0xFFE0861A), Color(0xFF8A4A06), Color(0xFFFFF0D6), Color(0xFFFFF8EC)),
+  // More colours for challenges, so every card in a row looks different.
+  pink(Color(0xFFFF6FB5), Color(0xFFE0367F), Color(0xFF7D1446), Color(0xFFFFDDEC), Color(0xFFFFF0F7)),
+  indigo(Color(0xFF7C8BFF), Color(0xFF4552D9), Color(0xFF1E2470), Color(0xFFE0E4FF), Color(0xFFF2F4FF)),
+  cyan(Color(0xFF3FD3F0), Color(0xFF1597B8), Color(0xFF0A4F63), Color(0xFFD6F7FF), Color(0xFFEFFCFF)),
+  magenta(Color(0xFFE36BFF), Color(0xFFB12DD6), Color(0xFF5A1170), Color(0xFFF7DBFF), Color(0xFFFCF0FF)),
+  crimson(Color(0xFFFF5A6E), Color(0xFFC81E3A), Color(0xFF6A0A1C), Color(0xFFFFDCE1), Color(0xFFFFF0F2));
 
   const Aura(this.bright, this.mid, this.deep, this.label, this.detail);
 
@@ -141,7 +147,10 @@ class Modules {
   };
 
   /// Challenges: any bright aura except Pep's violet (that's Pep's job).
-  static const _challengePool = [Aura.orange, Aura.teal, Aura.red, Aura.amber, Aura.green];
+  /// Ten colours for challenges, in order: the weekly one is first (orange),
+  /// then each card in a list takes the next, so neighbours never match.
+  static const challengeColours = [Aura.orange, Aura.teal, Aura.indigo, Aura.pink, Aura.cyan, Aura.crimson, Aura.amber, Aura.magenta, Aura.blue, Aura.red];
+  static const _challengePool = challengeColours;
 
   /// Photos (placeholders from Unsplash, see assets/PHOTOS-CREDITS.md). A
   /// challenge or card without its own photo gets one by its name, the same
@@ -165,6 +174,9 @@ class Modules {
     final all = photos.values.toList();
     return all[_hash(n) % all.length];
   }
+
+  /// The colour for the challenge at this place in a list (0 = this week's).
+  static Aura challengeAt(int i) => challengeColours[i % challengeColours.length];
 
   static Aura challenge(String name) => _challenges[name] ?? _challengePool[_hash(name) % _challengePool.length];
   static Aura skill(String name) => _skills[name] ?? Aura.values[_hash(name) % Aura.values.length];

@@ -1148,3 +1148,49 @@ Future<bool> confirmSheet(BuildContext context, {required String title, required
   );
   return ok == true;
 }
+
+/// A photo that slowly drifts and zooms, back and forth (the "Ken Burns"
+/// effect), so a hero card feels alive. Still when motion is reduced.
+class DriftingPhoto extends StatefulWidget {
+  const DriftingPhoto({super.key, required this.child, this.seconds = 14});
+
+  final Widget child;
+  final int seconds;
+
+  @override
+  State<DriftingPhoto> createState() => _DriftingPhotoState();
+}
+
+class _DriftingPhotoState extends State<DriftingPhoto> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this, duration: Duration(seconds: widget.seconds));
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (Motion.reduced(context)) {
+      _c.stop();
+    } else if (!_c.isAnimating) {
+      _c.repeat(reverse: true);
+    }
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+        animation: _c,
+        builder: (_, child) {
+          final t = Curves.easeInOut.transform(_c.value);
+          return Transform.scale(
+            scale: 1.06 + .08 * t,
+            alignment: Alignment(-.4 + .8 * t, -.2 + .3 * t),
+            child: child,
+          );
+        },
+        child: widget.child,
+      );
+}
