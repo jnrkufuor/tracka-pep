@@ -150,7 +150,7 @@ class _WeekScreenState extends State<WeekScreen> {
     return BPage(
       eyebrow: 'Pep',
       title: 'Your schedule',
-      sub: 'Tap to change. Hold a Pep session and drag it to another day.',
+      sub: 'Your week of training, matches and tests in one place. Tap a day to change it, or hold a Pep session and drag it to another day.',
       topNote: '${w.start.day} – ${_dayLabel(w.start.add(const Duration(days: 6)))}',
       children: [
         Wrap(spacing: 14, runSpacing: 8, children: [
@@ -836,7 +836,7 @@ class SessionsScreen extends StatelessWidget {
     return BPage(
       eyebrow: 'Pep',
       title: 'Sessions',
-      sub: 'Short training sessions I build for you, around your schedule.',
+      sub: 'Short training sessions I build for you around your schedule, each one aimed at the skills you are working on.',
       children: [
         if (w != null) TodayHero(week: w) else const TrainingCard(),
         if (coming.isNotEmpty) ...[

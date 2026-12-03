@@ -12,7 +12,10 @@ small (data minimisation, handbook chapter 12):
 
     shown          shirt name and number, positions, stronger foot, region,
                    level, age group, style, measured skill areas (bands, never
-                   a 0-100 score), timed bests, the clips the player picked
+                   a 0-100 score), timed bests, the clips the player picked,
+                   and the profile photo: adults only, and only while the
+                   "photo" switch is on (a face is personal data, so under
+                   18 it never leaves the app)
     never shown    full name, date of birth, town, school, email, phone,
                    anything Pep wrote about a clip, any way to message them
 
@@ -52,7 +55,7 @@ from .. import db
 from ..config import settings
 from ..scoring.norms import age_band
 from ..storage import storage
-from . import auth, details, guardian, store
+from . import auth, details, guardian, photos, store
 from .skill_areas import AGE_LABEL, skill_areas
 
 share_links = Table(
@@ -74,7 +77,7 @@ portfolio = Table(
 )
 
 MAX_CLIPS = 6
-DEFAULT_SHOW = {"bests": True, "skills": True, "clips": True}
+DEFAULT_SHOW = {"bests": True, "skills": True, "clips": True, "photo": True}
 
 POSITION_NAMES = {
     "GK": "Goalkeeper",
@@ -229,6 +232,13 @@ def shirt_name(p: dict, d: dict) -> str:
     return (f"{words[0][0]}. {words[-1]}" if len(words) > 1 else words[0]).upper()
 
 
+def _absolute(u: str | None, base: str) -> str | None:
+    """Local storage gives "/files/..."; a link someone else opens needs the host too."""
+    if u is None:
+        return None
+    return base.rstrip("/") + u if u.startswith("/") else u
+
+
 def card_data(uid: str, base: str = "") -> dict:
     """The public card: only what's listed in the module docstring, nothing else."""
     p = store.get_profile(uid)
@@ -255,7 +265,7 @@ def card_data(uid: str, base: str = "") -> dict:
     portfolio_clips = []
     for vid in clips(uid):
         v = by_id.get(vid)
-        if v is None or v.get("status") != "READY":
+        if v is None or v.get("status") not in ("READY", "SAVED"):
             continue
         portfolio_clips.append(
             {
@@ -297,6 +307,10 @@ def card_data(uid: str, base: str = "") -> dict:
         "comparedWith": areas["comparedWith"],
         "clips": portfolio_clips if show["clips"] else [],
         "under18": age is not None and age < 18,
+        # Added in feedback 7 (an added field, so older apps just ignore it).
+        "photoUrl": _absolute(photos.photo_url(uid), base)
+        if show["photo"] and age is not None and age >= 18
+        else None,
     }
 
 

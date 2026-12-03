@@ -48,7 +48,8 @@ void main() {
       theme: trackaTheme(),
       home: Scaffold(body: SingleChildScrollView(child: PlayerCardView(card: PlayerCard.fromJson(_card), full: true))),
     ));
-    expect(find.text('K. ASANTE · 8'), findsOneWidget);
+    expect(find.text('Asante'), findsOneWidget);
+    expect(find.text('My skills summary'), findsOneWidget);
     expect(find.text('Good'), findsOneWidget);
     expect(find.textContaining('Under 18'), findsOneWidget);
   });

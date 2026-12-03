@@ -310,7 +310,7 @@ class ReviewsScreen extends StatelessWidget {
     return BPage(
       eyebrow: 'Pep',
       title: 'Reviews',
-      sub: "Send me a clip and I'll tell you what went well and what to work on.",
+      sub: "Every clip I've watched for you, with what went well and what to work on next.",
       children: [
         for (final v in watching)
           Panel(
@@ -403,7 +403,7 @@ class _TipsScreenState extends State<TipsScreen> {
         return BPage(
           eyebrow: 'Pep',
           title: 'Tips from your clips',
-          sub: 'Each tip comes from a moment in one of your clips.',
+          sub: 'Things to try next time, each one taken from a real moment in one of your clips.',
           gap: 14,
           children: [
             if (snap.hasError)

@@ -66,6 +66,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   void _go(Widget page) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => page)).then((_) => _load());
+  void _portfolio() => _go(const PortfolioScreen());
 
   static const _goals = {
     'fun': 'Play more, have fun',
@@ -267,11 +268,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   List<Widget> _clips(AppState s) {
-    final ready = s.videos.where((v) => v.status == 'READY').toList();
-    final portfolio = [for (final id in card?.portfolio ?? const <String>[]) ...ready.where((v) => v.id == id)];
+    final usable = s.videos.where(PortfolioScreen.usable).toList();
+    final portfolio = [for (final id in card?.portfolio ?? const <String>[]) ...usable.where((v) => v.id == id)];
+    // The portfolio always starts with an "Add" tile, so there's a clear way in.
     return [
-      BLab('Portfolio', link: 'Manage', onLink: () => _go(const ShareCardScreen())),
-      _ClipStrip(videos: portfolio, empty: 'Nothing yet'),
+      BLab('Portfolio', link: portfolio.isEmpty ? null : 'Manage', onLink: _portfolio),
+      _ClipStrip(videos: portfolio, empty: 'Nothing yet', onAdd: _portfolio, addLabel: portfolio.isEmpty ? 'Pick clips' : 'Add'),
       BLab('All your clips', link: 'See all', onLink: () => _go(const VideosScreen())),
       _ClipStrip(videos: s.videos.take(8).toList(), empty: 'No videos yet'),
     ];
@@ -539,23 +541,55 @@ class _PhotoRowState extends State<_PhotoRow> {
 }
 
 class _ClipStrip extends StatelessWidget {
-  const _ClipStrip({required this.videos, required this.empty});
+  const _ClipStrip({required this.videos, required this.empty, this.onAdd, this.addLabel = 'Add'});
 
   final List<Video> videos;
   final String empty;
 
+  /// Shows a first tile with a plus that opens this (the portfolio picker).
+  final VoidCallback? onAdd;
+  final String addLabel;
+
   @override
   Widget build(BuildContext context) {
-    if (videos.isEmpty) return EmptyNote(empty);
+    final add = onAdd == null
+        ? null
+        : SizedBox(
+            width: 96,
+            child: Pressable(
+              onTap: onAdd,
+              semanticLabel: 'Add clips to your portfolio',
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Expanded(
+                  child: Container(
+                    decoration: BoxDecoration(color: Tk.card, borderRadius: BorderRadius.circular(Tk.rTile)),
+                    child: Center(
+                      child: Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(color: context.accent.main, shape: BoxShape.circle),
+                        child: Center(child: TIcon('plus', size: 18, color: context.accent.on)),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(addLabel, maxLines: 1, style: TType.rowTitle.copyWith(fontSize: 12.5, color: Tk.ink)),
+              ]),
+            ),
+          );
+    if (videos.isEmpty && add == null) return EmptyNote(empty);
+    if (videos.isEmpty) return SizedBox(height: 168, child: Align(alignment: Alignment.centerLeft, child: add));
     // Same as the Clips page: the video, then its name under it.
     return SizedBox(
       height: 168,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
-        itemCount: videos.length,
+        itemCount: videos.length + (add == null ? 0 : 1),
         separatorBuilder: (_, __) => const SizedBox(width: 10),
-        itemBuilder: (_, i) {
-          final v = videos[i];
+        itemBuilder: (_, j) {
+          if (add != null && j == 0) return add;
+          final v = videos[add == null ? j : j - 1];
           return SizedBox(
             width: 96,
             child: Pressable(
