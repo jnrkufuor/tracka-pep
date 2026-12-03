@@ -104,6 +104,7 @@ class _GameScreenState extends State<GameScreen> {
 
   Future<void> _callOff() async {
     final s = context.read<AppState>();
+    if (!await confirmSheet(context, title: 'Call off ${g.title}?', text: "Everyone who's interested is told it's off.", action: 'Call it off')) return;
     try {
       await s.api.cancelGame(g.id);
       if (mounted) Navigator.of(context).pop<Game?>(null);
@@ -570,6 +571,7 @@ class GameCreatedScreen extends StatelessWidget {
         BCta('Done', onTap: () => Navigator.of(context).pop()),
         TextButton(
           onPressed: () async {
+            if (!await confirmSheet(context, title: 'Delete this event?', text: "It's gone for everyone.", action: 'Delete it')) return;
             try {
               await s.api.cancelGame(game.id);
               if (context.mounted) Navigator.of(context).pop();

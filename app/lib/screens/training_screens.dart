@@ -150,7 +150,7 @@ class _WeekScreenState extends State<WeekScreen> {
     return BPage(
       eyebrow: 'Pep',
       title: 'Your schedule',
-      sub: 'Tap anything to change it.',
+      sub: 'Tap to change. Hold a Pep session and drag it to another day.',
       topNote: '${w.start.day} – ${_dayLabel(w.start.add(const Duration(days: 6)))}',
       children: [
         Wrap(spacing: 14, runSpacing: 8, children: [
@@ -201,6 +201,33 @@ class _DayBlock extends StatelessWidget {
     // today), then each thing that day as its own row with a coloured edge.
     final a = context.accent;
     final label = '${day.weekday.length >= 3 ? day.weekday.substring(0, 3) : day.weekday} ${day.date.day}';
+    // Drag a Pep session here (press and hold it, then drop on another day).
+    // Pep moves it, and makes it lighter if it lands the day before a match.
+    return DragTarget<(WeekItem, WeekDay)>(
+      onWillAcceptWithDetails: (d) => !past && d.data.$2.date != day.date,
+      onAcceptWithDetails: (d) async {
+        final s = context.read<AppState>();
+        try {
+          s.setWeek(await s.api.moveSession(d.data.$1.id, day.date));
+          if (context.mounted) showToast(context, 'Moved to ${day.weekday}');
+        } catch (e) {
+          if (context.mounted) showToast(context, "Couldn't move it", detail: '$e', ok: false, aboveTabs: false);
+        }
+        onChanged();
+      },
+      builder: (context, hovering, _) => AnimatedContainer(
+        duration: Motion.of(context, Motion.select),
+        padding: const EdgeInsets.all(4),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(22),
+          border: Border.all(color: hovering.isNotEmpty ? a.main : Colors.transparent, width: 2),
+        ),
+        child: _column(context, a, label),
+      ),
+    );
+  }
+
+  Widget _column(BuildContext context, Accent a, String label) {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Padding(
         padding: const EdgeInsets.fromLTRB(4, 4, 4, 8),
@@ -273,7 +300,7 @@ class _ItemRow extends StatelessWidget {
       _ => (Tk.stone, Tk.field),
     };
     final line = [_itemLine(item), if (item.isPep && item.mode != 'rest') 'Pep', if (item.status == 'skipped') 'skipped'].where((x) => x.isNotEmpty).join(' · ');
-    return BBlock(
+    final block = BBlock(
       title: item.title,
       sub: line,
       edge: edge,
@@ -281,6 +308,16 @@ class _ItemRow extends StatelessWidget {
       done: item.status == 'done',
       faded: item.status == 'skipped' || (past && item.status != 'done'),
       onTap: () => _tap(context),
+    );
+    // Pep's planned sessions can be picked up and dropped on another day.
+    if (!item.isPep || item.mode == 'rest' || item.status != 'planned' || past) return block;
+    return LayoutBuilder(
+      builder: (context, box) => LongPressDraggable<(WeekItem, WeekDay)>(
+        data: (item, day),
+        feedback: Material(color: Colors.transparent, child: SizedBox(width: box.maxWidth, child: Opacity(opacity: .9, child: block))),
+        childWhenDragging: Opacity(opacity: .3, child: block),
+        child: block,
+      ),
     );
   }
 }
@@ -506,20 +543,18 @@ class _SessionScreenState extends State<SessionScreen> {
                           Text('${x.minutes} min', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: Tk.muted)),
                         ]),
                       ),
-                    if (film != null)
-                      Pressable(
-                        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => UploadScreen(drill: film.film))),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                          child: Row(children: [
-                            const TIcon('camera', size: 14, color: Tk.muted),
-                            const SizedBox(width: 8),
-                            Expanded(child: Text('Film the ${film.name.toLowerCase()} if you can. I\'ll count it from the video.', style: bNote)),
-                          ]),
-                        ),
-                      ),
                   ]),
                 ),
+                // Say it plainly, as a real button: film this one and Pep counts it.
+                if (film != null) ...[
+                  const SizedBox(height: 12),
+                  BCta('Film: ${film.name}', icon: 'camera', ghost: true,
+                      onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => UploadScreen(drill: film.film)))),
+                  const Padding(
+                    padding: EdgeInsets.only(top: 6),
+                    child: Text('Pep counts it for you from the video.', textAlign: TextAlign.center, style: bNote),
+                  ),
+                ],
                 const SizedBox(height: 18),
                 SafetyNote(p.safety),
                 const SizedBox(height: 18),
@@ -981,6 +1016,9 @@ Future<void> showEventSheet(BuildContext context, {String? eventId, String? init
           Center(
             child: TextButton(
               onPressed: () async {
+                final sure = await confirmSheet(ctx,
+                    title: 'Remove ${existing.title}?', text: 'It comes off your schedule every week. Pep fits your week again.', action: 'Remove it');
+                if (!sure) return;
                 try {
                   await s.api.deleteEvent(existing.id);
                   await s.loadWeek();

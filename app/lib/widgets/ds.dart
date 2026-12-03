@@ -1123,3 +1123,30 @@ class _SkeletonState extends State<Skeleton> with SingleTickerProviderStateMixin
         ),
       );
 }
+
+/// "Are you sure?" as a half sheet: what happens, a gold button to do it and
+/// a quiet way out. Every delete, cancel or remove asks first.
+Future<bool> confirmSheet(BuildContext context, {required String title, required String text, required String action, String keep = 'Keep it'}) async {
+  final ok = await showEditSheet<bool>(
+    context,
+    title: title,
+    child: Builder(
+      builder: (ctx) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text(text, style: const TextStyle(fontSize: 14.5, height: 1.45, color: Tk.inkSoft)),
+        const SizedBox(height: 16),
+        Pressable(
+          onTap: () => Navigator.of(ctx).pop(true),
+          semanticLabel: action,
+          child: Container(
+            height: Tk.btnMain,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(color: Tk.goldTile, borderRadius: BorderRadius.circular(999), border: Border.all(color: const Color(0x66FFC21A))),
+            child: Text(action, style: const TextStyle(fontFamily: TType.display, fontSize: 16, fontWeight: FontWeight.w600, color: Tk.gold)),
+          ),
+        ),
+        SheetClose(keep),
+      ]),
+    ),
+  );
+  return ok == true;
+}

@@ -146,6 +146,63 @@ class _HomeScreenState extends State<HomeScreen> {
     final dayOne = !tested && s.videos.isEmpty;
     final startOpen = start.any((x) => !x.done);
     final ready = s.videos.where((v) => v.status == 'READY').firstOrNull;
+    // Home's movable cards, by id. Customise home sets which show and their order.
+    final sections = <String, List<Widget>>{
+      'noticed': [
+            if (!dayOne && ready != null)
+              PepNoticed(text: ready.reviewNote ?? 'I watched ${ready.displayTitle}. Your tips are ready.', onTap: () => _go(VideoScreen(videoId: ready.id))),
+      ],
+      'challenge': [
+            if (!dayOne && challenges != null) ...[
+              BLab('Challenges', link: 'See all', onLink: () => _go(const AllChallengesScreen())),
+              ChallengeCarousel(state: challenges!),
+            ],
+      ],
+      'progress': [
+            ...[
+              BLab('Your progress', link: dayOne ? null : 'See all', onLink: () => _go(const NumbersScreen())),
+              KeyedSubtree(key: startOpen ? null : TourKeys.progress, child: ProgressCard(p: p, videos: s.videos)),
+            ],
+      ],
+      'clips': [
+            ...[
+              BLab('Your clips', link: dayOne ? null : 'See all', onLink: () => _go(const VideosScreen())),
+              if (s.videos.isEmpty)
+                Panel(
+                  onTap: () => openUpload(context),
+                  child: Row(children: [
+                    Container(
+                      width: 44,
+                      height: 44,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(color: context.accent.main, shape: BoxShape.circle),
+                      child: TIcon('plus', size: 20, color: context.accent.on, stroke: 6),
+                    ),
+                    const SizedBox(width: 14),
+                    const Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text('Film your first clip', style: TextStyle(fontFamily: TType.display, fontSize: 16, fontWeight: FontWeight.w600, color: Tk.ink)),
+                        Text('A game, training or a trick. Pep can watch it if you want.', style: bNote),
+                      ]),
+                    ),
+                  ]),
+                )
+              else
+                const _LatestClips(),
+            ],
+      ],
+      'pitchside': [
+            if (feed?.isNotEmpty ?? false) ...[
+              BLab('Worth a watch', link: 'Pitchside', onLink: () => widget.onOpenTab(1)),
+              _WorthAWatch(posts: feed!),
+            ],
+      ],
+    };
+    // Tests, streak and academy-ready all live in the progress card.
+    final order = <String>[
+      for (final c in (dayOne ? const ['progress', 'clips', 'pitchside'] : cards))
+        if (c == 'streak' || c == 'readiness') 'progress' else c,
+    ].fold<List<String>>([], (l, c) => l.contains(c) ? l : [...l, c]);
     final children = goal == 'looking'
         ? _explorer(s, name)
         : <Widget>[
@@ -178,8 +235,6 @@ class _HomeScreenState extends State<HomeScreen> {
                 key: dayOne ? TourKeys.road : null,
                 child: WeekCard(week: s.week!, picked: picked, onPick: (d) => setState(() => picked = d)),
               ),
-            if (!dayOne && cards.contains('noticed') && ready != null)
-              PepNoticed(text: ready.reviewNote ?? 'I watched ${ready.displayTitle}. Your tips are ready.', onTap: () => _go(VideoScreen(videoId: ready.id))),
             if (startOpen) KeyedSubtree(key: TourKeys.progress, child: _StartHere(items: start)),
             if (goal == 'fun' && (games?.games.isNotEmpty ?? false)) ...[
               BLab('Games near you', link: 'See all', onLink: () => widget.onOpenTab(1)),
@@ -197,43 +252,8 @@ class _HomeScreenState extends State<HomeScreen> {
                 ]),
               ),
             ],
-            if (!dayOne && cards.contains('challenge') && challenges != null) ...[
-              BLab('Challenges', link: 'See all', onLink: () => _go(const AllChallengesScreen())),
-              ChallengeCarousel(state: challenges!),
-            ],
-            if (cards.any((c) => c == 'progress' || c == 'streak' || c == 'readiness') || dayOne) ...[
-              BLab('Your progress', link: dayOne ? null : 'See all', onLink: () => _go(const NumbersScreen())),
-              KeyedSubtree(key: startOpen ? null : TourKeys.progress, child: ProgressCard(p: p, videos: s.videos)),
-            ],
-            if (cards.contains('clips') || dayOne) ...[
-              BLab('Your clips', link: dayOne ? null : 'See all', onLink: () => _go(const VideosScreen())),
-              if (s.videos.isEmpty)
-                Panel(
-                  onTap: () => openUpload(context),
-                  child: Row(children: [
-                    Container(
-                      width: 44,
-                      height: 44,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(color: context.accent.main, shape: BoxShape.circle),
-                      child: TIcon('plus', size: 20, color: context.accent.on, stroke: 6),
-                    ),
-                    const SizedBox(width: 14),
-                    const Expanded(
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text('Film your first clip', style: TextStyle(fontFamily: TType.display, fontSize: 16, fontWeight: FontWeight.w600, color: Tk.ink)),
-                        Text('Any game or drill. Pep watches every clip and sends you tips.', style: bNote),
-                      ]),
-                    ),
-                  ]),
-                )
-              else
-                const _LatestClips(),
-            ],
-            if ((cards.contains('pitchside') || dayOne) && (feed?.isNotEmpty ?? false)) ...[
-              BLab('Worth a watch', link: 'Pitchside', onLink: () => widget.onOpenTab(1)),
-              _WorthAWatch(posts: feed!),
-            ],
+            // The cards you picked, in your order (Customise home: drag to move).
+            for (final id in order) ...?sections[id],
           ];
     return Scaffold(
       body: SafeArea(
@@ -1032,48 +1052,64 @@ class CustomiseHomeScreen extends StatelessWidget {
     final on = homeCardsFor(s.settings, goal);
     final off = homeCardInfo.keys.where((k) => !on.contains(k)).toList();
     Future<void> save(List<String> cards) => s.saveSettings({'homeCards': cards});
-    Widget row(String id, {required bool isOn, Key? key}) => ListTile(
-          key: key,
-          contentPadding: const EdgeInsets.symmetric(horizontal: 12),
-          title: Text(homeCardInfo[id]!.$1, style: const TextStyle(fontWeight: FontWeight.w600)),
-          subtitle: Text(homeCardInfo[id]!.$2),
-          trailing: id == 'road'
-              ? const Text('Always on', style: TextStyle(fontSize: 12, color: Tk.faint))
-              : Switch(
-                  value: isOn,
-                  onChanged: (v) => save(v ? [...on, id] : on.where((c) => c != id).toList()),
+    // Canvas "Customise home": each card a dark row. Cards on your home have
+    // a grip on the left: hold it and drag to move the card up or down.
+    Widget row(String id, {required bool isOn, int? index}) => Container(
+          key: ValueKey(id),
+          margin: const EdgeInsets.only(bottom: 8),
+          padding: const EdgeInsets.fromLTRB(6, 10, 14, 10),
+          decoration: BoxDecoration(color: Tk.field, borderRadius: BorderRadius.circular(20)),
+          child: Row(children: [
+            if (index != null)
+              ReorderableDragStartListener(
+                index: index,
+                child: Semantics(
+                  label: 'Move ${homeCardInfo[id]!.$1}',
+                  child: const SizedBox(width: 40, height: 44, child: Center(child: _Grip())),
                 ),
+              )
+            else
+              const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(homeCardInfo[id]!.$1, style: TType.rowTitle.copyWith(fontSize: 15, color: Tk.ink)),
+                Text(homeCardInfo[id]!.$2, style: bNote),
+              ]),
+            ),
+            if (id == 'road')
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(color: Tk.pill, borderRadius: BorderRadius.circular(999)),
+                child: const Text('Always on', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Tk.inkSoft)),
+              )
+            else
+              Switch(value: isOn, onChanged: (v) => save(v ? [...on, id] : on.where((c) => c != id).toList())),
+          ]),
         );
-    return Scaffold(
-      appBar: AppBar(),
-      body: ListView(padding: const EdgeInsets.fromLTRB(20, 0, 20, 32), children: [
-        Text('Customise home', style: Theme.of(context).textTheme.headlineLarge),
-        const SizedBox(height: 4),
-        const Text('Switch cards on or off. Drag to move them.', style: TextStyle(fontSize: 13.5, color: Tk.muted)),
-        const SizedBox(height: 16),
-        const SectionLabel('On your home'),
-        Panel(
-          padding: const EdgeInsets.symmetric(vertical: 4),
-          child: ReorderableListView(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            buildDefaultDragHandles: true,
-            onReorder: (from, to) {
-              final list = [...on];
-              final item = list.removeAt(from);
-              list.insert(to > from ? to - 1 : to, item);
-              save(list);
-            },
-            children: [for (final id in on) row(id, isOn: true, key: ValueKey(id))],
-          ),
+    return BPage(
+      eyebrow: 'Your home',
+      title: 'Customise home',
+      sub: 'Switch cards on or off. Hold the grip and drag to move a card.',
+      children: [
+        const BLab('On your home'),
+        ReorderableListView(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          buildDefaultDragHandles: false,
+          proxyDecorator: (child, _, __) => Material(color: Colors.transparent, child: child),
+          onReorder: (from, to) {
+            final list = [...on];
+            final item = list.removeAt(from);
+            list.insert(to > from ? to - 1 : to, item);
+            save(list);
+          },
+          children: [for (final (i, id) in on.indexed) row(id, isOn: true, index: i)],
         ),
         if (off.isNotEmpty) ...[
-          const SizedBox(height: 16),
-          const SectionLabel('More cards you can add'),
-          Panel(padding: const EdgeInsets.symmetric(vertical: 4), child: Column(children: [for (final id in off) row(id, isOn: false)])),
+          const BLab('More cards you can add'),
+          Column(children: [for (final id in off) row(id, isOn: false)]),
         ],
-        const SizedBox(height: 16),
-        const SectionLabel('Countdown'),
+        const BLab('Countdown'),
         Panel(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
           child: BRow(
@@ -1084,11 +1120,20 @@ class CustomiseHomeScreen extends StatelessWidget {
             onTap: () => showCountdownSheet(context),
           ),
         ),
-        const SizedBox(height: 16),
-        OutlinedButton(onPressed: () => save(defaultHomeCards(goal)), child: const Text("Reset to Pep's suggestion")),
-      ]),
+        BCta("Reset to Pep's suggestion", ghost: true, onTap: () => save(defaultHomeCards(goal))),
+      ],
     );
   }
+}
+
+/// Three short lines: "hold here to drag".
+class _Grip extends StatelessWidget {
+  const _Grip();
+
+  @override
+  Widget build(BuildContext context) => Column(mainAxisSize: MainAxisSize.min, children: [
+        for (var i = 0; i < 3; i++) Container(width: 16, height: 2, margin: const EdgeInsets.symmetric(vertical: 2), color: Tk.muted),
+      ]);
 }
 
 
