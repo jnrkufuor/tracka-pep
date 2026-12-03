@@ -47,11 +47,11 @@ void main() {
       ),
     ));
     expect(find.text('You looked around more'), findsOneWidget);
-    expect(find.text('Try the drill · 12 min'), findsOneWidget);
+    expect(find.text('Try the drill, 12 min'), findsOneWidget);
     expect(find.text('In your plan this week'), findsOneWidget);
     await tester.tap(find.text('Turned and played forward'));
     expect(seekedTo, 760);
-    await tester.tap(find.text('Try the drill · 12 min'));
+    await tester.tap(find.text('Try the drill, 12 min'));
     await tester.pumpAndSettle();
     expect(find.text('Scanning rondo'), findsWidgets);
     expect(find.textContaining('Stop if anything hurts'), findsOneWidget);
