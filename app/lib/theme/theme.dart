@@ -177,8 +177,8 @@ ThemeData trackaTheme({MainColour colour = MainColour.volt}) {
 }
 
 
-/// Page transition from the canvas: the new screen fades in over 0.35 s while
-/// rising 12 px; the old one fades out underneath. With reduce motion the
+/// Page transition: the new screen fades in while gliding in from the right;
+/// the old one drifts left underneath. With reduce motion the
 /// route still changes, just without movement.
 class FadeInPageTransitionsBuilder extends PageTransitionsBuilder {
   const FadeInPageTransitionsBuilder();
@@ -186,10 +186,17 @@ class FadeInPageTransitionsBuilder extends PageTransitionsBuilder {
   @override
   Widget buildTransitions<T>(PageRoute<T> route, BuildContext context, Animation<double> animation, Animation<double> secondary, Widget child) {
     if (Motion.reduced(context)) return child;
-    final a = CurvedAnimation(parent: animation, curve: Curves.easeOut, reverseCurve: Curves.easeIn);
-    return FadeTransition(
-      opacity: a,
-      child: SlideTransition(position: Tween(begin: const Offset(0, .015), end: Offset.zero).animate(a), child: child),
+    // Feedback: "more fluid". The new screen glides in from the right as it
+    // fades up, and the one under it drifts a little left, so you feel where
+    // you went (and Back reverses it). easeOutCubic: fast start, soft landing.
+    final a = CurvedAnimation(parent: animation, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInCubic);
+    final under = CurvedAnimation(parent: secondary, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInCubic);
+    return SlideTransition(
+      position: Tween(begin: Offset.zero, end: const Offset(-.06, 0)).animate(under),
+      child: FadeTransition(
+        opacity: a,
+        child: SlideTransition(position: Tween(begin: const Offset(.12, 0), end: Offset.zero).animate(a), child: child),
+      ),
     );
   }
 }

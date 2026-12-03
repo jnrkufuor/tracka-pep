@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 
 import 'package:material_ui/material_ui.dart';
@@ -75,12 +76,16 @@ class ShellState extends State<Shell> with SingleTickerProviderStateMixin {
       extendBody: true,
       body: FadeTransition(
         opacity: CurvedAnimation(parent: _fade, curve: Curves.easeOut),
-        child: IndexedStack(index: index, children: [
+        child: SlideTransition(
+          // The tab's content rises a touch as it fades in.
+          position: Tween(begin: const Offset(0, .02), end: Offset.zero).animate(CurvedAnimation(parent: _fade, curve: Curves.easeOutCubic)),
+          child: IndexedStack(index: index, children: [
           // TickerMode: hidden tabs stay alive (they keep their scroll) but stop
           // animating, so Pep on a tab you can't see doesn't use the phone's time.
           for (final (i, tab) in [HomeScreen(onOpenTab: go), const PitchsideScreen(), const PepScreen(), const ProfileScreen()].indexed)
             TickerMode(enabled: i == index, child: tab),
         ]),
+        ),
       ),
       bottomNavigationBar: TabBarT(index: index, onTab: go, onAdd: _add),
     );
@@ -128,7 +133,7 @@ class TabBarT extends StatelessWidget {
                   if (i == 2)
                     PepFace(on ? PepMood.justHere : PepMood.asleep, key: ValueKey(on), size: 22, color: colour, wake: on)
                   else
-                    TIcon(_tabs[i].$1, size: 22, color: colour, stroke: 3.4),
+                    _TabIcon(name: _tabs[i].$1, on: on, colour: colour),
                   const SizedBox(height: 3),
                   AnimatedDefaultTextStyle(
                     duration: Motion.of(context, Motion.select),
@@ -184,6 +189,58 @@ class TabBarT extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// A tab's icon that springs when you switch to it: Home hops, Pitchside's
+/// screen tilts like a play button being pressed, Me bobs. Pep has his own
+/// waking-up face. Off when motion is reduced.
+class _TabIcon extends StatefulWidget {
+  const _TabIcon({required this.name, required this.on, required this.colour});
+
+  final String name;
+  final bool on;
+  final Color colour;
+
+  @override
+  State<_TabIcon> createState() => _TabIconState();
+}
+
+class _TabIconState extends State<_TabIcon> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this, value: 1, duration: const Duration(milliseconds: 520));
+
+  @override
+  void didUpdateWidget(_TabIcon old) {
+    super.didUpdateWidget(old);
+    if (widget.on && !old.on && !Motion.reduced(context)) _c.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final icon = AnimatedSwitcher(
+      duration: Motion.of(context, Motion.select),
+      child: TIcon(widget.name, key: ValueKey(widget.colour), size: 22, color: widget.colour, stroke: widget.on ? 4 : 3.4),
+    );
+    return AnimatedBuilder(
+      animation: _c,
+      builder: (_, child) {
+        // A spring: up fast, settle with a small overshoot (elasticOut).
+        final t = Curves.elasticOut.transform(_c.value);
+        final bump = math.sin(_c.value * math.pi); // 0 → 1 → 0
+        return switch (widget.name) {
+          'clip' => Transform.rotate(angle: -0.25 * bump, child: Transform.scale(scale: 0.85 + 0.15 * t, child: child)),
+          'you' => Transform.translate(offset: Offset(0, -5 * bump), child: Transform.scale(scale: 0.9 + 0.1 * t, child: child)),
+          _ => Transform.translate(offset: Offset(0, -6 * bump), child: Transform.scale(scale: 0.8 + 0.2 * t, child: child)),
+        };
+      },
+      child: icon,
     );
   }
 }

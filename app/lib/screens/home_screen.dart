@@ -1042,20 +1042,39 @@ class _WorthAWatch extends StatelessWidget {
 }
 
 
-class CustomiseHomeScreen extends StatelessWidget {
+class CustomiseHomeScreen extends StatefulWidget {
   const CustomiseHomeScreen({super.key});
+
+  @override
+  State<CustomiseHomeScreen> createState() => _CustomiseHomeScreenState();
+}
+
+class _CustomiseHomeScreenState extends State<CustomiseHomeScreen> {
+  /// The order you just made, shown at once while it saves (an OPTIMISTIC
+  /// update: the card stays where you dropped it instead of jumping back).
+  List<String>? _mine;
 
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
     final goal = s.me?.profile.goal;
-    final on = homeCardsFor(s.settings, goal);
+    final on = _mine ?? homeCardsFor(s.settings, goal);
     final off = homeCardInfo.keys.where((k) => !on.contains(k)).toList();
-    Future<void> save(List<String> cards) => s.saveSettings({'homeCards': cards});
+    Future<void> save(List<String> cards) async {
+      setState(() => _mine = cards);
+      try {
+        await s.saveSettings({'homeCards': cards});
+      } catch (e) {
+        if (mounted) {
+          setState(() => _mine = null);
+          showToast(context, "Couldn't save that", detail: '$e', ok: false, aboveTabs: false);
+        }
+      }
+    }
     // Canvas "Customise home": each card a dark row. Cards on your home have
     // a grip on the left: hold it and drag to move the card up or down.
-    Widget row(String id, {required bool isOn, int? index}) => Container(
-          key: ValueKey(id),
+    Widget row(String id, {required bool isOn, int? index}) {
+      final card = Container(
           margin: const EdgeInsets.only(bottom: 8),
           padding: const EdgeInsets.fromLTRB(6, 10, 14, 10),
           decoration: BoxDecoration(color: Tk.field, borderRadius: BorderRadius.circular(20)),
@@ -1086,10 +1105,14 @@ class CustomiseHomeScreen extends StatelessWidget {
               Switch(value: isOn, onChanged: (v) => save(v ? [...on, id] : on.where((c) => c != id).toList())),
           ]),
         );
+      // Hold anywhere on the card to pick it up (or drag the grip straight away).
+      return index == null ? KeyedSubtree(key: ValueKey(id), child: card) : ReorderableDelayedDragStartListener(key: ValueKey(id), index: index, child: card);
+    }
+
     return BPage(
       eyebrow: 'Your home',
       title: 'Customise home',
-      sub: 'Switch cards on or off. Hold the grip and drag to move a card.',
+      sub: 'Switch cards on or off. Hold a card and drag it to move it.',
       children: [
         const BLab('On your home'),
         ReorderableListView(

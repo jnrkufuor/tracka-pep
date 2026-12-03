@@ -67,7 +67,7 @@ class UploadRow extends StatelessWidget {
       // A stopped upload: one big obvious button, and a quiet way to give up.
       UploadStatus.failed when it.retryable => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           const SizedBox(height: 12),
-          BCta('Try again', icon: 'refresh', onTap: () => s.queue.retry(it.id)),
+          BCta('Try again', onTap: () => s.queue.retry(it.id)),
           TextButton(onPressed: () => s.queue.remove(it.id), child: const Text('Remove', style: TextStyle(color: Tk.muted))),
         ]),
       UploadStatus.failed => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -121,7 +121,7 @@ class UploadsCard extends StatelessWidget {
     final failed = active.where((i) => i.status == UploadStatus.failed).firstOrNull;
     // Canvas: sits under Pep's card on Home. A stopped upload says why and
     // has a big Try again right there.
-    if (going == null && failed != null) return UploadRow(item: failed);
+    if (going == null && failed != null) return _StoppedCard(item: failed);
     return Panel(
       onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const UploadsScreen())),
       child: Row(children: [
@@ -136,6 +136,46 @@ class UploadsCard extends StatelessWidget {
             ] else
               const Text('Tap to see them', style: TextStyle(fontSize: 13, color: Tk.muted)),
           ]),
+        ),
+      ]),
+    );
+  }
+}
+
+
+/// Home's card for a stopped upload: what stopped, and one button on the right.
+class _StoppedCard extends StatelessWidget {
+  const _StoppedCard({required this.item});
+
+  final UploadItem item;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.read<AppState>();
+    final a = context.accent;
+    final it = item;
+    final canRetry = it.retryable;
+    return Panel(
+      onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const UploadsScreen())),
+      padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
+      child: Row(children: [
+        const IconTile(icon: 'upload', color: Tk.gold, size: 40),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('${it.title} stopped', style: TType.rowTitle.copyWith(fontSize: 15, color: Tk.ink)),
+            Text(canRetry ? "It's still on your phone" : 'Tap to see why', style: bNote),
+          ]),
+        ),
+        const SizedBox(width: 8),
+        Pressable(
+          onTap: canRetry ? () => s.queue.retry(it.id) : () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const UploadsScreen())),
+          semanticLabel: canRetry ? 'Try again' : 'View clip',
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            decoration: BoxDecoration(color: a.main, borderRadius: BorderRadius.circular(999)),
+            child: Text(canRetry ? 'Try again' : 'View', style: TextStyle(fontFamily: TType.display, fontSize: 14, fontWeight: FontWeight.w600, color: a.on)),
+          ),
         ),
       ]),
     );

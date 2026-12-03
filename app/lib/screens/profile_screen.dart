@@ -221,13 +221,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
         BLab('Your skill profile', link: 'About the areas', onLink: () => _go(const AreasScreen())),
         // One small grey line (canvas Me): your position decides which skills count most.
         Pressable(
-          onTap: () => _go(const PositionsScreen()),
-          child: Text.rich(
-            const TextSpan(children: [
-              TextSpan(text: 'Change your main position to change which skills Pep rates. '),
-              TextSpan(text: 'Change', style: TextStyle(fontWeight: FontWeight.w600, color: Tk.ink)),
-            ]),
-            style: bNote.copyWith(fontSize: 12.5),
+          onTap: () => _go(const EditProfileScreen(tab: 'football')),
+          semanticLabel: 'Change main position',
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Text('Change main position', style: TType.rowTitle.copyWith(fontSize: 14, color: context.accent.main)),
           ),
         ),
         SkillAreasView(areas: areas, onOpen: (i) => _openSkill(areas, i)),
@@ -481,7 +479,10 @@ class _ClipStrip extends StatelessWidget {
 /// you stop typing; the little note at the top says "Saved" once it is.
 /// Three pills split it up so it isn't one long scroll: You, Football, Where.
 class EditProfileScreen extends StatefulWidget {
-  const EditProfileScreen({super.key});
+  const EditProfileScreen({super.key, this.tab = 'you'});
+
+  /// Which pill opens first: you, football or where.
+  final String tab;
 
   @override
   State<EditProfileScreen> createState() => _EditProfileScreenState();
@@ -491,7 +492,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   final Map<String, dynamic> _pending = {};
   Timer? _timer;
   String _status = '';
-  String _tab = 'you';
+  late String _tab = widget.tab;
   late Profile p;
   late List<String> positions;
   String? sex, foot, region, level, goal, style;

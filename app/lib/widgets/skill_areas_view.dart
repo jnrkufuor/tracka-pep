@@ -10,12 +10,12 @@ import 'pep.dart';
 /// "Rating system" board). Each measured area shows its band, the measured
 /// average, confidence dots and a trend; the rest say why they aren't rated.
 /// No overall score anywhere.
-class SkillAreasView extends StatelessWidget {
+class SkillAreasView extends StatefulWidget {
   const SkillAreasView({super.key, required this.areas, this.onOpen});
 
   final SkillAreas areas;
 
-  /// Tap an area to see the signals behind it (screen comes with the Me rebuild).
+  /// Open one skill's own page (from "More about it" inside the card).
   final ValueChanged<SkillItem>? onOpen;
 
   static Trend trendOf(String t) => switch (t) {
@@ -26,11 +26,19 @@ class SkillAreasView extends StatelessWidget {
       };
 
   @override
+  State<SkillAreasView> createState() => _SkillAreasViewState();
+}
+
+class _SkillAreasViewState extends State<SkillAreasView> {
+  final Set<String> _open = {};
+
+  @override
   Widget build(BuildContext context) {
     final a = context.accent;
-    // Canvas Me › Skills: each group under a small icon label, its skills in
-    // one card: name, which way it's going, one word, then what Pep saw
-    // compared with players your age. What Pep can't measure is left out.
+    final areas = widget.areas;
+    // Me › Skills: each skill is its own small card with an arrow, so it
+    // reads as something to tap. Tap opens it in place (an ACCORDION) with
+    // what Pep saw, or what to film so he can see it.
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       for (final g in areas.groups)
         if (g.items.any((i) => i.state != 'cant_see' && i.state != 'coming_later')) ...[
@@ -42,49 +50,108 @@ class SkillAreasView extends StatelessWidget {
               Text(g.name.toUpperCase(), style: TType.eyebrow),
             ]),
           ),
-          Panel(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-            child: Column(children: [
-              for (final (k, it) in g.items.where((i) => i.state != 'cant_see' && i.state != 'coming_later').indexed) ...[
-                if (k > 0) const Divider(),
-                Pressable(
-                  onTap: onOpen == null ? null : () => onOpen!(it),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Row(children: [
-                        Expanded(
-                          child: Row(children: [
-                            Flexible(child: Text(it.name, style: TType.rowTitle.copyWith(fontSize: 16, color: it.measured ? Tk.ink : Tk.muted))),
-                            if (it.key) Container(width: 7, height: 7, margin: const EdgeInsets.only(left: 8), decoration: BoxDecoration(shape: BoxShape.circle, color: a.main)),
-                          ]),
-                        ),
-                        if (it.measured && it.trend == 'growing') Padding(padding: const EdgeInsets.only(right: 8), child: TIcon('up', size: 14, color: a.main, stroke: 5)),
-                        if (it.measured && it.trend == 'dipping')
-                          const Padding(padding: EdgeInsets.only(right: 8), child: RotatedBox(quarterTurns: 2, child: TIcon('up', size: 14, color: Tk.gold, stroke: 5))),
-                        if (it.measured && Band.fromName(it.band) != null)
-                          BandPill(Band.fromName(it.band)!)
-                        else
-                          Text(it.stateLabel, style: const TextStyle(fontSize: 12.5, color: Tk.faint)),
-                      ]),
-                      if (it.measured && it.average != null) ...[
-                        const SizedBox(height: 6),
-                        Text('${it.average!}. Compared with ${areas.comparedWith}.', style: const TextStyle(fontSize: 13.5, height: 1.45, color: Tk.muted)),
-                      ],
-                    ]),
-                  ),
-                ),
-              ],
-            ]),
-          ),
+          for (final it in g.items.where((i) => i.state != 'cant_see' && i.state != 'coming_later'))
+            _SkillCard(
+              item: it,
+              comparedWith: areas.comparedWith,
+              open: _open.contains(it.id),
+              onToggle: () => setState(() => _open.contains(it.id) ? _open.remove(it.id) : _open.add(it.id)),
+              onMore: widget.onOpen == null ? null : () => widget.onOpen!(it),
+            ),
         ],
-      const SizedBox(height: 12),
+      const SizedBox(height: 8),
       Row(children: [
-        TIcon('up', size: 13, color: a.main, stroke: 5),
-        const SizedBox(width: 6),
-        Expanded(child: Text('Getting better. Compared with ${areas.comparedWith}.', style: const TextStyle(fontSize: 13, color: Tk.muted))),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+          decoration: BoxDecoration(borderRadius: BorderRadius.circular(999), border: Border.all(color: a.main.withValues(alpha: .6))),
+          child: Text('Key', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: a.main)),
+        ),
+        const SizedBox(width: 8),
+        const Expanded(child: Text('Matters most for your position', style: TextStyle(fontSize: 13, color: Tk.muted))),
       ]),
     ]);
+  }
+}
+
+class _SkillCard extends StatelessWidget {
+  const _SkillCard({required this.item, required this.comparedWith, required this.open, required this.onToggle, this.onMore});
+
+  final SkillItem item;
+  final String comparedWith;
+  final bool open;
+  final VoidCallback onToggle;
+  final VoidCallback? onMore;
+
+  @override
+  Widget build(BuildContext context) {
+    final a = context.accent;
+    final it = item;
+    final band = it.measured ? Band.fromName(it.band) : null;
+    final d = Motion.of(context, Motion.select);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Pressable(
+        onTap: onToggle,
+        semanticLabel: '${it.name}, ${band?.word ?? it.stateLabel}. ${open ? 'Close' : 'Open'}',
+        child: AnimatedContainer(
+          duration: d,
+          curve: Curves.easeOutCubic,
+          padding: const EdgeInsets.fromLTRB(16, 14, 14, 14),
+          decoration: BoxDecoration(
+            color: open ? Tk.card2 : Tk.field,
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              Expanded(
+                child: Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                  Text(it.name, style: TType.rowTitle.copyWith(fontSize: 15.5, color: it.measured ? Tk.ink : Tk.inkSoft)),
+                  if (it.key)
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                      decoration: BoxDecoration(borderRadius: BorderRadius.circular(999), border: Border.all(color: a.main.withValues(alpha: .6))),
+                      child: Text('Key', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: a.main)),
+                    ),
+                ]),
+              ),
+              const SizedBox(width: 8),
+              if (it.measured && it.trend == 'growing') Padding(padding: const EdgeInsets.only(right: 6), child: TIcon('up', size: 14, color: a.main, stroke: 5)),
+              if (band != null) BandPill(band) else Text(it.stateLabel, style: const TextStyle(fontSize: 12.5, color: Tk.faint)),
+              const SizedBox(width: 8),
+              AnimatedRotation(
+                turns: open ? .25 : 0,
+                duration: d,
+                curve: Curves.easeOutCubic,
+                child: const TIcon('chevron', size: 12, color: Tk.muted),
+              ),
+            ]),
+            // The accordion: slides open, never jumps.
+            AnimatedSize(
+              duration: d,
+              curve: Curves.easeOutCubic,
+              alignment: Alignment.topCenter,
+              child: !open
+                  ? const SizedBox(width: double.infinity)
+                  : Padding(
+                      padding: const EdgeInsets.only(top: 10),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(
+                          it.measured
+                              ? '${it.average ?? 'Measured'}. Compared with $comparedWith.'
+                              : it.howToMeasure ?? 'Film a clip or do a test and Pep fills this in.',
+                          style: const TextStyle(fontSize: 13.5, height: 1.45, color: Tk.muted),
+                        ),
+                        if (onMore != null) ...[
+                          const SizedBox(height: 8),
+                          SeeAll('More about it', onTap: onMore!),
+                        ],
+                      ]),
+                    ),
+            ),
+          ]),
+        ),
+      ),
+    );
   }
 }
 
