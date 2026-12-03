@@ -868,6 +868,8 @@ class _MeshPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    // Stay inside the box: the blobs are bigger than it and would spill over.
+    canvas.clipRect(Offset.zero & size);
     canvas.drawRect(Offset.zero & size, Paint()..color = const Color(0xFF33140F));
     final v = Curves.easeInOut.transform(t.value);
     for (final (x, y, r, c, dx, dy) in blobs) {
