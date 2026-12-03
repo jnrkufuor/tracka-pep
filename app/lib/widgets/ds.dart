@@ -506,6 +506,91 @@ class ActionPills extends StatelessWidget {
 }
 
 /// A grey section link ("See all", "Schedule"). Never lime.
+/// A pill with the current choice and a small chevron; tap it and the
+/// choices drop down under it (Me › Videos: All videos, On your feed,
+/// Portfolio). The open list is a dark card with a tick by the current one.
+class Dropdown<V> extends StatefulWidget {
+  const Dropdown({super.key, required this.options, required this.value, required this.onChanged});
+
+  final Map<V, String> options;
+  final V value;
+  final ValueChanged<V> onChanged;
+
+  @override
+  State<Dropdown<V>> createState() => _DropdownState<V>();
+}
+
+class _DropdownState<V> extends State<Dropdown<V>> {
+  Future<void> _open() async {
+    final box = context.findRenderObject() as RenderBox;
+    final at = box.localToGlobal(Offset(0, box.size.height + 6));
+    final picked = await showGeneralDialog<V>(
+      context: context,
+      barrierDismissible: true,
+      barrierLabel: 'Close',
+      barrierColor: const Color(0x4D000000),
+      transitionDuration: Motion.of(context, const Duration(milliseconds: 200)),
+      transitionBuilder: (_, a, __, child) {
+        final t = CurvedAnimation(parent: a, curve: Curves.easeOutCubic);
+        return FadeTransition(
+          opacity: t,
+          child: ScaleTransition(scale: Tween(begin: .96, end: 1.0).animate(t), alignment: Alignment.topLeft, child: child),
+        );
+      },
+      pageBuilder: (ctx, _, __) => Stack(children: [
+        Positioned(
+          left: at.dx,
+          top: at.dy,
+          child: Material(
+            type: MaterialType.transparency,
+            child: Container(
+              width: 220,
+              padding: const EdgeInsets.all(6),
+              decoration: BoxDecoration(
+                color: const Color(0xFF161616),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: const Color(0x14FFFFFF)),
+                boxShadow: const [BoxShadow(color: Color(0x99000000), blurRadius: 24, offset: Offset(0, 10))],
+              ),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                for (final e in widget.options.entries)
+                  Pressable(
+                    onTap: () => Navigator.of(ctx).pop(e.key),
+                    semanticLabel: e.value,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                      decoration: BoxDecoration(color: e.key == widget.value ? Tk.field : null, borderRadius: BorderRadius.circular(14)),
+                      child: Row(children: [
+                        Expanded(child: Text(e.value, style: TType.rowTitle.copyWith(fontSize: 15, color: Tk.ink))),
+                        if (e.key == widget.value) TIcon('check', size: 14, color: ctx.accent.main),
+                      ]),
+                    ),
+                  ),
+              ]),
+            ),
+          ),
+        ),
+      ]),
+    );
+    if (picked != null && picked != widget.value) widget.onChanged(picked);
+  }
+
+  @override
+  Widget build(BuildContext context) => Pressable(
+        onTap: _open,
+        semanticLabel: '${widget.options[widget.value]}. Change',
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(16, 10, 14, 10),
+          decoration: BoxDecoration(color: Tk.field, borderRadius: BorderRadius.circular(999)),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Text(widget.options[widget.value] ?? '', style: const TextStyle(fontFamily: TType.display, fontSize: 16, fontWeight: FontWeight.w600, color: Tk.ink)),
+            const SizedBox(width: 8),
+            const RotatedBox(quarterTurns: 1, child: TIcon('chevron', size: 11, color: Tk.muted)),
+          ]),
+        ),
+      );
+}
+
 class SeeAll extends StatelessWidget {
   const SeeAll(this.label, {super.key, required this.onTap});
 
@@ -806,7 +891,7 @@ class InfoNote extends StatelessWidget {
 
   /// The standard wording, so it's the same everywhere.
   static const pep = 'Pep is an AI and can be wrong. Check big changes with your coach.';
-  static const measured = 'Measured from your clips. A far, shaky or dark video can be off. Retests help.';
+  static const measured = 'Measured from your videos. A far, shaky or dark video can be off. Retests help.';
 
   @override
   Widget build(BuildContext context) => _Note(
@@ -1042,7 +1127,7 @@ class StateView extends StatelessWidget {
         icon: 'info',
         kind: StateKind.watchOut,
         title: "That didn't work",
-        message: 'Something went wrong on our side. Your clips and progress are safe. Try again in a moment.',
+        message: 'Something went wrong on our side. Your videos and progress are safe. Try again in a moment.',
         actionLabel: 'Try again',
         onAction: onRetry,
         secondaryLabel: onReport == null ? null : 'Report a problem',
@@ -1053,7 +1138,7 @@ class StateView extends StatelessWidget {
   factory StateView.offline({required VoidCallback onRetry}) => StateView(
         icon: 'nosignal',
         title: "You're offline",
-        message: "This needs the internet. Everything you've done is saved, and clips upload when you're back.",
+        message: "This needs the internet. Everything you've done is saved, and videos upload when you're back.",
         actionLabel: 'Try again',
         onAction: onRetry,
       );
@@ -1112,7 +1197,7 @@ class OfflineBanner extends StatelessWidget {
           TIcon('nosignal', size: 16, color: Tk.stone),
           SizedBox(width: 10),
           Expanded(
-            child: Text("You're offline. Showing what's saved. Clips upload when you're back.",
+            child: Text("You're offline. Showing what's saved. Videos upload when you're back.",
                 style: TextStyle(fontSize: 13, color: Tk.inkSoft, height: 1.4)),
           ),
         ]),
@@ -1259,7 +1344,8 @@ class FadeInUp extends StatefulWidget {
 class _FadeInUpState extends State<FadeInUp> with SingleTickerProviderStateMixin {
   // The wait is part of the animation (no timers): it starts at once, and
   // nothing moves until this item's turn.
-  late final int _wait = 20 + 35 * widget.index.clamp(0, 10);
+  // Feedback 9: start a moment later (90 ms), once the page has settled in.
+  late final int _wait = 90 + 35 * widget.index.clamp(0, 10);
   late final AnimationController _c = AnimationController(vsync: this, duration: Duration(milliseconds: _wait + 380));
   late final double _from = _wait / (_wait + 380);
   late final Animation<double> _move = CurvedAnimation(parent: _c, curve: Interval(_from, 1, curve: Curves.easeOutCubic));

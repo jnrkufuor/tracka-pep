@@ -96,7 +96,7 @@ class _PitchsideScreenState extends State<PitchsideScreen> {
                 const SizedBox(height: 18),
                 Semantics(
                   button: true,
-                  label: 'Feed: clips from players your age and the ones you follow',
+                  label: 'Feed: videos from players your age and the ones you follow',
                   excludeSemantics: true,
                   child: Pressable(
                     onTap: _feed,
@@ -125,9 +125,9 @@ class _PitchsideScreenState extends State<PitchsideScreen> {
                                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                                   const Text('Watch others play', style: TextStyle(fontFamily: TType.display, fontSize: 30, height: 1.02, fontWeight: FontWeight.w600, color: Colors.white)),
                                   const SizedBox(height: 8),
-                                  const Text('The best clips on Tracka, and from players you follow', style: TextStyle(fontSize: 14, height: 1.4, color: Color(0xCCFFFFFF))),
+                                  const Text('The best videos on Tracka, and from players you follow', style: TextStyle(fontSize: 14, height: 1.4, color: Color(0xCCFFFFFF))),
                                   const SizedBox(height: 12),
-                                  IconDetail('clip', feedCount == 1 ? '1 new clip' : '$feedCount new clips', color: Colors.white, size: 13),
+                                  IconDetail('clip', feedCount == 1 ? '1 new video' : '$feedCount new videos', color: Colors.white, size: 13),
                                 ]),
                               ),
                               const SizedBox(width: 12),
@@ -934,7 +934,7 @@ class _ChallengeResultScreenState extends State<ChallengeResultScreen> {
       children: [
         head,
         if (x.counting)
-          const BPepNote(mood: PepMood.watching, text: "I'm watching your clip. Your number and how it compares show here in a few minutes.")
+          const BPepNote(mood: PepMood.watching, text: "I'm watching your video. Your number and how it compares show here in a few minutes.")
         else ...[
           const BLab('How it compares'),
           Panel(

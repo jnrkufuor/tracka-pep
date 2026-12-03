@@ -38,7 +38,7 @@ class UploadsScreen extends StatelessWidget {
             divider: false,
           ),
         ]),
-        const InfoNote('Clips stay on your phone until they finish uploading. Nothing is lost if you close the app.'),
+        const InfoNote('Videos stay on your phone until they finish uploading. Nothing is lost if you close the app.'),
       ],
     );
   }
@@ -119,7 +119,7 @@ class UploadsCard extends StatelessWidget {
         ? 'Uploading ${going.title} · ${(going.progress * 100).round()}%'
         : stopped > 0
             ? '$stopped upload${stopped == 1 ? '' : 's'} stopped'
-            : '${active.length} clip${active.length == 1 ? '' : 's'} waiting to upload';
+            : '${active.length} video${active.length == 1 ? '' : 's'} waiting to upload';
     final failed = active.where((i) => i.status == UploadStatus.failed).firstOrNull;
     // Canvas: sits under Pep's card on Home. A stopped upload says why and
     // has a big Try again right there.
@@ -172,7 +172,7 @@ class _StoppedCard extends StatelessWidget {
         const SizedBox(width: 8),
         Pressable(
           onTap: canRetry ? () => s.queue.retry(it.id) : () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const UploadsScreen())),
-          semanticLabel: canRetry ? 'Try again' : 'View clip',
+          semanticLabel: canRetry ? 'Try again' : 'View video',
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
             decoration: BoxDecoration(color: a.main, borderRadius: BorderRadius.circular(999)),

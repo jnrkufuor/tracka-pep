@@ -138,14 +138,14 @@ class SettingsScreen extends StatelessWidget {
               value: me?.guardianStatus == 'approved' ? 'Approved' : 'Waiting',
               onTap: () => _go(context, const GuardianScreen()),
             ),
-          BRow(icon: 'download', title: 'Your data', value: '${s.videos.length} clip${s.videos.length == 1 ? '' : 's'}', onTap: () => _go(context, const DataScreen())),
+          BRow(icon: 'download', title: 'Your data', value: '${s.videos.length} video${s.videos.length == 1 ? '' : 's'}', onTap: () => _go(context, const DataScreen())),
         ]),
         const BLab('Help'),
         group([
           BRow(icon: 'help', title: 'Help and legal', onTap: () => _go(context, const HelpScreen())),
         ]),
         BCta('Sign out', ghost: true, icon: 'signout', onTap: () async {
-          if (!await confirmSheet(context, title: 'Sign out?', text: 'Your clips and progress stay saved. Log in again any time.', action: 'Sign out', keep: 'Stay signed in')) return;
+          if (!await confirmSheet(context, title: 'Sign out?', text: 'Your videos and progress stay saved. Log in again any time.', action: 'Sign out', keep: 'Stay signed in')) return;
           if (context.mounted) Navigator.of(context).maybePop();
           await s.logOut();
         }),
@@ -217,7 +217,7 @@ class VoiceScreen extends StatelessWidget {
           const BSettingRow(title: 'Plain football words', sub: 'No short-hand or slang', always: true),
           BSettingRow(
             title: "Pep's AI notes",
-            sub: 'Pep watches each clip and writes tips. Off: notes come from your numbers only.',
+            sub: 'Pep watches each video and writes tips. Off: notes come from your numbers only.',
             toggle: st.coachNotes,
             onToggle: (v) => s.saveSettings({'coachNotes': v}),
             divider: false,
@@ -250,10 +250,10 @@ class DataScreen extends StatelessWidget {
     final picked = <String>{};
     await showEditSheet<void>(
       context,
-      title: 'Delete clips',
+      title: 'Delete videos',
       child: StatefulBuilder(
         builder: (ctx, setSheet) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          const Text("Pick the clips to delete. They're gone for good, with Pep's notes on them.", style: TextStyle(color: Tk.inkSoft)),
+          const Text("Pick the videos to delete. They're gone for good, with Pep's notes on them.", style: TextStyle(color: Tk.inkSoft)),
           for (final v in s.videos)
             CheckboxListTile(
               contentPadding: EdgeInsets.zero,
@@ -270,9 +270,9 @@ class DataScreen extends StatelessWidget {
                       await s.deleteVideo(id);
                     }
                     if (ctx.mounted) Navigator.of(ctx).pop();
-                    if (context.mounted) showToast(context, 'Deleted ${picked.length} clip${picked.length == 1 ? '' : 's'}', aboveTabs: false);
+                    if (context.mounted) showToast(context, 'Deleted ${picked.length} video${picked.length == 1 ? '' : 's'}', aboveTabs: false);
                   },
-            child: Text(picked.isEmpty ? 'Pick clips' : 'Delete ${picked.length}'),
+            child: Text(picked.isEmpty ? 'Pick videos' : 'Delete ${picked.length}'),
           ),
         ]),
       ),
@@ -291,7 +291,7 @@ class DataScreen extends StatelessWidget {
       title: 'Delete your account?',
       child: Builder(
         builder: (ctx) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          const Text("Your profile, every clip and all of Pep's notes are deleted for good. You can't undo this.",
+          const Text("Your profile, every video and all of Pep's notes are deleted for good. You can't undo this.",
               style: TextStyle(fontSize: 14.5, height: 1.45, color: Tk.inkSoft)),
           const SizedBox(height: 16),
           OutlinedButton(
@@ -331,7 +331,7 @@ class DataScreen extends StatelessWidget {
                 ? "We've asked $who to agree to deleting your account. Once they say yes, everything is deleted for good. "
                     'Until then nothing changes.'
                 : "Your guardian approved your account, so they need to agree before it's deleted. We'll text them. "
-                    "Once they say yes, your profile, clips and training are deleted for good.",
+                    "Once they say yes, your profile, videos and training are deleted for good.",
             style: const TextStyle(fontSize: 14.5, height: 1.45, color: Tk.inkSoft),
           ),
           const SizedBox(height: 16),
@@ -384,13 +384,13 @@ class DataScreen extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
           child: Column(children: [
             BRow(icon: 'download', title: 'Download your data', value: 'One file', chevron: true, onTap: () => _download(context)),
-            BRow(icon: 'trash', title: 'Delete clips', value: 'Choose', chevron: true, divider: false, onTap: () => _deleteClips(context)),
+            BRow(icon: 'trash', title: 'Delete videos', value: 'Choose', chevron: true, divider: false, onTap: () => _deleteClips(context)),
           ]),
         ),
         BGroup([
           BSettingRow(
             title: 'Upload on Wi-Fi only',
-            sub: 'Clips wait on your phone until Wi-Fi',
+            sub: 'Videos wait on your phone until Wi-Fi',
             toggle: s.settings.uploadOnWifiOnly,
             onToggle: (v) => s.saveSettings({'uploadOnWifiOnly': v}),
             divider: false,

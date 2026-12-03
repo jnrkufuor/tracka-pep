@@ -40,8 +40,25 @@ class _ProfileScreenState extends State<ProfileScreen> {
   /// Where you play: the pitches of your games (canvas: Me for casual players).
   List<Place> places = const [];
 
-  /// Growth · Clips · About (canvas Me: "tap Growth, Clips, About").
+  /// Skills · Videos · About (canvas Me: "tap Growth, Clips, About").
   String tab = 'growth';
+
+  /// Videos tab: all | feed | portfolio (one list with a dropdown).
+  String videoView = 'all';
+
+  int? _visit;
+
+  /// Coming back to Me starts on Skills again, not the tab you left it on.
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final v = TabVisit.of(context);
+    if (v != null && _visit != null && v != _visit) {
+      tab = 'growth';
+      videoView = 'all';
+    }
+    _visit = v;
+  }
 
   @override
   void initState() {
@@ -76,6 +93,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     'better': 'Just get better',
     'looking': 'Just looking around',
   };
+  static const _levelWords = {'fun': 'Just for fun', 'amateur': 'Amateur league', 'school': 'School team', 'club': 'Local club', 'academy': 'Academy', 'pro': 'Semi-pro or pro'};
   static const _weak = ['Hard to use', 'Simple passes', 'OK for short passes', 'Good for most things', 'Strong as my best'];
 
   @override
@@ -97,11 +115,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final full = p.displayName.trim().isNotEmpty ? p.displayName : shirt;
     final names = full.split(RegExp(r'[ .]+')).where((x) => x.isNotEmpty).toList();
     String cap(String x) => x.isEmpty ? x : '${x[0].toUpperCase()}${x.substring(1)}';
-    // Canvas "1 · Me": the player card, Edit and Share, your facts, then
-    // Skills · Clips · About.
+    // Canvas "1 · Me": the player card, your facts, then Skills · Videos ·
+    // About. Share sits by Settings at the top (Edit lives in Settings).
     final children = <Widget>[
       Row(children: [
         Expanded(child: Text('Me', style: Theme.of(context).textTheme.headlineLarge?.copyWith(fontSize: 30))),
+        BRoundButton(icon: 'share', label: 'Share your card', onTap: () => _go(const ShareCardScreen())),
+        const SizedBox(width: 8),
         BRoundButton(icon: 'gear', label: 'Settings', onTap: () => _go(const SettingsScreen())),
       ]),
       PlayerCardHero(
@@ -109,7 +129,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
         first: names.length > 1 ? names.first : null,
         last: names.isEmpty ? shirt : names.last,
         position: (cc?.positions.isNotEmpty ?? false) ? cc!.positions.first : (p.positions.isEmpty ? null : p.positions.first),
-        line: [if (cc?.level != null) cc!.level!, if ((cc?.region ?? p.region) != null) cc?.region ?? p.region!].join(', '),
+        // Your club, academy or school by name, and your town (only you see
+        // the town; a shared card shows the region).
+        line: [
+          if (p.club?.isNotEmpty ?? false) p.club! else if (cc?.level != null) cc!.level!,
+          if (p.town?.isNotEmpty ?? false) p.town! else if ((cc?.region ?? p.region) != null) cc?.region ?? p.region!,
+        ].join(', '),
         photo: p.photoUrl,
         // The back of the card (tap to turn it): style, strengths, growth areas.
         style: cc?.style ?? p.style,
@@ -125,11 +150,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ].take(2).toList(),
         onSkills: () => setState(() => tab = 'growth'),
       ),
-      Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-        _GlassButton(icon: 'pencil', label: 'Edit', onTap: () => _go(const EditProfileScreen())),
-        const SizedBox(width: 8),
-        _GlassButton(icon: 'share', label: 'Share', onTap: () => _go(const ShareCardScreen())),
-      ]),
       FactsGrid(facts: [
         ('Age', p.age == null ? '–' : '${p.age}${cc?.ageGroup == null ? '' : ' (${cc!.ageGroup})'}'),
         ('Foot', p.foot == null ? '–' : cap(p.foot!)),
@@ -139,7 +159,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ('Style', cc?.style ?? p.style ?? '–'),
       ]),
       BSeg<String>(
-        options: const {'growth': 'Skills', 'clips': 'Clips', 'about': 'About'},
+        options: const {'growth': 'Skills', 'clips': 'Videos', 'about': 'About'},
         value: tab,
         onChanged: (v) => setState(() => tab = v),
       ),
@@ -200,12 +220,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
       Panel(
         padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
         child: Row(children: [
-          stat('${s.videos.length}', 'Your clips'),
+          stat('${s.videos.length}', 'Your videos'),
           stat('${s.videos.where((v) => v.status == 'READY').length}', 'Seen by Pep'),
         ]),
       ),
-      BLab('Your clips', link: 'See all', onLink: () => _go(const VideosScreen())),
-      if (s.videos.isEmpty) const EmptyNote('No clips yet.') else ClipCarousel(videos: s.videos.take(8).toList(), onChanged: _load),
+      BLab('Your videos', link: 'See all', onLink: () => _go(const VideosScreen())),
+      if (s.videos.isEmpty) const EmptyNote('No videos yet.') else ClipCarousel(videos: s.videos.take(8).toList(), onChanged: _load),
       WhereYouPlay(places: places),
       BPepNote(
         mood: PepMood.asking,
@@ -282,21 +302,38 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   List<Widget> _clips(AppState s) {
     final usable = s.videos.where(PortfolioScreen.usable).toList();
-    final portfolio = [for (final id in card?.portfolio ?? const <String>[]) ...usable.where((v) => v.id == id)];
     final ids = card?.portfolio ?? const <String>[];
-    final onFeed = s.videos.where((v) => v.postId != null).toList();
-    // Canvas "1 · Me" › Clips: Portfolio and On your feed as rows you swipe,
-    // then every clip two to a row. The portfolio starts with an "Add" tile.
-    // Press and hold any clip for its menu.
+    final shown = switch (videoView) {
+      'portfolio' => [for (final id in ids) ...usable.where((v) => v.id == id)],
+      'feed' => s.videos.where((v) => v.postId != null).toList(),
+      _ => s.videos.take(12).toList(),
+    };
+    // One list with a dropdown (feedback 9): All videos, On your feed,
+    // Portfolio. Manage shows when you're looking at the portfolio. Press and
+    // hold any video for its menu.
     return [
-      BLab('Portfolio', link: portfolio.isEmpty ? null : 'Manage', onLink: _portfolio),
-      ClipCarousel(videos: portfolio, portfolio: ids, onChanged: _load, lead: _AddTile(onTap: _portfolio, label: portfolio.isEmpty ? 'Pick clips' : 'Add')),
-      if (onFeed.isNotEmpty) ...[
-        const BLab('On your feed'),
-        ClipCarousel(videos: onFeed, portfolio: ids, onChanged: _load),
-      ],
-      BLab('All your clips', link: 'See all', onLink: () => _go(const VideosScreen())),
-      if (s.videos.isEmpty) const EmptyNote('No clips yet') else ClipGrid(videos: s.videos.take(8).toList(), portfolio: ids, onChanged: _load),
+      Row(children: [
+        Expanded(
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: Dropdown<String>(
+              options: const {'all': 'All videos', 'feed': 'On your feed', 'portfolio': 'Portfolio'},
+              value: videoView,
+              onChanged: (v) => setState(() => videoView = v),
+            ),
+          ),
+        ),
+        if (videoView == 'portfolio') SeeAll('Manage', onTap: _portfolio),
+        if (videoView == 'all' && s.videos.length > 12) SeeAll('See all', onTap: () => _go(const VideosScreen())),
+      ]),
+      if (shown.isEmpty)
+        EmptyNote(switch (videoView) {
+          'portfolio' => 'Nothing in your portfolio yet. Tap Manage to pick up to 6 videos.',
+          'feed' => 'None of your videos are on Pitchside yet.',
+          _ => 'No videos yet.',
+        })
+      else
+        ClipGrid(videos: shown, portfolio: ids, onChanged: _load),
     ];
   }
 
@@ -315,12 +352,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ('Stronger foot', p.foot == null ? '–' : '${p.foot![0].toUpperCase()}${p.foot!.substring(1)}'),
       if (p.weakFoot != null) ('Weaker foot', '${p.weakFoot} · ${_weak[p.weakFoot! - 1]}'),
       ('Height', p.heightM == null ? '–' : '${(p.heightM! * 100).round()} cm'),
-      ('Where you play', p.region ?? '–'),
+      ('Club, academy or school', p.club?.isNotEmpty ?? false ? p.club! : '–'),
+      if (p.level != null) ('Level', _levelWords[p.level] ?? p.level!),
+      if (p.town?.isNotEmpty ?? false) ('Town or city', p.town!),
+      if (p.region != null) ('Region', p.region!),
       if (p.shirtName != null) ('Shirt', [p.shirtName!, if (p.shirtNumber != null) '${p.shirtNumber}'].join(' · ')),
       ('Born', p.birthDate == null ? '–' : DateFormat.yMMMd().format(p.birthDate!)),
     ];
     return [
-      if (places.isNotEmpty) WhereYouPlay(places: places),
       const BLab('Working towards'),
       Panel(
         onTap: () => _go(const EditProfileScreen()),
@@ -336,7 +375,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
         child: Column(children: [for (final (i, (k, v)) in rows.indexed) detail(k, v, last: i == rows.length - 1)]),
       ),
-      const InfoNote('Compared with players your age, from your clips and tests. Video measurements can be off. Use them as a guide.'),
+      const InfoNote('Compared with players your age, from your videos and tests. Video measurements can be off. Use them as a guide.'),
     ];
   }
 }
@@ -474,35 +513,6 @@ class _PhotoRowState extends State<_PhotoRow> {
       ),
     ]);
   }
-}
-
-/// The portfolio's first tile: a lime plus that opens the picker.
-class _AddTile extends StatelessWidget {
-  const _AddTile({required this.onTap, required this.label});
-
-  final VoidCallback onTap;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) => Pressable(
-        onTap: onTap,
-        semanticLabel: 'Add clips to your portfolio',
-        child: Container(
-          width: 120,
-          height: 160,
-          decoration: BoxDecoration(color: Tk.card, borderRadius: BorderRadius.circular(18)),
-          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-            Container(
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(color: context.accent.main, shape: BoxShape.circle),
-              child: Center(child: TIcon('plus', size: 20, color: context.accent.on)),
-            ),
-            const SizedBox(height: 10),
-            Text(label, style: TType.rowTitle.copyWith(fontSize: 13.5, color: Tk.ink)),
-          ]),
-        ),
-      );
 }
 
 /// Edit profile (canvas: Me › Edit). Saves as you go, like every edit
@@ -666,20 +676,30 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           value: foot ?? '',
           scroll: false,
           onChanged: (v) {
-            setState(() => foot = v);
+            setState(() {
+              foot = v;
+              if (v == 'both') weakFoot = 5;
+            });
             _set('foot', v, now: true);
           },
         ),
         gap(),
-        const FieldLabel('Weaker foot, 1 to 5'),
-        SingleChips<int>(
-          options: const {1: '1', 2: '2', 3: '3', 4: '4', 5: '5'},
-          value: weakFoot ?? 0,
-          scroll: false,
-          onChanged: (v) {
-            setState(() => weakFoot = v);
-            _set('weakFoot', v, now: true);
-          },
+        // Two-footed: both feet are your best, so the weaker foot is locked at 5.
+        FieldLabel(foot == 'both' ? 'Weaker foot: 5, you use both' : 'Weaker foot, 1 to 5'),
+        IgnorePointer(
+          ignoring: foot == 'both',
+          child: Opacity(
+            opacity: foot == 'both' ? .6 : 1,
+            child: SingleChips<int>(
+              options: const {1: '1', 2: '2', 3: '3', 4: '4', 5: '5'},
+              value: foot == 'both' ? 5 : weakFoot ?? 0,
+              scroll: false,
+              onChanged: (v) {
+                setState(() => weakFoot = v);
+                _set('weakFoot', v, now: true);
+              },
+            ),
+          ),
         ),
         gap(),
         const FieldLabel('Height'),

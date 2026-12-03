@@ -19,7 +19,7 @@ import '../widgets/ds.dart';
 /// is true and the player can tick "they've already said yes".
 
 const _kindWords = {
-  'post': ('Posting clips', 'Other players can see what you post.'),
+  'post': ('Posting videos', 'Other players can see what you post.'),
   'share_card': ('Sharing your player card', 'Only people with your link can open it.'),
   'search': ('Showing up in search', 'Other players your age can find your profile.'),
   'games': ('Joining football games', 'Say you are interested in, or put on, games at pitches near you.'),
@@ -182,7 +182,7 @@ class _GuardianScreenState extends State<GuardianScreen> {
           const SizedBox(height: 20),
           if (!approved) ...[
             list('You can use now', const ['Pep, your training and your schedule', 'Watching Pitchside'], open: true),
-            list('After your guardian says yes', const ['Sending clips to Pep', 'Posting clips', 'Sharing your player card', 'Other players finding your profile'],
+            list('After your guardian says yes', const ['Sending videos to Pep', 'Posting videos', 'Sharing your player card', 'Other players finding your profile'],
                 open: false),
           ] else ...[
             list('What your guardian has said yes to', [

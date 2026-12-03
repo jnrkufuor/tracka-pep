@@ -30,7 +30,7 @@ final _json = {
 };
 
 void main() {
-  test('clip times read like a match clock', () {
+  test('video times read like a match clock', () {
     expect(clipTime(7), '0:07');
     expect(clipTime(760), '12:40');
   });

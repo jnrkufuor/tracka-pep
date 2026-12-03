@@ -48,7 +48,7 @@ List<RoadStep> roadSteps(AppState s, {required Map<String, VoidCallback> go}) {
       go: go['test'],
     ),
     (
-      title: 'Send Pep a match clip',
+      title: 'Send Pep a match video',
       sub: 'Scouts want to see you in real games',
       done: videos.any((v) => v.clipType == 'match' && v.status == 'READY'),
       go: go['clip'],
@@ -66,7 +66,7 @@ List<RoadStep> roadSteps(AppState s, {required Map<String, VoidCallback> go}) {
       go: go['week'],
     ),
     (
-      title: 'Have 3 clips Pep has watched',
+      title: 'Have 3 videos Pep has watched',
       sub: '${videos.where((v) => v.status == 'READY').length} so far',
       done: videos.where((v) => v.status == 'READY').length >= 3,
       go: go['clip'],
@@ -100,7 +100,7 @@ class ScoutRoad extends StatelessWidget {
               Text(done == steps.length ? "You're scout-ready" : 'Road to scout-ready', style: TType.rowTitle.copyWith(fontSize: 17, color: Tk.ink)),
               const SizedBox(height: 2),
               Text(
-                done == steps.length ? 'Keep training and adding clips. Pep keeps your card fresh.' : 'What scouts look for, one step at a time.',
+                done == steps.length ? 'Keep training and adding videos. Pep keeps your card fresh.' : 'What scouts look for, one step at a time.',
                 style: bNote.copyWith(fontSize: 13),
               ),
             ]),

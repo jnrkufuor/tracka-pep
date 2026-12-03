@@ -256,6 +256,9 @@ def update_me(body: ProfileIn, user: dict = Depends(auth.current_user)) -> dict:
         raise HTTPException(422, "Pick a region from the list.")
     if values.get("guardian_email") and not EMAIL.match(values["guardian_email"]):
         raise HTTPException(422, "The guardian's email doesn't look right.")
+    # Two-footed means the weaker foot is as good as the other: always 5.
+    if values.get("foot") == "both":
+        values["weak_foot"] = 5
     extra = {k: values.pop(k) for k in list(values) if k in details.FIELDS}
     if extra:
         details.save(user["id"], extra)

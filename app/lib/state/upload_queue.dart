@@ -47,7 +47,7 @@ class UploadItem {
   bool mobileOk; // "Use mobile data instead" for this one clip
   String? videoId;
 
-  String get title => (meta['title'] as String? ?? '').isEmpty ? 'Clip' : meta['title'] as String;
+  String get title => (meta['title'] as String? ?? '').isEmpty ? 'Video' : meta['title'] as String;
   String get size => '${(bytes / 1e6).toStringAsFixed(bytes < 10e6 ? 1 : 0)} MB';
 
   Map<String, dynamic> toJson() => {
@@ -231,7 +231,7 @@ class UploadQueue extends ChangeNotifier {
       it
         ..status = UploadStatus.failed
         ..retryable = false
-        ..error = "This clip isn't on your phone any more. Pick it again.";
+        ..error = "This video isn't on your phone any more. Pick it again.";
       return;
     }
     it

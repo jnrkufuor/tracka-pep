@@ -96,7 +96,7 @@ class _VideoScreenState extends State<VideoScreen> {
     var title = _v?.title ?? '';
     await showEditSheet<void>(
       context,
-      title: 'Rename clip',
+      title: 'Rename video',
       child: TextFormField(
         initialValue: title,
         autofocus: true,
@@ -116,7 +116,7 @@ class _VideoScreenState extends State<VideoScreen> {
     final nav = Navigator.of(context);
     final ok = await showEditSheet<bool>(
       context,
-      title: 'Delete this clip?',
+      title: 'Delete this video?',
       child: Builder(
         builder: (ctx) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           const Text("The video and Pep's notes on it are deleted for good.", style: TextStyle(fontSize: 14.5, color: Tk.inkSoft)),
@@ -201,7 +201,7 @@ class _VideoScreenState extends State<VideoScreen> {
                   ),
                 ),
               const SizedBox(height: 6),
-              Text('${_kinds[v.clipType] ?? 'Clip'} · ${DateFormat.yMMMd().add_jm().format(v.createdAt)}',
+              Text('${_kinds[v.clipType] ?? 'Video'} · ${DateFormat.yMMMd().add_jm().format(v.createdAt)}',
                   style: const TextStyle(fontSize: 13, color: Tk.faint)),
               const SizedBox(height: 14),
               // A challenge try: "Pep counted it" shows how it compares.
@@ -233,7 +233,7 @@ class _VideoScreenState extends State<VideoScreen> {
                     Row(children: [
                       const PepFace(PepMood.sorry, size: 30),
                       const SizedBox(width: 12),
-                      Expanded(child: Text("Pep couldn't read this clip", style: TType.rowTitle.copyWith(fontSize: 16, color: Tk.ink))),
+                      Expanded(child: Text("Pep couldn't read this video", style: TType.rowTitle.copyWith(fontSize: 16, color: Tk.ink))),
                     ]),
                     const SizedBox(height: 8),
                     Text('Something went wrong on our side. Ask Pep again, or upload it again.', style: bNote.copyWith(fontSize: 13.5, color: Tk.inkSoft)),
@@ -374,8 +374,8 @@ class _Watching extends StatelessWidget {
         Text(
           slow
               ? (waiting
-                  ? "That's longer than usual: Pep's worker may be asleep or can't reach the clip. You can leave this screen; you'll get a message when it's done."
-                  : "That's longer than usual. Long clips take more time. You'll get a message when it's done.")
+                  ? "That's longer than usual: Pep's worker may be asleep or can't reach the video. You can leave this screen; you'll get a message when it's done."
+                  : "That's longer than usual. Long videos take more time. You'll get a message when it's done.")
               : 'Usually a few minutes. You can leave this screen.',
           style: bNote.copyWith(color: slow ? Tk.gold : null),
         ),

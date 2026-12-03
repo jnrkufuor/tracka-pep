@@ -907,7 +907,7 @@ class TrainingCard extends StatelessWidget {
         if (next != null && next.$2.mode == 'light') ('info', 'Easy, before your match'),
       ],
       body: Text(
-        next == null ? "You've done this week's sessions. Rest well, and I'll plan next week." : 'I picked this from your goal and your latest clips.',
+        next == null ? "You've done this week's sessions. Rest well, and I'll plan next week." : 'I picked this from your goal and your latest videos.',
         style: const TextStyle(fontSize: 14, height: 1.45),
       ),
       trailing: next == null ? null : GlassButton(icon: 'play', label: 'Start training', size: 48, onTap: open),

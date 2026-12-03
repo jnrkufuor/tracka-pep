@@ -344,7 +344,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       const SizedBox(height: 6),
       Center(child: Text('Meet Pep', style: Theme.of(context).textTheme.displayMedium?.copyWith(fontSize: 36, color: Colors.white))),
       const SizedBox(height: 24),
-      row('clip', 'I watch your clips', 'And show you what to work on'),
+      row('clip', 'I watch your videos', 'And show you what to work on'),
       row('calendar', 'I plan your week', 'Around your team and your time'),
       row('chart', 'I track how you grow', 'With real tests, not guesses'),
     ]);
@@ -642,16 +642,26 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       SingleChips<String>(
         options: const {'left': 'Left', 'right': 'Right', 'both': 'Both'},
         value: d.foot ?? '',
-        onChanged: (v) => setState(() => d.foot = v),
+        onChanged: (v) => setState(() {
+          d.foot = v;
+          if (v == 'both') d.weakFoot = 5;
+        }),
         scroll: false,
       ),
       const SizedBox(height: 18),
-      _label('Weaker foot', hint: d.weakFoot == null ? 'tap 1 to 5' : '${d.weakFoot} · ${_weak[d.weakFoot! - 1]}'),
-      SingleChips<int>(
-        options: const {1: '1', 2: '2', 3: '3', 4: '4', 5: '5'},
-        value: d.weakFoot ?? 0,
-        onChanged: (v) => setState(() => d.weakFoot = v),
-        scroll: false,
+      // Two-footed: locked at 5.
+      _label('Weaker foot', hint: d.foot == 'both' ? '5 · you use both' : d.weakFoot == null ? 'tap 1 to 5' : '${d.weakFoot} · ${_weak[d.weakFoot! - 1]}'),
+      IgnorePointer(
+        ignoring: d.foot == 'both',
+        child: Opacity(
+          opacity: d.foot == 'both' ? .6 : 1,
+          child: SingleChips<int>(
+            options: const {1: '1', 2: '2', 3: '3', 4: '4', 5: '5'},
+            value: d.foot == 'both' ? 5 : d.weakFoot ?? 0,
+            onChanged: (v) => setState(() => d.weakFoot = v),
+            scroll: false,
+          ),
+        ),
       ),
       const SizedBox(height: 18),
       _label('Height', hint: 'optional'),
@@ -668,7 +678,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         const SizedBox(height: 8),
         const PepNote(
           mood: PepMood.thinking,
-          child: Text("This is how you see your game. After a few clips I'll give you my read too, and you can compare."),
+          child: Text("This is how you see your game. After a few videos I'll give you my read too, and you can compare."),
         ),
       ],
     ]);
@@ -953,13 +963,13 @@ Future<void> showHowPepWorks(BuildContext context) {
     title: 'How Pep works',
     child: Builder(
       builder: (ctx) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        row('pep', Tk.pep, Tk.pepTile, 'Pep is an AI guide', 'It can get things wrong or miss things in a clip. Its tips are a guide, not orders.'),
-        row('chart', ctx.accent.main, ctx.accent.tile, 'Numbers come from your clips',
+        row('pep', Tk.pep, Tk.pepTile, 'Pep is an AI guide', 'It can get things wrong or miss things in a video. Its tips are a guide, not orders.'),
+        row('chart', ctx.accent.main, ctx.accent.tile, 'Numbers come from your videos',
             'Times and counts are measured from video, not guessed. A far or shaky camera can throw them off.'),
         row('hurt', Tk.gold, Tk.goldTile, 'Pep is not a doctor',
             'It never diagnoses injuries or gives food plans. If something hurts, stop and see a doctor or physio.'),
         row('users', Tk.stone, Tk.stoneTile, 'Your coach comes first', 'Check big changes to your training with your coach or a trusted adult.'),
-        row('lock', Tk.stone, Tk.stoneTile, 'Your clips stay private', 'Nothing is shared unless you choose to. Under 18? Your guardian decides too.'),
+        row('lock', Tk.stone, Tk.stoneTile, 'Your videos stay private', 'Nothing is shared unless you choose to. Under 18? Your guardian decides too.'),
         const SizedBox(height: 8),
         SizedBox(width: double.infinity, child: FilledButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Got it'))),
       ]),

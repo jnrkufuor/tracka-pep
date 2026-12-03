@@ -140,7 +140,7 @@ class _PepScreenState extends State<PepScreen> {
       ]),
       Column(children: [
         perk('calendar', 'A week built around your life'),
-        perk('vision', "Pep's read on every clip you film"),
+        perk('vision', "Pep's read on every video you film"),
         perk('clock', 'Timed tests and PBs'),
         perk('chart', "A profile that shows how you're growing"),
       ]),
@@ -226,7 +226,7 @@ class _PepScreenState extends State<PepScreen> {
         title: 'Your starter week',
         // Say what to do, step by step (feedback: guide, don't describe).
         text: "I've set this week up for a ${pos ?? 'player'} like you. Follow it day by day: start with the first test, then the sessions. "
-            "After your test and one clip, I'll change it to fit you.",
+            "After your test and one video, I'll change it to fit you.",
         chip: 'See the week',
         onTap: () => _go(const WeekScreen()),
       ),
@@ -264,12 +264,12 @@ class _PepScreenState extends State<PepScreen> {
       const BDashed(
         padding: EdgeInsets.all(16),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text("I learn from your clips. Film one like this and I'll show you one thing you do well and one to work on.",
+          Text("I learn from your videos. Film one like this and I'll show you one thing you do well and one to work on.",
               style: TextStyle(fontSize: 13, height: 1.45, color: Tk.muted)),
           SizedBox(height: 14),
           _FilmTip('camera', 'Film from the side', 'Halfway line or touchline, phone sideways'),
           SizedBox(height: 14),
-          _FilmTip('you', 'Keep your whole body in frame', 'Head to boots, the whole clip'),
+          _FilmTip('you', 'Keep your whole body in frame', 'Head to boots, the whole video'),
           SizedBox(height: 14),
           _FilmTip('clock', '20 to 60 seconds', 'One drill or one passage of play'),
         ]),
@@ -542,7 +542,7 @@ class _NumbersScreenState extends State<NumbersScreen> {
     return BPage(
       eyebrow: 'Pep',
       title: 'Your numbers',
-      sub: 'Every number Pep has measured from your clips and tests, so you can see how you are getting better. Tap one to see every result.',
+      sub: 'Every number Pep has measured from your videos and tests, so you can see how you are getting better. Tap one to see every result.',
       children: [
         if (n == null)
           const Skeleton(height: 200)
@@ -625,7 +625,7 @@ class NumberScreen extends StatelessWidget {
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text(DateFormat('d MMM').format(r.date), style: TType.rowTitle.copyWith(fontSize: 14.5, color: Tk.ink)),
-                      Text(r.source == 'test' ? 'Pep test' : 'Clip', style: bNote),
+                      Text(r.source == 'test' ? 'Pep test' : 'Video', style: bNote),
                     ]),
                   ),
                   Text(n.show(r.value), style: TType.stat.copyWith(fontSize: 20, color: r.value == n.best ? a.main : Tk.ink)),
@@ -634,8 +634,8 @@ class NumberScreen extends StatelessWidget {
           ]),
         ),
         InfoNote(n.unit == 's'
-            ? 'Pep timed this from your video, the same way every time. Results from tests and clips count the same.'
-            : 'Pep counted this from your video. Results from tests and clips count the same.'),
+            ? 'Pep timed this from your video, the same way every time. Results from tests and videos count the same.'
+            : 'Pep counted this from your video. Results from tests and videos count the same.'),
       ],
     );
   }
@@ -759,7 +759,7 @@ class _FocusScreenState extends State<FocusScreen> {
     return BPage(
       eyebrow: 'Pep',
       title: 'Focus and tests',
-      sub: "The skills we're working on right now, picked from your goal and your clips, and the tests that show if they're getting better.",
+      sub: "The skills we're working on right now, picked from your goal and your videos, and the tests that show if they're getting better.",
       children: [
         const BLab('Working on now'),
         if (v.focus.isEmpty)
@@ -782,10 +782,10 @@ class _FocusScreenState extends State<FocusScreen> {
                   Text(x.what!, style: const TextStyle(fontSize: 14, height: 1.45, color: Tk.inkSoft)),
                 ],
                 const SizedBox(height: 8),
-                Text('${x.group} · I check this in your clips.', style: bNote),
+                Text('${x.group} · I check this in your videos.', style: bNote),
               ]),
             ),
-        const BPepNote(mood: PepMood.reading, text: 'I pick these from your goal and your clips. When one is going well, we move on to the next.'),
+        const BPepNote(mood: PepMood.reading, text: 'I pick these from your goal and your videos. When one is going well, we move on to the next.'),
         if (v.nextTest != null) ...[
           const BLab('Next test'),
           NextTestCard(

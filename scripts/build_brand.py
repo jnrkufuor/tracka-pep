@@ -82,16 +82,16 @@ def mesh_tile_svg(size: int = 512, mark_share: float = 0.58, radius_share: float
     w, h = MARK_W * scale, MARK_H * scale
     x, y = (size - w) / 2 + size * 0.015, (size - h) / 2 - size * 0.01
     r = size * radius_share
+    # Feedback 9: very subtle. Neighbours of the neon only, so it reads as
+    # one lime tile with a soft sheen, not a gradient.
     blobs = [
-        (0.18, 0.15, 0.75, "#F6FF6B"),
-        (0.88, 0.2, 0.7, "#B9F500"),
-        (0.85, 0.9, 0.8, "#5EE05A"),
-        (0.12, 0.88, 0.7, "#E5FF00"),
-        (0.5, 0.5, 0.45, "#E5FF00"),
+        (0.15, 0.12, 0.8, "#F2FF5C"),
+        (0.9, 0.85, 0.85, "#CFF500"),
+        (0.85, 0.15, 0.6, "#E9FF2E"),
     ]
     defs = "".join(
         f'<radialGradient id="b{i}" cx="{bx}" cy="{by}" r="{br}">'
-        f'<stop offset="0" stop-color="{c}"/><stop offset=".55" stop-color="{c}" stop-opacity=".6"/>'
+        f'<stop offset="0" stop-color="{c}" stop-opacity=".8"/><stop offset=".55" stop-color="{c}" stop-opacity=".35"/>'
         f'<stop offset="1" stop-color="{c}" stop-opacity="0"/></radialGradient>'
         for i, (bx, by, br, c) in enumerate(blobs)
     )

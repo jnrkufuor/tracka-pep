@@ -95,7 +95,7 @@ class PlayerCardView extends StatelessWidget {
                       right: 10,
                       bottom: 10,
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text(v.title.isEmpty ? 'Clip' : v.title, maxLines: 1, overflow: TextOverflow.ellipsis,
+                        Text(v.title.isEmpty ? 'Video' : v.title, maxLines: 1, overflow: TextOverflow.ellipsis,
                             style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: Colors.white)),
                         Text(v.date, style: const TextStyle(fontSize: 11.5, color: Color(0xCCFFFFFF))),
                       ]),
@@ -324,10 +324,10 @@ class _ShareCardScreenState extends State<ShareCardScreen> {
         const BLab('Show on your card'),
         const SizedBox(height: 10),
         BGroup([
-          for (final (k, t) in [if (!minor) ('photo', 'Your photo'), ('bests', 'Your bests'), ('skills', 'Measured skills'), ('clips', 'Portfolio clips')])
+          for (final (k, t) in [if (!minor) ('photo', 'Your photo'), ('bests', 'Your bests'), ('skills', 'Measured skills'), ('clips', 'Portfolio videos')])
             BSettingRow(title: t, toggle: v.show[k] ?? true, onToggle: (x) => _do(() => s.api.updateCard(show: {k: x}))),
           BSettingRow(
-            title: 'Pick your portfolio clips',
+            title: 'Pick your portfolio videos',
             sub: v.portfolio.isEmpty ? 'None yet' : '${v.portfolio.length} picked',
             onTap: _pickClips,
             divider: false,
@@ -383,7 +383,7 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
       } else if (p.length < 6) {
         p.add(id);
       } else {
-        showToast(context, 'Up to 6 clips', detail: 'Take one out to add another.', ok: false, aboveTabs: false);
+        showToast(context, 'Up to 6 videos', detail: 'Take one out to add another.', ok: false, aboveTabs: false);
       }
     });
     try {
@@ -401,14 +401,14 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
     return BPage(
       eyebrow: 'Me',
       title: 'Portfolio',
-      sub: 'Pick up to 6 clips that show your best. This is what people see when you share your card.',
+      sub: 'Pick up to 6 videos that show your best. This is what people see when you share your card.',
       children: [
-        BLab('Your clips', note: p == null ? null : '${p.length} of 6 picked'),
+        BLab('Your videos', note: p == null ? null : '${p.length} of 6 picked'),
         if (p == null)
           const Skeleton(height: 240)
         else if (clips.isEmpty) ...[
-          const EmptyNote('No clips yet. Add one, then pick it here.'),
-          BCta('Add a clip', onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const UploadScreen()))),
+          const EmptyNote('No videos yet. Add one, then pick it here.'),
+          BCta('Add a video', onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const UploadScreen()))),
         ] else
           GridView.count(
             crossAxisCount: 3,
@@ -493,7 +493,7 @@ class PublicCardScreen extends StatelessWidget {
         sub: 'This is exactly what someone sees when they open your link.',
         children: [
           PlayerCardView(card: card, full: true),
-          InfoNote('Measured by Tracka from your own clips, compared with ${card.comparedWith.isEmpty ? 'players your age' : card.comparedWith}. '
+          InfoNote('Measured by Tracka from your own videos, compared with ${card.comparedWith.isEmpty ? 'players your age' : card.comparedWith}. '
               'A guide, not a final judgement.'),
         ],
       );
@@ -616,7 +616,7 @@ class _PrivacyScreenState extends State<PrivacyScreen> {
         BGroup([
           const BSettingRow(title: 'Full name and date of birth', sub: 'People see your shirt name and age group', always: true),
           const BSettingRow(title: 'Exact location', sub: 'Only your region is shown', always: true),
-          BSettingRow(title: "Clips you haven't posted", sub: 'Pep watches them for you, nobody else', always: true, divider: minor),
+          BSettingRow(title: "Videos you haven't posted", sub: 'Pep watches them for you, nobody else', always: true, divider: minor),
           if (minor) const BSettingRow(title: 'No direct messages', sub: 'Contact goes through your guardian', always: true, divider: false),
         ]),
         if (minor) ...[
@@ -805,7 +805,7 @@ class _PlayerCardHeroState extends State<PlayerCardHero> with SingleTickerProvid
             const SizedBox(height: 18),
             label('Strengths'),
             const SizedBox(height: 7),
-            if (w.strengths.isEmpty) const Text('Pep fills this in from your clips.', style: TextStyle(fontSize: 13, color: Color(0xCCFFFFFF))) else pills(w.strengths),
+            if (w.strengths.isEmpty) const Text('Pep fills this in from your videos.', style: TextStyle(fontSize: 13, color: Color(0xCCFFFFFF))) else pills(w.strengths),
             const SizedBox(height: 18),
             label('Growth areas'),
             const SizedBox(height: 7),

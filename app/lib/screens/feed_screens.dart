@@ -73,10 +73,10 @@ class _FeedScreenState extends State<FeedScreen> {
         else if (p.isEmpty)
           StateView(
             icon: 'clip',
-            title: tab == 'following' ? 'Nothing from players you follow yet' : 'No clips yet',
+            title: tab == 'following' ? 'Nothing from players you follow yet' : 'No videos yet',
             message: tab == 'following'
-                ? 'Follow players from their clips or from search, and their posts show here.'
-                : 'When players your age post clips, they show here.',
+                ? 'Follow players from their videos or from search, and their posts show here.'
+                : 'When players your age post videos, they show here.',
             actionLabel: 'Find players',
             onAction: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SearchScreen())),
           )
@@ -326,10 +326,10 @@ Future<void> showPostMenu(BuildContext context, FeedPost p) {
         if (p.mine)
           OutlinedButton(
             onPressed: () async {
-              if (!await confirmSheet(ctx, title: 'Take this post down?', text: 'It comes off Pitchside. The clip stays in your library.', action: 'Take it down')) return;
+              if (!await confirmSheet(ctx, title: 'Take this post down?', text: 'It comes off Pitchside. The video stays in your library.', action: 'Take it down')) return;
               await s.api.deletePost(p.id);
               if (ctx.mounted) Navigator.of(ctx).pop();
-              if (context.mounted) showToast(context, 'Taken down', detail: 'The clip is still in your library.', aboveTabs: false);
+              if (context.mounted) showToast(context, 'Taken down', detail: 'The video is still in your library.', aboveTabs: false);
             },
             child: const Text('Take it down'),
           )
@@ -346,7 +346,7 @@ Future<void> showPostMenu(BuildContext context, FeedPost p) {
           PillRow(
             icon: 'close',
             color: Tk.amber,
-            title: 'Hide clips from this player',
+            title: 'Hide videos from this player',
             onTap: () async {
               await s.api.block(p.author.id, true);
               if (ctx.mounted) Navigator.of(ctx).pop();
@@ -355,7 +355,7 @@ Future<void> showPostMenu(BuildContext context, FeedPost p) {
           ),
           PillRow(
             icon: 'flag',
-            title: 'Report this clip',
+            title: 'Report this video',
             titleColor: Tk.gold,
             onTap: () async {
               Navigator.of(ctx).pop();
@@ -377,7 +377,7 @@ Future<void> showPostMenu(BuildContext context, FeedPost p) {
                         onTap: () async {
                           await s.api.report(p.id, k);
                           if (c2.mounted) Navigator.of(c2).pop();
-                          if (context.mounted) showToast(context, 'Thanks for telling us', detail: "You won't see this clip again.", aboveTabs: false);
+                          if (context.mounted) showToast(context, 'Thanks for telling us', detail: "You won't see this video again.", aboveTabs: false);
                         },
                       ),
                   ]),
@@ -537,8 +537,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
             ]),
           ]),
         ),
-        Row(children: [stat('${v.clips}', 'Clips'), stat(k(v.respect), 'Respect'), stat(k(v.followers), 'Followers')]),
-        const BLab('Clips'),
+        Row(children: [stat('${v.clips}', 'Videos'), stat(k(v.respect), 'Respect'), stat(k(v.followers), 'Followers')]),
+        const BLab('Videos'),
         GridView.count(
           crossAxisCount: 3,
           shrinkWrap: true,
@@ -918,7 +918,7 @@ class _PostScreenState extends State<PostScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
           child: const Column(children: [
             BRow(icon: 'globe', title: 'Everyone on Pitchside', sub: 'Players see your shirt name, position, age group and region'),
-            BRow(icon: 'lock', title: "Pep's notes stay with you", sub: 'Nobody else sees his tips or numbers on this clip', divider: false),
+            BRow(icon: 'lock', title: "Pep's notes stay with you", sub: 'Nobody else sees his tips or numbers on this video', divider: false),
           ]),
         ),
         if (age != null && age < 18)
@@ -954,7 +954,7 @@ class PostLiveScreen extends StatelessWidget {
             const SizedBox(height: 18),
             const Text("It's live", style: TextStyle(fontFamily: TType.display, fontSize: 30, fontWeight: FontWeight.w600, color: Tk.ink)),
             const SizedBox(height: 8),
-            const Text("Everyone can see it on Pitchside. It's also in your clips on Me.", textAlign: TextAlign.center, style: TextStyle(fontSize: 14.5, height: 1.45, color: Tk.muted)),
+            const Text("Everyone can see it on Pitchside. It's also in your videos on Me.", textAlign: TextAlign.center, style: TextStyle(fontSize: 14.5, height: 1.45, color: Tk.muted)),
             const Spacer(),
             BCta('Back to Pitchside', onTap: () => Navigator.of(context).popUntil((r) => r.isFirst)),
             const SizedBox(height: 8),

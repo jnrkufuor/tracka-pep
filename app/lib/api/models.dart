@@ -479,7 +479,7 @@ class Video {
           : status == 'FAILED'
               ? "Couldn't read it"
               : 'Pep watched';
-  String get displayTitle => title.isEmpty ? (clipType == 'drill' ? 'Drill' : 'Clip') : title;
+  String get displayTitle => title.isEmpty ? (clipType == 'drill' ? 'Drill' : 'Video') : title;
 
   factory Video.fromJson(Map<String, dynamic> j) => Video(
         id: j['id'] as String,

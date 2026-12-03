@@ -46,12 +46,12 @@ const homeCardInfo = <String, (String, String)>{
   'road': ('Road to scout-ready', 'Your next step, ticked off as you go'),
   'start': ('Start here', 'Your first steps on Tracka'),
   'week': ('This week', 'Your days and sessions at a glance'),
-  'noticed': ('Pep noticed', 'One thing from your clips'),
+  'noticed': ('Pep noticed', 'One thing from your videos'),
   'progress': ('Your progress', 'Sessions, tests and your streak'),
   'numbers': ('Your numbers', 'Your latest results, and which way they go'),
   'reviews': ("Pep's reviews", 'Your newest reads from Pep'),
   'challenge': ('Challenges', 'This week and the fun ones'),
-  'clips': ('Your clips', 'Your newest clips'),
+  'clips': ('Your videos', 'Your newest videos'),
   'pitchside': ('Worth a watch', 'Players your age on Pitchside'),
   'games': ('Games near you', 'Pickup games and 5-a-sides close by'),
   'events': ('Events near you', 'Matches and meet-ups in your area'),
@@ -157,7 +157,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final start = [
       (title: 'Tell Pep about your game', sub: 'Done when you signed up', done: true, go: () {}),
       (title: 'Show Pep where you are starting', sub: 'Sprint and juggling check, about 15 min', done: tested, go: () => _go(const FocusScreen())),
-      (title: 'Upload your first clip', sub: 'Any game or drill. 20 seconds is enough', done: s.videos.isNotEmpty, go: () => openUpload(context)),
+      (title: 'Upload your first video', sub: 'Any game or drill. 20 seconds is enough', done: s.videos.isNotEmpty, go: () => openUpload(context)),
       (title: 'Follow 3 players', sub: 'Fills up your Pitchside feed', done: following >= 3, go: () => widget.onOpenTab(1)),
     ];
     // Day one (canvas "Home on day one"): no tests and no clips yet.
@@ -200,7 +200,7 @@ class _HomeScreenState extends State<HomeScreen> {
       ],
       'clips': [
             ...[
-              BLab('Your clips', link: dayOne ? null : 'See all', onLink: () => _go(const VideosScreen())),
+              BLab('Your videos', link: dayOne ? null : 'See all', onLink: () => _go(const VideosScreen())),
               if (s.videos.isEmpty)
                 Panel(
                   onTap: () => openUpload(context),
@@ -215,7 +215,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     const SizedBox(width: 14),
                     const Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text('Film your first clip', style: TextStyle(fontFamily: TType.display, fontSize: 16, fontWeight: FontWeight.w600, color: Tk.ink)),
+                        Text('Film your first video', style: TextStyle(fontFamily: TType.display, fontSize: 16, fontWeight: FontWeight.w600, color: Tk.ink)),
                         Text('A game, training or a trick. Pep can watch it if you want.', style: bNote),
                       ]),
                     ),
@@ -357,7 +357,7 @@ extension on _HomeScreenState {
         Pressable(
           onTap: () => _go(FeedScreen(posts: feed!, startAt: 0)),
           child: BThumb(url: top.thumbnailUrl, height: 300, radius: Tk.rCard, children: [
-            Positioned(left: 18, top: 16, child: Text('TOP CLIP NEAR YOU THIS WEEK', style: TType.eyebrow.copyWith(color: Colors.white))),
+            Positioned(left: 18, top: 16, child: Text('TOP VIDEO NEAR YOU THIS WEEK', style: TType.eyebrow.copyWith(color: Colors.white))),
             Positioned(
               left: 18,
               right: 18,
@@ -404,7 +404,7 @@ class PepOffer extends StatelessWidget {
             Text('Want a plan?', style: TextStyle(fontFamily: TType.display, fontSize: 17, fontWeight: FontWeight.w600, color: Colors.white)),
           ]),
           const SizedBox(height: 8),
-          const Text("Pick a goal whenever you're ready. I'll build your week and start analysing your clips.",
+          const Text("Pick a goal whenever you're ready. I'll build your week and start analysing your videos.",
               style: TextStyle(fontSize: 14, height: 1.45, color: Color(0xFFEDE6FF))),
           const SizedBox(height: 14),
           Pressable(
@@ -865,7 +865,7 @@ class ProgressCard extends StatelessWidget {
     final rows = <(String, Color, String, String, String?, Color?)>[
       if (t != null) ('pep', Tk.pep, 'Pep test: ${t.label}', '${t.weeks} week${t.weeks == 1 ? '' : 's'} of tests', fmt(t.latest, t.unit), null),
       if (videos.isNotEmpty)
-        ('clip', context.accent.main, '${videos.length} clip${videos.length == 1 ? '' : 's'} uploaded', '$analysed analysed${watching > 0 ? ', $watching with Pep now' : ''}', '${videos.length}', null),
+        ('clip', context.accent.main, '${videos.length} video${videos.length == 1 ? '' : 's'} uploaded', '$analysed analysed${watching > 0 ? ', $watching with Pep now' : ''}', '${videos.length}', null),
       if (t != null && t.better)
         ('up', Tk.green, 'New best: ${t.label}', 'Down from ${fmt(t.first, t.unit)}', '${fmt(t.change, t.unit)} ${t.unit == 's' ? 'faster' : 'more'}', Tk.green),
       if ((x?.streakWeeks ?? 0) > 0)
@@ -943,7 +943,7 @@ class _StartHere extends StatelessWidget {
     final next = items.where((x) => !x.done).firstOrNull;
     final cta = switch (next?.title) {
       'Do your baseline tests' => 'Start your first test',
-      'Upload your first clip' => 'Film your first clip',
+      'Upload your first video' => 'Film your first video',
       'Follow 3 players' => 'Find players to follow',
       _ => null,
     };

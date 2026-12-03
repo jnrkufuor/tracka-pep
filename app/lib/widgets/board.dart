@@ -569,37 +569,36 @@ class BSeg<V> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final a = context.accent;
-    return Container(
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(color: Tk.field, borderRadius: BorderRadius.circular(999)),
-      child: Row(children: [
-        for (final e in options.entries)
-          Expanded(
-            child: Semantics(
-              button: true,
-              selected: e.key == value,
-              label: e.value,
-              excludeSemantics: true,
-              child: Pressable(
-                onTap: () => onChanged(e.key),
-                child: AnimatedContainer(
-                  duration: Motion.of(context, Motion.select),
-                  curve: Motion.change,
-                  padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(color: e.key == value ? a.main : Colors.transparent, borderRadius: BorderRadius.circular(999)),
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(e.value,
-                        maxLines: 1,
-                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: e.key == value ? a.on : const Color(0xFFC2C6BA))),
-                  ),
+    // Feedback 9: separate pills with a gap, not one joined bar.
+    return Row(children: [
+      for (final (i, e) in options.entries.indexed) ...[
+        if (i > 0) const SizedBox(width: 8),
+        Expanded(
+          child: Semantics(
+            button: true,
+            selected: e.key == value,
+            label: e.value,
+            excludeSemantics: true,
+            child: Pressable(
+              onTap: () => onChanged(e.key),
+              child: AnimatedContainer(
+                duration: Motion.of(context, Motion.select),
+                curve: Motion.change,
+                padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 4),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(color: e.key == value ? a.main : Tk.field, borderRadius: BorderRadius.circular(999)),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(e.value,
+                      maxLines: 1,
+                      style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: e.key == value ? a.on : const Color(0xFFC2C6BA))),
                 ),
               ),
             ),
           ),
-      ]),
-    );
+        ),
+      ],
+    ]);
   }
 }
 
