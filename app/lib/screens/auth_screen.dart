@@ -200,28 +200,6 @@ class PitchPainter extends CustomPainter {
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
-/// A head and shoulders, like the board's placeholder photo.
-class _SilhouettePainter extends CustomPainter {
-  const _SilhouettePainter();
-
-  @override
-  void paint(Canvas canvas, Size s) {
-    final p = Paint()..color = const Color(0xFF2C2C2C);
-    final u = s.width / 108;
-    final bottom = s.height;
-    canvas.drawCircle(Offset(s.width / 2, bottom - 52 * u), 16 * u, p);
-    final body = Path()
-      ..moveTo(s.width / 2 - 32 * u, bottom)
-      ..cubicTo(s.width / 2 - 29 * u, bottom - 22 * u, s.width / 2 - 17 * u, bottom - 34 * u, s.width / 2, bottom - 34 * u)
-      ..cubicTo(s.width / 2 + 17 * u, bottom - 34 * u, s.width / 2 + 29 * u, bottom - 22 * u, s.width / 2 + 32 * u, bottom)
-      ..close();
-    canvas.drawPath(body, p);
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
-}
-
 // ─────────────────────────────────────────── shared pieces
 
 /// The board's big rounded buttons: main colour, or dark with a border.

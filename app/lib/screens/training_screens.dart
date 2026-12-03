@@ -9,6 +9,7 @@ import '../theme/theme.dart';
 import '../widgets/board.dart';
 import '../widgets/ds.dart';
 import '../widgets/pep.dart';
+import 'home_screen.dart' show TodayHero;
 import 'upload_screen.dart';
 
 /// Training screens (canvas: Pep › Schedule, Sessions, In a session, Training
