@@ -147,7 +147,7 @@ void main() {
       await tester.tap(find.text('Activity').first);
       await tester.pump(const Duration(milliseconds: 400));
       await _see(tester, find.text('Saved posts'));
-      for (final t in ['Saved posts', 'Your posts on Pitchside', 'Challenges you tried', 'Sessions done']) {
+      for (final t in ['Saved posts', 'Following feed', 'Your posts on Pitchside', 'Challenges you tried', 'Sessions done this week']) {
         await _see(tester, find.text(t));
         expect(find.text(t), findsOneWidget, reason: t);
       }

@@ -81,7 +81,7 @@ def test_under_18_needs_the_guardians_yes_and_loses_it_on_revoke(monkeypatch):
 
         client.post(f"/v1/g/{link}/revoke", headers=g)
         assert client.get(f"/v1/c/{token}").status_code == 404  # stops at once
-        assert "isn't shared" in client.get(f"/c/{token}").text
+        assert "This profile is unavailable" in client.get(f"/c/{token}").text
 
 
 def test_card_page_escapes_what_players_type():
@@ -103,6 +103,8 @@ def test_adult_card_shows_the_photo_only_while_the_switch_is_on():
         client.put("/v1/me/photo", files={"photo": ("me.jpg", JPG, "image/jpeg")}, headers=headers(h))
         v = client.put("/v1/card/link", json={"on": True}, headers=headers(h)).json()
         token = v["link"]["url"].rsplit("/c/", 1)[1]
+        assert client.get(f"/v1/c/{token}").json()["photoUrl"] is None  # off until chosen (Stage 5)
+        client.patch("/v1/card", json={"show": {"photo": True}}, headers=headers(h))
         assert client.get(f"/v1/c/{token}").json()["photoUrl"]
         client.patch("/v1/card", json={"show": {"photo": False}}, headers=headers(h))
         assert client.get(f"/v1/c/{token}").json()["photoUrl"] is None

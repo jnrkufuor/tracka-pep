@@ -538,7 +538,7 @@ class _HomeCards {
         final f = h.saved;
         if (f == null || f.isEmpty) return null;
         return (
-          icon: 'download',
+          icon: 'bookmark',
           colour: Tk.gold,
           title: 'Saved',
           sub: '${f.length} saved ${f.length == 1 ? 'video' : 'videos'}',

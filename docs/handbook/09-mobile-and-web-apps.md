@@ -306,3 +306,20 @@ Exercises added as features were built. Each one points at real code.
    moving rows around by goal makes the menu slower for everyone; the one
    contextual suggestion carries the personalisation instead. The server
    still checks every action itself.
+30. **A link you can take back.** Read `card_media` in `pep/players/card.py`
+   and the "Media links" part of `docs/SHARING.md`. A guardian takes back
+   card sharing while a coach has the card open with a video playing. What
+   happens to the page, to a new tap on another video, and to the video
+   already playing? Why does the card hold `/v1/c/{token}/media/...`
+   addresses instead of storage links?
+
+   *Answer:* A reload shows "This profile is unavailable". A tap on another
+   video asks Tracka, which re-checks the permission and answers 404. The
+   video already playing has a storage link that storage checks on its own,
+   so it can keep playing until that link expires: five minutes at most.
+   A presigned link is a BEARER TOKEN: whoever holds it gets in, and only
+   its expiry can stop it. Putting Tracka's own address in the card means
+   every new request passes the permission check first (a GATE), and only
+   then gets a short-lived storage link. Closing the last few minutes needs
+   streaming through Tracka or a CDN that can refuse to renew tokens; that's
+   the open launch item in SHARING.md.

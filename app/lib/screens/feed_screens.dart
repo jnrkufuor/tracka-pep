@@ -230,7 +230,7 @@ class _FeedPageState extends State<FeedPage> {
         child: Column(children: [
           // On a photo: white, or the icon's job colour when on. Never lime.
           _Side(icon: 'heart', label: '${p.respect}', on: p.respected, colour: Tk.red, onTap: p.mine ? null : _respect, semantic: 'Respect'),
-          _Side(icon: 'download', label: 'Save', on: p.saved, colour: Tk.gold, onTap: _save, semantic: 'Save'),
+          _Side(icon: 'bookmark', label: 'Save', on: p.saved, colour: Tk.gold, onTap: _save, semantic: 'Save'),
           _Side(icon: 'settings', label: 'More', onTap: () => showPostMenu(context, p), semantic: 'More'),
         ]),
       ),

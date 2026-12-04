@@ -54,7 +54,7 @@ from sqlalchemy import (
 from .. import db
 from ..errors import EMAIL, PHONE
 from ..scoring.norms import age_band, standing
-from ..storage import storage
+from ..storage import SHARED_LINK_SECONDS, storage
 from . import auth, card, details, guardian, store
 from .skill_areas import AGE_LABEL, SHOW_BANDS, band_for
 
@@ -226,7 +226,7 @@ def author(uid: str) -> dict:
 
 
 def _link(key: str, base: str) -> str:
-    u = storage().url(key)
+    u = storage().url(key, expires_s=SHARED_LINK_SECONDS)  # D2: five minutes
     return base.rstrip("/") + u if u.startswith("/") else u
 
 
@@ -512,10 +512,17 @@ def attempt_result(uid: str, video_id: str) -> dict | None:
         "thisTry": this,
         "lastBest": last_best,
         "newBest": new_best,
-        "average": round(sum(everyone) / len(everyone), 1) if everyone else None,
-        "best": _best(everyone, lower),
+        # Other players' average and best are unvalidated comparisons: kept here
+        # (the maths stays) but not sent while SHOW_BANDS is off (D3, Stage 5).
+        # The keys stay, empty, so installed apps keep working.
+        "average": (round(sum(everyone) / len(everyone), 1) if everyone else None) if SHOW_BANDS else None,
+        "best": _best(everyone, lower) if SHOW_BANDS else None,
         "players": len(everyone),
-        "shown": {"thisTry": show(this), "lastBest": show(last_best), "best": show(_best(everyone, lower))},
+        "shown": {
+            "thisTry": show(this),
+            "lastBest": show(last_best),
+            "best": show(_best(everyone, lower)) if SHOW_BANDS else None,
+        },
     }
 
 

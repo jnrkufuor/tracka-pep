@@ -117,11 +117,13 @@ class AppSettings {
     this.textSize = 'm',
     this.pepVoice = 'coach',
     this.highContrast = false,
-    this.playerCard = false,
+    this.playerCard,
   });
 
-  /// Explore: the player turned their optional player card on (UX spec v1.1 D6).
-  final bool playerCard;
+  /// Explore: the optional player card (UX spec v1.1 D6). true = shown,
+  /// false = hidden by the player (data kept), null = never chosen (an
+  /// Explorer who was a player before keeps theirs).
+  final bool? playerCard;
 
   final String units;
   final bool coachNotes;
@@ -193,7 +195,7 @@ class AppSettings {
         textSize: j['textSize'] as String? ?? 'm',
         pepVoice: j['pepVoice'] as String? ?? 'coach',
         highContrast: j['highContrast'] as bool? ?? false,
-        playerCard: j['playerCard'] as bool? ?? false,
+        playerCard: j['playerCard'] as bool?,
       );
 
   /// Speed in the player's chosen unit.
@@ -270,6 +272,7 @@ class GuardianState {
     this.permissions = const {},
     this.pendingKinds = const [],
     this.textsLive = false,
+    this.statuses = const {},
     this.selfConfirm = false,
   });
 
@@ -283,6 +286,10 @@ class GuardianState {
   final Map<String, bool> permissions; // account, post, shareCard, search
   final List<String> pendingKinds;
   final bool textsLive;
+
+  /// Each permission's own state (Stage 5): not_asked | pending | expired |
+  /// granted | declined | revoked. Keys: post, shareCard, search, games.
+  final Map<String, String> statuses;
   final bool selfConfirm;
 
   String get who => (name ?? '').isNotEmpty ? name! : 'your guardian';
@@ -297,6 +304,7 @@ class GuardianState {
         sendStatus: j['sendStatus'] as String?,
         resendAt: j['resendAt'] == null ? null : DateTime.parse(j['resendAt'] as String).toLocal(),
         permissions: (j['permissions'] as Map<String, dynamic>? ?? const {}).map((k, v) => MapEntry(k, v as bool)),
+        statuses: (j['statuses'] as Map<String, dynamic>? ?? const {}).map((k, v) => MapEntry(k, v as String)),
         pendingKinds: [
           for (final r in (j['requests'] as List? ?? const []))
             if ((r as Map)['status'] == 'pending') r['kind'] as String,

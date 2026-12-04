@@ -64,6 +64,9 @@ def player_view(uid: str) -> dict:
         "sendStatus": g["send_status"] if g else None,
         "resendAt": nxt.isoformat() if nxt else None,
         "permissions": guardian.permissions(uid, age, p["guardian_consent"]),
+        # Each permission's own state: not_asked, pending, expired, granted,
+        # declined, revoked (Stage 5). Added field.
+        "statuses": guardian.statuses(uid),
         "requests": [
             {"id": r["id"], "kind": r["kind"], "status": r["status"], "askedAt": _iso(r["asked_at"])}
             for r in guardian.requests(uid)
@@ -171,19 +174,20 @@ def guardian_page(uid: str) -> dict:
     p, age = _child(uid)
     g = guardian.get(uid)
     assert g is not None
-    d = details.get(uid)
     reqs = guardian.requests(uid)
     return {
+        # Only what the guardian needs to recognise the request (spec §12):
+        # no town, no school, no training, health, reviews or videos.
         "child": {
             "firstName": _first(p["display_name"]),
             "fullName": p["display_name"],
             "ageGroup": AGE_LABEL[age_band(age)] if age is not None else None,
-            "town": d["town"],
             "region": p["region"],
         },
         "guardian": {"name": g["name"], "relation": g["relation"]},
         "status": guardian.status(uid),
         "permissions": guardian.permissions(uid, age),
+        "statuses": guardian.statuses(uid),
         "pending": [
             {"id": r["id"], "kind": r["kind"], "askedAt": _iso(r["asked_at"])}
             for r in reqs
@@ -200,9 +204,10 @@ def guardian_page(uid: str) -> dict:
         ],
         "prefs": g["prefs"] or {},
         "alwaysOn": [
-            "No messages from anyone",
-            "Contact comes to you first",
-            "Only the region is shown, never the town",
+            "No direct messages from anyone",
+            "No photo on the shared player card",
+            "Contact about them comes to you, never to them",
+            "Only the region is shown, never the town or school",
         ],
     }
 
@@ -291,6 +296,31 @@ class PrefsIn(Body):
 def prefs(code: str, body: PrefsIn, x_guardian_session: str | None = Header(None)) -> dict:
     uid = _session(code, x_guardian_session)
     guardian.set_prefs(uid, {to_camel(k): v for k, v in body.model_dump(exclude_none=True).items()})
+    return guardian_page(uid)
+
+
+class PermissionsIn(Body):
+    """The guardian's changes, confirmed together (spec §12: Confirm changes)."""
+
+    post: bool | None = None
+    share_card: bool | None = None
+    search: bool | None = None
+    games: bool | None = None
+
+
+@router.patch("/g/{code}/permissions")
+def set_permissions(code: str, body: PermissionsIn, x_guardian_session: str | None = Header(None)) -> dict:
+    """Change several permissions at once. Each one stays independent: a yes to
+    sharing the card says nothing about posting or search."""
+    uid = _session(code, x_guardian_session)
+    if guardian.status(uid) != "approved":
+        raise HTTPException(409, "Approve the account first.")
+    _, age = _child(uid)
+    now_ = guardian.permissions(uid, age)
+    for kind, yes in body.model_dump(exclude_none=True).items():
+        if now_.get(to_camel(kind)) != yes:
+            guardian.decide(uid, kind, yes, via="page")
+            log.info("guardian.decided", user_id=uid, kind=kind, yes=yes, via="page")
     return guardian_page(uid)
 
 

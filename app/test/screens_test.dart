@@ -335,7 +335,8 @@ final Map<String, Object> fixtures = {
     'status': 'approved',
     'name': 'Ama',
     'phone': '+233 24 ••• 4567',
-    'permissions': {'account': true, 'post': true, 'shareCard': true, 'search': false},
+    'permissions': {'account': true, 'post': true, 'shareCard': true, 'search': false, 'games': false},
+    'statuses': {'post': 'granted', 'shareCard': 'granted', 'search': 'revoked', 'games': 'pending'},
     'requests': <Object>[],
   },
 };
@@ -390,6 +391,26 @@ Map<String, Object> freshMe(String goal) => meWith(goal: goal, profile: {
       'guardianStatus': 'none',
     });
 
+/// The card a new adult account gets back (GET /v1/card).
+Map<String, Object> freshCard() {
+  final c = jsonDecode(jsonEncode(fixtures['/v1/card'])) as Map<String, dynamic>;
+  c['link'] = {'on': false, 'url': 'https://tracka.app/c/abc123def4'};
+  c['portfolio'] = <String>[];
+  (c['card'] as Map<String, dynamic>)
+    ..['ageGroup'] = 'Adult'
+    ..['positions'] = <String>[]
+    ..['positionName'] = null
+    ..['foot'] = null
+    ..['level'] = null
+    ..['style'] = null
+    ..['pepSees'] = <String>[]
+    ..['bests'] = <Object>[]
+    ..['skills'] = <Object>[]
+    ..['comparedWith'] = ''
+    ..['clips'] = <Object>[];
+  return c.cast<String, Object>();
+}
+
 /// The week as the server sends it for [goal]: Casual (not opted in) and
 /// Explorer get no Pep sessions (store.plan_sessions); a fresh account has
 /// no team days; a returning Push player has team training today.
@@ -438,6 +459,9 @@ Future<AppState> readyState({bool dayOne = false, bool fresh = false, String? go
     // A new account has no reviews, tips or measured skills either.
     if (fresh) '/v1/tips': <Object>[],
     if (fresh) '/v1/coach': {'clipsUploaded': 0, 'clipsAnalysed': 0},
+    // ...and a card that matches them: adult, no position, nothing measured
+    // (the old fixture said U17 next to age 20: Stage 5 carry-over).
+    if (fresh) '/v1/card': freshCard(),
     ...extra,
   };
   final api = ApiClient(client: fakeServer(overrides: overrides), cache: MemoryCache());

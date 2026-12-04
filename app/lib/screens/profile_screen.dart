@@ -125,7 +125,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final explorer = p.goal == 'looking';
     // Explore (D6): a community profile, with the player card only if they
     // turned it on, or already had one before switching (it's kept, private).
-    final hasCard = !explorer || s.settings.playerCard || p.positions.isNotEmpty;
+    final hasCard = !explorer || (s.settings.playerCard ?? p.positions.isNotEmpty);
     // Skills only where development is on and relevant, never an empty grid
     // for a Casual or Explore player (spec §9).
     final skills = !explorer && (p.goal != 'fun' || seen);
@@ -177,7 +177,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
         onSkills: skills ? () => setState(() => tab = 'growth') : null,
       ),
       FactsGrid(facts: [
-        ('Age', p.age == null ? '–' : '${p.age}${cc?.ageGroup == null ? '' : ' (${cc!.ageGroup})'}'),
+        // The group from the same age, always (server: scoring/norms.age_band).
+        ('Age', p.age == null ? '–' : '${p.age} (${ageGroupFor(p.age!)})'),
         ('Foot', p.foot == null ? '–' : cap(p.foot!)),
         ('Height', p.heightM == null ? '–' : '${p.heightM!.toStringAsFixed(2)} m'),
         ('Level', cc?.level ?? '–'),
@@ -227,14 +228,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final w = s.week;
     final sessionsDone = [for (final d in w?.days ?? const <WeekDay>[]) ...d.items.where((i) => i.isPep && i.status == 'done')].length;
     final rows = <(String, Color, String, String, VoidCallback)>[
-      ('download', Tk.gold, 'Saved posts', savedCount == null ? 'Videos you saved on Pitchside' : '$savedCount saved', () => _go(const SavedScreen())),
-      ('users', Tk.blue, 'Following', 'Videos from players you follow', () => _go(const FeedScreen(initialTab: 'following'))),
+      ('bookmark', Tk.gold, 'Saved posts', savedCount == null ? 'Videos you saved on Pitchside' : '$savedCount saved', () => _go(const SavedScreen())),
+      ('users', Tk.blue, 'Following feed', 'Videos from players you follow', () => _go(const FeedScreen(initialTab: 'following'))),
       ('clip', Tk.green, 'Your posts on Pitchside', posted == 1 ? '1 video posted' : '$posted videos posted', () => setState(() {
             tab = 'clips';
             videoView = 'feed';
           })),
       ('trophy', Tk.gold, 'Challenges you tried', triedCount == null ? 'Your results, private unless posted' : '$triedCount tried', () => _go(const AllChallengesScreen())),
-      if (planIsOn(s)) ('cone', Tk.green, 'Sessions done', '$sessionsDone this week', () => _go(const SessionsScreen())),
+      if (planIsOn(s)) ('cone', Tk.green, 'Sessions done this week', sessionsDone == 1 ? '1 session' : '$sessionsDone sessions', () => _go(const SessionsScreen())),
     ];
     return [
       Panel(
@@ -270,11 +271,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ]),
       Panel(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Want a player card?', style: TType.rowTitle.copyWith(fontSize: 15.5, color: Tk.ink)),
+          Text(p.positions.isNotEmpty ? 'Your player card is hidden' : 'Want a player card?', style: TType.rowTitle.copyWith(fontSize: 15.5, color: Tk.ink)),
           const SizedBox(height: 4),
-          const Text("It's optional and private until you choose to share it. You can keep just looking around.", style: bNote),
+          Text(
+            p.positions.isNotEmpty
+                ? 'Your football details and videos are all kept. Show it again whenever you like.'
+                : "It's optional and private until you choose to share it. You can keep just looking around.",
+            style: bNote,
+          ),
           const SizedBox(height: 12),
-          BCta('Create my player card', ghost: true, onTap: () async {
+          BCta(p.positions.isNotEmpty ? 'Show my player card' : 'Create my player card', ghost: true, onTap: () async {
             try {
               await s.saveSettings({'playerCard': true});
             } catch (e) {
@@ -416,7 +422,32 @@ class _ProfileScreenState extends State<ProfileScreen> {
       if (p.shirtName != null) ('Shirt', [p.shirtName!, if (p.shirtNumber != null) '${p.shirtNumber}'].join(' · ')),
       ('Born', p.birthDate == null ? '–' : DateFormat.yMMMd().format(p.birthDate!)),
     ];
+    final st = context.read<AppState>();
+    final explorerCard = p.goal == 'looking' && (st.settings.playerCard ?? p.positions.isNotEmpty);
     return [
+      // Explore: the card is optional, so it can be hidden again. Nothing is
+      // deleted, and a shared link stops working while it's hidden.
+      if (explorerCard)
+        Panel(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+          child: BRow(
+            icon: 'eye2',
+            title: 'Hide my player card',
+            sub: 'Your details and videos stay. Show it again any time.',
+            divider: false,
+            onTap: () async {
+              final sure = await confirmSheet(context,
+                  title: 'Hide your player card?',
+                  text: "Me shows your community profile instead, and a shared card link stops working. Nothing is deleted.",
+                  action: 'Hide it',
+                  keep: 'Keep it');
+              if (sure) {
+                await st.saveSettings({'playerCard': false});
+                if (mounted) setState(() => tab = null);
+              }
+            },
+          ),
+        ),
       const BLab('Working towards'),
       Panel(
         onTap: () => _go(const EditProfileScreen()),
@@ -427,7 +458,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           const Text('Change', style: TextStyle(fontSize: 13, color: Tk.muted)),
         ]),
       ),
-      if (p.goal == 'looking' && p.positions.isEmpty && !context.read<AppState>().settings.playerCard) ...[
+      if (p.goal == 'looking' && !(context.read<AppState>().settings.playerCard ?? p.positions.isNotEmpty)) ...[
         if (p.region != null || (p.town?.isNotEmpty ?? false))
           Panel(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
@@ -448,6 +479,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
     ];
   }
 }
+
+/// Age group from age, the same bands as the server (pep/scoring/norms.py
+/// age_band + skill_areas.AGE_LABEL): U13, U15, U17, U20, Adult.
+String ageGroupFor(int age) => age < 13 ? 'U13' : age < 15 ? 'U15' : age < 17 ? 'U17' : age < 20 ? 'U20' : 'Adult';
 
 /// The see-through round button on Me (canvas: "Share").
 class _GlassButton extends StatelessWidget {
