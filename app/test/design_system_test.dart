@@ -118,9 +118,11 @@ void main() {
       expect(items.last.stateLabel, 'Not seen yet');
     });
 
-    testWidgets('shows bands for measured areas only, and no overall score', (tester) async {
+    testWidgets('shows your own measurement, never a band, and no overall score', (tester) async {
       await tester.pumpWidget(app(SingleChildScrollView(child: SkillAreasView(areas: areas))));
-      expect(find.text('Good'), findsOneWidget);
+      // D3: even if a band arrives, only the measurement is drawn.
+      expect(find.text('Good'), findsNothing);
+      expect(find.text('10 m in 1.92 s'), findsOneWidget);
       // A list like a phone's Settings: each row opens its own page.
       expect(find.text('Speed over short distances'), findsOneWidget);
       expect(find.text('Not seen yet'), findsOneWidget);
