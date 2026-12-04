@@ -127,12 +127,14 @@ function page(d) {
   for (const p of d.pending.filter(p => p.kind === 'delete')) {
     nodes.push($('div', {className: 'card'}, $('div', {className: 'eyebrow', textContent: 'New request'}),
       $('p', {textContent: first + ' is asking to ' + WHAT.delete + '.'}),
-      $('button', {className: 'go', textContent: 'Yes, delete it', onclick: () => { if (confirm("This can't be undone. Delete everything?")) decide('delete', true); }}),
+      $('button', {className: 'go', textContent: 'Yes, delete it', onclick: () => {
+        const typed = prompt("This can't be undone. Type " + first + ' to delete everything.');
+        if (typed !== null && typed.trim().toLowerCase() === first.toLowerCase()) decide('delete', true); }}),
       $('button', {className: 'ghost', textContent: 'Say no', onclick: () => decide('delete', false)})));
   }
   if (d.card) nodes.push($('div', {className: 'card'}, $('div', {className: 'eyebrow', textContent: first + ' asked to share the player card'}),
     $('div', {className: 'muted', textContent: 'People with the link would see: ' + [d.card.shirtName, d.card.positionName, d.card.ageGroup, d.card.region].filter(Boolean).join(', ') + ', measured results and the videos ' + first + ' picks.'}),
-    $('div', {className: 'muted', textContent: "They won't see: a photo, the full name, school or town, or any way to message " + first + '.'})));
+    $('div', {className: 'muted', textContent: "They won't see: a photo, the full name, school or town. There is no way to message or contact " + first + ' through Tracka.'})));
   nodes.push($('h2', {textContent: 'What ' + first + ' can do'}), rowsBox, $('h2', {textContent: 'Also'}), gamesBox);
   if (approved) nodes.push(confirmBtn, $('p', {className: 'muted', textContent: 'Each one is separate: a yes to one never turns on another.'}));
   nodes.push($('h2', {textContent: 'Always protected'}), $('div', {className: 'card'}, ...d.alwaysOn.map(t => $('div', {className: 'row', textContent: t}))));
@@ -145,11 +147,17 @@ function page(d) {
       $('span', {className: 'muted', textContent: new Date(h.decidedAt).toLocaleDateString()})))));
   if (approved) {
     nodes.push($('h2', {textContent: 'Manage'}),
-      $('p', {className: 'muted', textContent: 'Taking something back stops it at once inside Tracka: posts are hidden, the card link stops, search stops. Anything someone already downloaded or copied outside Tracka cannot be called back.'}),
-      $('button', {className: 'ghost', textContent: 'Take back all approvals', onclick: async () => {
-        if (confirm('This turns ' + first + "'s account back to private mode. Training stays.")) page(await api('/revoke', {method: 'POST'})); }}));
+      $('p', {className: 'muted', textContent: 'Taking something back stops it inside Tracka straight away: posts are hidden, the card link stops, search stops. A video someone already has open can keep playing for up to five minutes, and anything already downloaded or copied outside Tracka cannot be called back.'}),
+      // Two different things (Stage 6): sharing off keeps the account; withdrawing
+      // consent closes it to everything but private training.
+      $('button', {className: 'ghost', textContent: 'Turn off all sharing', onclick: async () => {
+        if (confirm('Turn off posting, the player card, search and games for ' + first + '? Their account, training and private videos stay.')) page(await api('/sharing-off', {method: 'POST'})); }}),
+      $('button', {className: 'ghost', textContent: 'Withdraw consent for the account', onclick: async () => {
+        if (confirm('Withdraw your consent for ' + first + "'s account? It goes back to private mode: no uploads, posting, sharing or search until you approve again. Nothing is deleted.")) page(await api('/revoke', {method: 'POST'})); }}));
     if (!d.pending.some(p => p.kind === 'delete')) nodes.push($('button', {className: 'ghost', textContent: 'Delete ' + first + "'s account", onclick: () => {
-      if (confirm('Delete ' + first + "'s profile, clips and training for good? This can't be undone.")) decide('delete', true); }}));
+      const typed = prompt('This deletes ' + first + "'s profile, videos and training for good, and can't be undone. Type " + first + ' to confirm.');
+      if (typed !== null && typed.trim().toLowerCase() === first.toLowerCase()) decide('delete', true);
+      else if (typed !== null) err.textContent = 'The name did not match, so nothing was deleted.'; }}));
   }
   nodes.push(err);
   show(...nodes);
@@ -159,7 +167,9 @@ function approve(d) {
   const c = d.child, first = c.firstName;
   let relation = d.guardian.relation || 'parent';
   const chips = $('div', {className: 'chips'});
-  const drawChips = () => chips.replaceChildren(...[['parent', 'Parent'], ['guardian', 'Guardian'], ['coach', 'Coach']].map(([v, t]) =>
+  // Only a parent or legal guardian can consent for a child (a coach can't).
+  if (relation !== 'parent' && relation !== 'guardian') relation = 'parent';
+  const drawChips = () => chips.replaceChildren(...[['parent', 'Parent'], ['guardian', 'Legal guardian']].map(([v, t]) =>
     $('button', {className: 'chip' + (relation === v ? ' on' : ''), textContent: t, onclick: () => { relation = v; drawChips(); }})));
   drawChips();
   const agree = $('input', {type: 'checkbox'});
@@ -171,6 +181,7 @@ function approve(d) {
     $('h2', {textContent: 'Always private'}), list(['Full name, date of birth and town', 'Clips, until you agree they can be posted', 'No messages from anyone, ever']),
     $('h2', {textContent: 'You decide'}), list(['If ' + first + ' can post clips and share a player card', 'Who can see the profile', 'Anything new we ask about later. We text you each time.']),
     $('h2', {textContent: 'You are ' + first + "'s"}), chips,
+    $('p', {className: 'muted', textContent: "Only a parent or legal guardian can approve. If you're " + first + "'s coach, please ask their parent or guardian to do this."}),
     $('label', {className: 'agree'}, agree, $('span', {}, 'I agree to Tracka\'s ', $('a', {href: '/legal/terms', textContent: 'terms'}), ' and ', $('a', {href: '/legal/privacy', textContent: 'privacy policy'}), ' for ' + first + '.')),
     $('div', {className: 'note', textContent: 'Pep is an AI coach. It can get things wrong, it is not a doctor, and its tips are a guide. ' + first + "'s coach comes first."}),
     $('button', {className: 'go', textContent: 'Approve', onclick: () => { if (!agree.checked) { err.textContent = 'Please tick the box to agree first.'; return; } decide('account', true, relation); }}),
@@ -270,7 +281,7 @@ def card_page(token: str, req: Request) -> HTMLResponse:
         )
     if c["under18"]:
         rows.append(
-            '<div class="note">Under 18. Contact goes through the player\'s guardian. No direct messages. Region only, never a home address.</div>'
+            '<div class="note">Under 18. Tracka has no way to message or contact this player. Region only, never a home address.</div>'
         )
     rows.append(
         '<p class="muted" style="margin-top:18px">Measured by Tracka from the player\'s own clips. Video measurements can be off, '

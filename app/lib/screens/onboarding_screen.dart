@@ -487,8 +487,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 style: TextStyle(fontSize: 13, color: Tk.muted)),
             const SizedBox(height: 14),
             SingleChips<String>(
-              options: const {'parent': 'Parent', 'guardian': 'Guardian', 'coach': 'Coach'},
-              value: d.guardianRelation,
+              options: const {'parent': 'Parent', 'guardian': 'Legal guardian'},
+              // Only a parent or legal guardian can consent (a coach can't).
+              value: d.guardianRelation == 'guardian' ? 'guardian' : 'parent',
               onChanged: (v) => setState(() => d.guardianRelation = v),
               scroll: false,
             ),

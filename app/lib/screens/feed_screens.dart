@@ -563,7 +563,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
               ),
           ],
         ),
-        if (pl.under18) const SafetyNote('Under 18. No messages. Contact goes through their guardian.', icon: 'shield'),
+        if (pl.under18) const SafetyNote('Under 18. No messages, and no way to contact them through Tracka.', icon: 'shield'),
       ],
     );
   }

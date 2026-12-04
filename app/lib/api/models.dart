@@ -1627,7 +1627,7 @@ class Place {
 }
 
 class GamesState {
-  GamesState({this.games = const [], this.places = const [], this.canJoin = true});
+  GamesState({this.games = const [], this.places = const [], this.canJoin = true, this.canHost = true});
 
   final List<Game> games;
   final List<Place> places;
@@ -1635,10 +1635,14 @@ class GamesState {
   /// Under 18 without the guardian's `games` yes: false.
   final bool canJoin;
 
+  /// Putting a game on: adults only for now (Stage 6). Joining is separate.
+  final bool canHost;
+
   factory GamesState.fromJson(Map<String, dynamic> j) => GamesState(
         games: [for (final g in (j['games'] as List? ?? const [])) Game.fromJson(g as Map<String, dynamic>)],
         places: [for (final p in (j['places'] as List? ?? const [])) Place.fromJson(p as Map<String, dynamic>)],
         canJoin: j['canJoin'] as bool? ?? true,
+        canHost: j['canHost'] as bool? ?? true,
       );
 }
 

@@ -147,7 +147,7 @@ class PlayerCardView extends StatelessWidget {
       ],
       if (full && c.under18) ...[
         const SizedBox(height: 12),
-        const SafetyNote('Under 18. Contact goes through a guardian. No direct messages.', icon: 'shield'),
+        const SafetyNote('Under 18. No direct messages, and no way to contact them through Tracka.', icon: 'shield'),
       ],
     ]);
   }
@@ -608,7 +608,7 @@ class _PrivacyScreenState extends State<PrivacyScreen> {
           const BSettingRow(title: 'Full name and date of birth', sub: 'People see your shirt name and age group', always: true),
           const BSettingRow(title: 'Exact location', sub: 'Only your region is shown', always: true),
           BSettingRow(title: "Videos you haven't posted", sub: 'Pep watches them for you, nobody else', always: true, divider: minor),
-          if (minor) const BSettingRow(title: 'No direct messages', sub: 'Contact goes through your guardian', always: true, divider: false),
+          if (minor) const BSettingRow(title: 'No direct messages', sub: 'Nobody can contact you through Tracka', always: true, divider: false),
         ]),
         if (minor) ...[
           const SafetyNote("You're under 18, so your guardian has to agree before anyone outside Tracka can see your profile.", icon: 'info'),

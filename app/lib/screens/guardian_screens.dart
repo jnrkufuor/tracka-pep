@@ -263,7 +263,8 @@ class _GuardianScreenState extends State<GuardianScreen> {
 /// Add or change the guardian's number. Creating sends a text, so it has a button.
 Future<GuardianState?> showGuardianNumberSheet(BuildContext context, GuardianState? g) {
   var phone = '';
-  var relation = g?.relation ?? 'parent';
+  // Only a parent or legal guardian can consent; an old "coach" contact starts as parent.
+  var relation = g?.relation == 'guardian' ? 'guardian' : 'parent';
   var name = g?.name ?? '';
   return showEditSheet<GuardianState>(
     context,
@@ -271,11 +272,13 @@ Future<GuardianState?> showGuardianNumberSheet(BuildContext context, GuardianSta
     child: StatefulBuilder(
       builder: (ctx, setState) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         SingleChips<String>(
-          options: const {'parent': 'Parent', 'guardian': 'Guardian', 'coach': 'Coach'},
+          options: const {'parent': 'Parent', 'guardian': 'Legal guardian'},
           value: relation,
           onChanged: (v) => setState(() => relation = v),
           scroll: false,
         ),
+        const SizedBox(height: 6),
+        const Text("Only a parent or legal guardian can approve your account, not a coach.", style: TextStyle(fontSize: 13, color: Tk.muted)),
         const SizedBox(height: 12),
         TextFormField(
           initialValue: name,

@@ -206,7 +206,7 @@ def guardian_page(uid: str) -> dict:
         "alwaysOn": [
             "No direct messages from anyone",
             "No photo on the shared player card",
-            "Contact about them comes to you, never to them",
+            "No way for anyone to contact them through Tracka",
             "Only the region is shown, never the town or school",
         ],
     }
@@ -232,6 +232,8 @@ def send_page_code(code: str) -> dict:
         raise HTTPException(404, "This link doesn't work.")
     if guardian.can_resend(g) is not None:
         raise HTTPException(429, "We just sent a code. Give it a minute.")
+    if guardian.codes_today(g["user_id"]) >= guardian.CODES_PER_DAY:
+        raise HTTPException(429, "Too many codes today. Try again tomorrow.")
     guardian.send_code(g["user_id"])
     return {"sentTo": sms.mask(g["phone"])}
 
@@ -265,7 +267,10 @@ def decide(code: str, body: DecideIn, x_guardian_session: str | None = Header(No
         raise HTTPException(422, "Please agree to the terms and privacy policy first.")
     if body.kind != "account" and body.yes and guardian.status(uid) != "approved":
         raise HTTPException(409, "Approve the account first.")
-    guardian.decide(uid, body.kind, body.yes, via="page", relation=body.relation)
+    try:
+        guardian.decide(uid, body.kind, body.yes, via="page", relation=body.relation)
+    except guardian.NotAGuardian as exc:
+        raise HTTPException(422, str(exc)) from None
     log.info("guardian.decided", user_id=uid, kind=body.kind, yes=body.yes, via="page")
     if body.kind == "delete" and body.yes:
         return _delete_by_guardian(uid)
@@ -324,6 +329,15 @@ def set_permissions(code: str, body: PermissionsIn, x_guardian_session: str | No
     return guardian_page(uid)
 
 
+@router.post("/g/{code}/sharing-off")
+def sharing_off(code: str, x_guardian_session: str | None = Header(None)) -> dict:
+    """Turn off posting, the card, search and games. The account stays approved."""
+    uid = _session(code, x_guardian_session)
+    guardian.sharing_off(uid)
+    log.info("guardian.sharing_off", user_id=uid)
+    return guardian_page(uid)
+
+
 @router.post("/g/{code}/revoke")
 def revoke(code: str, x_guardian_session: str | None = Header(None)) -> dict:
     uid = _session(code, x_guardian_session)
@@ -361,7 +375,14 @@ def sms_inbound(body: InboundIn, x_sms_secret: str | None = Header(None)) -> dic
         (r for r in guardian.requests(g["user_id"]) if r["status"] in ("pending", "expired")), None
     )
     kind = pending["kind"] if pending else "account"
-    guardian.decide(g["user_id"], kind, yes, via="text")
+    try:
+        guardian.decide(g["user_id"], kind, yes, via="text")
+    except guardian.NotAGuardian:
+        sms.sender().send(
+            g["phone"],
+            f"Only a parent or legal guardian can approve this account. Open {guardian.link(code)} to confirm who you are.",
+        )
+        return {"ok": False}
     if kind == "delete" and yes:
         _delete_by_guardian(g["user_id"])
         return {"ok": True, "kind": kind, "yes": yes}

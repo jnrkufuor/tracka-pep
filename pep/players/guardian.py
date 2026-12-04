@@ -1,5 +1,5 @@
 """
-Guardian approval: a parent, guardian or coach says yes before an under-18
+Guardian approval: a parent or legal guardian says yes before an under-18
 player's account opens up, and again before anything new (posting clips,
 sharing their card, being findable).
 
@@ -26,7 +26,7 @@ Security, in plain words (handbook chapter 10):
   - No answer in 7 days means no.
 
 Some things are always on for under-18s and nobody can switch them off: no
-messages, contact goes through the guardian, only the region is shown.
+messages, there is no way to contact them through Tracka, only the region is shown.
 
 Texts are a PLACEHOLDER until an SMS provider is chosen: see sms.py.
 """
@@ -54,6 +54,9 @@ ANSWER_DAYS = 7
 CODE_MINUTES = 10
 CODE_TRIES = 5
 RESEND_SECONDS = 60
+# At most this many page codes a day per guardian (Stage 6): with 4 digits and
+# 5 tries a code, an unlimited resend would let someone keep guessing.
+CODES_PER_DAY = 5
 # No 0/O, 1/I/L, 2/Z, 5/S, 8/B: easy to read out and type from a text.
 ALPHABET = "ACDEFGHJKMNPQRTUVWXY3479"
 
@@ -154,11 +157,24 @@ def latest(uid: str, kind: str) -> dict | None:
     return next((r for r in requests(uid) if r["kind"] == kind), None)
 
 
+# Who may give account-level consent for a child (Stage 6): a parent or a
+# legal guardian. A coach can be a trusted adult, but isn't a guardian, so a
+# coach's "yes" never opens an account (UX spec v1.1 §12). Older records may
+# say "coach": those approvals don't count until a parent or guardian confirms.
+CONSENTING = ("parent", "guardian")
+
+
+class NotAGuardian(ValueError):
+    """Account consent from someone who said they're not a parent or guardian."""
+
+
 def status(uid: str) -> str:
     """none | pending | approved | declined | revoked | expired (the account request)."""
     g = get(uid)
     if g is None:
         return "none"
+    if g["status"] == "approved" and g["relation"] not in CONSENTING:
+        return "pending"  # approved by a coach (old record): needs a parent or guardian
     if g["status"] == "pending":
         r = latest(uid, "account")
         return "expired" if r is not None and r["status"] == "expired" else "pending"
@@ -388,6 +404,16 @@ def send_code(uid: str) -> sms.Sent:
     )
 
 
+def codes_today(uid: str) -> int:
+    """Page codes sent to this guardian in the last 24 hours (from the text log)."""
+    since = now() - timedelta(days=1)
+    with db.engine().connect() as c:
+        rows = c.execute(
+            select(sms.sms_outbox.c.text, sms.sms_outbox.c.created_at).where(sms.sms_outbox.c.user_id == uid)
+        ).all()
+    return sum(1 for t, at in rows if t.startswith("Your Tracka code is") and (_aware(at) or now()) >= since)
+
+
 def verify_code(uid: str, code: str) -> str | None:
     """Checks the code. Right: a page session token. Wrong, expired or out of tries: None."""
     g = get(uid)
@@ -430,7 +456,12 @@ def session_user(code: str, token: str | None) -> str | None:
 
 
 def decide(uid: str, kind: str, yes: bool, via: str = "page", relation: str | None = None) -> None:
-    """The guardian answers. Saying no to the account says no to everything."""
+    """The guardian answers. Saying no to the account says no to everything.
+    A yes to the account must come from a parent or legal guardian."""
+    if kind == "account" and yes:
+        g = get(uid)
+        if (relation or (g or {}).get("relation")) not in CONSENTING:
+            raise NotAGuardian("Only a parent or legal guardian can approve a child's account.")
     pend = [r for r in requests(uid) if r["kind"] == kind and r["status"] in ("pending", "expired")]
     with db.engine().begin() as c:
         if pend:
@@ -487,8 +518,23 @@ def withdraw(request_id: str) -> None:
         )
 
 
+def sharing_off(uid: str) -> None:
+    """
+    'Turn off all sharing': every sharing permission (posting, the card,
+    search, games) back to no. The ACCOUNT consent stays: the child keeps
+    using Pep, training and their private library (Stage 6: withdrawing
+    sharing is not withdrawing consent for the account).
+    """
+    for kind in ("post", "share_card", "search", "games"):
+        r = latest(uid, kind)
+        if r is not None and r["status"] in ("yes", "pending", "expired"):
+            decide(uid, kind, False, via="page")
+
+
 def revoke_all(uid: str) -> None:
-    """'Take back all approvals': private mode again. Training and clips stay."""
+    """'Withdraw consent for the account': the account itself is no longer
+    approved, so it goes back to private mode and nothing new can be shared
+    or uploaded. Training history and clips stay (deleting is separate)."""
     _close_shared(uid, "account", False)
     with db.engine().begin() as c:
         c.execute(

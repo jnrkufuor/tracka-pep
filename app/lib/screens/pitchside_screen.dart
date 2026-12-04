@@ -854,7 +854,10 @@ class _ChallengeResultScreenState extends State<ChallengeResultScreen> {
             child: SizedBox(
               width: 64,
               height: 64,
-              child: isThisWeek && week.image != null ? Image.network(week.image!, fit: BoxFit.cover) : Image.asset(Modules.photoFor(x.name), fit: BoxFit.cover),
+              child: isThisWeek && week.image != null
+                  // A missing picture falls back to the challenge's own photo (Stage 6).
+                  ? Image.network(week.image!, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Image.asset(Modules.photoFor(x.name), fit: BoxFit.cover))
+                  : Image.asset(Modules.photoFor(x.name), fit: BoxFit.cover),
             ),
           ),
           const SizedBox(width: 14),

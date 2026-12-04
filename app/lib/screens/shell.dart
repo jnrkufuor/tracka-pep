@@ -345,6 +345,8 @@ class PlusMenu extends StatelessWidget {
     final test = today?.items.where((i) => i.kind == 'test' && i.status == 'planned').firstOrNull;
     final plan = planIsOn(s);
     final games = s.me?.can('games') ?? true;
+    // Under-18s may join games (with a yes) but not put them on (Stage 6).
+    final minor = s.me?.profile.age != null && s.me!.profile.age! < 18;
 
     // Pop the sheet (if this is one), then open [page] where the + was tapped.
     void go(Widget page) {
@@ -391,8 +393,20 @@ class PlusMenu extends StatelessWidget {
       PillRow(
         icon: 'calendar',
         title: 'Plan a game',
-        sub: games ? null : "Needs your guardian's OK first. Ask them from Settings.",
-        onTap: games ? () => go(const CreateGameScreen()) : () => go(const GuardianScreen()),
+        sub: minor
+            ? games
+                ? 'Under 18: you can join games, not put them on'
+                : "Under 18: you can join games with your guardian's OK, not put them on"
+            : games
+                ? null
+                : "Needs your guardian's OK first. Ask them from Settings.",
+        onTap: minor
+            ? games
+                ? null // joining is from Games near you on Pitchside
+                : () => go(const GuardianScreen())
+            : games
+                ? () => go(const CreateGameScreen())
+                : () => go(const GuardianScreen()),
       ),
       if (goal != 'looking') PillRow(icon: 'cone', title: 'Log an activity', sub: 'A game, training or match you played', onTap: () => go(const WeekScreen())),
       const SheetClose('Close'),
