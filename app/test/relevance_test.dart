@@ -319,6 +319,22 @@ void main() {
     });
   });
 
+  group('pain', () {
+    test('hurt: nothing to train or play anywhere on Home; the team stays as a row', () {
+      for (final g in _goals) {
+        final f = HomeFacts(
+          goal: g, today: _today, hurt: true, hasTeam: true, hasGame: true, hasNearby: true, //
+          hasFocus: true, hasChallenge: true, hasSession: true, hasCommunity: true,
+        );
+        final plan = resolveHome(f);
+        for (final k in [HomeCard.game, HomeCard.nearby, HomeCard.challenge, HomeCard.focus]) {
+          expect(plan.all, isNot(contains(k)), reason: '$g $k');
+        }
+        expect(plan.primary, isNot(HomeCard.team), reason: g);
+      }
+    });
+  });
+
   group('minors', () {
     test("without the guardian's games yes, no games are offered", () {
       for (final g in _goals) {

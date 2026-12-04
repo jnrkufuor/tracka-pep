@@ -261,7 +261,9 @@ HomePlan resolveHome(HomeFacts f) {
       cardOn(card, c, f.layout) ||
       (f.planOn == true && planCards.contains(card) && c.card(card) != Prominence.off && !hidden(card));
 
-  final candidates = HomeCard.all.where((k) => eligible(k, f) && !hidden(k)).toList();
+  // Hurt: nothing that asks them to train or play, anywhere on Home. Their
+  // team's commitments stay visible (as a row, never the lead).
+  final candidates = HomeCard.all.where((k) => eligible(k, f) && !hidden(k) && !(f.hurt && _active.contains(k) && k != HomeCard.team)).toList();
 
   // 3. One primary: the goal's preference order, first eligible. The trial
   // card only leads with a real date; without one it's a short row.

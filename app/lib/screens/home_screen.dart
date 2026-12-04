@@ -492,7 +492,7 @@ class _HomeCards {
         if (w == null) return null;
         final pep = [for (final d in w.days) ...d.items.where((i) => i.isPep)];
         final done = pep.where((i) => i.status == 'done').length;
-        return (icon: 'calendar', colour: Tk.green, title: 'This week', sub: '$done of ${pep.length} sessions done', go: () => _go(const WeekScreen()));
+        return (icon: 'calendar', colour: Tk.green, title: 'This week', sub: '$done of ${pep.length} ${pep.length == 1 ? 'session' : 'sessions'} done', go: () => _go(const WeekScreen()));
       }
       case HomeCard.pathway: {
         final next = roadSteps(s, go: _roadGo).where((x) => !x.done).firstOrNull;
