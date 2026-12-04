@@ -56,6 +56,7 @@ enum Feature {
 abstract final class HomeCard {
   static const trial = 'trial'; // countdown to a date the player set
   static const game = 'game'; // a game you host or said you're interested in
+  static const team = 'team'; // your own team's next training or match (Push)
   static const session = 'session'; // today's or the next Pep session, or rest
   static const pathway = 'pathway'; // next profile-preparation step (Pathway only)
   static const focus = 'focus'; // the skill being worked on
@@ -71,7 +72,7 @@ abstract final class HomeCard {
   static const pepIntro = 'pepIntro';
 
   static const all = [
-    trial, game, session, pathway, focus, week, feedback, progress, portfolio, //
+    trial, team, game, session, pathway, focus, week, feedback, progress, portfolio, //
     challenge, community, nearby, saved, videos, pepIntro,
   ];
 }
@@ -146,7 +147,7 @@ final Map<String, GoalConfig> goalConfigs = {
     icon: 'users',
     colour: Tk.green,
     mode: 'Casual mode',
-    modeText: "I'll find pitches and games near you and keep you fit for your next match. No filming needed unless you want to.",
+    modeText: "I'll help you find games and pitches near you and stay fit for them. Filming is up to you, and there's no plan unless you want one.",
     homeDefaults: ['games', 'week', 'events', 'challenge', 'pitchside', 'clips'],
     home: {
       HomeCard.game: _h, HomeCard.nearby: _h, HomeCard.community: _h, HomeCard.challenge: _h, //
@@ -169,11 +170,11 @@ final Map<String, GoalConfig> goalConfigs = {
     icon: 'flag',
     colour: Tk.blue,
     mode: 'Trial-ready',
-    modeText: 'I learn what school coaches pick for in your position and build a plan around it.',
+    modeText: "Tell me when trials are and I'll plan your preparation around the date. No date yet? I'll start with a general plan for your position.",
     homeDefaults: ['road', 'start', 'week', 'progress', 'noticed', 'challenge', 'numbers', 'clips', 'games'],
     home: {
       HomeCard.trial: _h, HomeCard.session: _h, HomeCard.focus: _h, //
-      HomeCard.week: _a, HomeCard.feedback: _a, HomeCard.progress: _a, HomeCard.game: _a,
+      HomeCard.week: _a, HomeCard.feedback: _a, HomeCard.progress: _a, HomeCard.game: _a, HomeCard.team: _a,
       HomeCard.nearby: _a, HomeCard.community: _a, HomeCard.challenge: _a, HomeCard.videos: _a,
     },
     primaryOrder: [HomeCard.trial, HomeCard.session, HomeCard.focus, HomeCard.week],
@@ -193,11 +194,11 @@ final Map<String, GoalConfig> goalConfigs = {
     icon: 'trophy',
     colour: Tk.red,
     mode: 'Pathway mode',
-    modeText: 'I help you build a profile academies can trust: timed tests and full-match videos.',
+    modeText: "I'll help you build a profile you can share: short match videos, timed tests and what you're working on. It's preparation, not a promise of a place.",
     homeDefaults: const ['road', 'start', 'week', 'noticed', 'progress', 'numbers', 'reviews', 'challenge', 'clips', 'pitchside'],
     home: const {
       HomeCard.pathway: _h, HomeCard.session: _h, HomeCard.focus: _h, HomeCard.progress: _h, //
-      HomeCard.trial: _a, HomeCard.game: _a, HomeCard.week: _a, HomeCard.feedback: _a, HomeCard.portfolio: _a,
+      HomeCard.trial: _a, HomeCard.game: _a, HomeCard.team: _a, HomeCard.week: _a, HomeCard.feedback: _a, HomeCard.portfolio: _a,
       HomeCard.nearby: _a, HomeCard.community: _a, HomeCard.challenge: _a, HomeCard.videos: _a,
     },
     primaryOrder: const [HomeCard.pathway, HomeCard.session, HomeCard.progress, HomeCard.feedback, HomeCard.portfolio],
@@ -218,14 +219,16 @@ final Map<String, GoalConfig> goalConfigs = {
     icon: 'up',
     colour: Tk.gold,
     mode: 'Push mode',
-    modeText: 'I compare you with players at your level and tell you straight what will get you more minutes.',
+    modeText: "I'll fit around your team's training and matches and help you focus on the few things that can earn you more minutes.",
     homeDefaults: ['start', 'week', 'noticed', 'reviews', 'numbers', 'road', 'challenge', 'clips', 'pitchside'],
     home: {
-      HomeCard.game: _h, HomeCard.session: _h, HomeCard.focus: _h, HomeCard.week: _h, HomeCard.feedback: _h, //
+      // Push mode fits around the team: its training and matches come first.
+      HomeCard.team: _h, HomeCard.session: _h, HomeCard.focus: _h, HomeCard.week: _h, HomeCard.feedback: _h, //
       HomeCard.progress: _h,
-      HomeCard.trial: _a, HomeCard.nearby: _a, HomeCard.community: _a, HomeCard.challenge: _a, HomeCard.videos: _a,
+      HomeCard.game: _a, HomeCard.trial: _a, HomeCard.nearby: _a, HomeCard.community: _a, HomeCard.challenge: _a,
+      HomeCard.videos: _a,
     },
-    primaryOrder: [HomeCard.game, HomeCard.session, HomeCard.focus, HomeCard.week, HomeCard.feedback],
+    primaryOrder: [HomeCard.team, HomeCard.session, HomeCard.game, HomeCard.focus, HomeCard.week, HomeCard.feedback],
     plan: PlanActivation.byDefault,
     features: {
       Feature.feed: _h, Feature.playerCard: _h, Feature.videoLibrary: _h, Feature.videoFeedback: _h, Feature.plan: _h, //
@@ -242,11 +245,11 @@ final Map<String, GoalConfig> goalConfigs = {
     icon: 'target',
     colour: Tk.green,
     mode: 'Steady mode',
-    modeText: 'Small goals each week that fit around your football.',
+    modeText: 'Small, manageable goals each week that fit around your football. Tests and filming are optional.',
     homeDefaults: ['start', 'week', 'progress', 'numbers', 'noticed', 'challenge', 'clips'],
     home: {
       HomeCard.focus: _h, HomeCard.session: _h, HomeCard.progress: _h, //
-      HomeCard.week: _a, HomeCard.feedback: _a, HomeCard.game: _a, HomeCard.nearby: _a,
+      HomeCard.week: _a, HomeCard.feedback: _a, HomeCard.game: _a, HomeCard.team: _a, HomeCard.nearby: _a,
       HomeCard.community: _a, HomeCard.challenge: _a, HomeCard.videos: _a,
     },
     primaryOrder: [HomeCard.focus, HomeCard.session, HomeCard.progress, HomeCard.week],
@@ -291,7 +294,7 @@ final GoalConfig _academyMode = () {
     icon: p.icon,
     colour: p.colour,
     mode: 'Academy mode',
-    modeText: "You're already in. I go deep on your position and compare you with your age group, honestly.",
+    modeText: "You're already in. I'll work around your academy sessions and track your own progress over time.",
     homeDefaults: p.homeDefaults,
     home: p.home,
     primaryOrder: p.primaryOrder,

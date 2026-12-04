@@ -41,6 +41,11 @@ def test_adult_shares_a_link_and_only_safe_fields_show(blank_video, fake_perceiv
             assert private not in flat
         page = client.get(f"/c/{token}")
         assert page.status_code == 200 and "K. MENSAH" in page.text and "Bantama" not in page.text
+        # No unvalidated bands or comparisons on a shared card (UX spec v1.1, D3).
+        assert c["pepSees"] == [] and c["comparedWith"] == ""
+        assert all(s["band"] == "" for s in c["skills"])
+        for word in ("Standout", "Above average", "Below average", "Compared with"):
+            assert word not in flat and word not in page.text
 
         # Hide clips; then a new link stops the old one.
         assert (

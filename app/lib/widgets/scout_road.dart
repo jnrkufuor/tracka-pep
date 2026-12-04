@@ -9,18 +9,21 @@ import '../theme/theme.dart';
 import 'board.dart';
 import 'ds.dart';
 
-/// One step on the road to being scout-ready: what to do, whether it's done,
-/// and where to go to do it.
+/// One step of profile preparation: what to do, whether it's done, and
+/// where to go to do it.
 typedef RoadStep = ({String title, String sub, bool done, VoidCallback? go});
 
-/// The road to scout-ready (Home "Your road" card and the Pep tab).
+/// Your academy pathway: profile preparation (Home's Pathway card and the
+/// Pep tab).
 ///
-/// Concept: a CHECKLIST that guides. A scout wants to see the same few things
-/// from every player: a full profile, a tested starting point, real match
-/// footage, every key skill for the position seen at least once, and that you
-/// keep training. Each is a step; the next one not done is highlighted with
-/// a button. Everything is worked out from what the app already knows (no
-/// guesses, no scores).
+/// Concept: a CHECKLIST that guides, not a gate. It lists what a player can
+/// prepare and share: the basics, a tested starting point, real match
+/// footage, every key skill for the position seen at least once, and steady
+/// training. Finishing it does NOT mean "academy ready" (nobody can promise
+/// that), and nothing here is compulsory for training or progress: a photo
+/// and height are optional extras on the profile, never steps (UX spec
+/// v1.1, Stage 2 refinement). Each step is worked out from what the app
+/// already knows (no guesses, no scores).
 ///
 /// [onStep] opens the screen for a step (the caller knows the screens).
 List<RoadStep> roadSteps(AppState s, {required Map<String, VoidCallback> go}) {
@@ -36,9 +39,9 @@ List<RoadStep> roadSteps(AppState s, {required Map<String, VoidCallback> go}) {
   ].length;
   return [
     (
-      title: 'Fill in your profile',
-      sub: 'Photo, height and stronger foot',
-      done: p?.photoUrl != null && p?.heightM != null && p?.foot != null,
+      title: 'Add your position and foot',
+      sub: 'So Pep picks the right skills for you',
+      done: (p?.positions.isNotEmpty ?? false) && p?.foot != null,
       go: go['profile'],
     ),
     (
@@ -49,7 +52,7 @@ List<RoadStep> roadSteps(AppState s, {required Map<String, VoidCallback> go}) {
     ),
     (
       title: 'Send Pep a match video',
-      sub: 'Scouts want to see you in real games',
+      sub: 'Short match videos show how you really play',
       done: videos.any((v) => v.clipType == 'match' && v.status == 'READY'),
       go: go['clip'],
     ),
@@ -97,10 +100,10 @@ class ScoutRoad extends StatelessWidget {
           const SizedBox(width: 14),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(done == steps.length ? "You're scout-ready" : 'Road to scout-ready', style: TType.rowTitle.copyWith(fontSize: 17, color: Tk.ink)),
+              Text(done == steps.length ? 'Your profile is prepared' : 'Your academy pathway', style: TType.rowTitle.copyWith(fontSize: 17, color: Tk.ink)),
               const SizedBox(height: 2),
               Text(
-                done == steps.length ? 'Keep training and adding videos. Pep keeps your card fresh.' : 'What scouts look for, one step at a time.',
+                done == steps.length ? 'Keep training and adding videos. Preparation, not a promise of a place.' : 'Profile preparation, one step at a time.',
                 style: bNote.copyWith(fontSize: 13),
               ),
             ]),

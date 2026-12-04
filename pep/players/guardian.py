@@ -165,6 +165,34 @@ def status(uid: str) -> str:
     return g["status"]
 
 
+def under18_tester(uid: str) -> bool:
+    """In controlled testing (config under18_signup="testing"), is this account on the list?"""
+    from .store import user_by_id
+
+    cfg = settings()
+    if cfg.under18_signup != "testing":
+        return False
+    if "*" in cfg.under18_testers:
+        return True
+    u = user_by_id(uid)
+    return u is not None and u["email"].lower() in {t.strip().lower() for t in cfg.under18_testers}
+
+
+def under18_signup_allowed(uid: str) -> bool:
+    """
+    May this account set an under-18 date of birth and finish setting up
+    (UX spec v1.1, D1)? Open: yes. Testing: testers only. Paused: no.
+    Accounts that already exist keep their data either way.
+    """
+    mode = settings().under18_signup
+    return mode == "open" or (mode == "testing" and under18_tester(uid))
+
+
+def self_confirm_counts(uid: str) -> bool:
+    """The "they've already said yes" tick counts only for testers, and only while texts are off."""
+    return settings().guardian_self_confirm and not sms.live() and under18_tester(uid)
+
+
 def allowed(uid: str, kind: str, age: int | None, self_confirmed: bool = False) -> bool:
     """
     May this player do `kind` (account, post, share_card, search, games)?
@@ -175,7 +203,7 @@ def allowed(uid: str, kind: str, age: int | None, self_confirmed: bool = False) 
     if age is None or age >= 18:
         return True
     account = status(uid) == "approved" or (
-        self_confirmed and settings().guardian_self_confirm and not sms.live() and status(uid) != "revoked"
+        self_confirmed and self_confirm_counts(uid) and status(uid) != "revoked"
     )
     if kind == "account" or not account:
         return account

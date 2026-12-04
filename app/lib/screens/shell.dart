@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 
 import '../config.dart';
 import '../state/app_state.dart';
+import '../state/goal_config.dart';
 import '../theme/theme.dart';
 import '../widgets/ds.dart';
 import '../widgets/pep.dart';
@@ -36,7 +37,13 @@ class Shell extends StatefulWidget {
 }
 
 class ShellState extends State<Shell> with SingleTickerProviderStateMixin {
-  late int index = (widget.initialTab ?? int.tryParse(AppConfig.param('tab') ?? '') ?? 0).clamp(0, 3);
+  // Where the app opens: the goal's landing tab (UX spec v1.1 §4: Explorers
+  // land on Pitchside, everyone else on Home), unless a test asks for another.
+  late int index = (widget.initialTab ??
+          int.tryParse(AppConfig.param('tab') ?? '') ??
+          goalConfig(context.read<AppState>().me?.profile.goal)?.landingTab ??
+          0)
+      .clamp(0, 3);
 
   @override
   void initState() {

@@ -493,8 +493,7 @@ class PublicCardScreen extends StatelessWidget {
         sub: 'This is exactly what someone sees when they open your link.',
         children: [
           PlayerCardView(card: card, full: true),
-          InfoNote('Measured by Tracka from your own videos, compared with ${card.comparedWith.isEmpty ? 'players your age' : card.comparedWith}. '
-              'A guide, not a final judgement.'),
+          const InfoNote('Measured by Tracka from your own videos. A guide, not a final judgement.'),
         ],
       );
 }

@@ -32,6 +32,25 @@ HomeFacts _full(String goal, {bool minor = false, Map<String, bool> perms = cons
     );
 
 const _goals = ['fun', 'school', 'academy', 'standout', 'better', 'looking'];
+
+extension on HomeFacts {
+  HomeFacts copyLayout(HomeLayout l) => HomeFacts(
+        goal: goal,
+        today: today,
+        hasGame: hasGame,
+        hasNearby: hasNearby,
+        hasSession: hasSession,
+        hasFocus: hasFocus,
+        hasFeedback: hasFeedback,
+        measurements: measurements,
+        videos: videos,
+        portfolio: portfolio,
+        saved: saved,
+        hasChallenge: hasChallenge,
+        hasCommunity: hasCommunity,
+        layout: l,
+      );
+}
 const _planCards = [HomeCard.session, HomeCard.focus, HomeCard.week];
 
 void main() {
@@ -68,6 +87,14 @@ void main() {
       expect(defaultHomeCards('academy').first, 'road');
       expect(defaultHomeCards(null), ['road', 'start', 'week', 'noticed', 'progress', 'challenge', 'clips', 'pitchside']);
       expect(Goals.mode('fun').$1, 'Casual mode');
+      // Stage 2: no comparisons or full-match claims in what Pep promises.
+      for (final g in goalConfigs.keys) {
+        for (final level in [null, 'academy']) {
+          final t = Goals.mode(g, level: level).$2.toLowerCase();
+          expect(t, isNot(contains('compare')), reason: g);
+          expect(t, isNot(contains('full-match')), reason: g);
+        }
+      }
       expect(Goals.mode('academy', level: 'academy').$1, 'Academy mode');
       expect(Goals.mode(null), ('', ''));
       expect(Goals.all['school']!.$1, 'Make my school team');
@@ -117,6 +144,48 @@ void main() {
     });
   });
 
+  group('per-goal layouts (Stage 2)', () {
+    test("each goal's own layout wins; until one exists, the old layout applies; then it doesn't", () {
+      const fun = HomeLayout(order: [HomeCard.challenge], hidden: [HomeCard.nearby]);
+      expect(layoutFor('fun', layouts: {'fun': fun}, legacy: ['clips'])!.hidden, [HomeCard.nearby]);
+      expect(layoutFor('school', legacy: ['clips'])!.order, [HomeCard.videos]);
+      expect(layoutFor('school', layouts: {'fun': fun}, legacy: ['clips']), isNull); // defaults
+      expect(layoutFor('school'), isNull);
+    });
+
+    test('any card can be taken off, including the new ones', () {
+      final plan = resolveHome(HomeFacts(
+        goal: 'fun',
+        today: _today,
+        hasGame: true,
+        hasNearby: true,
+        hasChallenge: true,
+        layout: const HomeLayout(hidden: [HomeCard.game, HomeCard.nearby]),
+      ));
+      expect(plan.primary, HomeCard.challenge);
+      expect(plan.all, isNot(contains(HomeCard.game)));
+    });
+
+    test('reset (an empty layout) means the goal\'s defaults', () {
+      final reset = resolveHome(_full('better').copyLayout(const HomeLayout()));
+      expect(reset.all, resolveHome(_full('better')).all);
+    });
+
+    test('your order decides among cards that matter equally', () {
+      final a = resolveHome(_full('better').copyLayout(const HomeLayout(order: [HomeCard.feedback, HomeCard.week])));
+      final b = resolveHome(_full('better').copyLayout(const HomeLayout(order: [HomeCard.week, HomeCard.feedback])));
+      expect(a.all.indexOf(HomeCard.feedback) < a.all.indexOf(HomeCard.week), isTrue);
+      expect(b.all.indexOf(HomeCard.week) < b.all.indexOf(HomeCard.feedback), isTrue);
+    });
+
+    test('layouts round-trip through settings and drop unknown ids', () {
+      final l = HomeLayout.fromJson({'order': ['nearby', 'nope'], 'hidden': ['saved', 3]});
+      expect(l.order, ['nearby']);
+      expect(l.hidden, ['saved']);
+      expect(HomeLayout.fromJson(l.toJson()).order, l.order);
+    });
+  });
+
   group('home plan per goal', () {
     test('Casual: a real game first, then nearby; never the plan by default', () {
       expect(resolveHome(_full('fun')).primary, HomeCard.game);
@@ -146,8 +215,11 @@ void main() {
       final passed = HomeFacts(goal: 'school', today: _today, trialDate: DateTime(2026, 11, 20), hasSession: true);
       expect(resolveHome(passed).all, isNot(contains(HomeCard.trial)));
       expect(resolveHome(passed).primary, HomeCard.session);
+      // No date yet: never the big countdown, but a short "Add your trial
+      // date" row so it's easy to find (refinement 6).
       final none = HomeFacts(goal: 'school', today: _today, hasSession: true);
-      expect(resolveHome(none).all, isNot(contains(HomeCard.trial)));
+      expect(resolveHome(none).primary, HomeCard.session);
+      expect(resolveHome(none).supporting, contains(HomeCard.trial));
     });
 
     test('the day itself still counts down', () {
@@ -167,8 +239,18 @@ void main() {
       }
     });
 
-    test('Push: the next match first', () {
-      expect(resolveHome(_full('standout')).primary, HomeCard.game);
+    test("Push: the team's training or match first, then today's session; a pickup game never jumps ahead", () {
+      final team = HomeFacts(goal: 'standout', today: _today, hasTeam: true, hasSession: true, hasGame: true);
+      expect(resolveHome(team).primary, HomeCard.team);
+      expect(resolveHome(_full('standout')).primary, HomeCard.session);
+      expect(resolveHome(_full('standout')).supporting, isNot(contains(HomeCard.game)));
+    });
+
+    test('team commitments lead only in Push mode', () {
+      for (final g in ['school', 'academy', 'better']) {
+        final f = HomeFacts(goal: g, today: _today, hasTeam: true, hasSession: true);
+        expect(resolveHome(f).all, isNot(contains(HomeCard.team)), reason: g);
+      }
     });
 
     test('Steady: the focus first', () {
@@ -183,7 +265,34 @@ void main() {
       }
       final fresh = HomeFacts(goal: 'looking', today: _today, hasCommunity: true, dayOne: true);
       expect(resolveHome(fresh).primary, HomeCard.community);
-      expect(resolveHome(fresh).all, contains(HomeCard.pepIntro));
+      expect(resolveHome(fresh).all, isNot(contains(HomeCard.pepIntro)));
+    });
+
+    test('Explore: Pep feedback only when the player switched it on and there is some', () {
+      expect(resolveHome(_full('looking')).all, isNot(contains(HomeCard.feedback)));
+      final asked = _full('looking').copyLayout(const HomeLayout(order: [HomeCard.feedback]));
+      expect(resolveHome(asked).all, contains(HomeCard.feedback));
+      final none = HomeFacts(goal: 'looking', today: _today, hasCommunity: true, layout: const HomeLayout(order: [HomeCard.feedback]));
+      expect(resolveHome(none).all, isNot(contains(HomeCard.feedback)));
+    });
+
+    test('Casual: no sessions unless the plan is on, whatever an old layout says', () {
+      final old = HomeFacts(goal: 'fun', today: _today, hasSession: true, hasFocus: true, savedLayout: const ['week', 'start', 'progress']);
+      for (final k in planCards) {
+        expect(resolveHome(old).all, isNot(contains(k)));
+      }
+    });
+
+    test('"More" holds only cards that are on: an old layout switches nothing extra on', () {
+      final legacy = _full('school', layout: const ['road', 'week', 'noticed', 'progress', 'challenge', 'clips', 'pitchside', 'games']);
+      final plan = resolveHome(legacy);
+      final cfg = goalConfigs['school']!;
+      for (final k in plan.all.where((k) => k != plan.primary)) {
+        expect(cfg.card(k), Prominence.prominent, reason: k);
+      }
+      // Switched on in this goal's own layout: it comes back.
+      final mine = _full('school').copyLayout(const HomeLayout(order: [HomeCard.challenge]));
+      expect(resolveHome(mine).all, contains(HomeCard.challenge));
     });
 
     test('no measurements: no progress card (no zeros shown as results)', () {
@@ -199,6 +308,7 @@ void main() {
       for (final g in _goals) {
         final plan = resolveHome(HomeFacts(goal: g, today: _today, dayOne: true));
         for (final k in needsData) {
+          if (g == 'school' && k == HomeCard.trial) continue; // the "Add your trial date" row
           expect(plan.all, isNot(contains(k)), reason: '$g $k');
         }
       }
@@ -251,6 +361,10 @@ void main() {
               expect(plan.all.toSet().length, plan.all.length, reason: 'no duplicates');
               for (final k in plan.all) {
                 expect(eligible(k, f), isTrue, reason: '$k shown but not eligible');
+              }
+              // Nothing the goal leaves out, ever.
+              for (final k in plan.all) {
+                expect(goalConfigs[g]!.card(k), isNot(Prominence.off), reason: k);
               }
               // Same inputs, same answer.
               expect(resolveHome(f).all, plan.all);

@@ -257,7 +257,7 @@ def sweep(uid: str, today: date | None = None) -> None:
 
     today = today or datetime.now(GHANA).date()
     try:
-        per_week = int(store.get_profile(uid)["settings"].get("sessionsPerWeek", 3))
+        per_week = store.sessions_for(uid)  # no reminders for a plan the player didn't ask for
         wk = training.week(uid, training.monday_of(today), today, per_week, store.list_videos(uid))
         days = {d["date"]: d for d in wk["days"]}
         tomorrow = today + timedelta(days=1)

@@ -49,7 +49,8 @@ def _today() -> date:
 
 
 def _per_week(uid: str) -> int:
-    return int(store.get_profile(uid)["settings"].get("sessionsPerWeek", 3))
+    # The goal's plan rule: no unsolicited sessions for Casual or Explorer.
+    return store.sessions_for(uid)
 
 
 def _focus(uid: str, videos: list[dict]) -> list[dict]:

@@ -203,6 +203,33 @@ def update_profile(uid: str, values: dict) -> dict:
     return get_profile(uid)
 
 
+# Goals whose plan is opt-in (Casual) or off (Explorer): UX spec v1.1 §5, §11.
+PLAN_OPT_IN_GOALS = ("fun",)
+PLAN_OFF_GOALS = ("looking",)
+
+
+def plan_sessions(settings: dict, goal: str | None) -> int:
+    """How many Pep sessions to plan this week, after the goal's plan rule.
+
+    Concept: an OPT-IN default. Casual players get no scheduled training unless
+    they asked for it (settings.planOptIn, set when they choose sessions);
+    Explorers get none at all. Every other goal plans by default. The stored
+    `sessionsPerWeek` is never changed by this, so switching goals back keeps
+    the number the player picked (handbook chapter 09, exercise 23).
+    """
+    per_week = int(settings.get("sessionsPerWeek", 3))
+    if goal in PLAN_OFF_GOALS:
+        return 0
+    if goal in PLAN_OPT_IN_GOALS and not settings.get("planOptIn"):
+        return 0
+    return per_week
+
+
+def sessions_for(uid: str) -> int:
+    """plan_sessions for a player, reading their settings and goal."""
+    return plan_sessions(get_profile(uid)["settings"], details.get(uid).get("goal"))
+
+
 def age_on(birth: date | None, today: date | None = None) -> int | None:
     if birth is None:
         return None

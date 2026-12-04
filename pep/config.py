@@ -105,7 +105,15 @@ class Settings(BaseSettings):
     sms_provider: Literal["log"] = "log"
     sms_webhook_secret: str = ""  # replies like "YES 4F7K" come in at /v1/sms/inbound with this
     # While texts can't reach guardians, under-18s can tick "they've already said yes".
+    # Since Stage 2 (UX spec v1.1, D1) the tick only counts for testers below.
     guardian_self_confirm: bool = True
+    # Under-18 sign-up (D1): "paused" = nobody under 18 can finish setting up an
+    # account (the public default until guardians can really be reached);
+    # "testing" = only the accounts in under18_testers can, and for them the tick
+    # counts; "open" = anyone, but only a real guardian yes opens the account.
+    under18_signup: Literal["paused", "testing", "open"] = "paused"
+    # Account emails (as stored) allowed in "testing". "*" = everyone: tests only.
+    under18_testers: list[str] = []
     # Where guardians and card links open (the public web address of this API for now).
     web_url: str = ""
 
