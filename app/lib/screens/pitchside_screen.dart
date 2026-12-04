@@ -95,7 +95,7 @@ class _PitchsideScreenState extends State<PitchsideScreen> {
               child: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 170), children: [
                 Row(children: [
                   Expanded(child: EnterFade(child: Text('Pitchside', style: Theme.of(context).textTheme.headlineLarge?.copyWith(fontSize: 30)))),
-                  BRoundButton(icon: 'download', label: 'Saved posts', onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SavedScreen()))),
+                  BRoundButton(icon: 'bookmark', label: 'Saved posts', onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SavedScreen()))),
                   const SizedBox(width: 8),
                   BRoundButton(icon: 'search', label: 'Search players', onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SearchScreen()))),
                 ]),

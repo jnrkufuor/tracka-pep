@@ -81,7 +81,7 @@ def test_under_18_needs_the_guardians_yes_and_loses_it_on_revoke(monkeypatch):
 
         client.post(f"/v1/g/{link}/revoke", headers=g)
         assert client.get(f"/v1/c/{token}").status_code == 404  # stops at once
-        assert "isn't shared" in client.get(f"/c/{token}").text
+        assert "This profile is unavailable" in client.get(f"/c/{token}").text
 
 
 def test_card_page_escapes_what_players_type():

@@ -27,6 +27,14 @@ from typing import Protocol
 
 from .config import settings
 
+# Links to media other people can see (Pitchside posts, a shared player card)
+# last five minutes (UX spec v1.1, D2). A presigned link can't be taken back
+# once handed out, so the shorter it lives, the sooner a revoked permission
+# also closes the media. Shared-card media goes one step further: it's served
+# through a Tracka route that re-checks the permission on every request and
+# only then hands out a fresh five-minute link (card.py, `card_media`).
+SHARED_LINK_SECONDS = 300
+
 
 class Storage(Protocol):
     def put(self, key: str, src: Path, content_type: str = "video/mp4") -> None: ...

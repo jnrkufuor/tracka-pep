@@ -165,6 +165,38 @@ def status(uid: str) -> str:
     return g["status"]
 
 
+def kind_status(uid: str, kind: str) -> str:
+    """
+    Where one permission stands, as the guardian and player see it:
+      not_asked   nobody asked yet
+      pending     asked, waiting for the guardian (7 days)
+      expired     asked, no answer in 7 days (counts as no)
+      granted     the guardian said yes
+      declined    the guardian said no
+      revoked     the guardian said yes before, then took it back
+    The account itself being declined or revoked makes every permission so.
+    Distinct states, never guessed (UX spec v1.1 §12): missing means no.
+    """
+    acct = status(uid)
+    if acct in ("revoked", "declined") and kind != "account":
+        return acct
+    rows = [r for r in requests(uid) if r["kind"] == kind]  # newest first
+    if not rows:
+        return "not_asked"
+    top = rows[0]["status"]
+    if top == "yes":
+        return "granted"
+    if top == "no":
+        return "revoked" if any(r["status"] == "yes" for r in rows[1:]) else "declined"
+    if top in ("pending", "expired"):
+        return top
+    return "not_asked"  # withdrawn by the player
+
+
+def statuses(uid: str) -> dict[str, str]:
+    return {to_camel(k): kind_status(uid, k) for k in KINDS if k != "account"}
+
+
 def under18_tester(uid: str) -> bool:
     """In controlled testing (config under18_signup="testing"), is this account on the list?"""
     from .store import user_by_id
@@ -424,9 +456,25 @@ def decide(uid: str, kind: str, yes: bool, via: str = "page", relation: str | No
             if relation:
                 values["relation"] = relation
             c.execute(update(guardians).where(guardians.c.user_id == uid).values(**values))
+    _close_shared(uid, kind, yes)
     from . import notifications  # here, not at the top: notifications imports the player store
 
     notifications.guardian_answered(uid, kind, yes)
+
+
+def _close_shared(uid: str, kind: str, yes: bool) -> None:
+    """
+    A no to sharing (or to the whole account) switches the share link off, so
+    a later yes never silently reopens an old link: the player turns it on
+    again themselves. Posts and search need nothing here: every feed, saved
+    list, player page and search checks the permission on each request.
+    """
+    if yes or kind not in ("share_card", "account"):
+        return
+    from . import card  # here: card imports this module
+
+    if card.get_link(uid):
+        card.set_link(uid, False)
 
 
 def withdraw(request_id: str) -> None:
@@ -441,6 +489,7 @@ def withdraw(request_id: str) -> None:
 
 def revoke_all(uid: str) -> None:
     """'Take back all approvals': private mode again. Training and clips stay."""
+    _close_shared(uid, "account", False)
     with db.engine().begin() as c:
         c.execute(
             update(guardians).where(guardians.c.user_id == uid).values(status="revoked", decided_at=now())

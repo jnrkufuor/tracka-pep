@@ -49,13 +49,13 @@ def photo_key(uid: str) -> str | None:
     return row[0] if row else None
 
 
-def photo_url(uid: str) -> str | None:
-    """A signed link to your photo for the next hour, or None."""
+def photo_url(uid: str, expires_s: int = 3600) -> str | None:
+    """A signed link to your photo (an hour for you; shared views ask for less), or None."""
     key = photo_key(uid)
     if key is None:
         return None
     try:
-        return storage().url(key, expires_s=3600)
+        return storage().url(key, expires_s=expires_s)
     except Exception:  # storage down: show initials instead of failing /v1/me
         return None
 

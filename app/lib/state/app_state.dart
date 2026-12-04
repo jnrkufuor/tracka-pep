@@ -115,6 +115,10 @@ class AppState extends ChangeNotifier {
   /// This week's plan (football + Pep sessions + tests) and how the body feels.
   Week? week;
   HealthState? health;
+
+  /// Can Tracka text guardians yet (an SMS provider is on)? While not, the
+  /// app never says a text was sent (Stage 5: no simulated verification).
+  bool get guardianTextsLive => meta?.textsLive ?? false;
   bool loadingVideos = false;
 
   /// Pep's tour ("Show me around") is showing over Home.

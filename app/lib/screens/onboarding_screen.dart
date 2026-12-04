@@ -480,7 +480,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             const Text('Under 18? A parent or guardian OKs your account',
                 style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Tk.ink)),
             const SizedBox(height: 4),
-            const Text("We'll text them a link to say yes. They decide who can see you, and your account stays private until then.",
+            Text(
+                context.read<AppState>().guardianTextsLive
+                    ? "We'll text them a link to say yes. They decide who can see you, and your account stays private until then."
+                    : "Tracka will ask them to say yes once guardian texts are switched on. They decide who can see you, and your account stays private until then.",
                 style: TextStyle(fontSize: 13, color: Tk.muted)),
             const SizedBox(height: 14),
             SingleChips<String>(
