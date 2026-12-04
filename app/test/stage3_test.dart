@@ -127,7 +127,8 @@ void main() {
 
     testWidgets('in pain: rest first, before anything else', (tester) async {
       final s = await _pump(tester, const PepScreen(), goal: 'standout', extra: {'/v1/health': {'status': 'pain'}});
-      expect(find.textContaining('Rest'), findsWidgets);
+      expect(find.textContaining('Rest first'), findsOneWidget);
+      expect(find.textContaining('Next:'), findsNothing); // no training suggested
       await _done(tester, s);
     });
   });

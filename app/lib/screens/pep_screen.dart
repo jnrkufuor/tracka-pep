@@ -221,7 +221,7 @@ class _PepScreenState extends State<PepScreen> {
       icon: 'calendar',
       colour: Tk.green,
       title: 'My plan',
-      sub: pep.isEmpty ? (team.isEmpty ? 'Nothing planned this week' : 'Your team this week') : '$done of ${pep.length} sessions done',
+      sub: pep.isEmpty ? (team.isEmpty ? 'Nothing planned this week' : 'Your team this week') : '$done of ${pep.length} ${pep.length == 1 ? 'session' : 'sessions'} done',
       onTap: () => _go(const MyPlanScreen()),
     );
     final focusTile = PepDoor(
@@ -260,11 +260,14 @@ class _PepScreenState extends State<PepScreen> {
 
     return [
       _header(s, mood, line),
-      if (hurt) _restFirst(),
-      Panel(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
-        child: BRow(icon: nIcon, iconColor: nColour, title: nTitle, sub: nSub, chevron: true, divider: false, onTap: nGo),
-      ),
+      // In pain: rest is the next step, not training (spec §7, health first).
+      if (hurt)
+        _restFirst()
+      else
+        Panel(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+          child: BRow(icon: nIcon, iconColor: nColour, title: nTitle, sub: nSub, chevron: true, divider: false, onTap: nGo),
+        ),
       Column(children: [
         for (var r = 0; r < 4; r += 2)
           Padding(
