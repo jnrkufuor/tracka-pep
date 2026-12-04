@@ -1684,7 +1684,7 @@ class NumberSeries {
   final String conditions;
   final String conditionsNote;
 
-  String get conditionsLabel => conditions == 'video' ? 'From match and training videos' : 'Pep test';
+  String get conditionsLabel => conditions == 'video' ? 'From videos' : 'Pep test';
 
   final String metric;
   final String label;

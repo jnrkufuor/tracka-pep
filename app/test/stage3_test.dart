@@ -219,7 +219,7 @@ void main() {
     testWidgets('Progress: tests and match videos are separate, each labelled', (tester) async {
       final s = await _pump(tester, const NumbersScreen(), goal: 'school');
       expect(find.textContaining('Pep test'), findsWidgets);
-      expect(find.textContaining('From match and training videos'), findsWidgets);
+      expect(find.textContaining('From videos'), findsWidgets);
       await _done(tester, s);
     });
 

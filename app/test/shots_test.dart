@@ -212,6 +212,8 @@ void main() {
   shots['g-better-pep-feedback-fresh'] = () => const ReviewsScreen();
   shots['g-better-pep-progress-fresh'] = () => const NumbersScreen();
   shots['g-standout-pep-pain'] = () => const Shell(initialTab: 2);
+  shots['g-standout-home-pain'] = () => const Shell(initialTab: 0);
+  shots['g-standout-plan-pain'] = () => const MyPlanScreen();
   shots['g-fun-pep-plan-on'] = () => const Shell(initialTab: 2);
   shots['g-academy-pep-minor-pending'] = () => const Shell(initialTab: 2);
   shots['g-under18-paused'] = () => const OnboardingScreen(start: 'personal');
@@ -231,7 +233,7 @@ void main() {
             extra: {
               if (name == 'g-under18-paused') '/v1/me': meWith(top: {'under18Signup': false}),
               // A Trial-ready player who set their trial date.
-              if (name == 'g-standout-pep-pain') '/v1/health': {'status': 'pain'},
+              if (name.endsWith('-pain')) '/v1/health': {'status': 'pain'},
               if (name == 'g-fun-pep-plan-on') '/v1/week': _weekWith(sessions: 1),
               if (name == 'g-academy-pep-minor-pending') '/v1/me': meWith(goal: 'academy', top: {'needsGuardian': true, 'guardianStatus': 'pending'}),
               if (goal == 'school' && !fresh) '/v1/progress': _withCountdown('School team trials', 'school'),
