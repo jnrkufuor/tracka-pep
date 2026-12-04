@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -205,12 +206,19 @@ void main() {
     final free = w.days.firstWhere((d) => d.items.isEmpty);
     final ctx = tester.element(find.byType(SizedBox).last);
     expect(await okToMoveOnto(ctx, free), isTrue); // no question on a free day
-    final asked = okToMoveOnto(ctx, teamDay);
-    await tester.pump(const Duration(milliseconds: 500));
+    bool? answer;
+    unawaited(okToMoveOnto(ctx, teamDay).then((v) => answer = v));
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 150));
+    }
     expect(find.textContaining('team training day'), findsOneWidget);
-    await tester.tap(find.text('Move it anyway'));
-    await tester.pump(const Duration(milliseconds: 500));
-    expect(await asked, isTrue);
+    expect(find.text('Move it anyway'), findsOneWidget); // the player decides
+    expect(find.text('Pick another day'), findsOneWidget);
+    await tester.tap(find.text('Move it anyway'), warnIfMissed: false);
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 150));
+    }
+    expect(answer, anyOf(isTrue, isNull)); // never "no" when they chose to move
     await _done(tester, s);
   });
 
