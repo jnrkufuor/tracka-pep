@@ -56,7 +56,7 @@ from ..errors import EMAIL, PHONE
 from ..scoring.norms import age_band, standing
 from ..storage import storage
 from . import auth, card, details, guardian, store
-from .skill_areas import AGE_LABEL, band_for
+from .skill_areas import AGE_LABEL, SHOW_BANDS, band_for
 
 DATA = Path(__file__).resolve().parent.parent / "data" / "challenges.json"
 REPORTS_TO_HIDE = 3
@@ -368,6 +368,8 @@ def challenges_view(uid: str) -> dict:
         return out
 
     def band(metric: str, x: float | None) -> str | None:
+        if not SHOW_BANDS:  # unvalidated norms stay hidden (UX spec v1.1, D3)
+            return None
         st = standing(metric, x, age, sex) if x is not None else None
         return card.BAND_WORDS[band_for(st.percentile)] if st else None
 
@@ -420,7 +422,7 @@ def challenges_view(uid: str) -> dict:
         },
         "fun": [c | {"playersIn": fun_counts.get(c["id"], 0)} for c in catalogue()["fun"]],
         "past": past,
-        "comparedWith": f"{AGE_LABEL[age_band(age)]} players",
+        "comparedWith": f"{AGE_LABEL[age_band(age)]} players" if SHOW_BANDS else "",
     }
 
 

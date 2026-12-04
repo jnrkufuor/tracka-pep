@@ -131,18 +131,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
           if (p.town?.isNotEmpty ?? false) p.town! else if ((cc?.region ?? p.region) != null) cc?.region ?? p.region!,
         ].join(', '),
         photo: p.photoUrl,
-        // The back of the card (tap to turn it): style, strengths, growth areas.
+        // The back of the card (tap to turn it): style, what's improving (your
+        // own results going up) and what you're working on. No bands (D3).
         style: cc?.style ?? p.style,
         strengths: [
           for (final g in areas?.groups ?? const <SkillGroup>[])
             for (final i in g.items)
-              if (i.measured && const ['standout', 'strong', 'above'].contains(i.band)) i.name,
+              if (i.measured && i.trend == 'growing') i.name,
         ].take(3).toList(),
-        growth: [
-          for (final g in areas?.groups ?? const <SkillGroup>[])
-            for (final i in g.items)
-              if (i.measured && i.key && const ['below', 'average'].contains(i.band)) i.name,
-        ].take(2).toList(),
+        growth: [for (final x in focus?.focus ?? const <AreaLine>[]) x.name].take(2).toList(),
         onSkills: () => setState(() => tab = 'growth'),
       ),
       FactsGrid(facts: [
@@ -370,7 +367,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
         child: Column(children: [for (final (i, (k, v)) in rows.indexed) detail(k, v, last: i == rows.length - 1)]),
       ),
-      const InfoNote('Compared with players your age, from your videos and tests. Video measurements can be off. Use them as a guide.'),
+      const InfoNote('From your own videos and tests. Video measurements can be off. Use them as a guide.'),
     ];
   }
 }

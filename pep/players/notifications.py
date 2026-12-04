@@ -280,7 +280,10 @@ def sweep(uid: str, today: date | None = None) -> None:
                         "events",
                         f"event:{it.get('id', it['title'])}:{tomorrow.isoformat()}",
                         f"{it['title']} is tomorrow{at}",
-                        "",
+                        # Hurt: no training nudge, just a word to tell the coach.
+                        "You said something hurts. Tell your coach before you train."
+                        if wk["health"]["status"] in ("pain", "injured")
+                        else "",
                         {"screen": "week"},
                     )
         if today.weekday() < 3:  # early in the week

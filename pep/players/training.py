@@ -10,9 +10,16 @@ inputs, compute the outputs. See docs/handbook/02-designing-a-system.md.
 
 The rules, in plain words:
   * Pep fits `sessionsPerWeek` sessions (default 3) around the player's own
-    football: never on a match day or the day before one, preferring free
-    days, and not two days in a row when it can avoid it.
-  * The day before a match, anything that lands there becomes light.
+    football: never on a match day or the day before one, never on a team
+    training day (the team's session IS that day's training: a commitment,
+    not a free slot), preferring free days, and not two days in a row when it
+    can avoid it. If the week has fewer free days than sessions, Pep plans
+    fewer: it never stacks work on top of the team (UX spec v1.1 §5, Push).
+  * The day before a match, anything that lands there becomes light; so does
+    the day after one (recovery).
+  * A countdown day the player set (trials, an open day): no session on the
+    day itself, and the last `EASY_DAYS` before it are light, so they arrive
+    fresh instead of tired.
   * In pain or injured → every session from today is a rest day; sore → light.
     Pep guides and refers; it never diagnoses (see pep/coach/llm.py rules).
   * A timed test is due when one was never done or is older than 14 days;
@@ -248,14 +255,24 @@ def _events_on(evts: list[dict], d: date) -> list[dict]:
     return [e for e in evts if (d.weekday() in (e["weekdays"] or [])) or e["on_date"] == d]
 
 
-def place_sessions(days: list[date], evts: list[dict], per_week: int) -> list[date]:
+# The player's own team: its sessions and matches are commitments.
+COMMITMENTS = ("team", "match")
+
+
+def place_sessions(
+    days: list[date], evts: list[dict], per_week: int, blocked: set[date] | None = None
+) -> list[date]:
     """
     Pick the days for Pep's sessions in this week. Never a match day or the day before
-    one; free days first; avoid back-to-back days; then fill from days with other football.
+    one, never a team training day, never a `blocked` day (a countdown day); free days
+    first; avoid back-to-back days; then fill from days with other football (school,
+    a casual game). Fewer days than sessions → fewer sessions, never doubled up.
     """
     match = {d for d in days if any(e["kind"] == "match" for e in _events_on(evts, d))}
     before_match = {d - timedelta(days=1) for d in match}
-    allowed = [d for d in days if d not in match and d not in before_match]
+    team = {d for d in days if any(e["kind"] in COMMITMENTS for e in _events_on(evts, d))}
+    blocked = blocked or set()
+    allowed = [d for d in days if d not in match | before_match | team | blocked]
     free = [d for d in allowed if not _events_on(evts, d)]
     busy = [d for d in allowed if _events_on(evts, d)]
     chosen: list[date] = []
@@ -269,8 +286,12 @@ def place_sessions(days: list[date], evts: list[dict], per_week: int) -> list[da
     return sorted(chosen)
 
 
-def tests_due(videos: list[dict], today: date) -> list[str]:
-    """Standard tests never done, or done longer ago than `retest_days`, oldest first."""
+def tests_due(videos: list[dict], today: date, focus_ids: list[str] | None = None) -> list[str]:
+    """
+    Standard tests never done, or done longer ago than `retest_days`. Tests that
+    measure the player's current focus come first (UX spec v1.1 §7: a test should
+    relate to what they're working on); then the rest, oldest first.
+    """
     lib = library()
     last: dict[str, date] = {}
     for v in videos:
@@ -283,7 +304,44 @@ def tests_due(videos: list[dict], today: date) -> list[str]:
         when = last.get(drill)
         if when is None or (today - when).days > lib["retest_days"]:
             due.append((when or date.min, drill))
-    return [d for _, d in sorted(due)]
+    related = set(tests_for(focus_ids or []))
+    return [d for _, d in sorted(due, key=lambda x: (x[1] not in related, x[0]))]
+
+
+def tests_for(focus_ids: list[str]) -> list[str]:
+    """The standard tests that measure any of these skill areas (via their drill)."""
+    lib = library()
+    out = []
+    for d in lib["drills"]:
+        test = d.get("film")
+        if test in lib["tests"] and set(d["areas"]) & set(focus_ids) and test not in out:
+            out.append(test)
+    return out
+
+
+def test_purpose(test: str, focus: list[dict]) -> str:
+    """Why this test, in one line: it measures a current focus, or it's a baseline."""
+    lib = library()
+    drill = next((d for d in lib["drills"] if d.get("film") == test), None)
+    areas = set(drill["areas"]) if drill else set()
+    hit = next((f for f in focus if f["id"] in areas), None)
+    if hit:
+        return f"Measures {hit['name'].lower()}, one of the skills you're working on."
+    return "A starting point: one result now, so you can see real change when you test again."
+
+
+def focus_for(uid: str, videos: list[dict]) -> list[dict]:
+    """
+    The player's current focus areas (what sessions and tests aim at): the newest
+    review's advice first, then key skills for their position, then the rest. Works
+    from onboarding alone (a position, or none): no video or test needed.
+    """
+    from . import review, store
+    from .skill_areas import skill_areas
+
+    p = store.get_profile(uid)
+    areas = skill_areas(videos, p["positions"], store.age_on(p["birth_date"]), p["sex"])
+    return focus_areas(areas, prefer=review.recent_work_on(videos))
 
 
 def week(
@@ -299,10 +357,11 @@ def week(
     done = done_keys(uid)
     body = get_health(uid)
     match = {d for d in days if any(e["kind"] == "match" for e in _events_on(evts, d))}
+    big_day, easy = _countdown_days(uid)
 
     # Pep's sessions: placed by the rules, then moved/skipped by the player.
     sessions: dict[date, list[dict]] = {d: [] for d in days}
-    originals = place_sessions(days, evts, per_week)
+    originals = place_sessions(days, evts, per_week, blocked={big_day} if big_day else None)
     incoming = [r for r in moved.values() if r["action"] == "move" and r["to_date"] in days]
     keys = {key_for(d): d for d in originals} | {r["session_key"]: r["to_date"] for r in incoming}
     for key, original in sorted(keys.items()):
@@ -314,14 +373,21 @@ def week(
         mode = "normal"
         if on >= today and body["status"] in ("pain", "injured"):
             mode = "rest"
-        elif on >= today and body["status"] == "sore" or on + timedelta(days=1) in match or on in match:
+        elif (
+            on >= today
+            and body["status"] == "sore"
+            or on + timedelta(days=1) in match
+            or on in match
+            or on - timedelta(days=1) in match  # the day after a match: recovery
+            or on in easy  # the last days before a countdown day
+        ):
             mode = "light"
         sessions[on].append(
             {"key": key, "mode": mode, "status": status, "moved": bool(change and change["action"] == "move")}
         )
 
     # One timed test a week, on the next normal session from today.
-    due = tests_due(videos, today)
+    due = tests_due(videos, today, [f["id"] for f in focus_for(uid, videos)])
     test_on: tuple[date, str] | None = None
     if due:
         for d in days:
@@ -387,6 +453,18 @@ def week(
     }
 
 
+def _countdown_days(uid: str) -> tuple[date | None, set[date]]:
+    """The countdown day the player set (if any) and the light days before it."""
+    from . import store
+    from .progress import EASY_DAYS
+
+    c = store.get_profile(uid)["settings"].get("countdown") or {}
+    if not c.get("title") or not c.get("date"):
+        return None, set()
+    day = date.fromisoformat(str(c["date"]))
+    return day, {day - timedelta(days=i) for i in range(1, EASY_DAYS + 1)}
+
+
 def default_title(kind: str) -> str:
     return {
         "team": "Team training",
@@ -430,7 +508,15 @@ def focus_areas(areas: dict, limit: int = 2, prefer: list[str] | None = None) ->
         first = prefer.index(i["id"]) if i["id"] in prefer else len(prefer)
         return (first, not i["key"], not measured, BAND_ORDER.get(i.get("band") or "", 9))
 
-    return [{"id": i["id"], "name": i["name"]} for i in sorted(items, key=rank)[:limit]]
+    def reason(i: dict) -> str:
+        # Why this skill now, in words the app can show (no band, no comparison).
+        if i["id"] in prefer:
+            return "review"  # Pep's newest review said to work on it
+        if i["key"]:
+            return "position"  # it matters most for their position
+        return "video" if i["state"] == "measured" else "starter"
+
+    return [{"id": i["id"], "name": i["name"], "reason": reason(i)} for i in sorted(items, key=rank)[:limit]]
 
 
 def can_do(drill: dict, kit: list[str] | None) -> bool:

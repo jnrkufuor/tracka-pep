@@ -50,7 +50,7 @@ from ..log import get_logger
 from ..storage import StorageDown, save, storage
 from . import auth, details, guardian, photos, pitchside, review, sms, store
 from .coach import summary
-from .skill_areas import skill_areas
+from .skill_areas import public_bands, skill_areas
 
 log = get_logger(__name__)
 router = APIRouter(prefix="/v1", tags=["player app"])
@@ -427,7 +427,11 @@ async def upload(
 ) -> dict:
     """Store the clip, queue it for Pep, and answer at once. The app polls GET /videos/{id}."""
     me_ = _me(user)
-    if not me_["profileComplete"] or not me_["profile"]["positions"]:
+    # Casual and Explore players can ask Pep about one video without picking a
+    # position (UX spec v1.1 §7: one-off feedback, no goal or plan needed). The
+    # pipeline already handles "no position": it scores without a role.
+    casual = me_["profile"].get("goal") in details.CASUAL_GOALS
+    if not me_["profileComplete"] or (not me_["profile"]["positions"] and not casual):
         raise HTTPException(
             409, "Finish your profile first: Pep needs your age and positions to score you fairly."
         )
@@ -588,7 +592,9 @@ def coach(user: dict = Depends(auth.current_user)) -> dict:
     videos = store.list_videos(user["id"])
     p = store.get_profile(user["id"])
     out = summary(videos, p["positions"])
-    out["skillAreas"] = skill_areas(videos, p["positions"], store.age_on(p["birth_date"]), p["sex"])
+    out["skillAreas"] = public_bands(
+        skill_areas(videos, p["positions"], store.age_on(p["birth_date"]), p["sex"])
+    )
     return out
 
 

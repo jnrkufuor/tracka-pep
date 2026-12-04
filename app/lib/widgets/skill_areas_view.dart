@@ -77,10 +77,11 @@ class _SkillRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final a = context.accent;
     final it = item;
-    final band = it.measured ? Band.fromName(it.band) : null;
+    // Your own measurement, never a band or a comparison (UX spec v1.1, D3).
+    final value = it.measured ? it.average : null;
     return Pressable(
       onTap: onTap,
-      semanticLabel: '${it.name}${it.key ? ', matters most' : ''}, ${band?.word ?? it.stateLabel}',
+      semanticLabel: '${it.name}${it.key ? ', matters most' : ''}, ${value ?? it.stateLabel}',
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 14, 14, 14),
         child: Row(children: [
@@ -93,7 +94,12 @@ class _SkillRow extends StatelessWidget {
           Expanded(child: Text(it.name, style: TType.rowTitle.copyWith(fontSize: 15.5, color: it.measured ? Tk.ink : Tk.inkSoft))),
           const SizedBox(width: 8),
           if (it.measured && it.trend == 'growing') Padding(padding: const EdgeInsets.only(right: 6), child: TIcon('up', size: 14, color: a.main, stroke: 5)),
-          if (band != null) BandPill(band) else Text(it.stateLabel, style: const TextStyle(fontSize: 13, color: Tk.faint)),
+          Flexible(
+            child: Text(value ?? it.stateLabel,
+                textAlign: TextAlign.right,
+                maxLines: 2,
+                style: TextStyle(fontSize: 13, color: value != null ? Tk.inkSoft : Tk.faint)),
+          ),
           const SizedBox(width: 10),
           const TIcon('chevron', size: 12, color: Tk.muted),
         ]),
@@ -123,7 +129,6 @@ class SkillScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final band = item.measured ? Band.fromName(item.band) : null;
     final a = context.accent;
     Widget block(String title, String text) => Panel(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -138,8 +143,8 @@ class SkillScreen extends StatelessWidget {
       gap: 14,
       children: [
         Wrap(spacing: 10, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
-          if (band != null) BandPill(band) else BChip(item.stateLabel, color: Tk.inkSoft, background: Tk.field),
-          if (band != null) TrendTag(SkillAreasView.trendOf(item.trend)),
+          BChip(item.measured ? 'Measured' : item.stateLabel, color: Tk.inkSoft, background: Tk.field),
+          if (item.measured) TrendTag(SkillAreasView.trendOf(item.trend)),
           if (item.key) BChip('Key for your position', color: a.on, background: a.main),
         ]),
         if (item.what != null) block('What this is', item.what!),
@@ -152,7 +157,7 @@ class SkillScreen extends StatelessWidget {
               const SizedBox(height: 4),
               Text(item.average ?? '–', style: TType.stat.copyWith(fontSize: 26, color: a.main)),
               const SizedBox(height: 4),
-              Text('Compared with $comparedWith.', style: bNote),
+              Text('From your own videos and tests. Your trend compares you only with your earlier results.', style: bNote),
               const SizedBox(height: 16),
               SureMeter(confidence: Confidence.fromName(item.confidence), measurements: item.measurements),
             ]),

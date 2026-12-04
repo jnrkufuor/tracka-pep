@@ -235,3 +235,59 @@ Exercises added as features were built. Each one points at real code.
    saves it in `homeLayouts.school.order`, and it appears under "More".
    Relevance first, then the player's explicit choice: that's how Home stays
    short without hiding anything for good.
+25. **One switch, at the boundary.** Bands ("Good", "Standout") and "Compared
+   with U17 players" come from starter norms nobody has validated. Find
+   `SHOW_BANDS` and `public_bands` in `pep/players/skill_areas.py`. Which
+   endpoints call `public_bands`, and why filter there instead of deleting
+   the band maths?
+
+   *Answer:* `GET /v1/coach` (Me's skills) and `GET /v1/focus` (Pep's
+   focus); the challenges view and the shared card read `SHOW_BANDS`
+   directly. Filtering at the BOUNDARY means the computation stays whole
+   (Pep still uses it inside, e.g. to pick which weak skill to train first),
+   but nothing that leaves the server can carry a band, so a new screen
+   can't show one by accident. Deleting the maths would throw away work
+   that becomes useful once Tracka has validated data: then one constant
+   turns it back on. The app also stopped drawing bands, so an old cached
+   answer can't show one either (defence in depth).
+26. **Doors, not copies.** Pep's overview has four doors: My plan, My focus,
+   Video feedback and Progress. Open `lib/screens/pep_destinations.dart`
+   and `lib/screens/pep_screen.dart`. Which existing screen is behind each
+   door, and what did the overview *stop* showing, and why?
+
+   *Answer:* My plan → `MyPlanScreen` (which links to the existing
+   `WeekScreen` and `SessionsScreen`); My focus → `FocusScreen`; Video
+   feedback → `ReviewsScreen` (then `TipsScreen`); Progress →
+   `NumbersScreen` (then `NumberScreen`). The overview stopped repeating
+   today's big session card, the numbers list and the skills list: Home
+   already shows the next action, Me shows the skills as evidence, and
+   Progress holds the history. One place per thing means the numbers can't
+   disagree and the player isn't shown the same card three times. Which
+   doors appear depends on the goal's plan rule (`PlanActivation`):
+   Casual without a plan and Explore get a lighter page instead of empty
+   grids.
+27. **Like with like.** Read `numbers` in `pep/players/progress.py`. A
+   player ran a 30 m sprint test in October (5.1 s) and Pep measured a
+   4.6 s sprint in a match video in November. What does Progress show, and
+   why not "0.5 s faster"?
+
+   *Answer:* Two series: "Pep test" with one result (a baseline) and "From
+   match and training videos" with one result (another baseline). A
+   standard test is the same drill and set-up every time; a match is
+   whatever happened (a run-up, a slope, a different camera angle). A
+   change worked out across the two would mix the player's progress with
+   the change in conditions, so it isn't a real comparison. Each series
+   gets its own first, best and trend; the app labels which one it is.
+28. **A focus on day one.** Read `focus_for` and `focus_areas` in
+   `pep/players/training.py`. A new striker has no videos. What is their
+   focus, why, and which test does Pep suggest?
+
+   *Answer:* The key skills for a striker that Pep can train (here: ball
+   mastery and short speed), with `reason: "position"`; with no position at
+   all, the first trainable skills with `reason: "starter"`. No video is
+   needed: the catalogue already knows which skills matter for which
+   position. `tests_due` puts tests that measure a focus first, so the
+   striker is offered the sprint test, and `test_purpose` says why
+   ("Measures short speed, one of the skills you're working on"). A test
+   that measures none of the focus is still allowed, but its purpose says
+   it's a baseline.

@@ -37,6 +37,7 @@ class HomeFacts {
     this.today,
     this.hasGame = false,
     this.hasTeam = false,
+    this.hurt = false,
     this.hasNearby = false,
     this.hasSession = false,
     this.hasFocus = false,
@@ -74,6 +75,10 @@ class HomeFacts {
   /// The player's own team has training or a match still to come this week
   /// (the team days and match day they gave Pep). Push mode puts it first.
   final bool hasTeam;
+
+  /// The player said something hurts (pain or injured). Home then never leads
+  /// with something to train or play: today's card shows the rest state.
+  final bool hurt;
 
   /// Games or pitches near the player exist (real listings only).
   final bool hasNearby;
@@ -256,12 +261,15 @@ HomePlan resolveHome(HomeFacts f) {
       cardOn(card, c, f.layout) ||
       (f.planOn == true && planCards.contains(card) && c.card(card) != Prominence.off && !hidden(card));
 
-  final candidates = HomeCard.all.where((k) => eligible(k, f) && !hidden(k)).toList();
+  // Hurt: nothing that asks them to train or play, anywhere on Home. Their
+  // team's commitments stay visible (as a row, never the lead).
+  final candidates = HomeCard.all.where((k) => eligible(k, f) && !hidden(k) && !(f.hurt && _active.contains(k) && k != HomeCard.team)).toList();
 
   // 3. One primary: the goal's preference order, first eligible. The trial
   // card only leads with a real date; without one it's a short row.
   String? primary;
   for (final k in c.primaryOrder) {
+    if (f.hurt && _active.contains(k)) continue;
     if (candidates.contains(k) && (k != HomeCard.trial || _trialAhead(f))) {
       primary = k;
       break;
@@ -288,6 +296,9 @@ HomePlan resolveHome(HomeFacts f) {
   final more = rest.skip(3).where((k) => f.layout?.order.contains(k) ?? false).toList();
   return HomePlan(primary: primary, supporting: supporting, more: more);
 }
+
+/// Cards that ask the player to train or play: never the lead card when hurt.
+const _active = [HomeCard.team, HomeCard.game, HomeCard.nearby, HomeCard.challenge, HomeCard.focus];
 
 /// The cards a training plan brings: today's session, the focus, the week.
 const planCards = [HomeCard.session, HomeCard.focus, HomeCard.week];
