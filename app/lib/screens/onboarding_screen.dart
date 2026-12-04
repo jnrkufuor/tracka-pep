@@ -55,14 +55,16 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   // Schedule (team players)
   final Set<int> teamDays = {};
   bool noTeam = false;
-  String matchDay = 'sat';
+  String matchDay = ''; // none assumed: a match day is only saved when the player picks one
   String extra = '2-3h';
   final Set<String> kit = {'ball'};
   // Casual setup
-  String often = 'weekly';
-  final Set<int> playDays = {5, 6};
-  final Set<String> games = {'5-a-side'};
-  final Set<String> help = {'pitches', 'games'};
+  // Casual setup starts empty: nothing is assumed about a new player
+  // (Stage 2 refinement 7). Every answer is optional.
+  String often = '';
+  final Set<int> playDays = {};
+  final Set<String> games = {};
+  final Set<String> help = {};
   bool _eventsSaved = false;
 
   @override
@@ -155,7 +157,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       }
       await s.saveProfile({
         ...body,
-        if (d.goal == 'fun') 'casual': {'often': often, 'games': games.toList(), 'help': help.toList()},
+        if (d.goal == 'fun') 'casual': {if (often.isNotEmpty) 'often': often, 'games': games.toList(), 'help': help.toList()},
         'settings': {
           'pepVoice': voice,
           if (!casual) 'sessionsPerWeek': _sessionsPerWeek,
@@ -808,7 +810,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   // ───────────────────────────── 5 · Casual setup
 
   Widget _casual() {
-    return _scroll('When and where do you play?', null, [
+    return _scroll('When and where do you play?', 'All optional. Pick what fits, or skip.', [
       _label('How often'),
       SingleChips<String>(
         options: const {'most': 'Most days', 'weekly': 'Every week', 'monthly': 'A few times a month', 'whenever': 'Whenever I can'},
@@ -874,7 +876,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     final goal = _goals.where((g) => g.$1 == d.goal).firstOrNull;
     final explorer = d.goal == 'looking';
     final here = [
-      if (d.level != null) _levels[d.level],
+      if (d.level != null) _levels[d.level] else 'Starting out',
       if (d.positionOrder.isNotEmpty) d.positionOrder.first,
       if (age != null) (age < 13 ? 'U13' : age < 15 ? 'U15' : age < 17 ? 'U17' : age < 20 ? 'U20' : 'Adult'),
     ].join(' · ');

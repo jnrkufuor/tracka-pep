@@ -246,6 +246,8 @@ void main() {
             expect((body['settings'] as Map?)?['sessionsPerWeek'], isNull, reason: '$g sessions');
           }
         }
+        // No game days, team days or match days are invented for a new account.
+        expect([for (final (m, p, _) in sentRequests) if (m == 'POST' && p == '/v1/events') p], isEmpty, reason: '$g events');
         await tester.pumpWidget(const SizedBox());
         s.dispose();
       });

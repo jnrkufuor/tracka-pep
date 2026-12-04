@@ -232,7 +232,7 @@ class _PepScreenState extends State<PepScreen> {
       ),
       // Guide (feedback): the academy pathway (profile preparation), every step, and the key
       // skills to keep working on.
-      BLab('Your academy pathway', link: 'By position', onLink: () => _go(const PositionsScreen())),
+      BLab('Profile preparation', link: 'By position', onLink: () => _go(const PositionsScreen())),
       ScoutRoad(go: {
         'profile': () => _go(const EditProfileScreen()),
         'test': _test,
@@ -354,7 +354,7 @@ class _PepScreenState extends State<PepScreen> {
       if (s.week != null) ...[const BLab('Today'), TodayHero(week: s.week!)],
       // Guide (feedback): the academy pathway (profile preparation), every step, and the key
       // skills to keep working on.
-      BLab('Your academy pathway', link: 'By position', onLink: () => _go(const PositionsScreen())),
+      BLab('Profile preparation', link: 'By position', onLink: () => _go(const PositionsScreen())),
       ScoutRoad(go: {
         'profile': () => _go(const EditProfileScreen()),
         'test': _test,
