@@ -23,7 +23,8 @@ import 'package:tracka/screens/games_screens.dart';
 import 'package:tracka/screens/feed_screens.dart' show PlayerScreen, PostLiveScreen, PostScreen, SearchScreen;
 import 'package:tracka/screens/pep_destinations.dart' show MyPlanScreen;
 import 'package:tracka/screens/pep_screen.dart' show FocusScreen, NumberScreen, NumbersScreen, TestScreen;
-import 'package:tracka/screens/profile_screen.dart' show EditProfileScreen;
+import 'package:tracka/screens/profile_screen.dart' show EditProfileScreen, ProfileScreen;
+import 'package:tracka/screens/saved_screen.dart';
 import 'package:tracka/screens/card_screens.dart' show PrivacyScreen, ShareCardScreen;
 import 'package:tracka/screens/guardian_screens.dart' show GuardianScreen;
 import 'package:tracka/screens/notifications_screen.dart' show NotificationsScreen;
@@ -47,6 +48,12 @@ Map<String, Object> _withCountdown(String title, String kind) {
     ..['title'] = title
     ..['kind'] = kind;
   return p.cast<String, Object>();
+}
+
+Map<String, Object> _meWithSettings(String goal, Map<String, Object> settings, {bool positions = true}) {
+  final me = jsonDecode(jsonEncode(meWith(goal: goal, profile: {if (!positions) 'positions': <String>[]}))) as Map<String, dynamic>;
+  (me['settings'] as Map<String, dynamic>).addAll(settings);
+  return me.cast<String, Object>();
 }
 
 Map<String, Object> _weekWith({required int sessions}) {
@@ -165,7 +172,7 @@ void main() {
         ),
     '37-four-areas': () => const AreasScreen(),
     '38-by-position': () => const PositionsScreen(),
-    '39-plus-sheet': () => const _SheetOver(sheet: _PlusSheetBody()),
+    '39-plus-sheet': () => const _SheetOver(sheet: EditSheet(title: 'What do you want to do?', child: PlusMenu())),
     '40-post': () => const PostScreen(videoId: 'v1'),
     '41-its-live': () => const PostLiveScreen(),
     '42-focus': () => const FocusScreen(),
@@ -213,6 +220,26 @@ void main() {
   shots['g-better-pep-progress-fresh'] = () => const NumbersScreen();
   shots['g-standout-pep-pain'] = () => const Shell(initialTab: 2);
   shots['g-standout-home-pain'] = () => const Shell(initialTab: 0);
+
+  // Stage 4: Pitchside, Me and the + menu for every goal; saved posts,
+  // Activity, the Explorer community profile, uploads and permission states.
+  for (final g in goals) {
+    shots['g-$g-pitchside'] = () => const Shell(initialTab: 1);
+    shots['g-$g-me-returning'] = () => const Shell(initialTab: 3);
+    shots['g-$g-plus'] = () => const _SheetOver(sheet: EditSheet(title: 'What do you want to do?', child: PlusMenu()));
+  }
+  shots['g-looking-me-fresh'] = () => const Shell(initialTab: 3);
+  shots['g-fun-me-fresh'] = () => const Shell(initialTab: 3);
+  shots['g-looking-me-card'] = () => const Shell(initialTab: 3);
+  shots['g-school-me-activity'] = () => const ProfileScreen(initialTab: 'activity');
+  shots['g-academy-me-videos'] = () => const ProfileScreen(initialTab: 'clips');
+  shots['g-looking-saved'] = () => const SavedScreen();
+  shots['g-looking-saved-fresh'] = () => const SavedScreen();
+  shots['g-school-upload'] = () => const UploadScreen();
+  shots['g-looking-upload-review'] = () => const UploadScreen(review: true);
+  shots['g-fun-plus-minor'] = () => const _SheetOver(sheet: EditSheet(title: 'What do you want to do?', child: PlusMenu()));
+  shots['g-academy-me-minor-pending'] = () => const Shell(initialTab: 3);
+  shots['g-school-home-pain'] = () => const Shell(initialTab: 0);
   shots['g-standout-plan-pain'] = () => const MyPlanScreen();
   shots['g-fun-pep-plan-on'] = () => const Shell(initialTab: 2);
   shots['g-academy-pep-minor-pending'] = () => const Shell(initialTab: 2);
@@ -235,6 +262,17 @@ void main() {
               // A Trial-ready player who set their trial date.
               if (name.endsWith('-pain')) '/v1/health': {'status': 'pain'},
               if (name == 'g-fun-pep-plan-on') '/v1/week': _weekWith(sessions: 1),
+              if (name == 'g-looking-me-card') '/v1/me': _meWithSettings('looking', {'playerCard': true}, positions: false),
+              if (name == 'g-fun-plus-minor')
+                '/v1/me': meWith(goal: 'fun', top: {
+                  'permissions': {'account': true, 'post': false, 'shareCard': false, 'search': false, 'games': false},
+                }),
+              if (name == 'g-academy-me-minor-pending')
+                '/v1/me': meWith(goal: 'academy', top: {
+                  'needsGuardian': true,
+                  'guardianStatus': 'pending',
+                  'permissions': {'account': false, 'post': false, 'shareCard': false, 'search': false, 'games': false},
+                }),
               if (name == 'g-academy-pep-minor-pending') '/v1/me': meWith(goal: 'academy', top: {'needsGuardian': true, 'guardianStatus': 'pending'}),
               if (goal == 'school' && !fresh) '/v1/progress': _withCountdown('School team trials', 'school'),
             },
@@ -276,18 +314,3 @@ class _SheetOver extends StatelessWidget {
       ]);
 }
 
-class _PlusSheetBody extends StatelessWidget {
-  const _PlusSheetBody();
-
-  @override
-  Widget build(BuildContext context) => const EditSheet(
-        title: 'What do you want to do?',
-        child: Column(children: [
-          PillRow(icon: 'camera', title: 'Add a video', onTap: null),
-          PillRow(icon: 'trophy', title: "Try this week's challenge", onTap: null),
-          PillRow(icon: 'calendar', title: 'Create an event', onTap: null),
-          PillRow(icon: 'cone', title: 'Log a session', onTap: null),
-          SheetClose('Close'),
-        ]),
-      );
-}

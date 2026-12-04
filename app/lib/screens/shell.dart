@@ -8,15 +8,18 @@ import '../config.dart';
 import '../state/app_state.dart';
 import '../state/goal_config.dart';
 import '../theme/theme.dart';
+import '../widgets/board.dart';
 import '../widgets/ds.dart';
 import '../widgets/pep.dart';
 import '../widgets/tour.dart';
 import 'games_screens.dart' show CreateGameScreen;
+import 'guardian_screens.dart' show GuardianScreen;
 import 'home_screen.dart';
 import 'pep_screen.dart';
 import 'pitchside_screen.dart';
 import 'profile_screen.dart';
-import 'training_screens.dart' show WeekScreen;
+import 'pep_destinations.dart' show planIsOn;
+import 'training_screens.dart' show SessionScreen, WeekScreen;
 import 'upload_screen.dart';
 import 'video_screen.dart';
 
@@ -320,35 +323,79 @@ class _TabIconState extends State<_TabIcon> with SingleTickerProviderStateMixin 
   }
 }
 
-/// The + sheet (canvas "The + button"): dark pill rows, each icon in its job colour.
-Future<void> showPlusSheet(BuildContext context) {
-  final s = context.read<AppState>();
-  Widget row(BuildContext ctx, String icon, String title, Future<void> Function() go) => PillRow(
-        icon: icon,
-        title: title,
-        onTap: () async {
-          Navigator.of(ctx).pop();
-          await go();
-        },
-      );
-  return showEditSheet<void>(
-    context,
-    title: 'What do you want to do?',
-    child: Builder(
-      builder: (ctx) => Column(children: [
-        row(ctx, 'camera', 'Add a video', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const UploadScreen()))),
-        row(ctx, 'trophy', "Try this week's challenge", () async {
-          try {
-            final c = await s.api.challenges();
-            if (context.mounted) {
-              await Navigator.of(context).push(MaterialPageRoute(builder: (_) => ChallengeRecordScreen(challenge: c.thisWeek)));
-            }
-          } catch (_) {}
-        }),
-        row(ctx, 'calendar', 'Create an event', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CreateGameScreen()))),
-        row(ctx, 'cone', 'Log a session', () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const WeekScreen()))),
-        const SheetClose('Close'),
-      ]),
-    ),
-  );
+/// The + sheet (UX spec v1.1 §10): the same four actions in the same order
+/// for every goal (Add a video, Try a challenge, Plan a game, Log an
+/// activity), plus at most ONE suggestion. A suggestion that is one of the four
+/// is marked on that row instead of being shown twice. Actions the player
+/// isn't allowed to do say why instead of failing later. Explorers don't get
+/// "Log an activity" (no plan to log against).
+Future<void> showPlusSheet(BuildContext context) =>
+    showEditSheet<void>(context, title: 'What do you want to do?', child: const PlusMenu());
+
+class PlusMenu extends StatelessWidget {
+  const PlusMenu({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    final goal = s.me?.profile.goal;
+    final hurt = const ['pain', 'injured'].contains(s.health?.status ?? s.week?.health);
+    final today = s.week?.todayDay;
+    final session = today?.items.where((i) => i.kind == 'pep' && i.mode != 'rest' && i.status == 'planned').firstOrNull;
+    final test = today?.items.where((i) => i.kind == 'test' && i.status == 'planned').firstOrNull;
+    final plan = planIsOn(s);
+    final games = s.me?.can('games') ?? true;
+
+    // Pop the sheet (if this is one), then open [page] where the + was tapped.
+    void go(Widget page) {
+      final nav = Navigator.of(context);
+      if (nav.canPop()) nav.pop();
+      nav.push(MaterialPageRoute(builder: (_) => page));
+    }
+
+    Future<void> challenge() async {
+      final nav = Navigator.of(context);
+      if (nav.canPop()) nav.pop();
+      try {
+        final c = await s.api.challenges();
+        await nav.push(MaterialPageRoute(builder: (_) => ChallengeRecordScreen(challenge: c.thisWeek)));
+      } catch (_) {}
+    }
+
+    // The one suggestion (none while hurt).
+    final (String, String, String, VoidCallback)? extra = hurt
+        ? null
+        : plan && test != null
+            ? ('target', "Today's test: ${test.title}", 'Measures a skill you are working on', () => go(UploadScreen(drill: test.drill, title: test.title)))
+            : plan && session != null
+                ? ('cone', "Today's session: ${session.title}", '${session.durationMin ?? 30} min, from your plan', () => go(SessionScreen(sessionKey: session.id)))
+                : null;
+    final String? mark = hurt || extra != null
+        ? null
+        : switch (goal) {
+            'fun' || 'looking' => 'challenge',
+            'academy' => 'video',
+            _ => null,
+          };
+    Widget chip() => BChip('Suggested', color: context.accent.on, background: context.accent.main, caps: true);
+
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      if (extra != null) ...[
+        Text('Suggested for you', style: TType.eyebrow.copyWith(color: Tk.muted)),
+        const SizedBox(height: 8),
+        PillRow(icon: extra.$1, title: extra.$2, sub: extra.$3, onTap: extra.$4),
+        const SizedBox(height: 6),
+      ],
+      PillRow(icon: 'camera', title: 'Add a video', sub: 'Private until you share it', trailing: mark == 'video' ? chip() : null, onTap: () => go(const UploadScreen())),
+      PillRow(icon: 'trophy', title: 'Try a challenge', trailing: mark == 'challenge' ? chip() : null, onTap: challenge),
+      PillRow(
+        icon: 'calendar',
+        title: 'Plan a game',
+        sub: games ? null : "Needs your guardian's OK first. Ask them from Settings.",
+        onTap: games ? () => go(const CreateGameScreen()) : () => go(const GuardianScreen()),
+      ),
+      if (goal != 'looking') PillRow(icon: 'cone', title: 'Log an activity', sub: 'A game, training or match you played', onTap: () => go(const WeekScreen())),
+      const SheetClose('Close'),
+    ]);
+  }
 }

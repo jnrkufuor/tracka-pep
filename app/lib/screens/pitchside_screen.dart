@@ -13,9 +13,13 @@ import '../widgets/pep.dart';
 import 'feed_screens.dart';
 import 'games_screens.dart' show GameScreen, GamesNearYou, PitchGamesScreen;
 import 'home_screen.dart' show openUpload;
+import 'saved_screen.dart';
 
-/// Pitchside: the Feed, weekly challenges, places to play near you, and
-/// opportunities (later). Canvas: Pitchside and "Feed button".
+/// Pitchside: the Feed, weekly challenges and places to play near you: one
+/// shared place for every goal (UX spec v1.1 §8). Saved posts sit by search.
+/// No comments, and nothing that isn't real yet: the old "Opportunities"
+/// placeholder is gone until checked opportunities exist (Stage 4).
+/// Canvas: Pitchside and "Feed button".
 ///
 /// At the top, the Feed is a big picture card. As soon as you scroll, a small
 /// Feed button waits bottom-right: a little phone (white frame, a blurred
@@ -29,7 +33,7 @@ class PitchsideScreen extends StatefulWidget {
   State<PitchsideScreen> createState() => _PitchsideScreenState();
 }
 
-enum _Section { challenges, near, opportunities }
+enum _Section { challenges, near }
 
 class _PitchsideScreenState extends State<PitchsideScreen> {
   _Section section = _Section.challenges;
@@ -91,6 +95,8 @@ class _PitchsideScreenState extends State<PitchsideScreen> {
               child: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 170), children: [
                 Row(children: [
                   Expanded(child: EnterFade(child: Text('Pitchside', style: Theme.of(context).textTheme.headlineLarge?.copyWith(fontSize: 30)))),
+                  BRoundButton(icon: 'download', label: 'Saved posts', onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SavedScreen()))),
+                  const SizedBox(width: 8),
                   BRoundButton(icon: 'search', label: 'Search players', onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SearchScreen()))),
                 ]),
                 const SizedBox(height: 18),
@@ -144,7 +150,6 @@ class _PitchsideScreenState extends State<PitchsideScreen> {
                   options: const {
                     _Section.challenges: 'Challenges',
                     _Section.near: 'Near you',
-                    _Section.opportunities: 'Opportunities',
                   },
                   value: section,
                   onChanged: (s) => setState(() => section = s),
@@ -166,7 +171,6 @@ class _PitchsideScreenState extends State<PitchsideScreen> {
                           key: const ValueKey('n'),
                           child: _Near(pitches: pitches, onChanged: (p) => setState(() => pitches = p)),
                         ),
-                      _Section.opportunities => const KeyedSubtree(key: ValueKey('o'), child: _Opportunities()),
                     },
                   ),
               ]),
@@ -755,32 +759,6 @@ class _Near extends StatelessWidget {
 
 }
 
-// ---------------------------------------------------------------- opportunities
-
-class _Opportunities extends StatelessWidget {
-  const _Opportunities();
-
-  @override
-  Widget build(BuildContext context) {
-    final s = context.watch<AppState>();
-    return Panel(
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('Trials, academy open days and school trials', style: TType.rowTitle.copyWith(color: Tk.ink)),
-        const SizedBox(height: 6),
-        const Text("Coming later. They'll show here when they're near you. Only real, checked opportunities.",
-            style: TextStyle(fontSize: 13.5, height: 1.45, color: Tk.muted)),
-        const SizedBox(height: 8),
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          title: const Text("Tell me when there's one near me"),
-          value: s.settings.notifyOpportunities,
-          onChanged: (v) => s.saveSettings({'notifyOpportunities': v}),
-        ),
-      ]),
-    );
-  }
-}
-
 // ---------------------------------------------------------------- one try
 
 /// Pep counted it (canvas: "10 · Pep counted it"): the challenge card with
@@ -837,7 +815,7 @@ class _ChallengeResultScreenState extends State<ChallengeResultScreen> {
     final week = ch?.thisWeek;
     final isThisWeek = week != null && week.id == x.challengeId;
     // Bars are scaled so the best number is the longest (for a time, the shortest time).
-    final values = [x.thisTry, x.lastBest, x.average].whereType<double>().toList();
+    final values = [x.thisTry, x.lastBest].whereType<double>().toList();
     double frac(double? v) {
       if (v == null || values.isEmpty) return 0;
       final top = values.reduce((a, b) => a > b ? a : b);
@@ -934,16 +912,14 @@ class _ChallengeResultScreenState extends State<ChallengeResultScreen> {
         if (x.counting)
           const BPepNote(mood: PepMood.watching, text: "I'm watching your video. Your number and how it compares show here in a few minutes.")
         else ...[
-          const BLab('How it compares'),
+          // Your own results only (UX spec v1.1 §8: personal best and your
+          // previous comparable result; no averages of other players).
+          const BLab('Against your own best'),
           Panel(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               bar('This try', x.thisTry, mine: true),
               bar('Your last best', x.lastBest),
-              bar('Challenge average', x.average),
-              if (x.best != null) ...[
-                const SizedBox(height: 6),
-                IconDetail('trophy', 'Challenge best: ${x.show(x.best)} · ${x.players} player${x.players == 1 ? '' : 's'} this week', size: 12.5),
-              ],
+
             ]),
           ),
           BPepNote(

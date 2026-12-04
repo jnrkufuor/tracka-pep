@@ -431,11 +431,17 @@ class AuraCard extends StatelessWidget {
 /// A dark pill row with a coloured icon and a name: the + sheet, a clip's
 /// more menu, the New clip choices. One look for every "pick one" list.
 class PillRow extends StatelessWidget {
-  const PillRow({super.key, required this.icon, required this.title, required this.onTap, this.color, this.titleColor});
+  const PillRow({super.key, required this.icon, required this.title, required this.onTap, this.color, this.titleColor, this.sub, this.trailing});
 
   final String icon;
   final String title;
   final VoidCallback? onTap;
+
+  /// A short second line (why it's suggested, or why it's not available).
+  final String? sub;
+
+  /// Something at the end, e.g. a "Suggested" chip.
+  final Widget? trailing;
 
   /// Overrides the icon's job colour ([IconJobs]).
   final Color? color;
@@ -446,7 +452,7 @@ class PillRow extends StatelessWidget {
         padding: const EdgeInsets.only(bottom: 8),
         child: Semantics(
           button: true,
-          label: title,
+          label: sub == null ? title : '$title. $sub',
           excludeSemantics: true,
           child: Pressable(
             onTap: onTap,
@@ -457,7 +463,13 @@ class PillRow extends StatelessWidget {
               child: Row(children: [
                 IconTile(icon: icon, color: color, size: 42),
                 const SizedBox(width: 12),
-                Expanded(child: Text(title, style: TType.rowTitle.copyWith(color: titleColor ?? Colors.white))),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                    Text(title, style: TType.rowTitle.copyWith(color: titleColor ?? Colors.white)),
+                    if (sub != null) Text(sub!, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5, height: 1.3, color: Tk.muted)),
+                  ]),
+                ),
+                if (trailing != null) ...[const SizedBox(width: 8), trailing!],
               ]),
             ),
           ),

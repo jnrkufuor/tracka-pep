@@ -377,7 +377,7 @@ class _ReviewsScreenState extends State<ReviewsScreen> {
           const BLab('Earlier'),
           for (final v in ready.skip(1)) _ReviewRow(v),
         ],
-        BCta('Send Pep a video', onTap: () => openUpload(context)),
+        BCta('Send Pep a video', onTap: () => openUpload(context, review: true)),
         const InfoNote(InfoNote.pep),
       ],
     );

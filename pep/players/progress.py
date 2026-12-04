@@ -213,47 +213,64 @@ AREA_OF = {
 }
 
 
-# Measurements are only compared with others taken the same way (UX spec v1.1
-# §7, Stage 3 refinement): a standard Pep test (same drill, same set-up every
-# time) and a match or training video (whatever happened in the game) are
-# different conditions, so each gets its own series and its own trend.
-CONDITIONS = {
-    "test": "Pep test: same drill, same set-up each time",
-    "video": "From match and training videos: conditions vary",
+# Measurements are only compared with others taken under the SAME conditions
+# (UX spec v1.1 §7; Stage 3 refinement, then Stage 4 carry-over): not just
+# "test or video", but the same standard drill, or the same kind of video. A
+# 30 m sprint test, a sprint inside a shuttle drill, a match and a training
+# session are four different conditions; each gets its own series and trend.
+VIDEO_CONDITIONS = {
+    "match": ("From matches", "From match videos: real games, so conditions vary"),
+    "training": ("From training", "From training videos: conditions vary"),
+    "highlight": ("From highlights", "From highlights: best moments only, so read them with care"),
 }
+
+
+def conditions_of(v: dict) -> tuple[str, str, str]:
+    """(key, short label, note) for how this result was measured."""
+    if v.get("clip_type") == "drill":
+        drill = v.get("drill") or "drill"
+        name = training.library()["tests"].get(drill, {}).get("name") or drill.replace("_", " ").capitalize()
+        return f"test:{drill}", "Pep test", f"{name}: the same drill and set-up each time"
+    kind = v.get("clip_type") or "match"
+    label, note = VIDEO_CONDITIONS.get(kind, VIDEO_CONDITIONS["match"])
+    return f"video:{kind}", label, note
 
 
 def numbers(videos: list[dict]) -> list[dict]:
     """
     Your numbers (Pep › Progress and "One number"): every result Pep measured,
-    per measurement AND per condition (test or video), oldest first, with the date
-    and the video it came from. First, latest and best are within one series only,
-    so a change is never worked out across incomparable results. Numbers come from
+    per measurement AND per condition (which standard test, or which kind of
+    video), oldest first. First, latest and best are within one series only, so
+    a change is never worked out across incomparable results. Numbers come from
     measurement only.
     """
     out = []
     for metric, (label, unit, lower) in BESTS.items():
-        rows = [
-            {
-                "date": v["created_at"].date().isoformat(),
-                "value": round(float(v["result"]["metrics"][metric]), 2),
-                "source": "test" if v.get("clip_type") == "drill" else "clip",
-                "videoId": v["id"],
-            }
-            for v in reversed(videos)  # oldest first
-            if v.get("status") == "READY"
-            and ((v.get("result") or {}).get("metrics") or {}).get(metric) is not None
-        ]
-        for conditions, source in (("test", "test"), ("video", "clip")):
-            series = [r for r in rows if r["source"] == source]
-            if not series:
+        groups: dict[str, dict] = {}
+        for v in reversed(videos):  # oldest first
+            value = ((v.get("result") or {}).get("metrics") or {}).get(metric)
+            if v.get("status") != "READY" or value is None:
                 continue
-            values = [x["value"] for x in series]
+            key, short, note = conditions_of(v)
+            g = groups.setdefault(key, {"label": short, "note": note, "results": []})
+            g["results"].append(
+                {
+                    "date": v["created_at"].date().isoformat(),
+                    "value": round(float(value), 2),
+                    "source": "test" if v.get("clip_type") == "drill" else "clip",
+                    "videoId": v["id"],
+                }
+            )
+        # Standard tests first, then videos; a stable order.
+        for key in sorted(groups, key=lambda k: (not k.startswith("test:"), k)):
+            g = groups[key]
+            values = [x["value"] for x in g["results"]]
             out.append(
                 {
                     "metric": metric,
-                    "conditions": conditions,
-                    "conditionsNote": CONDITIONS[conditions],
+                    "conditions": key,
+                    "conditionsLabel": g["label"],
+                    "conditionsNote": g["note"],
                     "label": label,
                     "unit": unit,
                     "lower": lower,
@@ -261,7 +278,7 @@ def numbers(videos: list[dict]) -> list[dict]:
                     "latest": values[-1],
                     "best": min(values) if lower else max(values),
                     "first": values[0],
-                    "results": series,
+                    "results": g["results"],
                 }
             )
     return out

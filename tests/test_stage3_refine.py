@@ -81,9 +81,9 @@ def test_tests_and_match_videos_are_separate_series():
         v(5, "drill", 6.5),
     ]  # newest first
     series = [n for n in progress.numbers(videos) if n["metric"] == "sprint_30m_s"]
-    assert {n["conditions"] for n in series} == {"test", "video"}
-    test = next(n for n in series if n["conditions"] == "test")
-    video = next(n for n in series if n["conditions"] == "video")
+    assert {n["conditions"] for n in series} == {"test:drill", "video:match"}
+    test = next(n for n in series if n["conditions"].startswith("test:"))
+    video = next(n for n in series if n["conditions"] == "video:match")
     # Each trend is within its own conditions: never test → match.
     assert [r["value"] for r in test["results"]] == [6.5, 6.9] and test["first"] == 6.5
     assert [r["value"] for r in video["results"]] == [6.1, 7.4] and video["first"] == 6.1
@@ -147,3 +147,43 @@ def test_the_day_after_a_test_window_is_unchanged():
     ]
     assert training.tests_due(videos, MON, ["short_speed"]) == []
     assert training.tests_due(videos, MON + timedelta(days=30), ["short_speed"])[0] == "sprint_30m"
+
+
+def test_same_source_but_different_conditions_stay_apart():
+    """Stage 4 carry-over: comparable means the same drill, or the same kind of video."""
+
+    def v(day: int, kind: str, value: float, drill: str | None = None) -> dict:
+        return {
+            "id": f"v{day}",
+            "status": "READY",
+            "clip_type": kind,
+            "drill": drill,
+            "created_at": datetime(2026, 11, day, tzinfo=UTC),
+            "result": {"metrics": {"sprint_30m_s": value}},
+        }
+
+    videos = [
+        v(25, "training", 4.9),
+        v(20, "match", 4.6),
+        v(15, "drill", 4.8, "agility_5105"),
+        v(10, "drill", 5.0, "sprint_30m"),
+        v(5, "drill", 5.2, "sprint_30m"),
+    ]
+    series = {n["conditions"]: n for n in progress.numbers(videos) if n["metric"] == "sprint_30m_s"}
+    assert set(series) == {"test:sprint_30m", "test:agility_5105", "video:match", "video:training"}
+    assert [r["value"] for r in series["test:sprint_30m"]["results"]] == [5.2, 5.0]
+    assert series["video:match"]["conditionsLabel"] == "From matches"
+    assert "Sprint test" in series["test:sprint_30m"]["conditionsNote"]
+
+
+def test_a_session_moved_onto_a_team_day_is_allowed_and_made_light():
+    with TestClient(app) as client:
+        h = _player(client, "mover@example.com", goal="standout")
+        client.post("/v1/events", json={"kind": "team", "weekdays": [1]}, headers=headers(h))  # Tuesday
+        wk = client.get("/v1/week", headers=headers(h)).json()
+        key = next(i["id"] for d in wk["days"] for i in d["items"] if i["kind"] == "pep")
+        tue = (MON + timedelta(days=1)).isoformat()
+        r = client.post(f"/v1/sessions/{key}/move", json={"to": tue}, headers=headers(h))
+        assert r.status_code == 200  # the player's choice stands
+        moved = next(i for d in r.json()["days"] for i in d["items"] if i["id"] == key)
+        assert moved["mode"] == "light" and moved["moved"]

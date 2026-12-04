@@ -208,6 +208,7 @@ class _DayBlock extends StatelessWidget {
       onAcceptWithDetails: (d) async {
         final s = context.read<AppState>();
         try {
+          if (!await okToMoveOnto(context, day)) return;
           s.setWeek(await s.api.moveSession(d.data.$1.id, day.date));
           if (context.mounted) showToast(context, 'Moved to ${day.weekday}');
         } catch (e) {
@@ -322,6 +323,24 @@ class _ItemRow extends StatelessWidget {
   }
 }
 
+/// Moving a Pep session onto a day with the player's team training or a match:
+/// ask first (Pep keeps those days clear), but let them decide. On the server
+/// a session moved onto a team day becomes light.
+Future<bool> okToMoveOnto(BuildContext context, WeekDay day) async {
+  final team = day.items.where((i) => i.kind == 'team' || i.kind == 'match').firstOrNull;
+  if (team == null) return true;
+  final match = team.kind == 'match';
+  return confirmSheet(
+    context,
+    title: match ? "That's match day" : "That's a team training day",
+    text: match
+        ? "${day.weekday} is your match. Pep keeps match days clear so you're fresh for the game. Move it there anyway?"
+        : "${day.weekday} already has ${team.title.toLowerCase()}. Pep keeps team days clear so you don't do too much in one day. If you move it there, Pep makes it a light session.",
+    action: 'Move it anyway',
+    keep: 'Pick another day',
+  );
+}
+
 /// Tap a planned Pep session: start it, move it to another day, or skip it.
 /// Pep keeps the rest of the week as it is; moving to the day before a match
 /// makes it a light session (the server decides, the app just shows it).
@@ -363,7 +382,11 @@ Future<void> showSessionActions(BuildContext context, WeekItem item, WeekDay day
           Wrap(spacing: 8, runSpacing: 8, children: [
             for (final d in options)
               OutlinedButton(
-                onPressed: () => run(() => s.api.moveSession(item.id, d), 'Moved to ${_weekdayName(d)}'),
+                onPressed: () async {
+                  final target = week?.days.where((x) => DateUtils.isSameDay(x.date, d)).firstOrNull;
+                  if (target != null && !await okToMoveOnto(ctx, target)) return;
+                  await run(() => s.api.moveSession(item.id, d), 'Moved to ${_weekdayName(d)}');
+                },
                 child: Text(_weekdayName(d)),
               ),
           ]),

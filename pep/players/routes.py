@@ -162,6 +162,9 @@ class SettingsIn(Body):
     # Casual mode: the player asked for a plan (stage 2 refinement). Choosing a
     # number of sessions sets it too; see store.plan_sessions.
     plan_opt_in: bool | None = None
+    # Explore: the player turned their optional player card on (UX spec v1.1
+    # D6). Players with other goals always have one; this never shares it.
+    player_card: bool | None = None
     # Onboarding v2: what kit the player has, and how Pep talks to them.
     kit: list[Literal["ball", "wall", "space", "cones", "gym"]] | None = Field(None, max_length=5)
     pep_voice: Literal["street", "coach"] | None = None
@@ -262,6 +265,13 @@ def _me(user: dict) -> dict:
         # "already said yes" tick count (testers only, texts off)? Added fields.
         "under18Signup": guardian.under18_signup_allowed(user["id"]),
         "selfConfirm": guardian.self_confirm_counts(user["id"]),
+        # Stage 4: what this player may do right now (adults: everything; under
+        # 18: the guardian's answers), so the app offers only allowed actions.
+        # The server still checks each action itself. Added field.
+        "permissions": {
+            **guardian.permissions(user["id"], age, p["guardian_consent"]),
+            "post": pitchside.can_post(user["id"]),
+        },
     }
 
 
