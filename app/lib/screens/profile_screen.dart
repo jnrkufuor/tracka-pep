@@ -145,8 +145,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final children = <Widget>[
       Row(children: [
         Expanded(child: Text('Me', style: Theme.of(context).textTheme.headlineLarge?.copyWith(fontSize: 30))),
-        BRoundButton(icon: 'share', label: 'Share your card', onTap: () => _go(const ShareCardScreen())),
-        const SizedBox(width: 8),
+        // Share only when it's allowed (spec §9: "share when eligible"; under 18
+        // that means the guardian said yes to card sharing).
+        if (me.can('shareCard')) ...[
+          BRoundButton(icon: 'share', label: 'Share your card', onTap: () => _go(const ShareCardScreen())),
+          const SizedBox(width: 8),
+        ],
         BRoundButton(icon: 'gear', label: 'Settings', onTap: () => _go(const SettingsScreen())),
       ]),
       PlayerCardHero(

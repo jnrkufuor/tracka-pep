@@ -133,6 +133,15 @@ void main() {
       await _done(tester, s);
     });
 
+    testWidgets("under 18 without the guardian's card yes: no share button", (tester) async {
+      final me = meWith(goal: 'academy', top: {
+        'permissions': {'account': true, 'post': false, 'shareCard': false, 'search': false, 'games': false},
+      });
+      final s = await _pump(tester, const ProfileScreen(), goal: 'academy', extra: {'/v1/me': me});
+      expect(find.bySemanticsLabel('Share your card'), findsNothing);
+      await _done(tester, s);
+    });
+
     testWidgets('Activity links to existing records', (tester) async {
       final s = await _pump(tester, const ProfileScreen(), goal: 'school');
       await tester.tap(find.text('Activity').first);
