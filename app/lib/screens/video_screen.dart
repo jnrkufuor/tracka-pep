@@ -30,6 +30,10 @@ class VideoScreen extends StatefulWidget {
 class _VideoScreenState extends State<VideoScreen> {
   Video? _v;
   String? _error;
+
+  /// The details loaded but the video itself wouldn't play (missing file,
+  /// expired link, slow network). Stage 6: say so, keep the rest of the page.
+  bool _playFailed = false;
   VideoPlayerController? _player;
   bool _overlay = false;
   Timer? _poll;
@@ -55,7 +59,14 @@ class _VideoScreenState extends State<VideoScreen> {
         _v = v;
         _error = null;
       });
-      if (_player == null && v.videoUrl != null) await _play(v.videoUrl!, seekTo: widget.startAt);
+      if (_player == null && v.videoUrl != null) {
+        try {
+          await _play(v.videoUrl!, seekTo: widget.startAt);
+          if (mounted && _playFailed) setState(() => _playFailed = false);
+        } catch (_) {
+          if (mounted) setState(() => _playFailed = true);
+        }
+      }
       _poll?.cancel();
       if (v.processing) _poll = Timer(const Duration(seconds: 5), _load);
       if (!v.processing && mounted) context.read<AppState>().refresh();
@@ -191,6 +202,10 @@ class _VideoScreenState extends State<VideoScreen> {
           ? (_error == null ? const Center(child: CircularProgressIndicator()) : StateView.error(onRetry: _load))
           : ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 32), children: [
               if (_player != null) _Player(controller: _player!, moments: v.analysis?.moments ?? const [], onSeek: _seek),
+              if (_player == null && _playFailed) ...[
+                const InfoNote("This video won't play right now. Your notes and scores are still here."),
+                Align(alignment: Alignment.centerLeft, child: TextButton(onPressed: _load, child: const Text('Try again'))),
+              ],
               if (v.overlayUrl != null)
                 Align(
                   alignment: Alignment.centerRight,

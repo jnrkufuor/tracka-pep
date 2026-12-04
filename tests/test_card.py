@@ -65,7 +65,7 @@ def test_under_18_needs_the_guardians_yes_and_loses_it_on_revoke(monkeypatch):
     with TestClient(app) as client:
         h = signup(client)
         complete_profile(client, h, birth="2011-05-05")
-        client.put("/v1/guardian", json={"phone": PHONE}, headers=headers(h))
+        client.put("/v1/guardian", json={"phone": PHONE, "relation": "parent"}, headers=headers(h))
         link = re.search(r"/g/([A-Z0-9]{4})", sms.last_text_to(PHONE)).group(1)
         g = _verified(client, link)
         client.post(f"/v1/g/{link}/decide", json={"kind": "account", "yes": True, "agree": True}, headers=g)

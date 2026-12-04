@@ -323,3 +323,36 @@ Exercises added as features were built. Each one points at real code.
    then gets a short-lived storage link. Closing the last few minutes needs
    streaming through Tracka or a CDN that can refuse to renew tokens; that's
    the open launch item in SHARING.md.
+31. **Who may say yes.** Read `CONSENTING` and `decide` in
+   `pep/players/guardian.py`. A 15-year-old enters her coach's number as her
+   guardian. The coach opens the guardian page and taps approve. What
+   happens, and why doesn't Tracka just trust the chip the player picked?
+
+   *Answer:* The server answers 422 and the account stays private: only a
+   `parent` or `guardian` relation can give account consent, and the page
+   only offers those two. A coach may be a trusted adult, but CONSENT has to
+   come from someone with legal responsibility for the child. The player's
+   choice is a claim, not proof, so the rule sits on the server (where it
+   can't be skipped) and the page asks the person approving to confirm who
+   they are. Old approvals stored with "coach" now read as pending: when a
+   rule tightens, existing data has to meet it too (a BACKFILL decision).
+32. **Two kinds of "stop".** On the guardian page, compare "Turn off all
+   sharing" with "Withdraw consent for the account". For each, what can the
+   player still do the next morning?
+
+   *Answer:* After *sharing off* the account is still approved: the player
+   uploads privately, trains and gets Pep's feedback; posts, card, search
+   and games are off, and each can be asked for again. After *withdrawing
+   consent* the account itself is back in private mode: no uploads or
+   sharing until a parent or guardian approves again. Nothing is deleted in
+   either case. Separating them is GRANULAR CONSENT: one big switch makes
+   people choose between "everything" and "nothing", and a worried parent
+   who only wanted the card gone shouldn't have to close the whole account.
+33. **Joining versus organising.** Why can an under-18 with the games yes
+   join a game but get 403 when putting one on?
+
+   *Answer:* Joining means turning up to a game an adult arranged. Putting
+   one on means choosing a pitch and a time and inviting strangers, a bigger
+   safeguarding risk, so it's a separate CAPABILITY that the server keeps
+   for adults for now (`canHost`). The app hides "Plan a game" and says why,
+   but the server check is what actually enforces it.

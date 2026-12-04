@@ -33,7 +33,7 @@ def _minor_with_guardian(client, email: str = "kid@example.com") -> tuple[dict, 
     (the code is read from the placeholder outbox, as in every guardian test)."""
     h = signup(client, email)
     complete_profile(client, h, birth="2011-05-05")
-    client.put("/v1/guardian", json={"phone": PHONE}, headers=headers(h))
+    client.put("/v1/guardian", json={"phone": PHONE, "relation": "parent"}, headers=headers(h))
     link = re.search(r"/g/([A-Z0-9]{4})", sms.last_text_to(PHONE)).group(1)
     g = _verified(client, link)
     r = client.post(f"/v1/g/{link}/decide", json={"kind": "account", "yes": True, "agree": True}, headers=g)
@@ -220,7 +220,7 @@ def test_the_external_card_is_an_allowlist_and_minors_never_show_a_photo():
             assert f"'{k}'" not in flat, k
         assert "Bantama" not in flat and "Kofi Mensah" not in flat and "2011" not in flat
         html = client.get(f"/c/{token}").text
-        assert "Contact goes through the player" in html and "Bantama" not in html
+        assert "no way to message or contact this player" in html and "Bantama" not in html
         assert "noindex" in html
 
 
@@ -260,7 +260,7 @@ def test_a_guardian_session_only_opens_its_own_child():
         _, link_a, g_a = _minor_with_guardian(client, "k1@example.com")
         h2 = signup(client, "k2@example.com")
         complete_profile(client, h2, birth="2011-06-06")
-        client.put("/v1/guardian", json={"phone": "020 555 1234"}, headers=headers(h2))
+        client.put("/v1/guardian", json={"phone": "020 555 1234", "relation": "parent"}, headers=headers(h2))
         link_b = re.search(r"/g/([A-Z0-9]{4})", sms.last_text_to("020 555 1234")).group(1)
         assert link_a != link_b
         assert (

@@ -261,6 +261,7 @@ final Map<String, Object> fixtures = {
   },
   '/v1/games': {
     'canJoin': true,
+    'canHost': false, // the fixture player is 16
     'games': [
       {
         'id': 'g1',
