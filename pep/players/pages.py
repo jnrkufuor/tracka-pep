@@ -109,7 +109,7 @@ function page(d) {
   const gamesBox = $('div', {className: 'card'});
   const redraw = () => {
     drawRows(ROWS, rowsBox);
-    drawRows([['games', 'games', 'Football games near you', first => 'Say they are interested in, or put on, games at pitches nearby. Separate from sharing.']], gamesBox);
+    drawRows([['games', 'games', 'Football games near you', first => 'Say they are interested in games other people put on at pitches nearby. Under-18s can join games, not organise them. Separate from sharing.']], gamesBox);
     confirmBtn.disabled = !Object.keys(draft).some(k => draft[k] !== !!d.permissions[k]);
   };
   confirmBtn.onclick = async () => {

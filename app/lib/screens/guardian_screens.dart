@@ -33,7 +33,7 @@ const _kindWords = {
   'post': ('Posting videos', 'Other players can see what you post.'),
   'share_card': ('Sharing your player card', 'Only people with your link can open it.'),
   'search': ('Showing up in search', 'Other players your age can find your profile.'),
-  'games': ('Joining football games', 'Say you are interested in, or put on, games at pitches near you.'),
+  'games': ('Joining football games', 'Join games other people put on at pitches near you. Under-18s can join, not organise.'),
 };
 
 /// The card on Home while the guardian hasn't said yes.
