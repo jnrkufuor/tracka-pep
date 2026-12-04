@@ -131,8 +131,8 @@ class MyPlanScreen extends StatelessWidget {
 }
 
 /// One of Pep's four doors on the overview: icon, name, one line of status.
-class PepTile extends StatelessWidget {
-  const PepTile({super.key, required this.icon, required this.colour, required this.title, required this.sub, required this.onTap, this.fresh = false});
+class PepDoor extends StatelessWidget {
+  const PepDoor({super.key, required this.icon, required this.colour, required this.title, required this.sub, required this.onTap, this.fresh = false});
 
   final String icon;
   final Color colour;

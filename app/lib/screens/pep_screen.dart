@@ -217,21 +217,21 @@ class _PepScreenState extends State<PepScreen> {
     };
 
     // Tile order follows the goal: feedback is prominent for Pathway and Push (spec §7).
-    final plan = PepTile(
+    final plan = PepDoor(
       icon: 'calendar',
       colour: Tk.green,
       title: 'My plan',
       sub: pep.isEmpty ? (team.isEmpty ? 'Nothing planned this week' : 'Your team this week') : '$done of ${pep.length} sessions done',
       onTap: () => _go(const MyPlanScreen()),
     );
-    final focusTile = PepTile(
+    final focusTile = PepDoor(
       icon: 'target',
       colour: Tk.blue,
       title: 'My focus',
       sub: f == null ? '…' : (f.focus.isEmpty ? 'Picked after your first video or test' : f.focus.first.name),
       onTap: () => _go(const FocusScreen()),
     );
-    final feedback = PepTile(
+    final feedback = PepDoor(
       icon: 'eye2',
       colour: Tk.pep,
       title: 'Video feedback',
@@ -239,7 +239,7 @@ class _PepScreenState extends State<PepScreen> {
       fresh: ready.isNotEmpty && ready.first.reviewNote != null,
       onTap: () => _go(const ReviewsScreen()),
     );
-    final prog = PepTile(
+    final prog = PepDoor(
       icon: 'chart',
       colour: Tk.gold,
       title: 'Progress',
