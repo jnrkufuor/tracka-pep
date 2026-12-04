@@ -82,7 +82,9 @@ portfolio = Table(
 # Clip states a portfolio may hold: watched by Pep, or saved without Pep.
 PORTFOLIO_OK = ("READY", "SAVED")
 MAX_CLIPS = 6
-DEFAULT_SHOW = {"bests": True, "skills": True, "clips": True, "photo": True}
+# The photo is off until the player (an adult) switches it on: UX spec v1.1
+# §13, "adult photo only if explicitly selected" (Stage 5; it was on before).
+DEFAULT_SHOW = {"bests": True, "skills": True, "clips": True, "photo": False}
 
 POSITION_NAMES = {
     "GK": "Goalkeeper",

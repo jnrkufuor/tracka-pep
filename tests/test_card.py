@@ -103,6 +103,8 @@ def test_adult_card_shows_the_photo_only_while_the_switch_is_on():
         client.put("/v1/me/photo", files={"photo": ("me.jpg", JPG, "image/jpeg")}, headers=headers(h))
         v = client.put("/v1/card/link", json={"on": True}, headers=headers(h)).json()
         token = v["link"]["url"].rsplit("/c/", 1)[1]
+        assert client.get(f"/v1/c/{token}").json()["photoUrl"] is None  # off until chosen (Stage 5)
+        client.patch("/v1/card", json={"show": {"photo": True}}, headers=headers(h))
         assert client.get(f"/v1/c/{token}").json()["photoUrl"]
         client.patch("/v1/card", json={"show": {"photo": False}}, headers=headers(h))
         assert client.get(f"/v1/c/{token}").json()["photoUrl"] is None

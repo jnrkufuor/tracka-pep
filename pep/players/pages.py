@@ -220,7 +220,13 @@ def card_page(token: str, req: Request) -> HTMLResponse:
     meta = " · ".join(
         e(x) for x in (c["foot"] and f"{c['foot'].title()} foot", c["region"], c["level"], c["ageGroup"]) if x
     )
-    rows = [
+    rows = []
+    # Adults only, only if they switched it on; served through the gated route.
+    if c.get("photoUrl"):
+        rows.append(
+            f'<img src="{e(c["photoUrl"])}" alt="" style="width:96px;height:96px;border-radius:50%;object-fit:cover;margin-bottom:10px">'
+        )
+    rows += [
         f'<div class="eyebrow">Player card</div><h1>{e(c["shirtName"])}{" · " + e(c["shirtNumber"]) if c["shirtNumber"] else ""}</h1>'
     ]
     rows.append(f'<p class="muted">{e(c["positionName"] or "")}<br>{meta}</p>')

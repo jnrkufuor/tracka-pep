@@ -232,7 +232,10 @@ def test_adult_photo_only_through_the_gate_and_only_while_on():
         complete_profile(client, h)
         client.put("/v1/me/photo", files={"photo": ("me.jpg", JPG, "image/jpeg")}, headers=headers(h))
         token = _token(client, h)
+        assert client.get(f"/v1/c/{token}").json()["photoUrl"] is None  # not until they choose it
+        client.patch("/v1/card", json={"show": {"photo": True}}, headers=headers(h))
         assert client.get(f"/v1/c/{token}").json()["photoUrl"].endswith(f"/v1/c/{token}/photo")
+        assert f"/v1/c/{token}/photo" in client.get(f"/c/{token}").text
         assert client.get(f"/v1/c/{token}/photo", follow_redirects=False).status_code in (302, 307)
         client.patch("/v1/card", json={"show": {"photo": False}}, headers=headers(h))
         assert client.get(f"/v1/c/{token}/photo").status_code == 404
