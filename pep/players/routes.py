@@ -50,7 +50,7 @@ from ..log import get_logger
 from ..storage import StorageDown, save, storage
 from . import auth, details, guardian, photos, pitchside, review, sms, store
 from .coach import summary
-from .skill_areas import skill_areas
+from .skill_areas import public_bands, skill_areas
 
 log = get_logger(__name__)
 router = APIRouter(prefix="/v1", tags=["player app"])
@@ -588,7 +588,9 @@ def coach(user: dict = Depends(auth.current_user)) -> dict:
     videos = store.list_videos(user["id"])
     p = store.get_profile(user["id"])
     out = summary(videos, p["positions"])
-    out["skillAreas"] = skill_areas(videos, p["positions"], store.age_on(p["birth_date"]), p["sex"])
+    out["skillAreas"] = public_bands(
+        skill_areas(videos, p["positions"], store.age_on(p["birth_date"]), p["sex"])
+    )
     return out
 
 

@@ -20,13 +20,6 @@ import 'upload_screen.dart';
 /// off or replace. Under 18, sharing needs your guardian's yes. What the card
 /// may show is decided on the server (pep/players/card.py), never here.
 
-Band? _band(String label) {
-  for (final b in Band.values) {
-    if (b.label == label) return b;
-  }
-  return null;
-}
-
 /// The card as people with your link see it (canvas "What people with your
 /// link see"): the same player card as Me, your facts, your portfolio clips,
 /// your skills summary and bests. The photo is there only if the server
@@ -124,7 +117,6 @@ class PlayerCardView extends StatelessWidget {
                       if (sk.average != null) ...[const SizedBox(height: 3), Text(sk.average!, style: bNote)],
                     ]),
                   ),
-                  if (_band(sk.band) != null) ...[const SizedBox(width: 10), BandPill(_band(sk.band)!)],
                 ]),
               ),
           ]),
@@ -802,11 +794,11 @@ class _PlayerCardHeroState extends State<PlayerCardHero> with SingleTickerProvid
             const SizedBox(height: 4),
             Text(w.style ?? 'Not picked yet', style: const TextStyle(fontFamily: TType.display, fontSize: 28, height: 1, fontWeight: FontWeight.w600, color: Colors.white)),
             const SizedBox(height: 18),
-            label('Strengths'),
+            label('Improving'),
             const SizedBox(height: 7),
             if (w.strengths.isEmpty) const Text('Pep fills this in from your videos.', style: TextStyle(fontSize: 13, color: Color(0xCCFFFFFF))) else pills(w.strengths),
             const SizedBox(height: 18),
-            label('Growth areas'),
+            label('Working on'),
             const SizedBox(height: 7),
             if (w.growth.isEmpty) const Text('Nothing yet.', style: TextStyle(fontSize: 13, color: Color(0xCCFFFFFF))) else pills(w.growth),
             const Spacer(),

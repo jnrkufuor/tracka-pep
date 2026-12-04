@@ -56,7 +56,7 @@ from ..config import settings
 from ..scoring.norms import age_band
 from ..storage import storage
 from . import auth, details, guardian, photos, store
-from .skill_areas import AGE_LABEL, skill_areas
+from .skill_areas import AGE_LABEL, SHOW_BANDS, skill_areas
 
 share_links = Table(
     "share_links",
@@ -76,10 +76,8 @@ portfolio = Table(
     Column("position", Integer, nullable=False, default=0),
 )
 
-# Skill bands and comparisons on the shared card: off until the norms are
-# validated with Tracka's own data (UX spec v1.1, decision D3).
-SHOW_BANDS = False
-
+# Skill bands and comparisons on the shared card follow skill_areas.SHOW_BANDS:
+# off until the norms are validated with Tracka's own data (UX spec v1.1, D3).
 # Clip states a portfolio may hold: watched by Pep, or saved without Pep.
 PORTFOLIO_OK = ("READY", "SAVED")
 MAX_CLIPS = 6

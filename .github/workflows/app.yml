@@ -4,6 +4,11 @@
 #   web      build the web app; deploy it to Cloudflare Pages when the secrets are set
 #   android  build installable APKs (download them from the run's Artifacts)
 #
+# Quick check while iterating on a branch: put test file paths (one per line,
+# relative to app/) in app/test/.wip. Then `check` runs only analyze and those
+# tests, and the pictures and builds are skipped. Delete the file before the
+# run that's meant for review (main never has it).
+#
 # iOS builds need a Mac runner and an Apple developer account: see docs/handbook/09-mobile.md.
 
 name: App
@@ -29,29 +34,39 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write   # to save the screen pictures to the app-shots branch
+    outputs:
+      wip: ${{ steps.mode.outputs.wip }}
     steps:
       - uses: actions/checkout@v4
+      - name: Quick check or full run
+        id: mode
+        run: |
+          if [ -f test/.wip ] && [ "$GITHUB_REF_NAME" != "main" ]; then echo "wip=true" >> "$GITHUB_OUTPUT"; echo "Quick check: $(tr '\n' ' ' < test/.wip)"; else echo "wip=false" >> "$GITHUB_OUTPUT"; fi
       - uses: subosito/flutter-action@v2
         with: { channel: stable, cache: true }
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos
-      - run: flutter test --exclude-tags shots
+      - name: Tests
+        run: |
+          if [ "${{ steps.mode.outputs.wip }}" = true ]; then flutter test $(grep -v '^#' test/.wip | tr '\n' ' '); else flutter test --exclude-tags shots; fi
       # Pictures of the main screens with the real fonts (test/shots_test.dart),
       # saved to the `app-shots` branch to compare with the design canvas.
       - name: Screen pictures
+        if: steps.mode.outputs.wip != 'true'
         run: flutter test --tags shots --update-goldens test/shots_test.dart
       # Each run's pictures are kept as a download (90 days), and each branch
       # has its own picture branch: main → `app-shots`, any other branch →
       # `app-shots-<branch>`. So one stage's pictures never overwrite another's
       # and stages can be compared side by side.
       - name: Keep the pictures with this run
+        if: steps.mode.outputs.wip != 'true'
         uses: actions/upload-artifact@v4
         with:
           name: screen-pictures
           path: app/test/shots/*.png
           retention-days: 90
       - name: Save the pictures to this branch's picture branch
-        if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+        if: steps.mode.outputs.wip != 'true' && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)
         run: |
           src="${GITHUB_HEAD_REF:-$GITHUB_REF_NAME}"
           if [ "$src" = "main" ]; then dest=app-shots; else dest="app-shots-$(echo "$src" | tr -c 'A-Za-z0-9._-' '-' | sed 's/-*$//')"; fi
@@ -64,6 +79,7 @@ jobs:
 
   web:
     needs: check
+    if: needs.check.outputs.wip != 'true'
     runs-on: ubuntu-latest
     env:
       # The API the web app talks to (the Render address, no slash at the end).
@@ -90,6 +106,7 @@ jobs:
 
   android:
     needs: check
+    if: needs.check.outputs.wip != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:

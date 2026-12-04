@@ -141,7 +141,9 @@ def test_upload_analyse_library_and_coach_summary(blank_video, fake_perceiver):
         areas = coach["skillAreas"]
         assert areas["ageGroup"] and areas["groups"]
         top = next(i for g in areas["groups"] for i in g["items"] if i["id"] == "top_speed")
-        assert top["state"] == "measured" and top["band"] and "km/h" in top["average"]
+        # D3: the measurement shows, the unvalidated band and comparison don't.
+        assert top["state"] == "measured" and top["band"] is None and "km/h" in top["average"]
+        assert areas["comparedWith"] == ""
         assert client.get("/v1/opportunities", headers=headers(h)).json() == {"comingSoon": True, "items": []}
 
 

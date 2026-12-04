@@ -416,7 +416,6 @@ class PastChallenges extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Band? band(String? label) => Band.values.where((b) => b.label == label).firstOrNull;
     return Panel(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
       child: Column(children: [
@@ -434,7 +433,6 @@ class PastChallenges extends StatelessWidget {
               ),
               Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
                 if (p.best != null) Text(p.best!, style: TType.stat.copyWith(fontSize: 18, color: Tk.ink)),
-                if (band(p.band) != null) ...[const SizedBox(height: 6), BandPill(band(p.band)!)],
               ]),
             ]),
           ),
@@ -559,7 +557,7 @@ class _AllChallengesScreenState extends State<AllChallengesScreen> {
           ChallengeList(state: x, reload: _load, funTitle: 'Just for fun', list: true),
           const BLab('Your past challenges'),
           if (x.past.isEmpty) const EmptyNote('None yet.') else PastChallenges(past: x.past),
-          InfoNote('Compared with ${x.comparedWith.isEmpty ? 'players your age' : x.comparedWith} who tried it. Your attempts stay private unless you post them.'),
+          const InfoNote('Your best from your own attempts. Your attempts stay private unless you post them.'),
         ],
       ],
     );

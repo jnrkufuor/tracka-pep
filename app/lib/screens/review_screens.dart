@@ -8,6 +8,7 @@ import '../widgets/board.dart';
 import '../widgets/ds.dart';
 import '../widgets/pep.dart';
 import 'home_screen.dart' show openUpload;
+import 'pep_screen.dart' show FilmTip;
 import 'training_screens.dart' show WeekScreen;
 import 'video_screen.dart';
 
@@ -299,18 +300,41 @@ Future<void> showTipDrill(BuildContext context, ReviewTip tip) {
 }
 
 /// Pep › Reviews: clips Pep is watching, then ready reviews, newest first.
-class ReviewsScreen extends StatelessWidget {
+class ReviewsScreen extends StatefulWidget {
   const ReviewsScreen({super.key});
+
+  @override
+  State<ReviewsScreen> createState() => _ReviewsScreenState();
+}
+
+/// Video feedback (UX spec v1.1 §7): the newest review, one related tip,
+/// then every review. Tips have their own page; nothing is shown twice.
+class _ReviewsScreenState extends State<ReviewsScreen> {
+  List<ReviewTip>? tips;
+
+  @override
+  void initState() {
+    super.initState();
+    context.read<AppState>().api.tips().then((t) {
+      if (mounted) setState(() => tips = t);
+    }).catchError((_) {
+      if (mounted) setState(() => tips = const []);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
     final watching = s.videos.where((v) => v.processing).toList();
     final ready = s.videos.where((v) => v.status == 'READY').toList();
+    final newest = ready.firstOrNull;
+    // The tip from the newest review if there is one, else the newest tip.
+    final tip = tips?.where((t) => t.videoId == newest?.id).firstOrNull ?? tips?.firstOrNull;
+    void go(Widget p) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => p));
     return BPage(
       eyebrow: 'Pep',
-      title: 'Reviews',
-      sub: "Every video I've watched for you, with what went well and what to work on next.",
+      title: 'Video feedback',
+      sub: "What I saw in the videos you sent me: what went well and one thing to try next.",
       children: [
         for (final v in watching)
           Panel(
@@ -328,9 +352,31 @@ class ReviewsScreen extends StatelessWidget {
             ]),
           ),
         if (ready.isEmpty && watching.isEmpty)
-          const EmptyNote('No reviews yet.'),
-        if (ready.isNotEmpty) const BLab('Ready'),
-        for (final (i, v) in ready.indexed) _ReviewRow(v, fresh: i == 0),
+          const BDashed(
+            padding: EdgeInsets.all(16),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text("No feedback yet. Send me a video like this and I'll show you one thing you do well and one to try.",
+                  style: TextStyle(fontSize: 13, height: 1.45, color: Tk.muted)),
+              SizedBox(height: 14),
+              FilmTip('camera', 'Film from the side', 'Halfway line or touchline, phone sideways'),
+              SizedBox(height: 14),
+              FilmTip('you', 'Keep your whole body in frame', 'Head to boots, the whole video'),
+              SizedBox(height: 14),
+              FilmTip('clock', 'Up to 3 minutes', 'One drill, or a short passage of a match'),
+            ]),
+          ),
+        if (newest != null) ...[
+          const BLab('Newest'),
+          _ReviewRow(newest, fresh: true),
+        ],
+        if (tip != null) ...[
+          BLab('One thing to try', link: 'All tips', onLink: () => go(const TipsScreen())),
+          TipCard(tip: tip, showClip: true),
+        ],
+        if (ready.length > 1) ...[
+          const BLab('Earlier'),
+          for (final v in ready.skip(1)) _ReviewRow(v),
+        ],
         BCta('Send Pep a video', onTap: () => openUpload(context)),
         const InfoNote(InfoNote.pep),
       ],

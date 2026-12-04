@@ -29,7 +29,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from pydantic.alias_generators import to_camel
 
 from . import auth, review, store, training
-from .skill_areas import skill_areas
+from .skill_areas import public_bands, skill_areas
 
 # No prefix here: routes.py includes this router into its own /v1 router.
 router = APIRouter(tags=["player app: training"])
@@ -274,9 +274,9 @@ def focus(user: dict = Depends(auth.current_user)) -> dict:
     uid = user["id"]
     videos = store.list_videos(uid)
     p = store.get_profile(uid)
-    areas = skill_areas(videos, p["positions"], store.age_on(p["birth_date"]), p["sex"])
+    areas = public_bands(skill_areas(videos, p["positions"], store.age_on(p["birth_date"]), p["sex"]))
     items = {i["id"]: i | {"group": g["name"]} for g in areas["groups"] for i in g["items"]}
-    keep = ("id", "name", "group", "state", "band", "trend", "confidence", "average", "what")
+    keep = ("id", "name", "group", "state", "band", "trend", "confidence", "average", "what", "why")
     now_on = [{k: items[f["id"]].get(k) for k in keep} for f in _focus(uid, videos) if f["id"] in items]
     growing = [{k: i.get(k) for k in keep} for i in items.values() if i["trend"] == "growing"][:3]
 

@@ -417,6 +417,9 @@ Future<AppState> readyState({bool dayOne = false, bool fresh = false, String? go
     if (dayOne || fresh) ...dayOneFixtures,
     if (goal != null) '/v1/me': fresh ? freshMe(goal) : meWith(goal: goal),
     if (goal != null) '/v1/week': weekFor(goal, fresh: fresh),
+    // A new account has no reviews, tips or measured skills either.
+    if (fresh) '/v1/tips': <Object>[],
+    if (fresh) '/v1/coach': {'clipsUploaded': 0, 'clipsAnalysed': 0},
     ...extra,
   };
   final api = ApiClient(client: fakeServer(overrides: overrides), cache: MemoryCache());

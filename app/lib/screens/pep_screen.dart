@@ -11,19 +11,26 @@ import '../widgets/board.dart';
 import '../widgets/ds.dart';
 import '../widgets/pep.dart';
 import '../widgets/scout_road.dart';
-import '../widgets/skill_areas_view.dart' show AreasScreen, PositionsScreen, SkillScreen;
-import 'home_screen.dart' show TodayHero, openUpload;
+import '../state/goal_config.dart';
+import 'home_screen.dart' show openUpload, showCountdownSheet;
+import 'pep_destinations.dart';
+import 'pitchside_screen.dart' show AllChallengesScreen;
 import 'profile_screen.dart' show EditProfileScreen;
 import 'review_screens.dart';
 import 'training_screens.dart';
 
-/// The Pep tab (canvas: Pep tab, Focus and tests, How a test works).
+/// The Pep tab (UX spec v1.1 §7; Stage 3).
 ///
-/// Pep talks to you about your week and your growth: a greeting that knows
-/// your next match, shortcuts (reviews, tips, schedule, sessions, focus,
-/// health), what's growing, today's training, and what's new from Pep.
-/// Ratings are bands and trends, never a 0-100 score (DESIGN.md). Purple is
-/// Pep's colour; your main colour is you.
+/// Three states, from the goal (goal_config.dart, PlanActivation):
+///   active    Pep and one line for this goal → the one next step (small:
+///             Home has the big card) → four destinations (My plan, My focus,
+///             Video feedback, Progress) → the trial date (Trial-ready) or
+///             profile preparation (Pathway) → health and recovery.
+///   Casual    no plan unless asked: a video looked at, a challenge, results
+///             if any, and "Want a training plan?".
+///   Explore   Meet Pep, one-off video feedback, choose a goal. No grids.
+/// No bands or comparisons anywhere (D3): measurements, bests and your own
+/// trend only. Purple is Pep's colour; your main colour is you.
 class PepScreen extends StatefulWidget {
   const PepScreen({super.key});
 
@@ -47,8 +54,8 @@ class PepScreen extends StatefulWidget {
 
 class _PepScreenState extends State<PepScreen> {
   FocusState? focus;
-  List<ReviewTip>? tips;
   ProgressState? progress;
+  bool _roadOpen = false;
 
   @override
   void initState() {
@@ -63,10 +70,6 @@ class _PepScreenState extends State<PepScreen> {
       if (mounted) setState(() => focus = f);
     } catch (_) {}
     try {
-      final t = await api.tips();
-      if (mounted) setState(() => tips = t);
-    } catch (_) {}
-    try {
       final p = await api.progress();
       if (mounted) setState(() => progress = p);
     } catch (_) {}
@@ -78,32 +81,28 @@ class _PepScreenState extends State<PepScreen> {
     return name.isEmpty ? '$part!' : '$part, $name!';
   }
 
-  void _go(Widget page) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
-
-  void _test() {
-    final t = focus?.nextTest;
-    _go(t == null ? const FocusScreen() : TestScreen(drill: t.drill, name: t.name));
-  }
+  void _go(Widget page) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => page)).then((_) => _load());
 
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
-    final f = focus;
-    final ready = s.videos.where((v) => v.status == 'READY').toList();
-    final newest = ready.firstOrNull;
-    final name = s.me?.profile.firstName ?? '';
-    final tested = f?.bests.isNotEmpty ?? false;
-    // Day one (canvas "Pep tab on day one"): a starter week, no tips yet.
-    final dayOne = ready.isEmpty && !tested;
-    final mood = switch (s.health?.status) {
+    final goal = s.me?.profile.goal;
+    final cfg = goalConfig(goal, level: s.me?.profile.level);
+    final health = s.health?.status ?? s.week?.health ?? 'fine';
+    final hurt = health == 'pain' || health == 'injured';
+    final mood = switch (health) {
       'pain' || 'injured' => PepMood.concerned,
       'sore' => PepMood.calm,
-      _ => dayOne || newest != null ? PepMood.excited : pepIdleMood(),
+      _ => pepIdleMood(),
     };
-    // Goal "just looking around" (canvas: Pep tab without a goal): Pep offers
-    // to guide you instead of showing a plan you didn't ask for.
-    final looking = s.me?.profile.goal == 'looking';
-    final children = looking ? _locked() : (dayOne ? _dayOne(s, name, mood) : _main(s, f, name, mood, ready, newest));
+    // Spec §7 "Activation and behaviour": Explore has no plan, Casual's is
+    // opt-in, every other goal develops. The overview follows that, not just
+    // Pep's opening line.
+    final children = switch (cfg?.plan) {
+      PlanActivation.off || null => _explore(s, hurt),
+      PlanActivation.optIn when !planIsOn(s) => _casual(s, mood, hurt),
+      _ => _active(s, cfg!, mood, hurt),
+    };
     return Scaffold(
       body: SafeArea(
         child: RefreshIndicator(
@@ -111,7 +110,7 @@ class _PepScreenState extends State<PepScreen> {
             await s.refresh();
             await _load();
           },
-          child: ListView(padding: const EdgeInsets.fromLTRB(20, 16, 20, 32), children: [
+          child: ListView(padding: EdgeInsets.fromLTRB(20, 16, 20, 110 + MediaQuery.paddingOf(context).bottom), children: [
             for (final (i, c) in children.indexed) ...[if (i > 0) const SizedBox(height: 18), FadeInUp(index: i, child: c)],
           ]),
         ),
@@ -119,320 +118,274 @@ class _PepScreenState extends State<PepScreen> {
     );
   }
 
-  List<Widget> _locked() {
-    Widget perk(String icon, String t) => Padding(
-          padding: const EdgeInsets.only(bottom: 14),
-          child: Row(children: [
-            IconTile(icon: icon, size: 40),
-            const SizedBox(width: 14),
-            Expanded(child: Text(t, style: TType.rowTitle.copyWith(fontSize: 15, color: Tk.ink))),
-          ]),
-        );
-    return [
-      const SizedBox(height: 12),
-      const Center(child: PepFace(PepMood.asking, size: 96)),
-      Column(children: [
-        Text('PEP', style: TType.eyebrow.copyWith(color: Tk.pep)),
-        const SizedBox(height: 6),
-        Text('Want me to guide you?', textAlign: TextAlign.center, style: Theme.of(context).textTheme.headlineLarge),
-        const SizedBox(height: 6),
-        const Text("I'm an AI guide for players who have a goal. Pick one and here's what you get.", textAlign: TextAlign.center, style: TextStyle(fontSize: 13.5, height: 1.45, color: Tk.muted)),
-      ]),
-      Column(children: [
-        perk('calendar', 'A week built around your life'),
-        perk('vision', "Pep's read on every video you film"),
-        perk('clock', 'Timed tests and PBs'),
-        perk('chart', "A profile that shows how you're growing"),
-      ]),
-      // Pep's own button: his violet aura, not your main colour.
-      Semantics(
-        button: true,
-        label: 'Pick a goal',
-        excludeSemantics: true,
-        child: Pressable(
-          onTap: () => _go(const EditProfileScreen()),
-          child: Container(
-            height: Tk.btnMain,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(gradient: Aura.pep.gradient, borderRadius: BorderRadius.circular(999)),
-            child: const Text('Pick a goal', style: TextStyle(fontFamily: TType.display, fontSize: 16, fontWeight: FontWeight.w600, color: Colors.white)),
-          ),
-        ),
-      ),
-      const Text('You can keep watching and doing challenges without one.', textAlign: TextAlign.center, style: bNote),
-    ];
-  }
-
-  /// Keep working on: the key skills for your position that Pep hasn't seen
-  /// yet, or that aren't strong yet, each with what to do next.
-  List<Widget> _keepDoing(AppState s) {
-    final areas = s.coach?.skillAreas;
-    final key = [
-      for (final g in areas?.groups ?? const <SkillGroup>[])
-        for (final i in g.items)
-          if (i.key && (!i.measured || !const ['strong', 'standout'].contains(i.band))) i,
-    ].take(3).toList();
-    if (key.isEmpty) return const [];
-    return [
-      const BLab('Keep working on'),
-      Panel(
-        padding: EdgeInsets.zero,
-        child: Column(children: [
-          for (final (k, i) in key.indexed) ...[
-            if (k > 0) const Padding(padding: EdgeInsets.only(left: 38), child: Divider(height: 1)),
-            Pressable(
-              onTap: () => _go(SkillScreen(item: i, group: '', comparedWith: areas!.comparedWith)),
-              semanticLabel: i.name,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 13, 14, 13),
-                child: Row(children: [
-                  Container(width: 8, height: 8, decoration: BoxDecoration(color: context.accent.main, shape: BoxShape.circle)),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(i.name, style: TType.rowTitle.copyWith(fontSize: 15, color: Tk.ink)),
-                      Text(
-                        i.measured ? 'Keep training it. Film it again in a week.' : (i.howToMeasure ?? 'Film a match so Pep can see it.'),
-                        style: bNote,
-                      ),
-                    ]),
-                  ),
-                  const TIcon('chevron', size: 12, color: Tk.muted),
-                ]),
-              ),
-            ),
-          ],
-        ]),
-      ),
-    ];
-  }
-
-  List<Widget> _dayOne(AppState s, String name, PepMood mood) {
-    final w = s.week;
-    final pos = s.me?.profile.positions.firstOrNull;
-    final items = <(WeekDay, WeekItem)>[
-      for (final d in w?.days ?? const <WeekDay>[])
-        for (final i in d.items)
-          if ((i.kind == 'pep' && i.mode != 'rest') || i.kind == 'test' || i.kind == 'match') (d, i),
-    ];
-    return [
-      Row(children: [
-        PepFace(mood, size: 52),
-        const SizedBox(width: 14),
-        Expanded(child: BHead(eyebrow: 'Pep', eyebrowColor: Tk.pep, title: name.isEmpty ? 'Hi.' : 'Hi $name.', size: 28, sub: 'Your first week is ready.')),
-      ]),
-      BPepNote(
-        mood: PepMood.reading,
-        title: 'Your starter week',
-        // Say what to do, step by step (feedback: guide, don't describe).
-        text: "I've set this week up for a ${pos ?? 'player'} like you. Follow it day by day: start with the first test, then the sessions. "
-            "After your test and one video, I'll change it to fit you.",
-        chip: 'See the week',
-        onTap: () => _go(const WeekScreen()),
-      ),
-      // Guide (feedback): the academy pathway (profile preparation), every step, and the key
-      // skills to keep working on.
-      BLab('Profile preparation', link: 'By position', onLink: () => _go(const PositionsScreen())),
-      ScoutRoad(go: {
-        'profile': () => _go(const EditProfileScreen()),
-        'test': _test,
-        'clip': () => openUpload(context),
-        'skills': () => _go(const AreasScreen()),
-        'week': () => _go(const WeekScreen()),
-      }),
-      ..._keepDoing(s),
-      BLab('Your first week', link: 'Edit week', onLink: () => _go(const WeekScreen())),
-      if (items.isNotEmpty)
-        Panel(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
-          child: Column(children: [
-            for (final (k, (d, i)) in items.indexed)
-              BRow(
-                icon: switch (i.kind) { 'test' => 'target', 'match' => 'calendar', _ => 'cone' },
-                title: i.title,
-                sub: [d.weekday.substring(0, 3), if (i.time != null) i.time!, if (i.durationMin != null) '${i.durationMin} min'].join(' · '),
-                trailing: i.kind == 'test' && k == items.indexWhere((x) => x.$2.kind == 'test')
-                    ? BChip('First', color: context.accent.on, background: context.accent.main, caps: true)
-                    : null,
-                divider: k < items.length - 1,
-                onTap: i.isPep ? () => _go(SessionScreen(sessionKey: i.id)) : (i.kind == 'test' ? _test : null),
-              ),
-          ]),
-        ),
-      BCta('Start your first test', onTap: _test),
-      const BLab('No tips yet'),
-      const BDashed(
-        padding: EdgeInsets.all(16),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text("I learn from your videos. Film one like this and I'll show you one thing you do well and one to work on.",
-              style: TextStyle(fontSize: 13, height: 1.45, color: Tk.muted)),
-          SizedBox(height: 14),
-          _FilmTip('camera', 'Film from the side', 'Halfway line or touchline, phone sideways'),
-          SizedBox(height: 14),
-          _FilmTip('you', 'Keep your whole body in frame', 'Head to boots, the whole video'),
-          SizedBox(height: 14),
-          _FilmTip('clock', '20 to 60 seconds', 'One drill or one passage of play'),
-        ]),
-      ),
-    ];
-  }
-
-  List<Widget> _main(AppState s, FocusState? f, String name, PepMood mood, List<Video> ready, Video? newest) {
-    // Canvas "1. Pep tab": Pep and his greeting, six shortcut pills with
-    // coloured icons (a dot when something's new), today's training, health,
-    // new from Pep, how you play, your numbers.
-    final shortcuts = <(String, Color, String, bool, VoidCallback)>[
-      ('eye2', Tk.pep, 'Reviews', ready.isNotEmpty, () => _go(const ReviewsScreen())),
-      ('burst', Tk.gold, 'Tips', (tips?.isNotEmpty ?? false), () => _go(const TipsScreen())),
-      ('calendar', Tk.ink, 'Schedule', false, () => _go(const WeekScreen())),
-      ('play', context.accent.main, 'Sessions', false, () => _go(const SessionsScreen())),
-      ('target', Tk.blue, 'Focus', false, () => _go(const FocusScreen())),
-      ('heart', Tk.red, 'Health', false, () => _go(const HealthScreen())),
-    ];
-    final nums = progress?.numbers ?? const <NumberSeries>[];
-    final areas = f?.focus ?? const <AreaLine>[];
-    return [
-      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+  /// Pep and one line: a greeting and what matters this week for THIS goal.
+  Widget _header(AppState s, PepMood mood, String line) => Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         _TapPep(mood: mood),
         const SizedBox(width: 14),
         Expanded(
           child: EnterFade(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(_greeting(name), style: const TextStyle(fontFamily: TType.display, fontSize: 22, fontWeight: FontWeight.w600, height: 1.1, color: Tk.ink)),
+              Text(_greeting(s.me?.profile.firstName ?? ''),
+                  style: const TextStyle(fontFamily: TType.display, fontSize: 22, fontWeight: FontWeight.w600, height: 1.1, color: Tk.ink)),
               const SizedBox(height: 4),
-              Text(PepScreen.weekLine(s.week), style: const TextStyle(fontSize: 14, height: 1.4, color: Tk.muted)),
+              Text(line, style: const TextStyle(fontSize: 14, height: 1.4, color: Tk.muted)),
             ]),
           ),
         ),
-      ]),
-      // Six shortcuts in two rows, close together. Something new shows as a
-      // small lime dot floating on the pill's corner, like a badge.
-      Column(children: [
-      for (var r = 0; r < shortcuts.length; r += 3)
-        Padding(
-          padding: EdgeInsets.only(top: r == 0 ? 0 : 8),
-          child: Row(children: [
-            for (var i = r; i < r + 3 && i < shortcuts.length; i++) ...[
-              if (i > r) const SizedBox(width: 8),
-              Expanded(
-                child: Stack(clipBehavior: Clip.none, children: [
-                  Pressable(
-                    onTap: shortcuts[i].$5,
-                    semanticLabel: shortcuts[i].$4 ? '${shortcuts[i].$3}, something new' : shortcuts[i].$3,
-                    child: Container(
-                      constraints: const BoxConstraints(minHeight: 48),
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-                      decoration: BoxDecoration(color: Tk.field, borderRadius: BorderRadius.circular(999)),
-                      child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                        TIcon(shortcuts[i].$1, size: 15, color: shortcuts[i].$2),
-                        const SizedBox(width: 6),
-                        Flexible(
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(shortcuts[i].$3, maxLines: 1, style: TType.rowTitle.copyWith(fontSize: 13.5, color: Tk.ink)),
-                          ),
-                        ),
-                      ]),
-                    ),
-                  ),
-                  if (shortcuts[i].$4)
-                    Positioned(
-                      right: 4,
-                      top: -4,
-                      child: Container(
-                        width: 16,
-                        height: 16,
-                        decoration: BoxDecoration(color: context.accent.main, shape: BoxShape.circle, border: Border.all(color: Tk.bg, width: 3)),
-                      ),
-                    ),
-                ]),
-              ),
-            ],
-          ]),
-        ),
-      ]),
-      if (s.week != null) ...[const BLab('Today'), TodayHero(week: s.week!)],
-      // Guide (feedback): the academy pathway (profile preparation), every step, and the key
-      // skills to keep working on.
-      BLab('Profile preparation', link: 'By position', onLink: () => _go(const PositionsScreen())),
-      ScoutRoad(go: {
-        'profile': () => _go(const EditProfileScreen()),
-        'test': _test,
-        'clip': () => openUpload(context),
-        'skills': () => _go(const AreasScreen()),
-        'week': () => _go(const WeekScreen()),
-      }),
-      ..._keepDoing(s),
-      Pressable(
-        onTap: () => showHealthSheet(context),
-        child: const SafetyNote('In pain or hurt? Rest, and see a doctor or physio. I can give you an easier plan.', icon: 'shield'),
+      ]);
+
+  /// Rest first: shown above everything else when the player said it hurts.
+  Widget _restFirst() => Pressable(
+        onTap: () => _go(const HealthScreen()),
+        child: const SafetyNote('Rest first. Your sessions are paused until you feel better. If it still hurts, see a doctor or physio.', icon: 'shield'),
+      );
+
+  Widget _healthRow(AppState s) {
+    final status = s.health?.status ?? s.week?.health ?? 'fine';
+    return Panel(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+      child: BRow(
+        icon: 'heart',
+        iconColor: Tk.red,
+        title: 'Health and recovery',
+        sub: switch (status) {
+          'sore' => 'Sore: your sessions are lighter for now',
+          'pain' || 'injured' => 'Resting: sessions paused',
+          _ => "How's your body? Tell Pep if something hurts",
+        },
+        chevron: true,
+        divider: false,
+        onTap: () => _go(const HealthScreen()),
       ),
-      if (newest != null || f?.nextTest != null) ...[
-        const BLab('New from Pep'),
-        if (newest != null)
-          AuraCard(
-            aura: Aura.pep,
-            image: newest.thumbnailUrl ?? Modules.photos['match'],
-            label: 'Review ready',
-            title: newest.displayTitle,
-            details: [if (newest.reviewNote != null) ('check', newest.reviewNote!)],
-            onTap: () => _go(const ReviewsScreen()),
+    );
+  }
+
+  // ───────────────────────────── Active development (T, P, U, S; Casual with a plan)
+
+  List<Widget> _active(AppState s, GoalConfig cfg, PepMood mood, bool hurt) {
+    final f = focus;
+    final w = s.week;
+    final goal = cfg.id;
+    final ready = s.videos.where((v) => v.status == 'READY').toList();
+    final watching = s.videos.where((v) => v.processing).length;
+    final nums = progress?.numbers ?? const <NumberSeries>[];
+    final pep = [for (final d in w?.days ?? const <WeekDay>[]) ...d.items.where((i) => i.isPep && i.mode != 'rest')];
+    final done = pep.where((i) => i.status == 'done').length;
+    final team = teamThisWeek(w);
+    final countdown = progress?.countdown;
+    final academyMode = s.me?.profile.level == 'academy';
+
+    // One line that changes with the goal (spec §5, Pep posture).
+    final line = hurt
+        ? "Let's look after that first."
+        : switch (goal) {
+            'school' => countdown != null
+                ? '${countdown.daysLeft} days to ${countdown.title}. ${countdown.daysLeft <= 2 ? 'Light days now.' : 'Steady preparation.'}'
+                : 'No trial date yet, so a general plan for your position.',
+            'academy' => academyMode ? 'Working around your academy sessions.' : 'Building a profile you can share, one step at a time.',
+            'standout' => team.isEmpty ? PepScreen.weekLine(w) : 'Your team comes first. I fit around it.',
+            'better' => 'Small steps this week. Nothing piles up.',
+            _ => PepScreen.weekLine(w),
+          };
+
+    // The one next step, small: Home already shows the big card.
+    final next = w?.nextSession;
+    final firstTeam = team.firstOrNull;
+    final (nIcon, nColour, nTitle, nSub, VoidCallback? nGo) = switch (goal) {
+      'standout' when firstTeam != null => (
+          firstTeam.$2.kind == 'match' ? 'calendar' : 'users',
+          Tk.blue,
+          'Next: ${firstTeam.$2.title}',
+          [firstTeam.$1.isToday ? 'Today' : DateFormat('EEEE').format(firstTeam.$1.date), if (firstTeam.$2.time != null) firstTeam.$2.time!, 'Pep adds nothing on team days'].join(' · '),
+          () => _go(const MyPlanScreen()),
+        ),
+      'better' when (f?.focus.isNotEmpty ?? false) => (
+          'target',
+          Tk.blue,
+          'This week: ${f!.focus.first.name}',
+          'Why it matters, and how to practise it',
+          () => _go(const FocusScreen()),
+        ),
+      _ when next != null => (
+          'cone',
+          Tk.green,
+          'Next: ${next.$2.title}',
+          [next.$1.isToday ? 'Today' : DateFormat('EEEE').format(next.$1.date), if ((next.$2.durationMin ?? 0) > 0) '${next.$2.durationMin} min', if (next.$2.mode == 'light') 'light'].join(' · '),
+          () => _go(SessionScreen(sessionKey: next.$2.id)),
+        ),
+      _ => ('cone', Tk.green, 'Nothing planned for now', 'See your plan', () => _go(const MyPlanScreen())),
+    };
+
+    // Tile order follows the goal: feedback is prominent for Pathway and Push (spec §7).
+    final plan = PepTile(
+      icon: 'calendar',
+      colour: Tk.green,
+      title: 'My plan',
+      sub: pep.isEmpty ? (team.isEmpty ? 'Nothing planned this week' : 'Your team this week') : '$done of ${pep.length} sessions done',
+      onTap: () => _go(const MyPlanScreen()),
+    );
+    final focusTile = PepTile(
+      icon: 'target',
+      colour: Tk.blue,
+      title: 'My focus',
+      sub: f == null ? '…' : (f.focus.isEmpty ? 'Picked after your first video or test' : f.focus.first.name),
+      onTap: () => _go(const FocusScreen()),
+    );
+    final feedback = PepTile(
+      icon: 'eye2',
+      colour: Tk.pep,
+      title: 'Video feedback',
+      sub: watching > 0 ? 'Pep is watching $watching' : (ready.isEmpty ? 'Send Pep a video' : '${ready.length} ${ready.length == 1 ? 'review' : 'reviews'} · ${ready.first.displayTitle}'),
+      fresh: ready.isNotEmpty && ready.first.reviewNote != null,
+      onTap: () => _go(const ReviewsScreen()),
+    );
+    final prog = PepTile(
+      icon: 'chart',
+      colour: Tk.gold,
+      title: 'Progress',
+      sub: nums.isEmpty ? 'Nothing measured yet' : '${nums.length} measured · ${nums.first.label}',
+      onTap: () => _go(const NumbersScreen()),
+    );
+    final tiles = (goal == 'academy' || goal == 'standout') ? [plan, feedback, focusTile, prog] : [plan, focusTile, feedback, prog];
+
+    final steps = goal == 'academy'
+        ? roadSteps(s, go: {
+            'profile': () => _go(const EditProfileScreen(tab: 'football')),
+            'test': () => _go(const FocusScreen()),
+            'clip': () => openUpload(context),
+            'skills': () => s.openTab(3),
+            'week': () => _go(const MyPlanScreen()),
+          })
+        : const <RoadStep>[];
+
+    return [
+      _header(s, mood, line),
+      if (hurt) _restFirst(),
+      Panel(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+        child: BRow(icon: nIcon, iconColor: nColour, title: nTitle, sub: nSub, chevron: true, divider: false, onTap: nGo),
+      ),
+      Column(children: [
+        for (var r = 0; r < 4; r += 2)
+          Padding(
+            padding: EdgeInsets.only(top: r == 0 ? 0 : 10),
+            child: IntrinsicHeight(
+              child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Expanded(child: tiles[r]),
+                const SizedBox(width: 10),
+                Expanded(child: tiles[r + 1]),
+              ]),
+            ),
           ),
-        if (f?.nextTest != null)
-          AuraCard(
-            aura: Aura.blue,
-            image: Modules.photos['training'],
-            label: 'Next Pep test',
-            title: f!.nextTest!.name,
-            details: [('calendar', f.nextTest!.date == null ? 'Due now' : _day(f.nextTest!.date!))],
-            onTap: _test,
-          ),
-      ],
-      if (areas.isNotEmpty) ...[
-        BLab('How you play', link: 'See all', onLink: () => _go(const FocusScreen())),
+      ]),
+      // Trial-ready: the date, or a way to add one (spec §5).
+      if (goal == 'school')
         Panel(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-          child: Column(children: [for (final x in areas) _HowRow(x)]),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+          child: BRow(
+            icon: 'flag',
+            iconColor: Tk.gold,
+            title: countdown == null ? 'Add your trial date' : 'Trial preparation',
+            sub: countdown == null ? 'Pep plans your preparation around it' : '${countdown.daysLeft} days to ${countdown.title}',
+            chevron: true,
+            divider: false,
+            onTap: () => showCountdownSheet(context).then((_) => _load()),
+          ),
+        ),
+      // Pathway only: profile preparation, kept apart from how well you play.
+      if (goal == 'academy') ...[
+        BLab('Profile preparation', link: _roadOpen ? 'Show less' : 'See every step', onLink: () => setState(() => _roadOpen = !_roadOpen)),
+        ScoutRoad(compact: !_roadOpen, go: {
+          'profile': () => _go(const EditProfileScreen(tab: 'football')),
+          'test': () => _go(const FocusScreen()),
+          'clip': () => openUpload(context),
+          'skills': () => s.openTab(3),
+          'week': () => _go(const MyPlanScreen()),
+        }),
+        Text(
+          "${steps.where((x) => x.done).length} of ${steps.length} prepared. This tracks what you've put together, not how good you are.",
+          style: bNote,
         ),
       ],
-      if (nums.isNotEmpty) ...[
-        BLab('Your numbers', link: 'See all', onLink: () => _go(const NumbersScreen())),
-        Panel(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-          child: Column(children: [
-            for (final (i, n) in nums.take(3).indexed) NumberRow(n: n, divider: i < nums.take(3).length - 1, onTap: () => _go(NumberScreen(n: n))),
-          ]),
-        ),
-      ],
+      _healthRow(s),
       const InfoNote(InfoNote.pep),
     ];
   }
-}
 
-/// "How you play" (canvas Pep tab): an area, four little bars and one word.
-class _HowRow extends StatelessWidget {
-  const _HowRow(this.a);
+  // ───────────────────────────── Casual without a plan
 
-  final AreaLine a;
+  List<Widget> _casual(AppState s, PepMood mood, bool hurt) {
+    final ready = s.videos.where((v) => v.status == 'READY').toList();
+    final nums = progress?.numbers ?? const <NumberSeries>[];
+    final rows = <(String, Color, String, String, VoidCallback)>[
+      ('camera', Tk.pep, 'Get a video looked at', 'Pep watches it and gives you one thing to try', () => openUpload(context)),
+      ('trophy', Tk.gold, 'Try a challenge', 'Something quick and fun with a ball', () => _go(const AllChallengesScreen())),
+      if (ready.isNotEmpty) ('eye2', Tk.pep, 'Video feedback', '${ready.length} ${ready.length == 1 ? 'review' : 'reviews'}', () => _go(const ReviewsScreen())),
+      if (nums.isNotEmpty) ('chart', Tk.gold, 'Your results', '${nums.length} measured', () => _go(const NumbersScreen())),
+    ];
+    return [
+      _header(s, mood, "I'm here when you want me. No plan, no pressure."),
+      if (hurt) _restFirst(),
+      Panel(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+        child: Column(children: [
+          for (final (k, (icon, colour, title, sub, go)) in rows.indexed)
+            BRow(icon: icon, iconColor: colour, title: title, sub: sub, chevron: true, divider: k < rows.length - 1, onTap: go),
+        ]),
+      ),
+      BPepNote(
+        mood: PepMood.asking,
+        title: 'Want a training plan?',
+        text: "One short session a week, fitted around your games, to stay fit for them. You can turn it off any time.",
+        chip: 'Turn on a plan',
+        onTap: () => setPlan(context, on: true),
+      ),
+      _healthRow(s),
+    ];
+  }
 
-  @override
-  Widget build(BuildContext context) {
-    final acc = context.accent;
-    final (n, word, colour) = switch (a.band) {
-      'well_above' || 'standout' || 'strong' => (3, 'Strong', acc.main),
-      'above' => (2, 'Getting there', Tk.muted),
-      'average' => (2, 'Getting there', Tk.muted),
-      _ => (1, 'Work on', Tk.gold),
-    };
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 10),
-      child: Row(children: [
-        Expanded(child: Text(a.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TType.rowTitle.copyWith(fontSize: 15, color: Tk.ink))),
-        for (var i = 0; i < 4; i++)
-          Container(width: 14, height: 5, margin: const EdgeInsets.only(left: 4), decoration: BoxDecoration(color: i < n ? (n == 1 ? Tk.gold : acc.main) : const Color(0xFF2A2A2A), borderRadius: BorderRadius.circular(9))),
-        SizedBox(width: 96, child: Text(word, textAlign: TextAlign.right, style: TextStyle(fontFamily: TType.display, fontSize: 13.5, fontWeight: FontWeight.w600, color: colour))),
+  // ───────────────────────────── Explore
+
+  List<Widget> _explore(AppState s, bool hurt) {
+    final ready = s.videos.where((v) => v.status == 'READY').toList();
+    return [
+      const SizedBox(height: 8),
+      const Center(child: PepFace(PepMood.asking, size: 96)),
+      Column(children: [
+        Text('PEP', style: TType.eyebrow.copyWith(color: Tk.pep)),
+        const SizedBox(height: 6),
+        Text("Hi, I'm Pep", textAlign: TextAlign.center, style: Theme.of(context).textTheme.headlineLarge),
+        const SizedBox(height: 6),
+        const Text(
+          "Looking around is all you need. If you'd like, I can watch one video and tell you one thing that went well and one to try. No goal needed, and it stays private.",
+          textAlign: TextAlign.center,
+          style: TextStyle(fontSize: 13.5, height: 1.45, color: Tk.muted),
+        ),
       ]),
-    );
+      if (hurt) _restFirst(),
+      // Pep's own button: his violet aura, not your main colour.
+      Semantics(
+        button: true,
+        label: 'Ask Pep about a video',
+        excludeSemantics: true,
+        child: Pressable(
+          onTap: () => openUpload(context),
+          child: Container(
+            height: Tk.btnMain,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(gradient: Aura.pep.gradient, borderRadius: BorderRadius.circular(999)),
+            child: const Text('Ask Pep about a video', style: TextStyle(fontFamily: TType.display, fontSize: 16, fontWeight: FontWeight.w600, color: Colors.white)),
+          ),
+        ),
+      ),
+      if (ready.isNotEmpty)
+        Panel(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+          child: BRow(icon: 'eye2', iconColor: Tk.pep, title: 'Your video feedback', sub: '${ready.length} ${ready.length == 1 ? 'review' : 'reviews'}', chevron: true, divider: false, onTap: () => _go(const ReviewsScreen())),
+        ),
+      Center(child: TextButton(onPressed: () => _go(const EditProfileScreen()), child: const Text('Choose a goal'))),
+      const Text('A goal gives you a plan, focus and progress. You can keep browsing without one.', textAlign: TextAlign.center, style: bNote),
+    ];
   }
 }
 
@@ -455,7 +408,11 @@ class NumberRow extends StatelessWidget {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(n.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TType.rowTitle.copyWith(fontSize: 15, color: Tk.ink)),
                 const SizedBox(height: 2),
-                Text(n.change, style: TextStyle(fontSize: 12.5, color: n.better ? Tk.green : Tk.muted)),
+                // One result is a starting point, not a change (spec §7).
+                Text(
+                  n.results.length < 2 ? 'Baseline · ${n.results.isEmpty ? '' : DateFormat('d MMM').format(n.results.last.date)}' : n.change,
+                  style: TextStyle(fontSize: 12.5, color: n.results.length >= 2 && n.better ? Tk.green : Tk.muted),
+                ),
               ]),
             ),
             SizedBox(width: 64, height: 26, child: CustomPaint(painter: _Spark([for (final r in n.results) r.value], colour: context.accent.main, invert: n.lower))),
@@ -541,13 +498,17 @@ class _NumbersScreenState extends State<NumbersScreen> {
     final areas = {for (final x in n ?? const <NumberSeries>[]) x.area};
     return BPage(
       eyebrow: 'Pep',
-      title: 'Your numbers',
-      sub: 'Every number Pep has measured from your videos and tests, so you can see how you are getting better. Tap one to see every result.',
+      title: 'Progress',
+      sub: 'What Pep has measured from your videos and tests, compared only with your own earlier results. Tap one to see every result.',
       children: [
         if (n == null)
           const Skeleton(height: 200)
         else if (n.isEmpty)
-          const EmptyNote('No numbers yet.')
+          const BPepNote(
+            mood: PepMood.watching,
+            title: 'Nothing measured yet',
+            text: "Do a test or send a video and I'll show your first result here. One result is your starting point; with two or more you'll see how it changes.",
+          )
         else ...[
           SingleChips<String>(options: {'All': 'All', for (final a in areas) a: a}, value: area, onChanged: (v) => setState(() => area = v)),
           for (final a in areas)
@@ -598,7 +559,7 @@ class NumberScreen extends StatelessWidget {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 IconDetail('trophy', 'Your best ${n.show(n.best)}${n.unit.isEmpty ? '' : ' ${n.unit}'}', color: a.main),
                 const SizedBox(height: 2),
-                Text(n.results.length < 2 ? 'Your first result' : '${n.change} than your first', style: TextStyle(fontSize: 12.5, color: n.better ? Tk.green : Tk.muted)),
+                Text(n.results.length < 2 ? 'Baseline: your starting point' : '${n.change} than your first', style: TextStyle(fontSize: 12.5, color: n.results.length >= 2 && n.better ? Tk.green : Tk.muted)),
               ]),
             ),
           ),
@@ -633,9 +594,12 @@ class NumberScreen extends StatelessWidget {
               ),
           ]),
         ),
-        InfoNote(n.unit == 's'
-            ? 'Pep timed this from your video, the same way every time. Results from tests and videos count the same.'
-            : 'Pep counted this from your video. Results from tests and videos count the same.'),
+        InfoNote([
+          n.unit == 's' ? 'Pep timed this from your video, the same way every time.' : 'Pep counted this from your video.',
+          if (n.results.length < 2) 'A trend needs at least two results measured the same way.',
+          if ({for (final r in n.results) r.source}.length > 1) 'Some results come from tests and some from match or training videos; conditions differ, so read small changes with care.',
+          'Video measurements can be off. Use them as a guide.',
+        ].join(' ')),
       ],
     );
   }
@@ -699,8 +663,8 @@ class _TapPepState extends State<_TapPep> with SingleTickerProviderStateMixin {
       );
 }
 
-class _FilmTip extends StatelessWidget {
-  const _FilmTip(this.icon, this.title, this.sub);
+class FilmTip extends StatelessWidget {
+  const FilmTip(this.icon, this.title, this.sub);
 
   final String icon;
   final String title;
@@ -751,23 +715,33 @@ class _FocusScreenState extends State<FocusScreen> {
   @override
   Widget build(BuildContext context) {
     final v = f;
+    final s = context.watch<AppState>();
+    final goal = s.me?.profile.goal;
     if (failed || v == null) {
-      return BPage(eyebrow: 'Pep', title: 'Focus and tests', children: [
+      return BPage(eyebrow: 'Pep', title: 'My focus', children: [
         if (failed) StateView.error(onRetry: _load) else ...[const Skeleton(height: 180), const Skeleton(height: 140)],
       ]);
     }
+    // Tests per goal (spec §7): optional for Steady, on demand for Casual,
+    // relevant or targeted for the others.
+    final testLabel = switch (goal) {
+      'better' => 'Optional test',
+      'fun' => 'A test, if you want one',
+      _ => 'Next test',
+    };
+    void go(Widget p) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => p));
     return BPage(
       eyebrow: 'Pep',
-      title: 'Focus and tests',
-      sub: "The skills we're working on right now, picked from your goal and your videos, and the tests that show if they're getting better.",
+      title: 'My focus',
+      sub: 'One or two skills at a time, picked from your goal, your position and your videos. Your sessions work on these.',
       children: [
         const BLab('Working on now'),
         if (v.focus.isEmpty)
-          const EmptyNote('Nothing to show yet.')
+          const BPepNote(mood: PepMood.watching, text: "I'll pick your focus after your first video or test, so it fits how you actually play.")
         else
-          // Canvas "9. Focus and tests": one compact card per skill: name and
-          // trend bars, how it's going, what the skill is, and where Pep checks it.
-          for (final x in v.focus)
+          // One card per skill: what it is, why it matters, how it's going for
+          // you (your own trend, never a comparison), where Pep checks it.
+          for (final x in v.focus.take(2))
             Panel(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -781,42 +755,37 @@ class _FocusScreenState extends State<FocusScreen> {
                   const SizedBox(height: 10),
                   Text(x.what!, style: const TextStyle(fontSize: 14, height: 1.45, color: Tk.inkSoft)),
                 ],
+                if (x.why != null) ...[
+                  const SizedBox(height: 8),
+                  Text('Why it matters: ${x.why!}', style: const TextStyle(fontSize: 13.5, height: 1.45, color: Tk.muted)),
+                ],
                 const SizedBox(height: 8),
-                Text('${x.group} · I check this in your videos.', style: bNote),
+                Text('${x.group} · ${x.state == 'measured' ? 'I check this in your videos' : "I haven't seen this yet"}', style: bNote),
               ]),
             ),
-        const BPepNote(mood: PepMood.reading, text: 'I pick these from your goal and your videos. When one is going well, we move on to the next.'),
+        const BPepNote(mood: PepMood.reading, text: 'Your sessions practise these. When one is going well, we move on to the next.'),
         if (v.nextTest != null) ...[
-          const BLab('Next test'),
-          NextTestCard(
-            test: v.nextTest!,
-            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => TestScreen(drill: v.nextTest!.drill, name: v.nextTest!.name))),
-          ),
+          BLab(testLabel),
+          NextTestCard(test: v.nextTest!, onTap: () => go(TestScreen(drill: v.nextTest!.drill, name: v.nextTest!.name))),
         ],
-        const BLab('Your best so far'),
-        if (v.bests.isEmpty)
-          const EmptyNote('No tests yet.')
-        else
-          Panel(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
-            child: Column(children: [
-              for (final (i, b) in v.bests.indexed)
-                Container(
-                  padding: const EdgeInsets.symmetric(vertical: 11),
-                  decoration: i == v.bests.length - 1 ? null : const BoxDecoration(border: Border(bottom: BorderSide(color: Tk.line))),
-                  child: Row(children: [
-                    Expanded(
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text(b.label, style: TType.rowTitle.copyWith(fontSize: 15, color: Tk.ink)),
-                        Text(b.unit == 's' ? 'Pep timed this from your video' : 'Pep counted this from your video', style: bNote),
-                      ]),
-                    ),
-                    Text('${b.value}${b.unit.isEmpty ? '' : ' ${b.unit}'}',
-                        style: const TextStyle(fontFamily: TType.display, fontSize: 18, fontWeight: FontWeight.w600, color: Tk.ink)),
-                  ]),
-                ),
-            ]),
-          ),
+        // Results live in Progress, the skill list in Me: linked, not copied.
+        Panel(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+          child: Column(children: [
+            BRow(icon: 'chart', iconColor: Tk.gold, title: 'Your results', sub: 'Every test and measurement, in Progress', chevron: true, onTap: () => go(const NumbersScreen())),
+            BRow(
+              icon: 'you',
+              title: 'All your skills',
+              sub: 'What Pep has seen so far, on your profile',
+              chevron: true,
+              divider: false,
+              onTap: () {
+                Navigator.of(context).popUntil((r) => r.isFirst);
+                s.openTab(3);
+              },
+            ),
+          ]),
+        ),
         const InfoNote(InfoNote.measured),
       ],
     );
@@ -839,7 +808,8 @@ class TrendPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.accent;
-    final bars = switch (a.trend) { 'growing' => a.band == 'well_above' || a.band == 'above' ? 3 : 2, 'steady' => 1, 'dipping' => 1, _ => 1 };
+    // Your own trend only (D3): no band feeds this.
+    final bars = switch (a.trend) { 'growing' => 3, 'steady' => 2, _ => 1 };
     final growing = a.trend == 'growing';
     final fg = growing ? c.main : (a.trend == 'dipping' ? Tk.gold : Tk.stone);
     final bg = growing ? c.tile : (a.trend == 'dipping' ? Tk.goldTile : Tk.stoneTile);
@@ -852,7 +822,7 @@ class TrendPill extends StatelessWidget {
           Container(width: 4, height: h, decoration: BoxDecoration(color: i < bars ? fg : Tk.lineStrong, borderRadius: BorderRadius.circular(3))),
         ],
         const SizedBox(width: 6),
-        Text(bars == 3 && growing ? 'Growing fast' : a.trendWords, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: fg)),
+        Text(a.trendWords, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: fg)),
       ]),
     );
   }
@@ -922,7 +892,7 @@ class TestScreen extends StatelessWidget {
               ),
           ]),
         ),
-        const BPepNote(mood: PepMood.counting, text: 'I time you from the video. Your best goes into Focus and tests, and onto your skill areas in Me.'),
+        const BPepNote(mood: PepMood.counting, text: 'I time you from the video. Your result goes into Progress, and onto your skills in Me.'),
         const SafetyNote("Stop if anything hurts. Skip the test if you're sick or injured."),
       ],
     );

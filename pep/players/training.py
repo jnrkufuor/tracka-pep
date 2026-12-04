@@ -10,9 +10,16 @@ inputs, compute the outputs. See docs/handbook/02-designing-a-system.md.
 
 The rules, in plain words:
   * Pep fits `sessionsPerWeek` sessions (default 3) around the player's own
-    football: never on a match day or the day before one, preferring free
-    days, and not two days in a row when it can avoid it.
-  * The day before a match, anything that lands there becomes light.
+    football: never on a match day or the day before one, never on a team
+    training day (the team's session IS that day's training: a commitment,
+    not a free slot), preferring free days, and not two days in a row when it
+    can avoid it. If the week has fewer free days than sessions, Pep plans
+    fewer: it never stacks work on top of the team (UX spec v1.1 §5, Push).
+  * The day before a match, anything that lands there becomes light; so does
+    the day after one (recovery).
+  * A countdown day the player set (trials, an open day): no session on the
+    day itself, and the last `EASY_DAYS` before it are light, so they arrive
+    fresh instead of tired.
   * In pain or injured → every session from today is a rest day; sore → light.
     Pep guides and refers; it never diagnoses (see pep/coach/llm.py rules).
   * A timed test is due when one was never done or is older than 14 days;
@@ -248,14 +255,24 @@ def _events_on(evts: list[dict], d: date) -> list[dict]:
     return [e for e in evts if (d.weekday() in (e["weekdays"] or [])) or e["on_date"] == d]
 
 
-def place_sessions(days: list[date], evts: list[dict], per_week: int) -> list[date]:
+# The player's own team: its sessions and matches are commitments.
+COMMITMENTS = ("team", "match")
+
+
+def place_sessions(
+    days: list[date], evts: list[dict], per_week: int, blocked: set[date] | None = None
+) -> list[date]:
     """
     Pick the days for Pep's sessions in this week. Never a match day or the day before
-    one; free days first; avoid back-to-back days; then fill from days with other football.
+    one, never a team training day, never a `blocked` day (a countdown day); free days
+    first; avoid back-to-back days; then fill from days with other football (school,
+    a casual game). Fewer days than sessions → fewer sessions, never doubled up.
     """
     match = {d for d in days if any(e["kind"] == "match" for e in _events_on(evts, d))}
     before_match = {d - timedelta(days=1) for d in match}
-    allowed = [d for d in days if d not in match and d not in before_match]
+    team = {d for d in days if any(e["kind"] in COMMITMENTS for e in _events_on(evts, d))}
+    blocked = blocked or set()
+    allowed = [d for d in days if d not in match | before_match | team | blocked]
     free = [d for d in allowed if not _events_on(evts, d)]
     busy = [d for d in allowed if _events_on(evts, d)]
     chosen: list[date] = []
@@ -299,10 +316,11 @@ def week(
     done = done_keys(uid)
     body = get_health(uid)
     match = {d for d in days if any(e["kind"] == "match" for e in _events_on(evts, d))}
+    big_day, easy = _countdown_days(uid)
 
     # Pep's sessions: placed by the rules, then moved/skipped by the player.
     sessions: dict[date, list[dict]] = {d: [] for d in days}
-    originals = place_sessions(days, evts, per_week)
+    originals = place_sessions(days, evts, per_week, blocked={big_day} if big_day else None)
     incoming = [r for r in moved.values() if r["action"] == "move" and r["to_date"] in days]
     keys = {key_for(d): d for d in originals} | {r["session_key"]: r["to_date"] for r in incoming}
     for key, original in sorted(keys.items()):
@@ -314,7 +332,14 @@ def week(
         mode = "normal"
         if on >= today and body["status"] in ("pain", "injured"):
             mode = "rest"
-        elif on >= today and body["status"] == "sore" or on + timedelta(days=1) in match or on in match:
+        elif (
+            on >= today
+            and body["status"] == "sore"
+            or on + timedelta(days=1) in match
+            or on in match
+            or on - timedelta(days=1) in match  # the day after a match: recovery
+            or on in easy  # the last days before a countdown day
+        ):
             mode = "light"
         sessions[on].append(
             {"key": key, "mode": mode, "status": status, "moved": bool(change and change["action"] == "move")}
@@ -385,6 +410,18 @@ def week(
         "testsDue": due,
         "days": out_days,
     }
+
+
+def _countdown_days(uid: str) -> tuple[date | None, set[date]]:
+    """The countdown day the player set (if any) and the light days before it."""
+    from . import store
+    from .progress import EASY_DAYS
+
+    c = store.get_profile(uid)["settings"].get("countdown") or {}
+    if not c.get("title") or not c.get("date"):
+        return None, set()
+    day = date.fromisoformat(str(c["date"]))
+    return day, {day - timedelta(days=i) for i in range(1, EASY_DAYS + 1)}
 
 
 def default_title(kind: str) -> str:

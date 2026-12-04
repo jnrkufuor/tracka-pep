@@ -21,6 +21,7 @@ import 'package:tracka/screens/settings_screen.dart';
 import 'package:tracka/api/models.dart';
 import 'package:tracka/screens/games_screens.dart';
 import 'package:tracka/screens/feed_screens.dart' show PlayerScreen, PostLiveScreen, PostScreen, SearchScreen;
+import 'package:tracka/screens/pep_destinations.dart' show MyPlanScreen;
 import 'package:tracka/screens/pep_screen.dart' show FocusScreen, NumberScreen, NumbersScreen, TestScreen;
 import 'package:tracka/screens/profile_screen.dart' show EditProfileScreen;
 import 'package:tracka/screens/card_screens.dart' show PrivacyScreen, ShareCardScreen;
@@ -46,6 +47,12 @@ Map<String, Object> _withCountdown(String title, String kind) {
     ..['title'] = title
     ..['kind'] = kind;
   return p.cast<String, Object>();
+}
+
+Map<String, Object> _weekWith({required int sessions}) {
+  final w = jsonDecode(jsonEncode(fixtures['/v1/week'])) as Map<String, dynamic>;
+  w['sessionsPerWeek'] = sessions;
+  return w.cast<String, Object>();
 }
 
 Future<void> _loadFonts() async {
@@ -188,7 +195,25 @@ void main() {
     shots['g-$g-home-returning'] = () => const Shell(initialTab: 0);
   }
   shots['g-looking-landing'] = () => const Shell();
-  shots['g-academy-pep-pathway'] = () => const Shell(initialTab: 2);
+
+  // Stage 3: Pep for every goal, fresh and returning; the four destinations;
+  // their empty states; and the states that change Pep (pain, a guardian
+  // still to answer, Casual with a plan).
+  for (final g in goals) {
+    shots['g-$g-pep-fresh'] = () => const Shell(initialTab: 2);
+    shots['g-$g-pep-returning'] = () => const Shell(initialTab: 2);
+  }
+  shots['g-standout-pep-plan'] = () => const MyPlanScreen();
+  shots['g-academy-pep-focus'] = () => const FocusScreen();
+  shots['g-academy-pep-feedback'] = () => const ReviewsScreen();
+  shots['g-school-pep-progress'] = () => const NumbersScreen();
+  shots['g-fun-pep-plan-fresh'] = () => const MyPlanScreen();
+  shots['g-school-pep-focus-fresh'] = () => const FocusScreen();
+  shots['g-better-pep-feedback-fresh'] = () => const ReviewsScreen();
+  shots['g-better-pep-progress-fresh'] = () => const NumbersScreen();
+  shots['g-standout-pep-pain'] = () => const Shell(initialTab: 2);
+  shots['g-fun-pep-plan-on'] = () => const Shell(initialTab: 2);
+  shots['g-academy-pep-minor-pending'] = () => const Shell(initialTab: 2);
   shots['g-under18-paused'] = () => const OnboardingScreen(start: 'personal');
 
   for (final MapEntry(key: name, value: make) in shots.entries) {
@@ -198,7 +223,7 @@ void main() {
       addTearDown(tester.view.reset);
       final goal = name.startsWith('g-') ? goals.where((g) => name.startsWith('g-$g-')).firstOrNull : null;
       // Onboarding and day one are a genuinely new account (refinement 7).
-      final fresh = goal != null && !name.contains('returning') && name != 'g-looking-landing';
+      final fresh = goal != null && (name.contains('fresh') || name.contains('day-one') || RegExp(r'-[123]-').hasMatch(name) || name == 'g-under18-paused');
       final s = (await tester.runAsync(() => readyState(
             dayOne: name.contains('day-one'),
             fresh: fresh,
@@ -206,7 +231,10 @@ void main() {
             extra: {
               if (name == 'g-under18-paused') '/v1/me': meWith(top: {'under18Signup': false}),
               // A Trial-ready player who set their trial date.
-              if (goal == 'school' && name.contains('returning')) '/v1/progress': _withCountdown('School team trials', 'school'),
+              if (name == 'g-standout-pep-pain') '/v1/health': {'status': 'pain'},
+              if (name == 'g-fun-pep-plan-on') '/v1/week': _weekWith(sessions: 1),
+              if (name == 'g-academy-pep-minor-pending') '/v1/me': meWith(goal: 'academy', top: {'needsGuardian': true, 'guardianStatus': 'pending'}),
+              if (goal == 'school' && !fresh) '/v1/progress': _withCountdown('School team trials', 'school'),
             },
           )))!;
       await tester.pumpWidget(ChangeNotifierProvider<AppState>.value(

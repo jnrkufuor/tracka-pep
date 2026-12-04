@@ -1361,10 +1361,11 @@ class AppNotification {
 
 /// A skill area as the Pep tab shows it: name, band, trend. Never a 0-100 score.
 class AreaLine {
-  AreaLine({required this.id, required this.name, required this.group, this.band, this.trend = 'new', this.average, this.state = 'not_seen', this.what});
+  AreaLine({required this.id, required this.name, required this.group, this.band, this.trend = 'new', this.average, this.state = 'not_seen', this.what, this.why});
 
-  /// What the skill is, in plain words (skill_areas.json).
+  /// What the skill is, and why it matters, in plain words (skill_areas.json).
   final String? what;
+  final String? why;
 
   final String id;
   final String name;
@@ -1390,6 +1391,7 @@ class AreaLine {
         average: j['average'] as String?,
         state: j['state'] as String? ?? 'not_seen',
         what: j['what'] as String?,
+        why: j['why'] as String?,
       );
 }
 
