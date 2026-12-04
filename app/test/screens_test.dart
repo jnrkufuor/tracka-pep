@@ -403,6 +403,10 @@ final sentRequests = <(String, String, String)>[];
 http.Client fakeServer({Map<String, Object> overrides = const {}}) => MockClient((req) async {
       final path = req.url.path;
       sentRequests.add((req.method, path, req.body));
+      // A new event comes back as the server would send it (an id added).
+      if (req.method == 'POST' && path == '/v1/events') {
+        return http.Response(jsonEncode({'id': 'e-new', ...jsonDecode(req.body) as Map<String, dynamic>}), 200, headers: {'content-type': 'application/json'});
+      }
       final body = overrides[path] ?? fixtures[path] ?? (path.startsWith('/v1/') ? <String, Object>{} : null);
       if (body == null) return http.Response('not found', 404);
       return http.Response(jsonEncode(body), 200, headers: {'content-type': 'application/json'});

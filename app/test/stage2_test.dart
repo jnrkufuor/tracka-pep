@@ -221,7 +221,8 @@ void main() {
           await tester.tap(cont.evaluate().isNotEmpty ? cont.last : find.text("Let's go").last);
           await _settle(tester);
         }
-        expect(find.textContaining('All set,'), findsOneWidget);
+        final onScreen = [for (final t in tester.widgetList<Text>(find.byType(Text))) t.data].whereType<String>().take(12).join(' | ');
+        expect(find.textContaining('All set,'), findsOneWidget, reason: onScreen);
         expect(find.text(g == 'looking' ? 'Start exploring' : "Let's go"), findsOneWidget);
         // All set never shows a club, position or level that wasn't given.
         expect(find.textContaining('Local club'), findsNothing);
