@@ -82,6 +82,7 @@ void main() {
         expect(find.textContaining('Photo, height'), findsNothing);
         // "More" only when the player switched extra cards on (none here).
         expect(find.text('More'), findsNothing);
+        expect(find.byType(Scrollable), findsWidgets);
         await tester.pumpWidget(const SizedBox());
         s.dispose();
       });
@@ -210,16 +211,17 @@ void main() {
         final s = await _pump(tester, OnboardingScreen(start: 'goal', goal: g), goal: g, fresh: true);
         sentRequests.clear();
         for (var i = 0; i < 8; i++) {
-          if (find.text('Start exploring').evaluate().isNotEmpty || find.text("Let's go").evaluate().isNotEmpty) break;
+          if (find.textContaining('All set,').evaluate().isNotEmpty) break;
           if (find.text('YOUR JOURNEY').evaluate().isNotEmpty) {
             await tester.tap(find.text('Amateur league'));
             await tester.pump();
           }
-          final go = find.text('Continue');
-          await tester.ensureVisible(go);
-          await tester.tap(go);
+          // "Meet Pep" moves on with "Let's go"; every other page with Continue.
+          final cont = find.text('Continue');
+          await tester.tap(cont.evaluate().isNotEmpty ? cont.last : find.text("Let's go").last);
           await _settle(tester);
         }
+        expect(find.textContaining('All set,'), findsOneWidget);
         expect(find.text(g == 'looking' ? 'Start exploring' : "Let's go"), findsOneWidget);
         // All set never shows a club, position or level that wasn't given.
         expect(find.textContaining('Local club'), findsNothing);

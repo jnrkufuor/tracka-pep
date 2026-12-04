@@ -1421,7 +1421,7 @@ class _CustomiseHomeScreenState extends State<CustomiseHomeScreen> {
     return BPage(
       eyebrow: 'Your home',
       title: 'Customise home',
-      sub: 'Pep puts the most useful card first and keeps Home short. Switch others on if you want them, and hold one to drag it. Each goal keeps its own Home.',
+      sub: "Pep puts the most useful card first and shows up to three more. Cards you switch on or drag here stay on, under More. Each goal keeps its own Home.",
       children: [
         const BLab('On your home'),
         ReorderableListView(

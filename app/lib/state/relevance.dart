@@ -281,9 +281,11 @@ HomePlan resolveHome(HomeFacts f) {
       return HomeCard.all.indexOf(a).compareTo(HomeCard.all.indexOf(b));
     });
   final supporting = rest.take(3).toList();
-  // 5. "More": only cards that are on, relevant and allowed, and nothing
-  // the goal leaves out (spec §6: fewer, more meaningful actions).
-  final more = rest.skip(3).toList();
+  // 5. "More": only cards the player switched on themselves in this goal's
+  // layout, and still relevant and allowed. Pep's own picks beyond the top
+  // three wait their turn instead of piling up (spec §6: fewer, more
+  // meaningful actions).
+  final more = rest.skip(3).where((k) => f.layout?.order.contains(k) ?? false).toList();
   return HomePlan(primary: primary, supporting: supporting, more: more);
 }
 
