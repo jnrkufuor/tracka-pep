@@ -261,7 +261,7 @@ class _UploadScreenState extends State<UploadScreen> {
           // portfolio and Pitchside are separate choices on the same video.
           const InfoNote('Only you can see it. Afterwards, press and hold the video to post it to Pitchside or add it to your portfolio.'),
           const SizedBox(height: 12),
-          if (_progress != null) ...
+          if (_progress != null) ...[
             const Text('Saving your video…', style: TextStyle(fontWeight: FontWeight.w600)),
             const SizedBox(height: 8),
             const LinearProgressIndicator(minHeight: 4),
