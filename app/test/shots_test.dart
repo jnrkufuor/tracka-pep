@@ -188,6 +188,7 @@ void main() {
     shots['g-$g-home-returning'] = () => const Shell(initialTab: 0);
   }
   shots['g-looking-landing'] = () => const Shell();
+  shots['g-academy-pep-pathway'] = () => const Shell(initialTab: 2);
   shots['g-under18-paused'] = () => const OnboardingScreen(start: 'personal');
 
   for (final MapEntry(key: name, value: make) in shots.entries) {
@@ -196,13 +197,16 @@ void main() {
       tester.view.devicePixelRatio = 3;
       addTearDown(tester.view.reset);
       final goal = name.startsWith('g-') ? goals.where((g) => name.startsWith('g-$g-')).firstOrNull : null;
+      // Onboarding and day one are a genuinely new account (refinement 7).
+      final fresh = goal != null && !name.contains('returning') && name != 'g-looking-landing';
       final s = (await tester.runAsync(() => readyState(
             dayOne: name.contains('day-one'),
+            fresh: fresh,
             goal: goal,
             extra: {
               if (name == 'g-under18-paused') '/v1/me': meWith(top: {'under18Signup': false}),
               // A Trial-ready player who set their trial date.
-              if (goal == 'school' && !name.contains('day-one')) '/v1/progress': _withCountdown('School team trials', 'school'),
+              if (goal == 'school' && name.contains('returning')) '/v1/progress': _withCountdown('School team trials', 'school'),
             },
           )))!;
       await tester.pumpWidget(ChangeNotifierProvider<AppState>.value(

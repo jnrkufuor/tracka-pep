@@ -51,7 +51,7 @@ class HomeScreen extends StatefulWidget {
 /// Every card Home can show, by id: (name, what it's for). Customise home
 /// lists exactly these, and Home draws them in the order you set.
 const homeCardInfo = <String, (String, String)>{
-  'road': ('Road to scout-ready', 'Your next step, ticked off as you go'),
+  'road': ('Your academy pathway', 'Your next preparation step, ticked off as you go'),
   'start': ('Start here', 'Your first steps on Tracka'),
   'week': ('This week', 'Your days and sessions at a glance'),
   'noticed': ('Pep noticed', 'One thing from your videos'),
@@ -195,6 +195,7 @@ class _HomeScreenState extends State<HomeScreen> {
       trialDate: p?.countdown?.date,
       today: now,
       hasGame: myGame != null,
+      hasTeam: s.week != null && nextTeam(s.week!) != null,
       hasNearby: (games?.games.isNotEmpty ?? false) || (games?.places.isNotEmpty ?? false),
       hasSession: s.week != null,
       hasFocus: focus?.focus.isNotEmpty ?? false,
@@ -312,6 +313,10 @@ class _HomeCards {
       case HomeCard.session: {
         return TodayHero(week: s.week!);
       }
+      case HomeCard.team: {
+        final (d, i) = nextTeam(s.week!)!;
+        return TodayHero(week: s.week!, team: (d, i));
+      }
       case HomeCard.focus: {
         final f = h.focus!.focus.first;
         return _FocusHero(item: f, onTap: () => _go(const FocusScreen()));
@@ -423,8 +428,16 @@ class _HomeCards {
     switch (id) {
       case HomeCard.trial: {
         final c = p?.countdown;
-        if (c == null) return null;
+        // Trial-ready with no date yet: make adding one easy to find.
+        if (c == null) {
+          return (icon: 'flag', colour: Tk.gold, title: 'Add your trial date', sub: 'Pep plans your preparation around it', go: () => showCountdownSheet(context));
+        }
         return (icon: 'flag', colour: Tk.gold, title: c.title, sub: c.daysLeft == 0 ? "It's today" : '${c.daysLeft} days to go', go: () => showCountdownSheet(context));
+      }
+      case HomeCard.team: {
+        final t = s.week == null ? null : nextTeam(s.week!);
+        if (t == null) return null;
+        return (icon: 'users', colour: Tk.blue, title: t.$2.title, sub: teamWhen(t.$1, t.$2), go: () => _go(const WeekScreen()));
       }
       case HomeCard.game: {
         final g = myGame;
@@ -678,14 +691,18 @@ class _GoalPillState extends State<_GoalPill> {
 /// Session, Pep test, match day, done, rest (a twilight sky) or nothing planned
 /// (quiet violet, curious Pep). Quiet days use a slimmer card.
 class TodayHero extends StatelessWidget {
-  const TodayHero({super.key, required this.week});
+  const TodayHero({super.key, required this.week, this.team});
 
   final Week week;
 
+  /// Push mode: the team's next training or match instead of today's session.
+  final (WeekDay, WeekItem)? team;
+
   @override
   Widget build(BuildContext context) {
-    final (item, kind) = _todayItem(week);
+    final (item, kind) = team != null ? (team!.$2, team!.$2.kind) : _todayItem(week);
     void go(Widget p) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => p));
+    if (team != null) return _teamCard(context, team!.$1, team!.$2, () => go(const WeekScreen()));
     // Canvas "Today card states": rest day (night sky, a light stretch) and
     // no plan yet (Pep's violet: let's plan your week). Same size and layout
     // as the photo cards, so Home never jumps.
@@ -782,6 +799,72 @@ class TodayHero extends StatelessWidget {
     );
   }
 }
+
+extension on TodayHero {
+  /// The team's next commitment, in the same photo card as Today, so Home
+  /// keeps one look. Pep's line says how the plan fits around it; there's no
+  /// line-up, result or match management here (Phase 1).
+  Widget _teamCard(BuildContext context, WeekDay d, WeekItem item, VoidCallback open) {
+    final match = item.kind == 'match';
+    final label = match ? 'Your next match' : 'Team training';
+    return Semantics(
+      button: true,
+      label: '$label: ${item.title}, ${teamWhen(d, item)}',
+      child: Pressable(
+        onTap: open,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(Tk.rCard),
+          child: SizedBox(
+            height: 320,
+            child: Stack(fit: StackFit.expand, children: [
+              Image.asset(Modules.photos[match ? 'match' : 'training']!, fit: BoxFit.cover),
+              const DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, stops: [0, .45, 1], colors: [Color(0x55000000), Color(0x22000000), Color(0xDD000000)]),
+                ),
+              ),
+              Positioned(left: 20, top: 18, child: Text(label.toUpperCase(), style: TType.eyebrow.copyWith(color: Colors.white))),
+              Positioned(
+                left: 20,
+                right: 20,
+                bottom: 20,
+                child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(item.title, style: const TextStyle(fontFamily: TType.display, fontSize: 32, height: 1.02, fontWeight: FontWeight.w600, color: Colors.white)),
+                      const SizedBox(height: 12),
+                      Wrap(spacing: 14, runSpacing: 4, children: [
+                        IconDetail('calendar', teamWhen(d, item), color: Colors.white, size: 13.5),
+                        IconDetail('pep', match ? 'Pep keeps the day before light' : 'Pep plans around it', color: Colors.white, size: 13.5),
+                      ]),
+                    ]),
+                  ),
+                  const SizedBox(width: 12),
+                  GlassButton(icon: 'chevron', label: 'See my week', size: 58, onTap: open),
+                ]),
+              ),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The team's next training or match still to come this week (from the team
+/// days and match day the player gave Pep), or null.
+(WeekDay, WeekItem)? nextTeam(Week w, {DateTime? now}) {
+  final today = DateUtils.dateOnly(now ?? DateTime.now());
+  for (final d in w.days) {
+    if (DateUtils.dateOnly(d.date).isBefore(today) && !d.isToday) continue;
+    final t = d.items.where((i) => (i.kind == 'team' || i.kind == 'match') && i.status != 'done' && i.status != 'skipped').firstOrNull;
+    if (t != null) return (d, t);
+  }
+  return null;
+}
+
+/// "Today · 17:00", "Sat 5 Dec · 10:00".
+String teamWhen(WeekDay d, WeekItem i) => [d.isToday ? 'Today' : DateFormat('EEE d MMM').format(d.date), if (i.time != null) i.time!].join(' · ');
 
 /// Casual players: the next game near you, as the big card (canvas HCasual "NEXT GAME").
 class _NextGameHero extends StatelessWidget {
@@ -1274,12 +1357,14 @@ class _CustomiseHomeScreenState extends State<CustomiseHomeScreen> {
         if (cfg != null && cfg.card(k) != Prominence.off) k,
     ];
     final layouts = {for (final e in s.settings.homeLayouts.entries) e.key: HomeLayout.fromJson(e.value)};
-    final current = _mine ?? layoutFor(goal, layouts: layouts, legacy: s.settings.homeCards) ?? const HomeLayout();
-    int rank(String k) => cfg?.card(k) == Prominence.prominent ? 0 : 1;
+    final own = _mine ?? layouts[goal];
+    final current = own ?? layoutFor(goal, layouts: layouts, legacy: s.settings.homeCards) ?? const HomeLayout();
+    // The same rule as Home (relevance.dart cardOn): the goal's own cards are
+    // on unless you took them off; others only once you switch them on.
+    bool isOn(String k) => cfg != null && !current.hidden.contains(k) && cardOn(k, cfg, own ?? HomeLayout(hidden: current.hidden));
     final on = [
-      ...current.order.where((k) => eligible.contains(k) && !current.hidden.contains(k)),
-      ...(eligible.where((k) => !current.order.contains(k) && !current.hidden.contains(k)).toList()
-        ..sort((x, y) => rank(x).compareTo(rank(y)))),
+      ...current.order.where((k) => eligible.contains(k) && isOn(k)),
+      ...eligible.where((k) => !current.order.contains(k) && isOn(k)),
     ];
     final off = eligible.where((k) => !on.contains(k)).toList();
 
@@ -1336,7 +1421,7 @@ class _CustomiseHomeScreenState extends State<CustomiseHomeScreen> {
     return BPage(
       eyebrow: 'Your home',
       title: 'Customise home',
-      sub: 'Pep puts the most useful card first. Switch the others on or off, and hold one to drag it. Each goal keeps its own Home.',
+      sub: 'Pep puts the most useful card first and keeps Home short. Switch others on if you want them, and hold one to drag it. Each goal keeps its own Home.',
       children: [
         const BLab('On your home'),
         ReorderableListView(
@@ -1379,9 +1464,10 @@ class _CustomiseHomeScreenState extends State<CustomiseHomeScreen> {
 /// name and what each shows, for Customise.
 const homeCardNames = <String, (String, String)>{
   HomeCard.trial: ('Countdown', 'Days to a date you set, like trials'),
+  HomeCard.team: ('Your team', 'Your next team training or match'),
   HomeCard.game: ('Your next game', 'A game you host or said you are in'),
   HomeCard.session: ('Today', "Today's session, test, match or rest"),
-  HomeCard.pathway: ('Next profile step', 'The next step in getting your profile ready'),
+  HomeCard.pathway: ('Your academy pathway', 'The next step in preparing a profile you can share'),
   HomeCard.focus: ('Your focus', 'The skill you are working on'),
   HomeCard.week: ('This week', 'Your days and sessions at a glance'),
   HomeCard.feedback: ('Latest from Pep', 'The newest thing Pep saw in your videos'),
@@ -1486,17 +1572,30 @@ class CountdownCard extends StatelessWidget {
         ]),
         const SizedBox(height: 10),
         Wrap(spacing: 14, children: [
-          _Legend(colour: a.main, label: 'Train'),
-          const _Legend(colour: Color(0xFF5A5A5A), label: 'Go easy'),
+          _Legend(colour: a.main, label: 'Prepare'),
+          const _Legend(colour: Color(0xFF5A5A5A), label: 'Light days'),
         ]),
         const SizedBox(height: 10),
         Text(
-          easy == 0 ? "Rest well and enjoy it." : 'Train hard now. Go easy the last $easy days, so your legs feel fresh.',
+          _advice(c.kind, c.daysLeft, easy),
           style: const TextStyle(fontSize: 13.5, height: 1.45, color: Tk.muted),
         ),
       ]),
     );
   }
+}
+
+/// What to do between now and the day, in words that fit the day (no
+/// "train hard": young players, and it's preparation, not a promise).
+String _advice(String kind, int daysLeft, int easy) {
+  if (daysLeft == 0) return "It's today. Eat well, warm up properly and enjoy it.";
+  if (easy == 0 || daysLeft <= easy) return 'Keep it light now: short, sharp touches and good sleep, so you arrive fresh.';
+  final what = switch (kind) {
+    'school' || 'trial' || 'academy' => 'Prepare for what the coaches will watch: your first touch, passing under pressure and your position.',
+    'match' => 'Build up steadily with your team and your sessions.',
+    _ => 'Keep building steadily with your sessions.',
+  };
+  return '$what The last $easy days stay light, so you arrive fresh.';
 }
 
 class _Legend extends StatelessWidget {

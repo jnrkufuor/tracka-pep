@@ -168,7 +168,9 @@ Future<void> _apply(BuildContext context, String goal) async {
     s.saveProfile({'goal': goal}),
     if (old != null && legacy != null && s.settings.homeLayouts.isEmpty)
       s.saveSettings({
-        'homeLayouts': {old: HomeLayout.fromLegacy(legacy).toJson()},
+        // What was taken off carries over; nothing extra is switched on
+        // (old lists were often set automatically: relevance decides).
+        'homeLayouts': {old: HomeLayout(hidden: HomeLayout.fromLegacy(legacy).hidden).toJson()},
       }),
   ]).catchError((_) => <void>[]);
   await showGeneralDialog<void>(

@@ -230,9 +230,9 @@ class _PepScreenState extends State<PepScreen> {
         chip: 'See the week',
         onTap: () => _go(const WeekScreen()),
       ),
-      // Guide (feedback): the road to scout-ready, every step, and the key
+      // Guide (feedback): the academy pathway (profile preparation), every step, and the key
       // skills to keep working on.
-      BLab('Become scout-ready', link: 'By position', onLink: () => _go(const PositionsScreen())),
+      BLab('Your academy pathway', link: 'By position', onLink: () => _go(const PositionsScreen())),
       ScoutRoad(go: {
         'profile': () => _go(const EditProfileScreen()),
         'test': _test,
@@ -352,9 +352,9 @@ class _PepScreenState extends State<PepScreen> {
         ),
       ]),
       if (s.week != null) ...[const BLab('Today'), TodayHero(week: s.week!)],
-      // Guide (feedback): the road to scout-ready, every step, and the key
+      // Guide (feedback): the academy pathway (profile preparation), every step, and the key
       // skills to keep working on.
-      BLab('Become scout-ready', link: 'By position', onLink: () => _go(const PositionsScreen())),
+      BLab('Your academy pathway', link: 'By position', onLink: () => _go(const PositionsScreen())),
       ScoutRoad(go: {
         'profile': () => _go(const EditProfileScreen()),
         'test': _test,

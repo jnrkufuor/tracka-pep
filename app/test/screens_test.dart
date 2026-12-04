@@ -356,17 +356,63 @@ Map<String, Object> meWith({String? goal, Map<String, Object?> profile = const {
   return me.cast<String, Object>();
 }
 
+/// A genuinely new account for [goal] (Stage 2 refinement 7): only what the
+/// person typed on the first page (name, date of birth, shirt name). No club,
+/// position, level, foot, height, measurements, videos, saved posts or team
+/// days, and the plan the server would really make for that goal.
+Map<String, Object> freshMe(String goal) => meWith(goal: goal, profile: {
+      'birthDate': '2006-05-02',
+      'age': 20,
+      'sex': null,
+      'positions': <String>[],
+      'region': null,
+      'town': null,
+      'foot': null,
+      'heightM': null,
+      'level': null,
+      'style': null,
+      'weakFoot': null,
+      'guardianConsent': false,
+    }, top: {
+      'needsGuardian': false,
+      'guardianStatus': 'none',
+    });
+
+/// The week as the server sends it for [goal]: Casual (not opted in) and
+/// Explorer get no Pep sessions (store.plan_sessions); a fresh account has
+/// no team days; a returning Push player has team training today.
+Map<String, Object> weekFor(String goal, {bool fresh = false}) {
+  final w = jsonDecode(jsonEncode(fixtures['/v1/week'])) as Map<String, dynamic>;
+  final noPlan = goal == 'fun' || goal == 'looking';
+  if (noPlan) w['sessionsPerWeek'] = 0;
+  for (final d in (w['days'] as List).cast<Map<String, dynamic>>()) {
+    final items = (d['items'] as List).cast<Map<String, dynamic>>();
+    items.removeWhere((i) => (noPlan && i['kind'] == 'pep') || (fresh && i['kind'] == 'match'));
+    if (fresh) d['matchDay'] = false;
+    if (goal == 'standout' && !fresh && d['isToday'] == true) {
+      items.add({'id': 'team-1', 'kind': 'team', 'title': 'Team training', 'status': 'planned', 'time': '17:00'});
+    }
+  }
+  return w.cast<String, Object>();
+}
+
+/// Every request the fake server got: (method, path, body). Tests read it
+/// to check what the app saved.
+final sentRequests = <(String, String, String)>[];
+
 http.Client fakeServer({Map<String, Object> overrides = const {}}) => MockClient((req) async {
       final path = req.url.path;
+      sentRequests.add((req.method, path, req.body));
       final body = overrides[path] ?? fixtures[path] ?? (path.startsWith('/v1/') ? <String, Object>{} : null);
       if (body == null) return http.Response('not found', 404);
       return http.Response(jsonEncode(body), 200, headers: {'content-type': 'application/json'});
     });
 
-Future<AppState> readyState({bool dayOne = false, String? goal, Map<String, Object> extra = const {}}) async {
+Future<AppState> readyState({bool dayOne = false, bool fresh = false, String? goal, Map<String, Object> extra = const {}}) async {
   final overrides = <String, Object>{
-    if (dayOne) ...dayOneFixtures,
-    if (goal != null) '/v1/me': meWith(goal: goal),
+    if (dayOne || fresh) ...dayOneFixtures,
+    if (goal != null) '/v1/me': fresh ? freshMe(goal) : meWith(goal: goal),
+    if (goal != null) '/v1/week': weekFor(goal, fresh: fresh),
     ...extra,
   };
   final api = ApiClient(client: fakeServer(overrides: overrides), cache: MemoryCache());

@@ -159,6 +159,9 @@ class SettingsIn(Body):
     sessions_per_week: int | None = Field(
         None, ge=0, le=6
     )  # how many Pep sessions to fit around your football
+    # Casual mode: the player asked for a plan (stage 2 refinement). Choosing a
+    # number of sessions sets it too; see store.plan_sessions.
+    plan_opt_in: bool | None = None
     # Onboarding v2: what kit the player has, and how Pep talks to them.
     kit: list[Literal["ball", "wall", "space", "cones", "gym"]] | None = Field(None, max_length=5)
     pep_voice: Literal["street", "coach"] | None = None
@@ -295,6 +298,9 @@ def update_me(body: ProfileIn, user: dict = Depends(auth.current_user)) -> dict:
         changes = {
             to_camel(k): v for k, v in body.settings.model_dump(mode="json", exclude_unset=True).items()
         }
+        # Picking a number of sessions is asking for a plan (0 is turning it off).
+        if "sessionsPerWeek" in changes and "planOptIn" not in changes:
+            changes["planOptIn"] = changes["sessionsPerWeek"] > 0
         if "homeLayouts" in changes:  # one goal at a time: keep the other goals' layouts
             changes["homeLayouts"] = {**(current.get("homeLayouts") or {}), **(changes["homeLayouts"] or {})}
         if "notifications" in changes:  # one switch at a time: keep the others

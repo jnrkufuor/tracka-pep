@@ -206,3 +206,32 @@ Exercises added as features were built. Each one points at real code.
    clear stop too, but an app can be old, modified or bypassed with a
    direct request; the server is the only place a rule can't be skipped
    (handbook chapter 10, "defence in depth").
+23. **An opt-in default.** A new Casual player and a new School-team player
+   both have `sessionsPerWeek: 3` stored. Read `plan_sessions` in
+   `pep/players/store.py`. How many Pep sessions does each get this week,
+   and what has to happen for the Casual player to get some? Why does the
+   rule change the number *read*, instead of writing 0 into the setting?
+
+   *Answer:* School: 3 (planning is the default). Casual: 0, until they ask
+   for a plan: choosing "Stay fit between games" in onboarding, or picking a
+   number of sessions in Pep, sets `planOptIn`. Explorer: always 0. The
+   stored number isn't touched, so if the Casual player later switches to a
+   planning goal they get back the number they chose. This is an OPT-IN
+   DEFAULT: the safe answer (no unrequested training, no reminders) needs
+   no action, and the exception is something the player actively chose.
+   Because the week, the progress rings and the reminder sweep all call the
+   same helper, they can't disagree (one source of truth).
+24. **Fewer cards, not hidden ones.** In `lib/state/relevance.dart`, read
+   `cardOn`. A School-team player's old layout (from before Stage 2) listed
+   challenges, your videos and Pitchside. Which of those show on Home now,
+   and how would the player bring one back?
+
+   *Answer:* None of them. School promotes the countdown, today's session
+   and the focus; challenges, videos and Pitchside are only *available*, so
+   they show only once switched on in this goal's own layout. An old layout
+   keeps what the player took off and the order, but switches nothing extra
+   on: those lists were often written automatically, and replaying them
+   brought back the crowded Home. In Customise, switching "Your videos" on
+   saves it in `homeLayouts.school.order`, and it appears under "More".
+   Relevance first, then the player's explicit choice: that's how Home stays
+   short without hiding anything for good.

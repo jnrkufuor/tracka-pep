@@ -36,6 +36,7 @@ class HomeFacts {
     this.trialDate,
     this.today,
     this.hasGame = false,
+    this.hasTeam = false,
     this.hasNearby = false,
     this.hasSession = false,
     this.hasFocus = false,
@@ -69,6 +70,10 @@ class HomeFacts {
 
   /// A game the player hosts or said they're interested in, still to come.
   final bool hasGame;
+
+  /// The player's own team has training or a match still to come this week
+  /// (the team days and match day they gave Pep). Push mode puts it first.
+  final bool hasTeam;
 
   /// Games or pitches near the player exist (real listings only).
   final bool hasNearby;
@@ -203,7 +208,10 @@ bool allowed(String card, HomeFacts f) {
 bool available(String card, HomeFacts f) {
   final c = goalConfig(f.goal, level: f.level);
   return switch (card) {
-    HomeCard.trial => f.trialDate != null && f.today != null && !_day(f.trialDate!).isBefore(_day(f.today!)),
+    // A real date still to come; or, for Trial-ready with no date yet, the
+    // short "Add your trial date" row (never the big card: see resolveHome).
+    HomeCard.trial => _trialAhead(f) || (c?.id == 'school' && f.trialDate == null),
+    HomeCard.team => f.hasTeam,
     HomeCard.game => f.hasGame,
     HomeCard.nearby => f.hasNearby,
     HomeCard.session => f.planActive && f.hasSession,
@@ -225,6 +233,8 @@ bool available(String card, HomeFacts f) {
   };
 }
 
+bool _trialAhead(HomeFacts f) => f.trialDate != null && f.today != null && !_day(f.trialDate!).isBefore(_day(f.today!));
+
 DateTime _day(DateTime d) => DateTime(d.year, d.month, d.day);
 
 bool eligible(String card, HomeFacts f) => allowed(card, f) && available(card, f);
@@ -237,28 +247,32 @@ HomePlan resolveHome(HomeFacts f) {
 
   // The player's choices: a card they took off Home stays off (spec §3.4).
   bool hidden(String card) => lay?.hidden.contains(card) ?? false;
-  bool turnedOn(String card) => lay?.order.contains(card) ?? false;
+  // A card is ON when the goal promotes it, or when the player switched it on
+  // in THIS goal's own layout (Customise). An old pre-Stage-2 layout keeps
+  // what was taken off and the order, but switches nothing extra on: those
+  // lists were often set automatically, and they brought back the overload.
+  // Turning the plan on (Casual) is asking for its cards, so they're on too.
+  bool isOn(String card) =>
+      cardOn(card, c, f.layout) ||
+      (f.planOn == true && planCards.contains(card) && c.card(card) != Prominence.off && !hidden(card));
 
   final candidates = HomeCard.all.where((k) => eligible(k, f) && !hidden(k)).toList();
 
-  // 3. One primary: the goal's preference order, first eligible.
+  // 3. One primary: the goal's preference order, first eligible. The trial
+  // card only leads with a real date; without one it's a short row.
   String? primary;
   for (final k in c.primaryOrder) {
-    if (candidates.contains(k)) {
+    if (candidates.contains(k) && (k != HomeCard.trial || _trialAhead(f))) {
       primary = k;
       break;
     }
   }
 
-  // 4. Supporting: cards the goal promotes (prominent, then available),
-  // then the player's own order, then the fixed card order. Deterministic.
-  int rank(String k) => switch (c.card(k)) {
-        Prominence.prominent => 0,
-        Prominence.available => 1,
-        Prominence.off => 2,
-      };
+  // 4. Supporting: cards that are on, the goal's own first, then the
+  // player's order, then the fixed card order. Deterministic.
+  int rank(String k) => c.card(k) == Prominence.prominent ? 0 : 1;
   int position(String k) => lay?.order.indexOf(k) ?? -1;
-  final rest = candidates.where((k) => k != primary && (c.card(k) != Prominence.off || turnedOn(k))).toList()
+  final rest = candidates.where((k) => k != primary && isOn(k)).toList()
     ..sort((a, b) {
       final r = rank(a).compareTo(rank(b));
       if (r != 0) return r;
@@ -266,9 +280,24 @@ HomePlan resolveHome(HomeFacts f) {
       if (pa != pb) return (pa < 0 ? 1 << 20 : pa).compareTo(pb < 0 ? 1 << 20 : pb);
       return HomeCard.all.indexOf(a).compareTo(HomeCard.all.indexOf(b));
     });
-  // Only cards the goal promotes can be supporting; extra cards the player
-  // turned on go below.
-  final supporting = rest.where((k) => c.card(k) != Prominence.off).take(3).toList();
-  final more = rest.where((k) => !supporting.contains(k)).toList();
+  final supporting = rest.take(3).toList();
+  // 5. "More": only cards that are on, relevant and allowed, and nothing
+  // the goal leaves out (spec §6: fewer, more meaningful actions).
+  final more = rest.skip(3).toList();
   return HomePlan(primary: primary, supporting: supporting, more: more);
+}
+
+/// The cards a training plan brings: today's session, the focus, the week.
+const planCards = [HomeCard.session, HomeCard.focus, HomeCard.week];
+
+/// Is [card] switched on for goal [c]? The goal's promoted cards are on
+/// unless taken off; its other cards only when the player switched them on
+/// in this goal's own layout; cards the goal leaves out never are.
+bool cardOn(String card, GoalConfig c, HomeLayout? own) {
+  if (own?.hidden.contains(card) ?? false) return false;
+  return switch (c.card(card)) {
+    Prominence.prominent => true,
+    Prominence.available => own?.order.contains(card) ?? false,
+    Prominence.off => false,
+  };
 }

@@ -260,7 +260,7 @@ def progress(user: dict = Depends(auth.current_user)) -> dict:
     uid = user["id"]
     videos = store.list_videos(uid)
     settings = store.get_profile(uid)["settings"]
-    per_week = int(settings.get("sessionsPerWeek", 3))
+    per_week = store.sessions_for(uid)
     today = date.today()
     return {
         "rings": rings(uid, today, per_week, videos),

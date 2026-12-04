@@ -140,14 +140,30 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     setState(() => busy = true);
     try {
       final casual = d.goal == 'fun' || d.goal == 'looking';
+      // Fun and Explorer don't ask about level, club or how you play, so
+      // nothing chosen on a page they left (or a guess) is saved for them;
+      // what the profile already had is kept (spec §4: ask only what's needed).
+      final p = s.me?.profile;
+      final body = d.toJsonV2();
+      if (casual) {
+        if (p?.level == null) body.remove('level');
+        if ((p?.club ?? '').isEmpty) body.remove('club');
+        if (p?.positions.isEmpty ?? true) body.remove('positions');
+        for (final k in ['style', 'foot', 'weakFoot', 'heightM']) {
+          if (d.goal == 'looking') body.remove(k);
+        }
+      }
       await s.saveProfile({
-        ...d.toJsonV2(),
+        ...body,
         if (d.goal == 'fun') 'casual': {'often': often, 'games': games.toList(), 'help': help.toList()},
         'settings': {
           'pepVoice': voice,
           if (!casual) 'sessionsPerWeek': _sessionsPerWeek,
           if (!casual) 'kit': kit.toList(),
-          if (d.goal == 'fun') 'sessionsPerWeek': help.contains('fit') ? 1 : 0,
+          // Casual: a plan only if they asked for help staying fit (opt-in, spec §5).
+          // The stored number is left alone otherwise, for a later goal.
+          if (d.goal == 'fun') 'planOptIn': help.contains('fit'),
+          if (d.goal == 'fun' && help.contains('fit')) 'sessionsPerWeek': 1,
         },
       }, finish: false);
       if (d.minor && d.guardianPhone.trim().isNotEmpty && s.me?.guardianStatus == 'none') {
@@ -856,6 +872,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     final a = context.accent;
     final age = s.me?.profile.age;
     final goal = _goals.where((g) => g.$1 == d.goal).firstOrNull;
+    final explorer = d.goal == 'looking';
     final here = [
       if (d.level != null) _levels[d.level],
       if (d.positionOrder.isNotEmpty) d.positionOrder.first,
@@ -897,7 +914,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text('All set, ${d.firstName.trim()}', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: a.main)),
               const SizedBox(height: 6),
-              Text(d.goal == 'fun' || d.goal == 'looking' ? 'Your game\nstarts today.' : 'Your road\nstarts today.',
+              // Explorers may not play at all: no "your game" for them.
+              Text(explorer ? 'Have a look\naround.' : d.goal == 'fun' ? 'Your game\nstarts today.' : 'Your road\nstarts today.',
                   style: Theme.of(context).textTheme.displayMedium?.copyWith(fontSize: 40, height: 1)),
             ]),
           ),
@@ -933,7 +951,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 child: TIcon('pin', size: 14, color: a.on),
               ),
               "You're here",
-              here.isEmpty ? 'Starting out' : here,
+              // No club, position or level is ever assumed for an Explorer.
+              explorer ? 'Just looking, no football needed' : here.isEmpty ? 'Starting out' : here,
               a.main,
             ),
             const SizedBox(height: 24),
@@ -945,11 +964,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 decoration: BoxDecoration(shape: BoxShape.circle, color: Tk.bg, border: Border.all(color: a.main, width: 2)),
                 child: Text('1', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: a.main)),
               ),
-              d.goal == 'fun' ? 'Keep playing' : d.goal == 'looking' ? 'Look around' : 'Put in the work',
+              d.goal == 'fun' ? 'Keep playing' : explorer ? 'Watch, save, follow' : 'Put in the work',
               d.goal == 'fun'
                   ? 'Games, pitches, staying fit'
-                  : d.goal == 'looking'
-                      ? 'Watch, save, follow players'
+                  : explorer
+                      ? 'Videos and challenges on Pitchside'
                       : 'Small steps, every week',
               Tk.ink,
             ),
@@ -962,8 +981,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 decoration: BoxDecoration(color: Tk.gold, borderRadius: BorderRadius.circular(9)),
                 child: const TIcon('flag', size: 14, color: Colors.black),
               ),
-              goal?.$3 ?? 'Find your goal',
-              'Your goal',
+              explorer ? 'A goal, if you want one' : goal?.$3 ?? 'Find your goal',
+              explorer ? 'Tell Pep any time' : 'Your goal',
               Tk.gold,
             ),
           ]),

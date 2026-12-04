@@ -10,16 +10,16 @@ import 'package:tracka/state/app_state.dart';
 import 'package:tracka/theme/theme.dart';
 import 'package:tracka/widgets/scout_road.dart';
 
-import 'screens_test.dart' show fixtures, meWith, readyState;
+import 'screens_test.dart' show fixtures, meWith, readyState, sentRequests;
 
 /// Stage 2 (UX spec v1.1 §4, §6): goal-first onboarding and the adaptive
 /// Home, for all six goals, day one and returning, with guardian limits.
 
-Future<AppState> _pump(WidgetTester tester, Widget home, {bool dayOne = false, String? goal, Map<String, Object> extra = const {}}) async {
+Future<AppState> _pump(WidgetTester tester, Widget home, {bool dayOne = false, bool fresh = false, String? goal, Map<String, Object> extra = const {}}) async {
   tester.view.physicalSize = const Size(390 * 3, 844 * 3);
   tester.view.devicePixelRatio = 3;
   addTearDown(tester.view.reset);
-  final s = (await tester.runAsync(() => readyState(dayOne: dayOne, goal: goal, extra: extra)))!;
+  final s = (await tester.runAsync(() => readyState(dayOne: dayOne, fresh: fresh, goal: goal, extra: extra)))!;
   await tester.pumpWidget(ChangeNotifierProvider<AppState>.value(
     value: s,
     child: MaterialApp(theme: trackaTheme(), home: home),
@@ -51,7 +51,7 @@ void main() {
       ('school', true, () => find.byType(TodayHero)),
       ('academy', false, () => find.byType(ScoutRoad)),
       ('academy', true, () => find.byType(ScoutRoad)),
-      ('standout', false, () => find.byType(TodayHero)),
+      ('standout', false, () => find.text('TEAM TRAINING')),
       ('standout', true, () => find.byType(TodayHero)),
       ('better', false, () => find.text("THIS WEEK'S FOCUS")),
       ('better', true, () => find.byType(TodayHero)),
@@ -60,7 +60,8 @@ void main() {
     ];
     for (final (goal, dayOne, expected) in cases) {
       testWidgets('$goal, ${dayOne ? 'day one' : 'returning'}', (tester) async {
-        final s = await _pump(tester, const Shell(initialTab: 0), goal: goal, dayOne: dayOne);
+        // Day one is a genuinely new account (nothing inherited).
+        final s = await _pump(tester, const Shell(initialTab: 0), goal: goal, dayOne: dayOne, fresh: dayOne);
         expect(expected(), findsWidgets);
         // Fewer things: no day-one checklist, and the old full sections are gone.
         expect(find.text('Start here'), findsNothing);
@@ -71,6 +72,16 @@ void main() {
           expect(find.byType(WeekCard), findsNothing);
         }
         if (goal != 'academy') expect(find.byType(ScoutRoad), findsNothing);
+        // Explorers: no Pep feedback unless they switched it on.
+        if (goal == 'looking') {
+          expect(find.text('Latest from Pep'), findsNothing);
+          expect(find.text('Meet Pep'), findsNothing);
+        }
+        // Never the old "scout-ready" promise or a compulsory photo or height.
+        expect(find.textContaining('scout-ready'), findsNothing);
+        expect(find.textContaining('Photo, height'), findsNothing);
+        // "More" only when the player switched extra cards on (none here).
+        expect(find.text('More'), findsNothing);
         await tester.pumpWidget(const SizedBox());
         s.dispose();
       });
@@ -81,6 +92,8 @@ void main() {
       final s = await _pump(tester, const Shell(initialTab: 0), goal: 'school', extra: {'/v1/progress': noDate});
       expect(find.byType(CountdownCard), findsNothing);
       expect(find.byType(TodayHero), findsOneWidget);
+      // ...but adding one is easy to find.
+      expect(find.text('Add your trial date'), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
       s.dispose();
     });
@@ -113,8 +126,33 @@ void main() {
 
     testWidgets('Customise lists only the cards this goal can show', (tester) async {
       final s = await _pump(tester, const CustomiseHomeScreen(), goal: 'fun');
-      expect(find.text('Next profile step'), findsNothing); // Pathway only
+      expect(find.text('Your academy pathway'), findsNothing); // Pathway only
       expect(find.text('Near you'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+      s.dispose();
+    });
+
+    testWidgets('a card switched on in Customise shows under "More"', (tester) async {
+      final me = meWith(goal: 'school', top: {
+        'settings': {
+          'mainColour': 'volt',
+          'homeLayouts': {
+            'school': {'order': ['videos'], 'hidden': <String>[]},
+          },
+        },
+      });
+      final s = await _pump(tester, const Shell(initialTab: 0), goal: 'school', extra: {'/v1/me': me});
+      await tester.scrollUntilVisible(find.text('Your videos'), 300, scrollable: find.byType(Scrollable).first);
+      expect(find.text('Your videos'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+      s.dispose();
+    });
+
+    testWidgets('Casual who asked for a plan gets sessions', (tester) async {
+      final w = _copy('/v1/week', (m) => m['sessionsPerWeek'] = 1);
+      final s = await _pump(tester, const Shell(initialTab: 0), goal: 'fun', extra: {'/v1/week': w});
+      await tester.scrollUntilVisible(find.text('Scanning rondo and turns'), 300, scrollable: find.byType(Scrollable).first);
+      expect(find.text('Scanning rondo and turns'), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
       s.dispose();
     });
@@ -160,6 +198,50 @@ void main() {
           // Explorer: straight to All set, one way in.
           expect(find.text('Start exploring'), findsOneWidget);
           expect(find.text('Show me around first'), findsNothing);
+        }
+        await tester.pumpWidget(const SizedBox());
+        s.dispose();
+      });
+    }
+
+    // Refinement 7: every goal, start to finish, on a genuinely new account.
+    for (final g in ['fun', 'school', 'academy', 'standout', 'better', 'looking']) {
+      testWidgets('fresh account, $g: through to All set, nothing assumed', (tester) async {
+        final s = await _pump(tester, OnboardingScreen(start: 'goal', goal: g), goal: g, fresh: true);
+        sentRequests.clear();
+        for (var i = 0; i < 8; i++) {
+          if (find.text('Start exploring').evaluate().isNotEmpty || find.text("Let's go").evaluate().isNotEmpty) break;
+          if (find.text('YOUR JOURNEY').evaluate().isNotEmpty) {
+            await tester.tap(find.text('Amateur league'));
+            await tester.pump();
+          }
+          final go = find.text('Continue');
+          await tester.ensureVisible(go);
+          await tester.tap(go);
+          await _settle(tester);
+        }
+        expect(find.text(g == 'looking' ? 'Start exploring' : "Let's go"), findsOneWidget);
+        // All set never shows a club, position or level that wasn't given.
+        expect(find.textContaining('Local club'), findsNothing);
+        expect(find.textContaining('CM'), findsNothing);
+        if (g == 'looking') {
+          expect(find.text('Just looking, no football needed'), findsOneWidget);
+          expect(find.textContaining('U2'), findsNothing); // no age group either
+        }
+        // What was saved: Explorers and Casual players get no level, club or
+        // positions; no one gets sessions they didn't ask for.
+        final saved = [
+          for (final (m, p, b) in sentRequests)
+            if (m == 'PATCH' && p == '/v1/me') jsonDecode(b) as Map<String, dynamic>,
+        ];
+        expect(saved, isNotEmpty);
+        for (final body in saved) {
+          if (g == 'looking' || g == 'fun') {
+            expect(body.containsKey('level'), isFalse, reason: '$g level');
+            expect(body.containsKey('club'), isFalse, reason: '$g club');
+            expect(body.containsKey('positions'), isFalse, reason: '$g positions');
+            expect((body['settings'] as Map?)?['sessionsPerWeek'], isNull, reason: '$g sessions');
+          }
         }
         await tester.pumpWidget(const SizedBox());
         s.dispose();
