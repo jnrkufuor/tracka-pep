@@ -20,6 +20,7 @@ import 'notifications_screen.dart' show NotificationsScreen;
 import 'pep_screen.dart' show FocusScreen, NumberRow, NumberScreen, NumbersScreen, TestScreen;
 import 'pitchside_screen.dart' show AllChallengesScreen, ChallengeAura, ChallengeRecordScreen;
 import 'profile_screen.dart' show EditProfileScreen;
+import 'saved_screen.dart';
 import 'training_screens.dart';
 import 'upload_screen.dart';
 import 'uploads_screen.dart' show UploadsCard;
@@ -366,7 +367,7 @@ class _HomeCards {
       }
       case HomeCard.saved: {
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          const BLab('Saved'),
+          BLab('Saved', link: 'See all', onLink: () => _go(const SavedScreen())),
           _WorthAWatch(posts: h.saved!),
         ]);
       }
@@ -541,7 +542,7 @@ class _HomeCards {
           colour: Tk.gold,
           title: 'Saved',
           sub: '${f.length} saved ${f.length == 1 ? 'video' : 'videos'}',
-          go: () => _go(FeedScreen(posts: f, startAt: 0)),
+          go: () => _go(const SavedScreen()),
         );
       }
       case HomeCard.videos: {
@@ -1625,7 +1626,7 @@ class CountdownCard extends StatelessWidget {
         ]),
         const SizedBox(height: 10),
         Text(
-          _advice(c.kind, c.daysLeft, easy),
+          _advice(c.kind, c.daysLeft, easy, health: context.watch<AppState>().health?.status ?? context.watch<AppState>().week?.health),
           style: const TextStyle(fontSize: 13.5, height: 1.45, color: Tk.muted),
         ),
       ]),
@@ -1635,7 +1636,13 @@ class CountdownCard extends StatelessWidget {
 
 /// What to do between now and the day, in words that fit the day (no
 /// "train hard": young players, and it's preparation, not a promise).
-String _advice(String kind, int daysLeft, int easy) {
+String _advice(String kind, int daysLeft, int easy, {String? health}) {
+  // How the body feels comes first (Stage 4 carry-over): no preparation
+  // advice while it hurts.
+  if (health == 'pain' || health == 'injured') {
+    return "You said something hurts, so rest comes first. Pep plans the run-in once you feel better. If it still hurts, see a doctor or physio.";
+  }
+  if (health == 'sore') return 'Keep it light while you\'re sore. Short, easy touches only, and good sleep.';
   if (daysLeft == 0) return "It's today. Eat well, warm up properly and enjoy it.";
   if (easy == 0 || daysLeft <= easy) return 'Keep it light now: short, sharp touches and good sleep, so you arrive fresh.';
   final what = switch (kind) {
@@ -1713,8 +1720,8 @@ Future<void> showCountdownSheet(BuildContext context) {
   );
 }
 
-Future<void> openUpload(BuildContext context, {String? drill, String? challenge, String? title}) =>
-    Navigator.of(context).push(MaterialPageRoute(builder: (_) => UploadScreen(drill: drill, challenge: challenge, title: title)));
+Future<void> openUpload(BuildContext context, {String? drill, String? challenge, String? title, bool review = false}) =>
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => UploadScreen(drill: drill, challenge: challenge, title: title, review: review)));
 
 
 /// A crescent moon for the rest-day card: a white circle with a darker one over it.

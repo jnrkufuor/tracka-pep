@@ -357,6 +357,7 @@ def week(
     done = done_keys(uid)
     body = get_health(uid)
     match = {d for d in days if any(e["kind"] == "match" for e in _events_on(evts, d))}
+    team_days = {d for d in days if any(e["kind"] in COMMITMENTS for e in _events_on(evts, d))}
     big_day, easy = _countdown_days(uid)
 
     # Pep's sessions: placed by the rules, then moved/skipped by the player.
@@ -380,6 +381,7 @@ def week(
             or on in match
             or on - timedelta(days=1) in match  # the day after a match: recovery
             or on in easy  # the last days before a countdown day
+            or on in team_days  # the player moved it onto a team day themselves
         ):
             mode = "light"
         sessions[on].append(

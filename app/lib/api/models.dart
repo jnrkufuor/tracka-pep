@@ -117,7 +117,11 @@ class AppSettings {
     this.textSize = 'm',
     this.pepVoice = 'coach',
     this.highContrast = false,
+    this.playerCard = false,
   });
+
+  /// Explore: the player turned their optional player card on (UX spec v1.1 D6).
+  final bool playerCard;
 
   final String units;
   final bool coachNotes;
@@ -189,6 +193,7 @@ class AppSettings {
         textSize: j['textSize'] as String? ?? 'm',
         pepVoice: j['pepVoice'] as String? ?? 'coach',
         highContrast: j['highContrast'] as bool? ?? false,
+        playerCard: j['playerCard'] as bool? ?? false,
       );
 
   /// Speed in the player's chosen unit.
@@ -211,7 +216,17 @@ class Me {
     this.guardianStatus,
     this.under18Signup = true,
     this.selfConfirm = false,
+    this.permissions,
   });
+
+  /// What this player may do now (Stage 4): account, post, shareCard, search,
+  /// games. Null from an older server: then everything is offered and the
+  /// server answers as before.
+  final Map<String, bool>? permissions;
+
+  /// May they do [kind]? Unknown (older server) counts as yes; the server
+  /// still checks.
+  bool can(String kind) => permissions?[kind] ?? true;
 
   /// May this account be under 18 (UX spec v1.1 D1: paused in public until
   /// guardians can be reached; open to listed testers)? And does the
@@ -238,6 +253,7 @@ class Me {
         guardianStatus: j['guardianStatus'] as String?,
         under18Signup: j['under18Signup'] as bool? ?? true,
         selfConfirm: j['selfConfirm'] as bool? ?? false,
+        permissions: (j['permissions'] as Map<String, dynamic>?)?.map((k, v) => MapEntry(k, v as bool)),
       );
 }
 
@@ -1676,7 +1692,7 @@ class TryResult {
 
 /// One measurement over time (Pep › Your numbers): every result, oldest first.
 class NumberSeries {
-  NumberSeries({required this.metric, required this.label, required this.unit, required this.lower, required this.area, required this.latest, required this.best, required this.first, this.results = const [], this.conditions = 'test', this.conditionsNote = ''});
+  NumberSeries({required this.metric, required this.label, required this.unit, required this.lower, required this.area, required this.latest, required this.best, required this.first, this.results = const [], this.conditions = 'test', this.conditionsNote = '', this.conditionsLabelFromServer});
 
   /// How the results were taken: "test" (a standard Pep test, same set-up each
   /// time) or "video" (match and training videos). A series only ever holds
@@ -1684,7 +1700,10 @@ class NumberSeries {
   final String conditions;
   final String conditionsNote;
 
-  String get conditionsLabel => conditions == 'video' ? 'From videos' : 'Pep test';
+  final String? conditionsLabelFromServer;
+
+  /// "Pep test", "From matches", "From training"… (the server names it).
+  String get conditionsLabel => conditionsLabelFromServer ?? (conditions.startsWith('video') ? 'From videos' : 'Pep test');
 
   final String metric;
   final String label;
@@ -1721,6 +1740,7 @@ class NumberSeries {
         first: (j['first'] as num).toDouble(),
         conditions: j['conditions'] as String? ?? 'test',
         conditionsNote: j['conditionsNote'] as String? ?? '',
+        conditionsLabelFromServer: j['conditionsLabel'] as String?,
         results: [
           for (final r in (j['results'] as List? ?? const []))
             (date: DateTime.parse((r as Map)['date'] as String), value: (r['value'] as num).toDouble(), source: r['source'] as String? ?? 'clip'),

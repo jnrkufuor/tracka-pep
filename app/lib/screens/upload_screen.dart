@@ -15,7 +15,11 @@ import '../widgets/profile_fields.dart' show FieldLabel;
 
 /// Upload a clip: pick it, say what it is, tap yourself (and the cones, for a drill), send it to Pep.
 class UploadScreen extends StatefulWidget {
-  const UploadScreen({super.key, this.drill, this.challenge, this.title});
+  const UploadScreen({super.key, this.drill, this.challenge, this.title, this.review = false});
+
+  /// Came from "Ask Pep about a video": Pep's review starts switched on
+  /// (still the player's choice).
+  final bool review;
 
   final String? drill;
 
@@ -48,6 +52,7 @@ class _UploadScreenState extends State<UploadScreen> {
   void initState() {
     super.initState();
     if (widget.title != null) _title.text = widget.title!;
+    _pep = widget.review;
     if (widget.challenge != null && widget.drill == null) _clipType = 'highlight';
     if (widget.drill != null) {
       _clipType = 'drill';
@@ -251,6 +256,10 @@ class _UploadScreenState extends State<UploadScreen> {
                 divider: false,
               ),
             ]),
+          const SizedBox(height: 10),
+          // One video, private by default (UX spec v1.1 §10). Reviews, the
+          // portfolio and Pitchside are separate choices on the same video.
+          const InfoNote('Only you can see it. Afterwards, press and hold the video to post it to Pitchside or add it to your portfolio.'),
           const SizedBox(height: 12),
           if (_progress != null) ...[
             const Text('Saving your video…', style: TextStyle(fontWeight: FontWeight.w600)),

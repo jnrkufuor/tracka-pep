@@ -20,7 +20,10 @@ import '../widgets/board.dart' show BCta, BLab, BPage, BRow, bNote;
 
 /// The vertical feed: For you / Following, one clip per screen.
 class FeedScreen extends StatefulWidget {
-  const FeedScreen({super.key, this.posts, this.startAt = 0});
+  const FeedScreen({super.key, this.posts, this.startAt = 0, this.initialTab = 'for_you'});
+
+  /// "for_you" or "following" (Me › Activity › Following opens Following).
+  final String initialTab;
 
   /// Show these posts (a player's page) instead of loading the feed.
   final List<FeedPost>? posts;
@@ -40,6 +43,7 @@ class _FeedScreenState extends State<FeedScreen> {
   void initState() {
     super.initState();
     page = widget.startAt;
+    tab = widget.initialTab;
     if (widget.posts != null) {
       posts = widget.posts;
     } else {

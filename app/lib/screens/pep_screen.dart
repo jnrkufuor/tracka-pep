@@ -327,7 +327,7 @@ class _PepScreenState extends State<PepScreen> {
     final ready = s.videos.where((v) => v.status == 'READY').toList();
     final nums = progress?.numbers ?? const <NumberSeries>[];
     final rows = <(String, Color, String, String, VoidCallback)>[
-      ('camera', Tk.pep, 'Get a video looked at', 'Pep watches it and gives you one thing to try', () => openUpload(context)),
+      ('camera', Tk.pep, 'Get a video looked at', 'Pep watches it and gives you one thing to try', () => openUpload(context, review: true)),
       ('trophy', Tk.gold, 'Try a challenge', 'Something quick and fun with a ball', () => _go(const AllChallengesScreen())),
       if (ready.isNotEmpty) ('eye2', Tk.pep, 'Video feedback', '${ready.length} ${ready.length == 1 ? 'review' : 'reviews'}', () => _go(const ReviewsScreen())),
       if (nums.isNotEmpty) ('chart', Tk.gold, 'Your results', '${nums.length} measured', () => _go(const NumbersScreen())),
@@ -378,7 +378,7 @@ class _PepScreenState extends State<PepScreen> {
         label: 'Ask Pep about a video',
         excludeSemantics: true,
         child: Pressable(
-          onTap: () => openUpload(context),
+          onTap: () => openUpload(context, review: true),
           child: Container(
             height: Tk.btnMain,
             alignment: Alignment.center,

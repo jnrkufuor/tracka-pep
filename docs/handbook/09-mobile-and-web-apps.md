@@ -291,3 +291,18 @@ Exercises added as features were built. Each one points at real code.
    ("Measures short speed, one of the skills you're working on"). A test
    that measures none of the focus is still allowed, but its purpose says
    it's a baseline.
+29. **One menu, one order.** Open `PlusMenu` in `lib/screens/shell.dart`.
+   A Trial-ready player with a session today, an Explorer, and an under-18
+   Casual player whose guardian hasn't said yes to games each open +. What
+   does each see, and why are the four main rows always in the same order?
+
+   *Answer:* All three see Add a video, Try a challenge, Plan a game, then
+   (not the Explorer) Log an activity, in that order. The Trial-ready player
+   also gets one "Suggested for you" row on top: today's session. The
+   Explorer's "Try a challenge" carries a Suggested chip instead of a second
+   copy of the row. The under-18 player's "Plan a game" says it needs their
+   guardian's OK and opens the guardian page instead of failing later.
+   A fixed order is MUSCLE MEMORY: people find things by where they are, so
+   moving rows around by goal makes the menu slower for everyone; the one
+   contextual suggestion carries the personalisation instead. The server
+   still checks every action itself.
