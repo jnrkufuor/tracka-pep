@@ -1361,7 +1361,12 @@ class AppNotification {
 
 /// A skill area as the Pep tab shows it: name, band, trend. Never a 0-100 score.
 class AreaLine {
-  AreaLine({required this.id, required this.name, required this.group, this.band, this.trend = 'new', this.average, this.state = 'not_seen', this.what, this.why});
+  AreaLine({required this.id, required this.name, required this.group, this.band, this.trend = 'new', this.average, this.state = 'not_seen', this.what, this.why, this.reason});
+
+  /// Why it's a focus now: "review" (Pep's latest review), "position" (key for
+  /// your position), "video" (seen in your videos) or "starter" (a good first
+  /// skill for anyone). From onboarding alone, there's always one.
+  final String? reason;
 
   /// What the skill is, and why it matters, in plain words (skill_areas.json).
   final String? what;
@@ -1392,6 +1397,7 @@ class AreaLine {
         state: j['state'] as String? ?? 'not_seen',
         what: j['what'] as String?,
         why: j['why'] as String?,
+        reason: j['reason'] as String?,
       );
 }
 
@@ -1401,7 +1407,8 @@ class FocusState {
 
   final List<AreaLine> focus;
   final List<AreaLine> growing;
-  final ({String drill, String name, DateTime? date})? nextTest;
+  /// The next test and why it's suggested (it measures a focus, or it's a baseline).
+  final ({String drill, String name, DateTime? date, String? purpose})? nextTest;
   final List<({String metric, String label, String value, String unit})> bests;
   final String comparedWith;
 
@@ -1412,7 +1419,12 @@ class FocusState {
       growing: _list(j['growing'], AreaLine.fromJson),
       nextTest: t == null
           ? null
-          : (drill: t['drill'] as String, name: t['name'] as String, date: t['date'] == null ? null : DateTime.parse(t['date'] as String)),
+          : (
+              drill: t['drill'] as String,
+              name: t['name'] as String,
+              date: t['date'] == null ? null : DateTime.parse(t['date'] as String),
+              purpose: t['purpose'] as String?,
+            ),
       bests: [
         for (final b in (j['bests'] as List? ?? const []))
           (metric: (b as Map)['metric'] as String, label: b['label'] as String, value: b['value'] as String, unit: b['unit'] as String? ?? ''),
@@ -1664,7 +1676,15 @@ class TryResult {
 
 /// One measurement over time (Pep › Your numbers): every result, oldest first.
 class NumberSeries {
-  NumberSeries({required this.metric, required this.label, required this.unit, required this.lower, required this.area, required this.latest, required this.best, required this.first, this.results = const []});
+  NumberSeries({required this.metric, required this.label, required this.unit, required this.lower, required this.area, required this.latest, required this.best, required this.first, this.results = const [], this.conditions = 'test', this.conditionsNote = ''});
+
+  /// How the results were taken: "test" (a standard Pep test, same set-up each
+  /// time) or "video" (match and training videos). A series only ever holds
+  /// one kind, so its change compares like with like.
+  final String conditions;
+  final String conditionsNote;
+
+  String get conditionsLabel => conditions == 'video' ? 'From match and training videos' : 'Pep test';
 
   final String metric;
   final String label;
@@ -1699,6 +1719,8 @@ class NumberSeries {
         latest: (j['latest'] as num).toDouble(),
         best: (j['best'] as num).toDouble(),
         first: (j['first'] as num).toDouble(),
+        conditions: j['conditions'] as String? ?? 'test',
+        conditionsNote: j['conditionsNote'] as String? ?? '',
         results: [
           for (final r in (j['results'] as List? ?? const []))
             (date: DateTime.parse((r as Map)['date'] as String), value: (r['value'] as num).toDouble(), source: r['source'] as String? ?? 'clip'),

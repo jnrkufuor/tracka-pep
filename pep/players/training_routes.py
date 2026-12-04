@@ -28,7 +28,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from pydantic.alias_generators import to_camel
 
-from . import auth, review, store, training
+from . import auth, store, training
 from .skill_areas import public_bands, skill_areas
 
 # No prefix here: routes.py includes this router into its own /v1 router.
@@ -54,9 +54,7 @@ def _per_week(uid: str) -> int:
 
 
 def _focus(uid: str, videos: list[dict]) -> list[dict]:
-    p = store.get_profile(uid)
-    areas = skill_areas(videos, p["positions"], store.age_on(p["birth_date"]), p["sex"])
-    return training.focus_areas(areas, prefer=review.recent_work_on(videos))
+    return training.focus_for(uid, videos)
 
 
 def _find_session(uid: str, key: str) -> tuple[dict, dict]:
@@ -277,7 +275,10 @@ def focus(user: dict = Depends(auth.current_user)) -> dict:
     areas = public_bands(skill_areas(videos, p["positions"], store.age_on(p["birth_date"]), p["sex"]))
     items = {i["id"]: i | {"group": g["name"]} for g in areas["groups"] for i in g["items"]}
     keep = ("id", "name", "group", "state", "band", "trend", "confidence", "average", "what", "why")
-    now_on = [{k: items[f["id"]].get(k) for k in keep} for f in _focus(uid, videos) if f["id"] in items]
+    focus = _focus(uid, videos)
+    now_on = [
+        {k: items[f["id"]].get(k) for k in keep} | {"reason": f["reason"]} for f in focus if f["id"] in items
+    ]
     growing = [{k: i.get(k) for k in keep} for i in items.values() if i["trend"] == "growing"][:3]
 
     today = _today()
@@ -291,9 +292,14 @@ def focus(user: dict = Depends(auth.current_user)) -> dict:
         if nxt:
             break
     if nxt is None:
-        due = training.tests_due(videos, today)
+        due = training.tests_due(videos, today, [f["id"] for f in focus])
         if due:
             nxt = {"drill": due[0], "name": training.library()["tests"][due[0]]["name"], "date": None}
+    # In pain or injured: no test is suggested until they feel better.
+    if training.get_health(uid)["status"] in ("pain", "injured"):
+        nxt = None
+    if nxt:
+        nxt["purpose"] = training.test_purpose(nxt["drill"], focus)
     return {
         "focus": now_on,
         "growing": growing,

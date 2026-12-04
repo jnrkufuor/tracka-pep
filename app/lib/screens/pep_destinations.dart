@@ -73,6 +73,7 @@ class MyPlanScreen extends StatelessWidget {
     final on = planIsOn(s);
     final w = s.week;
     final team = teamThisWeek(w);
+    final hurt = const ['pain', 'injured'].contains(s.health?.status ?? w?.health);
     void go(Widget p) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => p));
     final sub = switch (goal) {
       'school' => 'Preparation around your days, aimed at the date you set. No date yet? A general plan for your position.',
@@ -114,8 +115,15 @@ class MyPlanScreen extends StatelessWidget {
             ),
             const InfoNote('Pep never adds a session on a team day, and keeps the days around a match light.'),
           ],
-          const BLab('Next session'),
-          const TrainingCard(),
+          if (hurt)
+            Pressable(
+              onTap: () => go(const HealthScreen()),
+              child: const SafetyNote('Resting: your sessions are paused until you feel better. Your team days stay on your schedule; tell your coach if something hurts.', icon: 'shield'),
+            )
+          else ...[
+            const BLab('Next session'),
+            const TrainingCard(),
+          ],
           Panel(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
             child: Column(children: [

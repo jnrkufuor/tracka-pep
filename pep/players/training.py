@@ -286,8 +286,12 @@ def place_sessions(
     return sorted(chosen)
 
 
-def tests_due(videos: list[dict], today: date) -> list[str]:
-    """Standard tests never done, or done longer ago than `retest_days`, oldest first."""
+def tests_due(videos: list[dict], today: date, focus_ids: list[str] | None = None) -> list[str]:
+    """
+    Standard tests never done, or done longer ago than `retest_days`. Tests that
+    measure the player's current focus come first (UX spec v1.1 §7: a test should
+    relate to what they're working on); then the rest, oldest first.
+    """
     lib = library()
     last: dict[str, date] = {}
     for v in videos:
@@ -300,7 +304,44 @@ def tests_due(videos: list[dict], today: date) -> list[str]:
         when = last.get(drill)
         if when is None or (today - when).days > lib["retest_days"]:
             due.append((when or date.min, drill))
-    return [d for _, d in sorted(due)]
+    related = set(tests_for(focus_ids or []))
+    return [d for _, d in sorted(due, key=lambda x: (x[1] not in related, x[0]))]
+
+
+def tests_for(focus_ids: list[str]) -> list[str]:
+    """The standard tests that measure any of these skill areas (via their drill)."""
+    lib = library()
+    out = []
+    for d in lib["drills"]:
+        test = d.get("film")
+        if test in lib["tests"] and set(d["areas"]) & set(focus_ids) and test not in out:
+            out.append(test)
+    return out
+
+
+def test_purpose(test: str, focus: list[dict]) -> str:
+    """Why this test, in one line: it measures a current focus, or it's a baseline."""
+    lib = library()
+    drill = next((d for d in lib["drills"] if d.get("film") == test), None)
+    areas = set(drill["areas"]) if drill else set()
+    hit = next((f for f in focus if f["id"] in areas), None)
+    if hit:
+        return f"Measures {hit['name'].lower()}, one of the skills you're working on."
+    return "A starting point: one result now, so you can see real change when you test again."
+
+
+def focus_for(uid: str, videos: list[dict]) -> list[dict]:
+    """
+    The player's current focus areas (what sessions and tests aim at): the newest
+    review's advice first, then key skills for their position, then the rest. Works
+    from onboarding alone (a position, or none): no video or test needed.
+    """
+    from . import review, store
+    from .skill_areas import skill_areas
+
+    p = store.get_profile(uid)
+    areas = skill_areas(videos, p["positions"], store.age_on(p["birth_date"]), p["sex"])
+    return focus_areas(areas, prefer=review.recent_work_on(videos))
 
 
 def week(
@@ -346,7 +387,7 @@ def week(
         )
 
     # One timed test a week, on the next normal session from today.
-    due = tests_due(videos, today)
+    due = tests_due(videos, today, [f["id"] for f in focus_for(uid, videos)])
     test_on: tuple[date, str] | None = None
     if due:
         for d in days:
@@ -467,7 +508,15 @@ def focus_areas(areas: dict, limit: int = 2, prefer: list[str] | None = None) ->
         first = prefer.index(i["id"]) if i["id"] in prefer else len(prefer)
         return (first, not i["key"], not measured, BAND_ORDER.get(i.get("band") or "", 9))
 
-    return [{"id": i["id"], "name": i["name"]} for i in sorted(items, key=rank)[:limit]]
+    def reason(i: dict) -> str:
+        # Why this skill now, in words the app can show (no band, no comparison).
+        if i["id"] in prefer:
+            return "review"  # Pep's newest review said to work on it
+        if i["key"]:
+            return "position"  # it matters most for their position
+        return "video" if i["state"] == "measured" else "starter"
+
+    return [{"id": i["id"], "name": i["name"], "reason": reason(i)} for i in sorted(items, key=rank)[:limit]]
 
 
 def can_do(drill: dict, kit: list[str] | None) -> bool:

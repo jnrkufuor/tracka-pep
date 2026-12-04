@@ -427,7 +427,11 @@ async def upload(
 ) -> dict:
     """Store the clip, queue it for Pep, and answer at once. The app polls GET /videos/{id}."""
     me_ = _me(user)
-    if not me_["profileComplete"] or not me_["profile"]["positions"]:
+    # Casual and Explore players can ask Pep about one video without picking a
+    # position (UX spec v1.1 §7: one-off feedback, no goal or plan needed). The
+    # pipeline already handles "no position": it scores without a role.
+    casual = me_["profile"].get("goal") in details.CASUAL_GOALS
+    if not me_["profileComplete"] or (not me_["profile"]["positions"] and not casual):
         raise HTTPException(
             409, "Finish your profile first: Pep needs your age and positions to score you fairly."
         )

@@ -221,14 +221,18 @@ class _PepScreenState extends State<PepScreen> {
       icon: 'calendar',
       colour: Tk.green,
       title: 'My plan',
-      sub: pep.isEmpty ? (team.isEmpty ? 'Nothing planned this week' : 'Your team this week') : '$done of ${pep.length} ${pep.length == 1 ? 'session' : 'sessions'} done',
+      sub: hurt
+          ? 'Paused while you rest'
+          : pep.isEmpty
+              ? (team.isEmpty ? 'Nothing planned this week' : 'Your team this week')
+              : '$done of ${pep.length} ${pep.length == 1 ? 'session' : 'sessions'} done',
       onTap: () => _go(const MyPlanScreen()),
     );
     final focusTile = PepDoor(
       icon: 'target',
       colour: Tk.blue,
       title: 'My focus',
-      sub: f == null ? '…' : (f.focus.isEmpty ? 'Picked after your first video or test' : f.focus.first.name),
+      sub: f == null ? '…' : (f.focus.isEmpty ? 'Picked from your goal and position' : f.focus.first.name),
       onTap: () => _go(const FocusScreen()),
     );
     final feedback = PepDoor(
@@ -246,7 +250,9 @@ class _PepScreenState extends State<PepScreen> {
       sub: nums.isEmpty ? 'Nothing measured yet' : '${nums.length} measured · ${nums.first.label}',
       onTap: () => _go(const NumbersScreen()),
     );
-    final tiles = (goal == 'academy' || goal == 'standout') ? [plan, feedback, focusTile, prog] : [plan, focusTile, feedback, prog];
+    // The same four doors in the same places for every development goal; only
+    // what's inside changes (Stage 3 refinement 5).
+    final tiles = [plan, focusTile, feedback, prog];
 
     final steps = goal == 'academy'
         ? roadSteps(s, go: {
@@ -413,7 +419,9 @@ class NumberRow extends StatelessWidget {
                 const SizedBox(height: 2),
                 // One result is a starting point, not a change (spec §7).
                 Text(
-                  n.results.length < 2 ? 'Baseline · ${n.results.isEmpty ? '' : DateFormat('d MMM').format(n.results.last.date)}' : n.change,
+                  '${n.results.length < 2 ? 'Baseline · ${n.results.isEmpty ? '' : DateFormat('d MMM').format(n.results.last.date)}' : n.change} · ${n.conditionsLabel}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(fontSize: 12.5, color: n.results.length >= 2 && n.better ? Tk.green : Tk.muted),
                 ),
               ]),
@@ -549,7 +557,7 @@ class NumberScreen extends StatelessWidget {
     final a = context.accent;
     final list = n.results.reversed.toList();
     return BPage(
-      eyebrow: n.area,
+      eyebrow: '${n.area} · ${n.conditionsLabel}',
       title: n.label,
       children: [
         Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
@@ -598,9 +606,9 @@ class NumberScreen extends StatelessWidget {
           ]),
         ),
         InfoNote([
-          n.unit == 's' ? 'Pep timed this from your video, the same way every time.' : 'Pep counted this from your video.',
-          if (n.results.length < 2) 'A trend needs at least two results measured the same way.',
-          if ({for (final r in n.results) r.source}.length > 1) 'Some results come from tests and some from match or training videos; conditions differ, so read small changes with care.',
+          if (n.conditionsNote.isNotEmpty) '${n.conditionsNote}.' else '${n.conditionsLabel}.',
+          'Only results taken this way are compared here; tests and match videos are kept apart.',
+          if (n.results.length < 2) 'A trend needs at least two results.',
           'Video measurements can be off. Use them as a guide.',
         ].join(' ')),
       ],
@@ -733,6 +741,7 @@ class _FocusScreenState extends State<FocusScreen> {
       _ => 'Next test',
     };
     void go(Widget p) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => p));
+    final pos = s.me?.profile.positions.firstOrNull;
     return BPage(
       eyebrow: 'Pep',
       title: 'My focus',
@@ -740,7 +749,7 @@ class _FocusScreenState extends State<FocusScreen> {
       children: [
         const BLab('Working on now'),
         if (v.focus.isEmpty)
-          const BPepNote(mood: PepMood.watching, text: "I'll pick your focus after your first video or test, so it fits how you actually play.")
+          const BPepNote(mood: PepMood.watching, text: "I couldn't load your focus. Pull down to try again.")
         else
           // One card per skill: what it is, why it matters, how it's going for
           // you (your own trend, never a comparison), where Pep checks it.
@@ -762,6 +771,8 @@ class _FocusScreenState extends State<FocusScreen> {
                   const SizedBox(height: 8),
                   Text('Why it matters: ${x.why!}', style: const TextStyle(fontSize: 13.5, height: 1.45, color: Tk.muted)),
                 ],
+                const SizedBox(height: 8),
+                Text(_whyNow(x.reason, pos), style: TextStyle(fontSize: 13, height: 1.4, color: context.accent.main)),
                 const SizedBox(height: 8),
                 Text('${x.group} · ${x.state == 'measured' ? 'I check this in your videos' : "I haven't seen this yet"}', style: bNote),
               ]),
@@ -794,6 +805,14 @@ class _FocusScreenState extends State<FocusScreen> {
     );
   }
 }
+
+/// Why this skill is a focus now, in one line (from /v1/focus `reason`).
+String _whyNow(String? reason, String? position) => switch (reason) {
+      'review' => 'Why now: your latest video review pointed to it.',
+      'position' => 'Why now: it matters most${position == null ? ' for your position' : ' for a $position'}.',
+      'video' => 'Why now: Pep has seen it in your videos and it can grow.',
+      _ => 'Why now: a good first skill for any player. Pep adjusts once he sees you play.',
+    };
 
 String _areaIcon(String group) => switch (group.toLowerCase()) {
       'reading the game' => 'vision',
@@ -908,7 +927,7 @@ class TestScreen extends StatelessWidget {
 class NextTestCard extends StatelessWidget {
   const NextTestCard({super.key, required this.test, required this.onTap});
 
-  final ({String drill, String name, DateTime? date}) test;
+  final ({String drill, String name, DateTime? date, String? purpose}) test;
   final VoidCallback onTap;
 
   @override
@@ -925,7 +944,8 @@ class NextTestCard extends StatelessWidget {
       details: [('calendar', when), ('clock', '20 min')],
       // Same as the challenge cards: a short line, then a full-width frosted button.
       body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        const Text('Done the same way each time, so you can see real change.', style: TextStyle(fontSize: 14, height: 1.45)),
+        // Why this test (UX spec v1.1 §7): it measures a focus, or it's a baseline.
+        Text(test.purpose ?? 'Done the same way each time, so you can see real change.', style: const TextStyle(fontSize: 14, height: 1.45)),
         const SizedBox(height: 14),
         Pressable(
           onTap: onTap,

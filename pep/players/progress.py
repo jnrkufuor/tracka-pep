@@ -213,15 +213,27 @@ AREA_OF = {
 }
 
 
+# Measurements are only compared with others taken the same way (UX spec v1.1
+# §7, Stage 3 refinement): a standard Pep test (same drill, same set-up every
+# time) and a match or training video (whatever happened in the game) are
+# different conditions, so each gets its own series and its own trend.
+CONDITIONS = {
+    "test": "Pep test: same drill, same set-up each time",
+    "video": "From match and training videos: conditions vary",
+}
+
+
 def numbers(videos: list[dict]) -> list[dict]:
     """
-    Your numbers (canvas Pep › "Your numbers" and "One number"): every result
-    Pep measured, per measurement, oldest first, with the date and where it
-    came from (a Pep test or another clip). Numbers come from measurement only.
+    Your numbers (Pep › Progress and "One number"): every result Pep measured,
+    per measurement AND per condition (test or video), oldest first, with the date
+    and the video it came from. First, latest and best are within one series only,
+    so a change is never worked out across incomparable results. Numbers come from
+    measurement only.
     """
     out = []
     for metric, (label, unit, lower) in BESTS.items():
-        series = [
+        rows = [
             {
                 "date": v["created_at"].date().isoformat(),
                 "value": round(float(v["result"]["metrics"][metric]), 2),
@@ -232,23 +244,26 @@ def numbers(videos: list[dict]) -> list[dict]:
             if v.get("status") == "READY"
             and ((v.get("result") or {}).get("metrics") or {}).get(metric) is not None
         ]
-        if not series:
-            continue
-        values = [x["value"] for x in series]
-        best = min(values) if lower else max(values)
-        out.append(
-            {
-                "metric": metric,
-                "label": label,
-                "unit": unit,
-                "lower": lower,
-                "area": AREA_OF.get(metric, "Skills"),
-                "latest": values[-1],
-                "best": best,
-                "first": values[0],
-                "results": series,
-            }
-        )
+        for conditions, source in (("test", "test"), ("video", "clip")):
+            series = [r for r in rows if r["source"] == source]
+            if not series:
+                continue
+            values = [x["value"] for x in series]
+            out.append(
+                {
+                    "metric": metric,
+                    "conditions": conditions,
+                    "conditionsNote": CONDITIONS[conditions],
+                    "label": label,
+                    "unit": unit,
+                    "lower": lower,
+                    "area": AREA_OF.get(metric, "Skills"),
+                    "latest": values[-1],
+                    "best": min(values) if lower else max(values),
+                    "first": values[0],
+                    "results": series,
+                }
+            )
     return out
 
 
@@ -269,5 +284,8 @@ def progress(user: dict = Depends(auth.current_user)) -> dict:
         "tests": test_progress(videos),
         "streak": streak(uid, today, per_week, videos),
         "readiness": readiness(uid, videos),
-        "nextRetest": next(iter(training.tests_due(videos, today)), None),
+        "nextRetest": next(
+            iter(training.tests_due(videos, today, [f["id"] for f in training.focus_for(uid, videos)])),
+            None,
+        ),
     }

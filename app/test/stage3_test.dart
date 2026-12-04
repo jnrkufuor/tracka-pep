@@ -8,6 +8,7 @@ import 'package:tracka/screens/pep_destinations.dart';
 import 'package:tracka/screens/pep_screen.dart';
 import 'package:tracka/screens/profile_screen.dart';
 import 'package:tracka/screens/review_screens.dart';
+import 'package:tracka/screens/shell.dart';
 import 'package:tracka/state/app_state.dart';
 import 'package:tracka/theme/theme.dart';
 import 'package:tracka/widgets/ds.dart' show BandPill;
@@ -129,6 +130,40 @@ void main() {
       final s = await _pump(tester, const PepScreen(), goal: 'standout', extra: {'/v1/health': {'status': 'pain'}});
       expect(find.textContaining('Rest first'), findsOneWidget);
       expect(find.textContaining('Next:'), findsNothing); // no training suggested
+      expect(find.text('Paused while you rest'), findsOneWidget);
+      await _done(tester, s);
+    });
+  });
+
+  testWidgets('the four doors keep their places for every development goal', (tester) async {
+    for (final g in ['school', 'academy', 'standout', 'better']) {
+      final s = await _pump(tester, const PepScreen(), goal: g);
+      final at = [for (final t in _tiles) tester.getTopLeft(find.text(t))];
+      expect(at[0].dy, at[1].dy, reason: g); // plan and focus side by side
+      expect(at[0].dx < at[1].dx, isTrue, reason: g);
+      expect(at[2].dy, at[3].dy, reason: g); // feedback and progress below
+      expect(at[2].dy > at[0].dy && at[2].dx < at[3].dx, isTrue, reason: g);
+      await _done(tester, s);
+    }
+  });
+
+  group('pain pauses training everywhere', () {
+    for (final g in ['standout', 'better', 'fun']) {
+      testWidgets('Home, $g: rest first, nothing to train or play leads', (tester) async {
+        final s = await _pump(tester, const Shell(initialTab: 0), goal: g, extra: {'/v1/health': {'status': 'pain'}});
+        expect(find.textContaining('Rest first'), findsOneWidget);
+        expect(find.text('TEAM TRAINING'), findsNothing);
+        expect(find.text("THIS WEEK'S FOCUS"), findsNothing);
+        expect(find.text('GAME NEAR YOU'), findsNothing);
+        await _done(tester, s);
+      });
+    }
+
+    testWidgets('My plan: sessions paused, team days still listed', (tester) async {
+      final s = await _pump(tester, const MyPlanScreen(), goal: 'standout', extra: {'/v1/health': {'status': 'pain'}});
+      expect(find.textContaining('paused'), findsWidgets);
+      expect(find.text('Next session'), findsNothing);
+      expect(find.text('Your team this week'), findsOneWidget);
       await _done(tester, s);
     });
   });
@@ -165,9 +200,12 @@ void main() {
       await _done(tester, s);
     });
 
-    testWidgets('My focus, fresh: an honest empty state', (tester) async {
+    testWidgets('My focus, fresh: a real starting focus from onboarding, with why, and a related test', (tester) async {
       final s = await _pump(tester, const FocusScreen(), goal: 'school', fresh: true);
-      expect(find.textContaining('after your first video or test'), findsOneWidget);
+      expect(find.text('Passing forward'), findsOneWidget);
+      expect(find.textContaining('a good first skill'), findsWidgets);
+      await _see(tester, find.textContaining('Measures passing forward'));
+      expect(find.textContaining('Measures passing forward'), findsOneWidget);
       await _done(tester, s);
     });
 
@@ -175,6 +213,13 @@ void main() {
       final s = await _pump(tester, const ReviewsScreen(), goal: 'academy');
       expect(find.text('Video feedback'), findsOneWidget);
       expect(find.text('Look before you get the ball'), findsOneWidget);
+      await _done(tester, s);
+    });
+
+    testWidgets('Progress: tests and match videos are separate, each labelled', (tester) async {
+      final s = await _pump(tester, const NumbersScreen(), goal: 'school');
+      expect(find.textContaining('Pep test'), findsWidgets);
+      expect(find.textContaining('From match and training videos'), findsWidgets);
       await _done(tester, s);
     });
 

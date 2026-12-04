@@ -54,7 +54,8 @@ void main() {
       ('standout', false, () => find.text('TEAM TRAINING')),
       ('standout', true, () => find.byType(TodayHero)),
       ('better', false, () => find.text("THIS WEEK'S FOCUS")),
-      ('better', true, () => find.byType(TodayHero)),
+      // A new Steady account already has a starter focus (Stage 3 refinement 1).
+      ('better', true, () => find.text("THIS WEEK'S FOCUS")),
       ('looking', false, () => find.text('Saved')),
       ('looking', true, () => find.text('WORTH A WATCH')),
     ];

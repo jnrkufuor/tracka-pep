@@ -185,6 +185,7 @@ class _HomeScreenState extends State<HomeScreen> {
     // What Home puts first (state/relevance.dart, UX spec v1.1 §3, §6):
     // allowed → real → one next action → up to three summaries → the rest.
     final layouts = {for (final e in s.settings.homeLayouts.entries) e.key: HomeLayout.fromJson(e.value)};
+    final hurt = const ['pain', 'injured'].contains(s.health?.status ?? s.week?.health);
     final facts = HomeFacts(
       goal: goal,
       level: level,
@@ -196,6 +197,7 @@ class _HomeScreenState extends State<HomeScreen> {
       today: now,
       hasGame: myGame != null,
       hasTeam: s.week != null && nextTeam(s.week!) != null,
+      hurt: hurt,
       hasNearby: (games?.games.isNotEmpty ?? false) || (games?.places.isNotEmpty ?? false),
       hasSession: s.week != null,
       hasFocus: focus?.focus.isNotEmpty ?? false,
@@ -216,6 +218,12 @@ class _HomeScreenState extends State<HomeScreen> {
       // Account and safety notices stand apart from the cards (spec §3).
       const GuardianCard(),
       _top(s, name, welcome: dayOne),
+      // Pain pauses training everywhere (Home, Pep, My plan, reminders).
+      if (hurt)
+        Pressable(
+          onTap: () => _go(const HealthScreen()),
+          child: const SafetyNote('You said something hurts. Rest first: Pep has paused your sessions. Tap to update how you feel.', icon: 'shield'),
+        ),
       _GoalPill(goal: goal),
       // Your video's progress: uploading, Pep watching, ready (it changes by itself).
       if (s.queue.active.isNotEmpty || s.videos.any((v) => v.processing) || s.doneToShow != null) const UploadsCard(),
@@ -459,13 +467,18 @@ class _HomeCards {
       case HomeCard.session: {
         final w = s.week;
         if (w == null) return null;
+        final hurt = const ['pain', 'injured'].contains(s.health?.status ?? w.health);
         final (item, kind) = _todayItem(w);
         final rest = item == null || kind == 'rest' || item.mode == 'rest';
         return (
           icon: 'cone',
           colour: Tk.green,
-          title: item == null ? 'Plan your week' : rest ? 'Rest day' : item.title,
-          sub: item == null ? 'Pep fits sessions around your football' : rest ? 'A light stretch if you like' : 'Today${item.durationMin != null ? ' · ${item.durationMin} min' : ''}',
+          title: item == null ? 'Plan your week' : rest ? (hurt ? 'Resting' : 'Rest day') : item.title,
+          sub: item == null
+              ? 'Pep fits sessions around your football'
+              : rest
+                  ? (hurt ? 'Sessions paused until you feel better' : 'A light stretch if you like')
+                  : 'Today${item.durationMin != null ? ' · ${item.durationMin} min' : ''}',
           go: () => _go(item == null ? const WeekScreen() : const SessionsScreen()),
         );
       }
@@ -706,6 +719,8 @@ class TodayHero extends StatelessWidget {
     // Canvas "Today card states": rest day (night sky, a light stretch) and
     // no plan yet (Pep's violet: let's plan your week). Same size and layout
     // as the photo cards, so Home never jumps.
+    final hurt = const ['pain', 'injured'].contains(context.watch<AppState>().health?.status ?? week.health);
+    if (hurt && team == null) return _resting(context, () => go(const HealthScreen()));
     if (item == null || kind == 'rest' || item.mode == 'rest') {
       final none = item == null;
       final open = none ? () => go(const WeekScreen()) : () => go(const SessionsScreen());
@@ -801,6 +816,39 @@ class TodayHero extends StatelessWidget {
 }
 
 extension on TodayHero {
+  /// In pain or injured: no session, no stretch, just rest and who to tell.
+  Widget _resting(BuildContext context, VoidCallback open) => Semantics(
+        button: true,
+        label: 'Resting: sessions paused',
+        child: Pressable(
+          onTap: open,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 220),
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(Tk.rCard),
+              gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF141B46), Color(0xFF2B2466), Color(0xFF4A3180)]),
+            ),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Expanded(child: Text('TODAY', style: TType.eyebrow.copyWith(color: Colors.white70))),
+                const _Moon(),
+              ]),
+              const SizedBox(height: 28),
+              const Text('Resting', style: TextStyle(fontFamily: TType.display, fontSize: 30, height: 1.05, fontWeight: FontWeight.w600, color: Colors.white)),
+              const SizedBox(height: 8),
+              const Text('Your sessions are paused until you feel better. If it still hurts, see a doctor or physio, and tell an adult or your coach.',
+                  style: TextStyle(fontSize: 14, height: 1.4, color: Color(0xE6FFFFFF))),
+              const SizedBox(height: 14),
+              Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                const Expanded(child: IconDetail('heart', 'Tell Pep when it feels better', color: Colors.white, size: 13.5)),
+                GlassButton(icon: 'chevron', label: 'How I feel', size: 52, onTap: open),
+              ]),
+            ]),
+          ),
+        ),
+      );
+
   /// The team's next commitment, in the same photo card as Today, so Home
   /// keeps one look. Pep's line says how the plan fits around it; there's no
   /// line-up, result or match management here (Phase 1).
