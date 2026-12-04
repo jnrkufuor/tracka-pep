@@ -1,3 +1,6 @@
 test/stage3_test.dart
-test/stage2_test.dart
-test/relevance_test.dart
+test/screens_test.dart
+test/review_test.dart
+test/card_test.dart
+test/tour_test.dart
+test/design_system_test.dart
