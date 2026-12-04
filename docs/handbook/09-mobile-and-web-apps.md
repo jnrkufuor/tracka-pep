@@ -266,3 +266,28 @@ Exercises added as features were built. Each one points at real code.
    doors appear depends on the goal's plan rule (`PlanActivation`):
    Casual without a plan and Explore get a lighter page instead of empty
    grids.
+27. **Like with like.** Read `numbers` in `pep/players/progress.py`. A
+   player ran a 30 m sprint test in October (5.1 s) and Pep measured a
+   4.6 s sprint in a match video in November. What does Progress show, and
+   why not "0.5 s faster"?
+
+   *Answer:* Two series: "Pep test" with one result (a baseline) and "From
+   match and training videos" with one result (another baseline). A
+   standard test is the same drill and set-up every time; a match is
+   whatever happened (a run-up, a slope, a different camera angle). A
+   change worked out across the two would mix the player's progress with
+   the change in conditions, so it isn't a real comparison. Each series
+   gets its own first, best and trend; the app labels which one it is.
+28. **A focus on day one.** Read `focus_for` and `focus_areas` in
+   `pep/players/training.py`. A new striker has no videos. What is their
+   focus, why, and which test does Pep suggest?
+
+   *Answer:* The key skills for a striker that Pep can train (here: ball
+   mastery and short speed), with `reason: "position"`; with no position at
+   all, the first trainable skills with `reason: "starter"`. No video is
+   needed: the catalogue already knows which skills matter for which
+   position. `tests_due` puts tests that measure a focus first, so the
+   striker is offered the sprint test, and `test_purpose` says why
+   ("Measures short speed, one of the skills you're working on"). A test
+   that measures none of the focus is still allowed, but its purpose says
+   it's a baseline.
