@@ -54,6 +54,9 @@ void _noBands() {
 
 const _tiles = ['My plan', 'My focus', 'Video feedback', 'Progress'];
 
+/// Scroll the page until [f] is built (lists build lazily).
+Future<void> _see(WidgetTester tester, Finder f) => tester.scrollUntilVisible(f, 300, scrollable: find.byType(Scrollable).first);
+
 void main() {
   group('Pep overview per goal', () {
     for (final fresh in [true, false]) {
@@ -69,6 +72,7 @@ void main() {
           // Home already shows today's hero card and the numbers: not again here.
           expect(find.byType(TodayHero), findsNothing);
           expect(find.byType(NumberRow), findsNothing);
+          await _see(tester, find.text('Health and recovery'));
           expect(find.text('Health and recovery'), findsOneWidget);
           _noBands();
           await _done(tester, s);
@@ -155,6 +159,7 @@ void main() {
 
     testWidgets('My focus, Steady: the test is optional', (tester) async {
       final s = await _pump(tester, const FocusScreen(), goal: 'better');
+      await _see(tester, find.textContaining('Optional'));
       expect(find.textContaining('Optional'), findsWidgets);
       await _done(tester, s);
     });
@@ -194,8 +199,9 @@ void main() {
   testWidgets('Me: skills show measurements, never bands or comparisons', (tester) async {
     final me = meWith(goal: 'academy');
     final s = await _pump(tester, const ProfileScreen(), goal: 'academy', extra: {'/v1/me': me});
-    _noBands();
+    await _see(tester, find.text('4.2 head checks a minute'));
     expect(find.text('4.2 head checks a minute'), findsWidgets);
+    _noBands();
     await _done(tester, s);
   });
 }
