@@ -134,8 +134,8 @@ class PhotoActivityCard extends StatelessWidget {
 /// colour and icon say what it is, the words say how it's going.
 ///
 /// [wide] lays the same parts out in a row (icon, words, arrow) for a card
-/// that is alone on its row. A tall one must sit in a [TileGrid] or another
-/// row that gives it a height (it spreads icon and words to top and bottom).
+/// that is alone on its row. In a row of two, the words start at the same
+/// height under the icon, so the names line up.
 /// [pep] puts Pep himself in the glass (a feedback card with no video yet).
 /// [fresh] puts the main-colour dot on the card's corner edge, like the
 /// bell's badge, with no number.
@@ -199,9 +199,9 @@ class VisualTile extends StatelessWidget {
             const SizedBox(width: 6),
             const TIcon('chevron', size: 12, color: Tk.muted),
           ])
-        : Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+        : Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
             glass,
-            const SizedBox(height: 16),
+            const SizedBox(height: 22),
             words,
           ]);
     return Semantics(
