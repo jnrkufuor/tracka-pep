@@ -48,7 +48,7 @@ Map<String, Object> _baselinesOnly() {
 }
 
 void main() {
-  group('Pep: four doors, same places, each with its own picture', () {
+  group('Pep: four Glow doors, same places', () {
     for (final g in ['school', 'academy', 'standout', 'better']) {
       testWidgets('$g, returning', (tester) async {
         final s = await _pump(tester, const PepScreen(), goal: g);
@@ -58,12 +58,13 @@ void main() {
         expect(at['My plan']!.dx, lessThan(at['My focus']!.dx));
         expect(at['Video feedback']!.dy, greaterThan(at['My plan']!.dy));
         expect(at['Video feedback']!.dx, lessThan(at['Progress']!.dx));
-        // Pictures from real data.
-        expect(find.byType(WeekStripArt), findsOneWidget);
-        expect(find.byType(SkillArt), findsOneWidget);
-        expect(find.byType(ThumbArt), findsOneWidget);
-        expect(find.text('Review ready'), findsOneWidget);
-        expect(find.byType(SparkArt), findsOneWidget); // the sprint has five results
+        // Colour by job; the review waiting shows as the badge on the edge.
+        VisualTile door(String t) => tester.widget<VisualTile>(find.ancestor(of: find.text(t), matching: find.byType(VisualTile)));
+        expect(door('My plan').colour, VisualTile.plan);
+        expect(door('My focus').colour, VisualTile.focus);
+        expect(door('Video feedback').colour, VisualTile.feedback);
+        expect(door('Video feedback').fresh, isTrue);
+        expect(door('Progress').colour, VisualTile.progress);
         // The next step is a compact photo card, not Home's big hero.
         expect(find.byType(PhotoActivityCard), findsOneWidget);
         expect(find.byType(TodayHero), findsNothing);
@@ -72,18 +73,17 @@ void main() {
 
       testWidgets('$g, fresh: nothing invented', (tester) async {
         final s = await _pump(tester, const PepScreen(), goal: g, fresh: true);
-        expect(find.byType(ThumbArt), findsNothing); // no video, no thumbnail
-        expect(find.byType(SparkArt), findsNothing); // nothing measured, no line
-        expect(find.byType(PepArt), findsOneWidget); // Pep asking for a video instead
+        final fb = tester.widget<VisualTile>(find.ancestor(of: find.text('Video feedback'), matching: find.byType(VisualTile)));
+        expect(fb.pep, PepMood.asking); // Pep asking for a video, no thumbnail
+        expect(fb.fresh, isFalse);
         expect(find.text('Nothing measured yet'), findsOneWidget);
         await _done(tester, s);
       });
     }
 
-    testWidgets('one result is a baseline: no line drawn', (tester) async {
+    testWidgets('one result is a baseline, said in words', (tester) async {
       final s = await _pump(tester, const PepScreen(), goal: 'school', extra: {'/v1/progress': _baselinesOnly()});
-      expect(find.byType(SparkArt), findsNothing);
-      expect(find.textContaining('baseline set'), findsOneWidget);
+      expect(find.text('BASELINE'), findsOneWidget);
       await _done(tester, s);
     });
 
@@ -92,22 +92,16 @@ void main() {
       expect(find.byWidgetPredicate((w) => w is PepFace && w.size == 58 && w.mood == PepMood.excited), findsOneWidget);
       await _done(tester, s);
     });
-
-    testWidgets('Video feedback is in Pep\'s violet', (tester) async {
-      final s = await _pump(tester, const PepScreen(), goal: 'academy');
-      final tile = tester.widget<VisualTile>(find.ancestor(of: find.text('Video feedback'), matching: find.byType(VisualTile)));
-      expect(tile.aura, Aura.pep);
-      await _done(tester, s);
-    });
   });
 
   group('Home: supporting cards in the look their content earns', () {
-    testWidgets('academy, returning: session as a photo card, focus and progress as pictures', (tester) async {
+    testWidgets('academy, returning: session as a photo card, focus and progress as Glow cards', (tester) async {
       final s = await _pump(tester, const Shell(initialTab: 0), goal: 'academy');
       expect(find.byType(PhotoActivityCard), findsWidgets);
-      expect(find.byType(SkillArt), findsOneWidget);
-      expect(find.byType(SparkArt), findsOneWidget);
-      // The old one-line "Focus: …" row is now a tile.
+      expect(find.text('Your focus'), findsOneWidget);
+      expect(find.text('Your progress'), findsOneWidget);
+      expect(find.byType(VisualTile), findsNWidgets(2));
+      // The old one-line "Focus: …" row is now a card.
       expect(find.textContaining('Focus: '), findsNothing);
       await _done(tester, s);
     });
@@ -117,15 +111,6 @@ void main() {
       expect(find.byType(CountdownCard), findsOneWidget);
       expect(find.byType(PhotoActivityCard), findsWidgets);
       await _done(tester, s);
-    });
-
-    testWidgets('fresh accounts: no thumbnails or lines on Home', (tester) async {
-      for (final g in ['fun', 'school', 'academy', 'standout', 'better', 'looking']) {
-        final s = await _pump(tester, const Shell(initialTab: 0), goal: g, fresh: true);
-        expect(find.byType(ThumbArt), findsNothing, reason: g);
-        expect(find.byType(SparkArt), findsNothing, reason: g);
-        await _done(tester, s);
-      }
     });
   });
 }

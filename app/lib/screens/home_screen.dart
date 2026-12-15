@@ -374,27 +374,13 @@ class _HomeCards {
         );
       }
       case HomeCard.progress: {
-        // A line only when there are two or more results to compare.
-        final line = SparkArt.comparable(p!.numbers);
-        final rest = p.numbers.where((n) => n != line).take(line == null ? 3 : 2).toList();
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           BLab('Your progress', link: 'See all', onLink: () => _go(const NumbersScreen())),
           Panel(
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 2),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              if (line != null)
-                Pressable(
-                  onTap: () => _go(NumberScreen(n: line)),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(line.label, style: TType.rowTitle.copyWith(fontSize: 15, color: Tk.ink)),
-                    Text(line.conditionsLabel, style: bNote),
-                    const SizedBox(height: 8),
-                    SizedBox(height: 84, child: SparkArt(series: line)),
-                    const SizedBox(height: 6),
-                  ]),
-                ),
-              for (final (i, n) in rest.indexed)
-                NumberRow(n: n, divider: i < rest.length - 1, onTap: () => _go(NumberScreen(n: n))),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+            child: Column(children: [
+              for (final (i, n) in p!.numbers.take(3).indexed)
+                NumberRow(n: n, divider: i < p.numbers.take(3).length - 1, onTap: () => _go(NumberScreen(n: n))),
             ]),
           ),
         ]);
@@ -633,8 +619,8 @@ class _HomeCards {
     return null;
   }
 
-  /// Supporting cards with something real to draw, as visual tiles (or
-  /// null, and the row takes over).
+  /// Supporting cards that open one of the player's own places, as Glow
+  /// cards (two to a row, or wide when alone). Null: the row takes over.
   Widget Function(bool wide)? _tile(String id) {
     final p = h.progress;
     switch (id) {
@@ -643,27 +629,25 @@ class _HomeCards {
         if (f == null) return null;
         return (wide) => VisualTile(
               wide: wide,
-              artWidth: 150,
+              icon: 'target',
+              colour: VisualTile.focus,
+              eyebrow: 'Working on',
               title: 'Your focus',
-              sub: f.name,
-              art: SkillArt(item: f, size: 44),
+              sub: f.state == 'measured' ? '${f.name} · ${f.trendWords.toLowerCase()}' : f.name,
               onTap: () => _go(const FocusScreen()),
             );
       }
       case HomeCard.progress: {
-        final all = p?.numbers ?? const <NumberSeries>[];
-        final n = all.firstOrNull;
+        final n = p?.numbers.firstOrNull;
         if (n == null) return null;
-        final line = SparkArt.comparable(all);
-        final show = line ?? n;
-        final value = '${show.show(show.latest)}${show.unit.isEmpty ? '' : ' ${show.unit}'}';
+        final value = '${n.show(n.latest)}${n.unit.isEmpty ? '' : ' ${n.unit}'}';
         return (wide) => VisualTile(
               wide: wide,
-              artWidth: 150,
-              icon: line == null ? 'chart' : null,
+              icon: 'chart',
+              colour: VisualTile.progress,
+              eyebrow: n.results.length < 2 ? 'Baseline' : 'Latest',
               title: 'Your progress',
-              sub: line == null ? 'Baseline: ${show.label}, $value' : '${show.label}: $value',
-              art: line == null ? null : SparkArt(series: line, showValue: wide),
+              sub: '${n.label}: $value',
               onTap: () => _go(const NumbersScreen()),
             );
       }
@@ -672,11 +656,12 @@ class _HomeCards {
         if (v == null) return null;
         return (wide) => VisualTile(
               wide: wide,
-              aura: Aura.pep,
+              icon: 'eye2',
+              colour: VisualTile.feedback,
+              eyebrow: 'Review ready',
               title: 'Latest from Pep',
               sub: v.reviewNote ?? v.displayTitle,
               fresh: v.reviewNote != null,
-              art: ThumbArt(url: v.thumbnailUrl, status: 'Review ready', mood: PepMood.excited),
               onTap: () => _go(VideoScreen(videoId: v.id)),
             );
       }
@@ -687,10 +672,11 @@ class _HomeCards {
         final done = pep.where((i) => i.status == 'done').length;
         return (wide) => VisualTile(
               wide: wide,
-              artWidth: 150,
+              icon: 'calendar',
+              colour: VisualTile.plan,
+              eyebrow: 'This week',
               title: 'This week',
               sub: '$done of ${pep.length} ${pep.length == 1 ? 'session' : 'sessions'} done',
-              art: WeekStripArt(week: w),
               onTap: () => _go(const WeekScreen()),
             );
       }
@@ -699,10 +685,11 @@ class _HomeCards {
         if (c == null) return null;
         return (wide) => VisualTile(
               wide: wide,
-              artWidth: 150,
+              icon: 'flag',
+              colour: VisualTile.dates,
+              eyebrow: c.daysLeft == 0 ? "It's today" : '${c.daysLeft} days to go',
               title: c.title,
-              sub: c.daysLeft == 0 ? "It's today" : '${c.daysLeft} days to go',
-              art: CountdownArt(daysLeft: c.daysLeft, plan: [for (final d in c.days) d.plan]),
+              sub: DateFormat('EEE d MMM').format(c.date),
               onTap: () => showCountdownSheet(context),
             );
       }
@@ -711,9 +698,11 @@ class _HomeCards {
         if (f == null || f.isEmpty) return null;
         return (wide) => VisualTile(
               wide: wide,
+              icon: 'bookmark',
+              colour: VisualTile.dates,
+              eyebrow: 'Saved',
               title: 'Saved',
               sub: '${f.length} saved ${f.length == 1 ? 'video' : 'videos'}',
-              art: ThumbArt(url: f.first.thumbnailUrl),
               onTap: () => _go(const SavedScreen()),
             );
       }
@@ -722,9 +711,11 @@ class _HomeCards {
         if (v == null) return null;
         return (wide) => VisualTile(
               wide: wide,
+              icon: 'clip',
+              colour: VisualTile.videos,
+              eyebrow: 'Your videos',
               title: 'Your videos',
-              sub: v.displayTitle,
-              art: ThumbArt(url: v.thumbnailUrl, status: v.statusLabel, mood: v.processing ? PepMood.watching : PepMood.justHere),
+              sub: '${v.displayTitle} · ${v.statusLabel.toLowerCase()}',
               onTap: () => _go(const VideosScreen()),
             );
       }
@@ -906,7 +897,7 @@ class _FocusHero extends StatelessWidget {
           ],
           const SizedBox(height: 14),
           Row(children: [
-            Expanded(child: SkillArt(item: item, showGroup: true)),
+            Expanded(child: IconDetail('chart', item.trendWords, color: Tk.muted, size: 13)),
             GlassButton(icon: 'chevron', label: 'Open my focus', size: 48, onTap: onTap),
           ]),
         ]),

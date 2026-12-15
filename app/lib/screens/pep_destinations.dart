@@ -139,10 +139,10 @@ class MyPlanScreen extends StatelessWidget {
   }
 }
 
-/// One of Pep's four doors on the overview: icon, name, one line of status,
-/// and a small picture from its own data (the week, the focus skill, the
-/// newest reviewed video, the results). A [VisualTile]: the same four doors
-/// in the same places for every development goal; only what's inside changes.
+/// One of Pep's four doors on the overview: a Glow card ([VisualTile]) with
+/// the door's job colour, a glass icon, a small label, its name and one line
+/// of status. The same four doors in the same places for every development
+/// goal; only the words inside change.
 class PepDoor extends StatelessWidget {
   const PepDoor({
     super.key,
@@ -151,9 +151,9 @@ class PepDoor extends StatelessWidget {
     required this.title,
     required this.sub,
     required this.onTap,
+    this.eyebrow,
+    this.pep,
     this.fresh = false,
-    this.art,
-    this.aura,
     this.wide = false,
   });
 
@@ -162,28 +162,25 @@ class PepDoor extends StatelessWidget {
   final String title;
   final String sub;
   final VoidCallback onTap;
+  final String? eyebrow;
 
-  /// Something new inside (a review ready): a small dot, like the old pills.
+  /// Pep himself in the glass, in place of the icon.
+  final PepMood? pep;
+
+  /// Something new inside (a review ready): the dot on the card's edge.
   final bool fresh;
-
-  /// The picture; null when there's nothing real to draw yet.
-  final Widget? art;
-
-  /// A coloured card (Pep's violet for video feedback).
-  final Aura? aura;
   final bool wide;
 
   @override
   Widget build(BuildContext context) => VisualTile(
         icon: icon,
-        iconColour: aura == null ? colour : Colors.white,
+        colour: colour,
+        eyebrow: eyebrow,
         title: title,
         sub: sub,
-        art: art,
-        aura: aura,
+        pep: pep,
         fresh: fresh,
         wide: wide,
-        artWidth: 120,
         onTap: onTap,
       );
 }

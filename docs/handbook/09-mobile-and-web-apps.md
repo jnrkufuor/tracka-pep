@@ -359,20 +359,18 @@ Exercises added as features were built. Each one points at real code.
 34. **How loud should a card look?** Open `app/lib/widgets/visual_cards.dart`
    and Home's `summaries` in `home_screen.dart`. A returning Pathway player
    sees the pathway card, then today's session, their focus and their
-   progress. Which card type does each get, and why does the Progress tile
-   draw a line for the 30 m sprint but not for a measurement with one
-   result?
+   progress. Which card type does each get, and why do the focus and
+   progress cards carry no chart?
 
    *Answer:* The pathway is the primary card (immersive). Today's session is
    an activity you'll do, so it's a compact PHOTO card. Focus and progress
-   are VISUAL TILES, side by side, each with a picture made from the
-   player's own data (the skill's area and trend; the real results). One
-   result is a baseline, a starting point, so there's nothing to compare
-   and no line: drawing one would invent a trend. This is VISUAL HIERARCHY:
+   are GLOW cards, side by side: a glow of the job colour (blue focus, amber
+   progress), a glass icon, a label, the name and one line. Small charts were
+   tried in these cards and read as clutter at that size, so the card says
+   what it is with colour and icon and how it's going in words; the charts
+   live one tap away in My focus and Progress. This is VISUAL HIERARCHY:
    relevance decides what's on the screen and in what order; the card type
-   only decides how loud it looks. Empty states stay empty (Pep asking for
-   a video, "Nothing measured yet") instead of sample charts or stock photos
-   pretending to be the player's video.
+   only decides how loud it looks.
 35. **One token, every icon.** Open `GlassCircle` in `app/lib/theme/tokens.dart`
    and search the app for `GlassCircle.decoration`. Why does the icon circle
    live in one constant instead of being written out in `IconTile`, the

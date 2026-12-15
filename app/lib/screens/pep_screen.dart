@@ -240,9 +240,8 @@ class _PepScreenState extends State<PepScreen> {
     // Tile order follows the goal: feedback is prominent for Pathway and Push (spec §7).
     final plan = PepDoor(
       icon: 'calendar',
-      colour: Tk.green,
-      // The week at a glance, from the real schedule (paused: no strip).
-      art: hurt || w == null ? null : WeekStripArt(week: w),
+      colour: VisualTile.plan,
+      eyebrow: hurt ? 'Paused' : 'This week',
       title: 'My plan',
       sub: hurt
           ? 'Paused while you rest'
@@ -253,40 +252,31 @@ class _PepScreenState extends State<PepScreen> {
     );
     final focusTile = PepDoor(
       icon: 'target',
-      colour: Tk.blue,
-      art: (f?.focus.isNotEmpty ?? false) ? SkillArt(item: f!.focus.first, size: 44) : null,
+      colour: VisualTile.focus,
+      eyebrow: 'Working on',
       title: 'My focus',
       sub: f == null ? '…' : (f.focus.isEmpty ? 'Picked from your goal and position' : f.focus.first.name),
       onTap: () => _go(const FocusScreen()),
     );
-    // Pep's own colour, and the video's own thumbnail when a review is ready.
+    // Pep's own colour. No video yet: Pep himself in the glass.
     final latest = ready.firstOrNull;
     final feedback = PepDoor(
       icon: 'eye2',
-      colour: Tk.pep,
-      aura: Aura.pep,
-      art: watching > 0
-          ? const PepArt(mood: PepMood.watching)
-          : latest == null
-              ? const PepArt(mood: PepMood.asking)
-              : ThumbArt(url: latest.thumbnailUrl, status: latest.reviewNote != null ? 'Review ready' : 'Reviewed', mood: PepMood.excited),
+      colour: VisualTile.feedback,
+      pep: latest == null && watching == 0 ? PepMood.asking : null,
+      eyebrow: watching > 0 ? 'Pep is watching' : (latest == null ? 'Pep watches' : (latest.reviewNote != null ? 'Review ready' : 'Reviewed')),
       title: 'Video feedback',
       sub: watching > 0 ? 'Pep is watching $watching' : (ready.isEmpty ? 'Send Pep a video' : '${ready.length} ${ready.length == 1 ? 'review' : 'reviews'} · ${ready.first.displayTitle}'),
       fresh: ready.isNotEmpty && ready.first.reviewNote != null,
       onTap: () => _go(const ReviewsScreen()),
     );
-    // A line only when there are two or more results taken the same way.
-    final chart = SparkArt.comparable(nums);
+    final first = nums.firstOrNull;
     final prog = PepDoor(
       icon: 'chart',
-      colour: Tk.gold,
-      art: chart == null ? null : SparkArt(series: chart, showValue: false),
+      colour: VisualTile.progress,
+      eyebrow: first == null ? 'Results' : (first.results.length < 2 ? 'Baseline' : 'Latest'),
       title: 'Progress',
-      sub: nums.isEmpty
-          ? 'Nothing measured yet'
-          : chart == null
-              ? '${nums.length} measured · baseline set'
-              : '${chart.label}: ${chart.show(chart.latest)}${chart.unit.isEmpty ? '' : ' ${chart.unit}'} · ${chart.change}',
+      sub: first == null ? 'Nothing measured yet' : '${first.label}: ${first.show(first.latest)}${first.unit.isEmpty ? '' : ' ${first.unit}'}',
       onTap: () => _go(const NumbersScreen()),
     );
     // The same four doors in the same places for every development goal; only
@@ -363,16 +353,14 @@ class _PepScreenState extends State<PepScreen> {
       ('camera', Tk.pep, 'Get a video looked at', 'Pep watches it and gives you one thing to try', () => openUpload(context, review: true)),
       ('trophy', Tk.gold, 'Try a challenge', 'Something quick and fun with a ball', () => _go(const AllChallengesScreen())),
     ];
-    // What Pep already gave back, as pictures of the real thing.
-    final line = SparkArt.comparable(nums);
+    // What Pep already gave back, as Glow cards.
     final tiles = <Widget Function(bool wide)>[
       if (ready.isNotEmpty)
         (wide) => PepDoor(
               wide: wide,
               icon: 'eye2',
-              colour: Tk.pep,
-              aura: Aura.pep,
-              art: ThumbArt(url: ready.first.thumbnailUrl, status: ready.first.reviewNote != null ? 'Review ready' : 'Reviewed', mood: PepMood.excited),
+              colour: VisualTile.feedback,
+              eyebrow: ready.first.reviewNote != null ? 'Review ready' : 'Reviewed',
               title: 'Video feedback',
               sub: '${ready.length} ${ready.length == 1 ? 'review' : 'reviews'} · ${ready.first.displayTitle}',
               fresh: ready.first.reviewNote != null,
@@ -382,8 +370,8 @@ class _PepScreenState extends State<PepScreen> {
         (wide) => PepDoor(
               wide: wide,
               icon: 'chart',
-              colour: Tk.gold,
-              art: line == null ? null : SparkArt(series: line, showValue: wide),
+              colour: VisualTile.progress,
+              eyebrow: 'Results',
               title: 'Your results',
               sub: '${nums.length} measured',
               onTap: () => _go(const NumbersScreen()),
@@ -449,9 +437,8 @@ class _PepScreenState extends State<PepScreen> {
         PepDoor(
           wide: true,
           icon: 'eye2',
-          colour: Tk.pep,
-          aura: Aura.pep,
-          art: ThumbArt(url: ready.first.thumbnailUrl, status: ready.first.reviewNote != null ? 'Review ready' : 'Reviewed', mood: PepMood.excited),
+          colour: VisualTile.feedback,
+          eyebrow: ready.first.reviewNote != null ? 'Review ready' : 'Reviewed',
           title: 'Your video feedback',
           sub: '${ready.length} ${ready.length == 1 ? 'review' : 'reviews'} · ${ready.first.displayTitle}',
           fresh: ready.first.reviewNote != null,
