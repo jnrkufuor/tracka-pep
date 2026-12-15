@@ -219,8 +219,10 @@ class VisualTile extends StatelessWidget {
               gradient: RadialGradient(
                 center: Alignment.topLeft,
                 radius: wide ? 2.4 : 1.25,
-                colors: [colour.withValues(alpha: .28), colour.withValues(alpha: .09), Tk.card],
-                stops: const [0, .45, .78],
+                // Blended onto the card first: fading through see-through
+                // colours would let the black page show as a dark band.
+                colors: [Color.alphaBlend(colour.withValues(alpha: .24), Tk.card), Color.alphaBlend(colour.withValues(alpha: .08), Tk.card), Tk.card],
+                stops: const [0, .45, .8],
               ),
             ),
             child: body,
