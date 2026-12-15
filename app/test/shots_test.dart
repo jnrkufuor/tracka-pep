@@ -41,7 +41,7 @@ import 'package:tracka/state/app_state.dart';
 import 'package:tracka/theme/theme.dart';
 import 'package:tracka/widgets/pep.dart';
 
-import 'screens_test.dart' show fixtures, meWith, readyState;
+import 'screens_test.dart' show fixtures, meWith, readyState, weekFor;
 
 Map<String, Object> _withCountdown(String title, String kind) {
   final p = jsonDecode(jsonEncode(fixtures['/v1/progress'])) as Map<String, dynamic>;
