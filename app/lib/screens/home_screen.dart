@@ -563,6 +563,8 @@ class _HomeCards {
       case HomeCard.team: {
         final t = s.week == null ? null : nextTeam(s.week!);
         if (t == null) return null;
+        // Hurt: the team's day stays visible, but quietly, as a row.
+        if (const ['pain', 'injured'].contains(s.health?.status ?? s.week!.health)) return null;
         final match = t.$2.kind == 'match';
         return PhotoActivityCard(
           photo: Modules.photos[match ? 'match' : 'team'],

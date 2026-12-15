@@ -86,6 +86,8 @@ void main() {
         expect(find.text('My focus'), findsNothing);
         expect(find.text('Turn on a plan'), findsOneWidget);
         expect(find.text('Get a video looked at'), findsOneWidget);
+        // Further down since feedback and results became picture tiles.
+        await _see(tester, find.text('Health and recovery'));
         expect(find.text('Health and recovery'), findsOneWidget);
         _noBands();
         await _done(tester, s);

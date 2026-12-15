@@ -87,7 +87,7 @@ void main() {
       await _done(tester, s);
     });
 
-    testWidgets("Pep is excited when he has a review waiting", (tester) async {
+    testWidgets('Pep is excited when he has a review waiting', (tester) async {
       final s = await _pump(tester, const PepScreen(), goal: 'school');
       expect(find.byWidgetPredicate((w) => w is PepFace && w.size == 58 && w.mood == PepMood.excited), findsOneWidget);
       await _done(tester, s);

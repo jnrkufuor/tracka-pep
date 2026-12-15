@@ -65,7 +65,7 @@ Map<String, Object> _weekWith({required int sessions}) {
 
 /// Thumbnails for a returning account's videos and posts. In the app they
 /// come from storage; here the fake network below answers every
-/// https://example.com/thumbs/<name>.jpg with one of the bundled photos, so
+/// `https://example.com/thumbs/<name>.jpg` with one of the bundled photos, so
 /// the real Image.network path draws a real picture (fresh accounts have no
 /// videos, so they never get one).
 const _thumbs = {'v1': 'match', 'p1': 'keepy-ups'};

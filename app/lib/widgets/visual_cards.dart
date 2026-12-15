@@ -94,13 +94,34 @@ class PhotoActivityCard extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.fromLTRB(18, 16, 76, 16),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(eyebrow.toUpperCase(), style: TType.eyebrow.copyWith(color: Colors.white)),
-                  const Spacer(),
-                  Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontFamily: TType.display, fontSize: 21, height: 1.05, fontWeight: FontWeight.w600, color: Colors.white)),
-                  if (details.isNotEmpty) ...[
-                    const SizedBox(height: 8),
-                    Wrap(spacing: 12, runSpacing: 4, children: [for (final d in details) IconDetail(d.$1, d.$2, color: Colors.white, size: 12.5)]),
-                  ],
+                  Text(eyebrow.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: TType.eyebrow.copyWith(color: Colors.white)),
+                  // Title and details sit at the bottom and give way (ellipsis)
+                  // rather than overflow when a short card meets long words.
+                  Expanded(
+                    child: Column(mainAxisAlignment: MainAxisAlignment.end, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Flexible(
+                        child: Text(title,
+                            maxLines: height < 150 ? 1 : 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontFamily: TType.display, fontSize: 21, height: 1.08, fontWeight: FontWeight.w600, color: Colors.white)),
+                      ),
+                      if (details.isNotEmpty) ...[
+                        const SizedBox(height: 6),
+                        Text.rich(
+                          TextSpan(children: [
+                            for (final (i, d) in details.indexed) ...[
+                              if (i > 0) const TextSpan(text: '    '),
+                              WidgetSpan(alignment: PlaceholderAlignment.middle, child: Padding(padding: const EdgeInsets.only(right: 5), child: TIcon(d.$1, size: 13, color: Colors.white))),
+                              TextSpan(text: d.$2),
+                            ],
+                          ]),
+                          maxLines: height < 150 ? 1 : 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 12.5, height: 1.4, color: Colors.white),
+                        ),
+                      ],
+                    ]),
+                  ),
                 ]),
               ),
               Positioned(right: 14, bottom: 14, child: GlassButton(icon: icon, label: actionLabel, size: 46, onTap: onTap)),
