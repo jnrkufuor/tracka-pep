@@ -12,6 +12,7 @@ import 'package:tracka/state/app_state.dart';
 import 'package:tracka/state/goal_config.dart';
 import 'package:tracka/state/relevance.dart';
 import 'package:tracka/theme/theme.dart';
+import 'package:tracka/widgets/board.dart' show BCta;
 import 'package:tracka/widgets/goal_switch.dart';
 import 'package:tracka/widgets/scout_road.dart';
 
@@ -197,8 +198,8 @@ void main() {
 
     testWidgets('Get discovered: position and foot are optional', (tester) async {
       final s = await _pump(tester, const OnboardingScreen(start: 'profile', goal: 'discover'), fresh: true, goal: 'discover');
-      final cta = tester.widget<FilledButton>(find.ancestor(of: find.text('Continue'), matching: find.byType(FilledButton)).first);
-      expect(cta.onPressed, isNotNull);
+      final cta = tester.widget<BCta>(find.widgetWithText(BCta, 'Continue'));
+      expect(cta.onTap, isNotNull); // nothing chosen, and they can still go on
       await _done(tester, s);
     });
   });
@@ -237,8 +238,8 @@ void main() {
     testWidgets('Improve: on by default, and can be turned off', (tester) async {
       final s = await _pump(tester, const MyPlanScreen(), goal: 'improve');
       expect(planIsOn(s), isTrue);
-      expect(find.text('Turn the plan off'), findsOneWidget);
-      expect(find.text('How you usually play'), findsOneWidget);
+      expect(find.text('How you usually play', skipOffstage: false), findsOneWidget);
+      await tester.scrollUntilVisible(find.text('Turn the plan off'), 200, scrollable: find.byType(Scrollable).first);
       sentRequests.clear();
       await tester.tap(find.text('Turn the plan off'));
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
@@ -253,7 +254,7 @@ void main() {
       for (final g in ['discover', 'play']) {
         final s = await _pump(tester, const MyPlanScreen(), goal: g);
         expect(planIsOn(s), isFalse, reason: g);
-        expect(find.text('Turn on a plan'), findsOneWidget, reason: g);
+        expect(find.text('Turn on a plan', skipOffstage: false), findsOneWidget, reason: g);
         await _done(tester, s);
       }
     });
