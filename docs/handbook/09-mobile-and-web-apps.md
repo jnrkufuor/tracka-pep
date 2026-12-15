@@ -409,3 +409,17 @@ Exercises added as features were built. Each one points at real code.
    report, take your post down) because a control that does nothing teaches
    players to stop tapping; reusing the menu also keeps reporting in one
    place.
+38. **Offer, don't delete.** Read `offeredGoals()` and `GoalConfig.behaviour`
+   in `app/lib/state/goal_config.dart`, and `docs/LAUNCH_SCOPE.md`. At launch
+   Tracka offers three experiences instead of six goals. Why is the list a
+   server setting instead of deleting the old goals, and what does the app do
+   when the server doesn't send a list?
+
+   *Answer:* Deleting the goals would break every account that already has
+   one and make them impossible to bring back. A FEATURE FLAG (here a list,
+   not an on/off switch) changes only what new players are *offered*: every
+   goal keeps working, and a pathway comes back by adding its id. When an
+   older server sends no list, the app offers the six it always did, because
+   that server would refuse the new ids. That's BACKWARD COMPATIBILITY across
+   the app/server boundary. `behaviour` lets a new goal REUSE existing logic
+   (Improve runs as Trial-ready, Push or Steady) instead of copying it.

@@ -148,3 +148,7 @@ tracka-pep/
 | colours, fonts, radii | `web/app.css` `:root` |
 | the logo or icons | `scripts/build_brand.py`, then run it |
 | retries, leases, timeouts | `pep/config.py` (env vars) |
+
+## Launch scope (Stage 7)
+
+Which goals new players are offered, how the launch goals reuse the older ones, and compatibility: see `docs/LAUNCH_SCOPE.md`.
