@@ -200,7 +200,7 @@ class _PepScreenState extends State<PepScreen> {
     String day(WeekDay d) => d.isToday ? 'Today' : DateFormat('EEEE').format(d.date);
     final Widget nextCard = switch (goal) {
       'standout' when firstTeam != null => PhotoActivityCard(
-          height: 132,
+          height: 150,
           photo: Modules.photos[firstTeam.$2.kind == 'match' ? 'match' : 'team'],
           eyebrow: firstTeam.$2.kind == 'match' ? 'Next: your match' : 'Next: team training',
           title: firstTeam.$2.title,
@@ -209,7 +209,7 @@ class _PepScreenState extends State<PepScreen> {
           onTap: () => _go(const MyPlanScreen()),
         ),
       'better' when (f?.focus.isNotEmpty ?? false) => PhotoActivityCard(
-          height: 132,
+          height: 150,
           photo: Modules.photoFor(f!.focus.first.name),
           eyebrow: "This week's focus",
           title: f.focus.first.name,
@@ -218,7 +218,7 @@ class _PepScreenState extends State<PepScreen> {
           onTap: () => _go(const FocusScreen()),
         ),
       _ when next != null => PhotoActivityCard(
-          height: 132,
+          height: 150,
           photo: Modules.photoFor(next.$2.title),
           eyebrow: 'Next session',
           title: next.$2.title,

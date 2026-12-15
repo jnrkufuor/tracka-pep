@@ -906,7 +906,7 @@ class _FocusHero extends StatelessWidget {
           ],
           const SizedBox(height: 14),
           Row(children: [
-            Expanded(child: SkillArt(item: item)),
+            Expanded(child: SkillArt(item: item, showGroup: true)),
             GlassButton(icon: 'chevron', label: 'Open my focus', size: 48, onTap: onTap),
           ]),
         ]),

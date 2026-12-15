@@ -101,7 +101,7 @@ class PhotoActivityCard extends StatelessWidget {
                     child: Column(mainAxisAlignment: MainAxisAlignment.end, crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Flexible(
                         child: Text(title,
-                            maxLines: height < 150 ? 1 : 2,
+                            maxLines: height < 140 ? 1 : 2,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(fontFamily: TType.display, fontSize: 21, height: 1.08, fontWeight: FontWeight.w600, color: Colors.white)),
                       ),
@@ -115,7 +115,7 @@ class PhotoActivityCard extends StatelessWidget {
                               TextSpan(text: d.$2),
                             ],
                           ]),
-                          maxLines: height < 150 ? 1 : 2,
+                          maxLines: height < 170 ? 1 : 2,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(fontSize: 12.5, height: 1.4, color: Colors.white),
                         ),
@@ -181,10 +181,11 @@ class VisualTile extends StatelessWidget {
             decoration: BoxDecoration(color: context.accent.main, shape: BoxShape.circle, border: Border.all(color: onColour ? aura!.deep : Tk.card, width: 2)),
           )
         : null;
+    // Icon and "new" dot on top, the picture, then the name on its own line
+    // (so "Video feedback" never gets cut short in a half-width tile).
     final head = Row(children: [
       if (icon != null) IconTile(icon: icon!, size: 32, color: iconColour, background: onColour ? const Color(0x33FFFFFF) : null),
-      if (icon != null && !wide) const SizedBox(width: 8),
-      if (!wide) Expanded(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: titleStyle)),
+      const Spacer(),
       if (dot != null) dot,
     ]);
     final Widget body = wide
@@ -205,9 +206,10 @@ class VisualTile extends StatelessWidget {
             TIcon('chevron', size: 12, color: onColour ? aura!.detail : Tk.muted),
           ])
         : Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-            head,
-            const SizedBox(height: 12),
+            if (icon != null || dot != null) ...[head, const SizedBox(height: 12)],
             if (art != null) ...[SizedBox(height: 64, child: art), const SizedBox(height: 12)],
+            Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: titleStyle),
+            const SizedBox(height: 2),
             Text(sub, maxLines: 2, overflow: TextOverflow.ellipsis, style: subStyle),
           ]);
     return Semantics(
@@ -315,10 +317,14 @@ class WeekStripArt extends StatelessWidget {
 /// colour, and the player's own trend (TrendPill-style bars, never a band
 /// compared with anyone).
 class SkillArt extends StatelessWidget {
-  const SkillArt({super.key, required this.item, this.size = 60});
+  const SkillArt({super.key, required this.item, this.size = 60, this.showGroup = false});
 
   final AreaLine item;
   final double size;
+
+  /// The area's name above the trend: only where there's room (Home's big
+  /// focus card). In tiles the icon in the rings already says the area.
+  final bool showGroup;
 
   static String areaIcon(String group) => switch (group.toLowerCase()) {
         'reading the game' => 'vision',
@@ -344,8 +350,10 @@ class SkillArt extends StatelessWidget {
         const SizedBox(width: 10),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
-            Text(item.group.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: TType.eyebrow.copyWith(color: aura.bright, fontSize: 10)),
-            const SizedBox(height: 6),
+            if (showGroup) ...[
+              Text(item.group.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: TType.eyebrow.copyWith(color: aura.bright, fontSize: 10)),
+              const SizedBox(height: 6),
+            ],
             TrendBars(item: item),
           ]),
         ),
