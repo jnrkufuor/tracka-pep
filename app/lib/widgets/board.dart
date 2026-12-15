@@ -322,7 +322,7 @@ class BRow extends StatelessWidget {
                     color: tileColor,
                     border: tileColor == null ? Border.all(color: const Color(0xFF333333), width: 2) : null,
                   )
-                : BoxDecoration(color: tileColor ?? Tk.bg, shape: BoxShape.circle),
+                : (tileColor == null ? GlassCircle.decoration : BoxDecoration(color: tileColor, shape: BoxShape.circle)),
             child: leading,
           )
         else

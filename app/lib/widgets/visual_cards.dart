@@ -174,19 +174,17 @@ class VisualTile extends StatelessWidget {
     final onColour = aura != null;
     final titleStyle = TType.rowTitle.copyWith(fontSize: 15.5, color: onColour ? Colors.white : Tk.ink);
     final subStyle = bNote.copyWith(fontSize: 12.5, color: onColour ? aura!.detail : Tk.muted);
-    final dot = fresh
-        ? Container(
-            width: 10,
-            height: 10,
-            decoration: BoxDecoration(color: context.accent.main, shape: BoxShape.circle, border: Border.all(color: onColour ? aura!.deep : Tk.card, width: 2)),
-          )
-        : null;
+    // "Something new": a dot on the card's corner edge, like the bell's
+    // badge, with a ring the colour of the page so it reads as sitting on top.
+    final badge = Container(
+      width: 18,
+      height: 18,
+      decoration: BoxDecoration(color: context.accent.main, shape: BoxShape.circle, border: Border.all(color: Tk.bg, width: 3)),
+    );
     // Icon and "new" dot on top, the picture, then the name on its own line
     // (so "Video feedback" never gets cut short in a half-width tile).
     final head = Row(children: [
       if (icon != null) IconTile(icon: icon!, size: 32, color: iconColour, background: onColour ? const Color(0x33FFFFFF) : null),
-      const Spacer(),
-      if (dot != null) dot,
     ]);
     final Widget body = wide
         ? Row(children: [
@@ -194,10 +192,7 @@ class VisualTile extends StatelessWidget {
             const SizedBox(width: 14),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                Row(children: [
-                  Expanded(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: titleStyle)),
-                  if (dot != null) dot,
-                ]),
+                Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: titleStyle),
                 const SizedBox(height: 2),
                 Text(sub, maxLines: 2, overflow: TextOverflow.ellipsis, style: subStyle),
               ]),
@@ -206,7 +201,7 @@ class VisualTile extends StatelessWidget {
             TIcon('chevron', size: 12, color: onColour ? aura!.detail : Tk.muted),
           ])
         : Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-            if (icon != null || dot != null) ...[head, const SizedBox(height: 12)],
+            if (icon != null) ...[head, const SizedBox(height: 12)],
             if (art != null) ...[SizedBox(height: 64, child: art), const SizedBox(height: 12)],
             Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: titleStyle),
             const SizedBox(height: 2),
@@ -218,7 +213,8 @@ class VisualTile extends StatelessWidget {
       excludeSemantics: true,
       child: Pressable(
         onTap: onTap,
-        child: Container(
+        child: Stack(clipBehavior: Clip.none, fit: StackFit.passthrough, children: [
+          Container(
           constraints: BoxConstraints(minHeight: wide ? 0 : (art == null ? 112 : 160)),
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
@@ -228,6 +224,8 @@ class VisualTile extends StatelessWidget {
           ),
           child: body,
         ),
+          if (fresh) Positioned(top: 2, right: 2, child: badge),
+        ]),
       ),
     );
   }

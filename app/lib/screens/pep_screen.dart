@@ -964,7 +964,7 @@ class TestScreen extends StatelessWidget {
                     width: 26,
                     height: 26,
                     alignment: Alignment.center,
-                    decoration: const BoxDecoration(shape: BoxShape.circle, color: Tk.bg),
+                    decoration: GlassCircle.decoration,
                     child: Text('${i + 1}', style: TType.rowTitle.copyWith(fontSize: 13, color: a.main)),
                   ),
                   const SizedBox(width: 12),

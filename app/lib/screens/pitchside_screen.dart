@@ -600,7 +600,7 @@ class ChallengeRecordScreen extends StatelessWidget {
                       width: 30,
                       height: 30,
                       alignment: Alignment.center,
-                      decoration: const BoxDecoration(shape: BoxShape.circle, color: Tk.bg),
+                      decoration: GlassCircle.decoration,
                       child: Text('${i + 1}', style: TType.rowTitle.copyWith(fontSize: 13, color: context.accent.main)),
                     ),
                     const SizedBox(width: 12),

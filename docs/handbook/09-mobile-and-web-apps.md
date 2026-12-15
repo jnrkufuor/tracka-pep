@@ -373,3 +373,15 @@ Exercises added as features were built. Each one points at real code.
    only decides how loud it looks. Empty states stay empty (Pep asking for
    a video, "Nothing measured yet") instead of sample charts or stock photos
    pretending to be the player's video.
+35. **One token, every icon.** Open `GlassCircle` in `app/lib/theme/tokens.dart`
+   and search the app for `GlassCircle.decoration`. Why does the icon circle
+   live in one constant instead of being written out in `IconTile`, the
+   rows, the toast and the numbered steps, and why isn't it the real `Glass`
+   widget with a blur?
+
+   *Answer:* It's a DESIGN TOKEN: one decision, used everywhere, so changing
+   the look (black circles to subtle glass) is one edit and no screen can
+   drift. It isn't `Glass` because a backdrop blur only shows something when
+   there's a photo or colour behind it; on a flat dark card it would cost
+   GPU time and look the same. The token fakes just the part you can see:
+   a faint fill, a lighter top edge and a hairline rim.

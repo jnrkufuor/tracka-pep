@@ -237,7 +237,7 @@ class IconJobs {
       };
 }
 
-/// An icon in a round black circle, coloured by its job ([IconJobs]).
+/// An icon in a subtle glass circle ([GlassCircle]), coloured by its job ([IconJobs]).
 /// Used at the start of rows, in sheets and on empty states.
 class IconTile extends StatelessWidget {
   const IconTile({super.key, required this.icon, this.color, this.background, this.size = 40});
@@ -255,7 +255,7 @@ class IconTile extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         width: size,
         height: size,
-        decoration: BoxDecoration(color: background ?? Tk.bg, shape: BoxShape.circle),
+        decoration: background == null ? GlassCircle.decoration : BoxDecoration(color: background, shape: BoxShape.circle),
         alignment: Alignment.center,
         child: TIcon(icon, size: size * 0.5, color: color ?? IconJobs.of(context, icon)),
       );
@@ -1087,7 +1087,7 @@ void showToast(BuildContext context, String title,
         Container(
           width: 36,
           height: 36,
-          decoration: const BoxDecoration(color: Tk.bg, shape: BoxShape.circle),
+          decoration: GlassCircle.decoration,
           alignment: Alignment.center,
           child: ok ? TIcon('check', size: 18, color: a.main, stroke: 5) : const TIcon('info', size: 18, color: Tk.gold),
         ),
