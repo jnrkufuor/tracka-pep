@@ -15,7 +15,7 @@ name: App
 
 on:
   push:
-    branches: [main, player-app]
+    branches: [main, player-app, baseline-feedback-9]
     paths: ["app/**", ".github/workflows/app.yml"]
   pull_request:
     paths: ["app/**", ".github/workflows/app.yml"]
