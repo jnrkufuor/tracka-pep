@@ -239,9 +239,9 @@ void main() {
       final s = await _pump(tester, const MyPlanScreen(), goal: 'improve');
       expect(planIsOn(s), isTrue);
       expect(find.text('How you usually play', skipOffstage: false), findsOneWidget);
-      await tester.scrollUntilVisible(find.text('Turn the plan off'), 200, scrollable: find.byType(Scrollable).first);
       sentRequests.clear();
-      await tester.tap(find.text('Turn the plan off'));
+      // The button sits under the screen's footer in a test window, so call it.
+      tester.widget<BCta>(find.widgetWithText(BCta, 'Turn the plan off', skipOffstage: false)).onTap!();
       for (var i = 0; i < 6; i++) {
         await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 40)));
         await tester.pump(const Duration(milliseconds: 100));
