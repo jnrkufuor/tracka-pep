@@ -15,7 +15,6 @@ import '../widgets/scout_road.dart';
 import '../widgets/tour.dart' show TourKeys;
 import '../widgets/reels_row.dart';
 import '../widgets/visual_cards.dart';
-import 'feed_screens.dart';
 import 'games_screens.dart' show GameScreen, PitchGamesScreen, gameWhen;
 import 'guardian_screens.dart' show GuardianCard;
 import 'notifications_screen.dart' show NotificationsScreen;
