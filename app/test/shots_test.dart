@@ -57,6 +57,13 @@ Map<String, Object> _meWithSettings(String goal, Map<String, Object> settings, {
   return me.cast<String, Object>();
 }
 
+/// GET /v1/meta from a Stage 7 server: the launch goals on offer.
+Map<String, Object> _launchMeta() {
+  final m = jsonDecode(jsonEncode(fixtures['/v1/meta'])) as Map<String, dynamic>;
+  m['offeredGoals'] = ['discover', 'improve', 'play', 'looking'];
+  return m.cast<String, Object>();
+}
+
 Map<String, Object> _weekWith({required int sessions}) {
   final w = jsonDecode(jsonEncode(fixtures['/v1/week'])) as Map<String, dynamic>;
   w['sessionsPerWeek'] = sessions;
@@ -353,12 +360,35 @@ void main() {
   shots['g-academy-pep-minor-pending'] = () => const Shell(initialTab: 2);
   shots['g-under18-paused'] = () => const OnboardingScreen(start: 'personal');
 
+  // Stage 7, launch scope: the three launch journeys (a server that offers
+  // them), fresh and returning, plus the states that matter for them. Explore
+  // is the g-looking-… set above. g-fun-1-goal shows what a Stage 6 server
+  // (no offered list) still gets: the six goals.
+  const launch = ['discover', 'improve', 'play'];
+  for (final g in launch) {
+    shots['g-$g-1-goal'] = () => OnboardingScreen(start: 'goal', goal: g);
+    shots['g-$g-2-next'] = () => OnboardingScreen(start: switch (g) { 'discover' => 'profile', 'improve' => 'plays', _ => 'casual' }, goal: g);
+    shots['g-$g-3-all-set'] = () => OnboardingScreen(start: 'ready', goal: g);
+    shots['g-$g-home-day-one'] = () => const Shell(initialTab: 0);
+    shots['g-$g-home-returning'] = () => const Shell(initialTab: 0);
+    shots['g-$g-pep-fresh'] = () => const Shell(initialTab: 2);
+    shots['g-$g-pep-returning'] = () => const Shell(initialTab: 2);
+    shots['g-$g-me-fresh'] = () => const Shell(initialTab: 3);
+    shots['g-$g-me-returning'] = () => const Shell(initialTab: 3);
+  }
+  shots['g-launch-goal-empty'] = () => const OnboardingScreen(start: 'goal');
+  shots['g-improve-home-team'] = () => const Shell(initialTab: 0);
+  shots['g-improve-pep-plan'] = () => const MyPlanScreen();
+  shots['g-improve-pep-plan-off'] = () => const MyPlanScreen();
+  shots['g-discover-me-minor'] = () => const Shell(initialTab: 3);
+
   for (final MapEntry(key: name, value: make) in shots.entries) {
     testWidgets('picture: $name', (tester) async {
       tester.view.physicalSize = const Size(390 * 3, 844 * 3);
       tester.view.devicePixelRatio = 3;
       addTearDown(tester.view.reset);
-      final goal = name.startsWith('g-') ? goals.where((g) => name.startsWith('g-$g-')).firstOrNull : null;
+      final goal = name.startsWith('g-') ? [...goals, ...launch].where((g) => name.startsWith('g-$g-')).firstOrNull : null;
+      final launched = launch.contains(goal) || name.startsWith('g-launch');
       // Onboarding and day one are a genuinely new account (refinement 7).
       final fresh = goal != null && (name.contains('fresh') || name.contains('day-one') || RegExp(r'-[123]-').hasMatch(name) || name == 'g-under18-paused');
       final s = (await tester.runAsync(() => readyState(
@@ -367,6 +397,16 @@ void main() {
             goal: goal,
             extra: {
               if (!fresh && !name.contains('day-one')) ..._returningMedia(),
+              // A Stage 7 server offers the launch goals.
+              if (launched) '/v1/meta': _launchMeta(),
+              if (name == 'g-improve-home-team') '/v1/me': _meWithSettings('improve', {'playsWith': 'team'}),
+              if (name == 'g-improve-home-team') '/v1/week': weekFor('standout'),
+              if (name == 'g-improve-pep-plan-off') '/v1/week': _weekWith(sessions: 0),
+              // A 16-year-old whose guardian hasn't said yes to sharing yet.
+              if (name == 'g-discover-me-minor')
+                '/v1/me': meWith(goal: 'discover', top: {
+                  'permissions': {'account': true, 'post': true, 'shareCard': false, 'search': false, 'games': false},
+                }),
               if (name == 'g-under18-paused') '/v1/me': meWith(top: {'under18Signup': false}),
               // A Trial-ready player who set their trial date.
               if (name.endsWith('-pain')) '/v1/health': {'status': 'pain'},

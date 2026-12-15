@@ -195,6 +195,7 @@ class _HomeScreenState extends State<HomeScreen> {
       goal: goal,
       level: level,
       playsWith: s.settings.playsWith,
+      hasDate: s.dateAhead,
       minor: (me?.profile.age ?? 99) < 18,
       // The server's answer for this player (an under-18 needs the guardian's games yes).
       permissions: {'games': games?.canJoin ?? false},

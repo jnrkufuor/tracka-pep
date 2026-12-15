@@ -56,8 +56,10 @@ const _planCards = [HomeCard.session, HomeCard.focus, HomeCard.week];
 void main() {
   group('goal configuration', () {
     test('six goals, exact labels, existing ids', () {
-      expect(goalConfigs.keys, _goals);
-      expect([for (final g in goalConfigs.values) g.label], [
+      // Stage 7 adds the launch goals after them; the six are unchanged.
+      expect(goalConfigsBase.keys, _goals);
+      expect(goalConfigs.keys.take(6), _goals);
+      expect([for (final g in goalConfigsBase.values) g.label], [
         'Play more, have fun',
         'Make my school team',
         'Get into an academy',

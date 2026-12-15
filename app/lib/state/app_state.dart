@@ -167,11 +167,13 @@ class AppState extends ChangeNotifier {
   GoalConfig? get goalCfg => goalFor(me?.profile.goal);
 
   /// [goalCfg] for another goal (the goal switch's preview).
-  GoalConfig? goalFor(String? goal) {
+  GoalConfig? goalFor(String? goal) => goalConfig(goal, level: me?.profile.level, playsWith: settings.playsWith, hasDate: dateAhead);
+
+  /// The player set a trial or match date that's still to come.
+  bool get dateAhead {
     final d = settings.countdownDate;
     final now = DateTime.now();
-    final ahead = d != null && !DateTime(d.year, d.month, d.day).isBefore(DateTime(now.year, now.month, now.day));
-    return goalConfig(goal, level: me?.profile.level, playsWith: settings.playsWith, hasDate: ahead);
+    return d != null && !DateTime(d.year, d.month, d.day).isBefore(DateTime(now.year, now.month, now.day));
   }
 
   /// The goals a new player is offered (GET /v1/meta; the six from before

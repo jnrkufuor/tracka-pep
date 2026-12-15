@@ -43,11 +43,13 @@ bool planIsOn(AppState s) {
 /// server remembers the choice (settings.planOptIn) and the number.
 Future<void> setPlan(BuildContext context, {required bool on}) async {
   final s = context.read<AppState>();
+  // Improve my game plans by default: off is 0 sessions, on is the default 3.
+  final improve = s.goalCfg?.id == 'improve';
   try {
-    await s.saveSettings({'planOptIn': on, if (on) 'sessionsPerWeek': 1});
+    await s.saveSettings(improve ? {'sessionsPerWeek': on ? 3 : 0} : {'planOptIn': on, if (on) 'sessionsPerWeek': 1});
     await s.loadWeek();
     if (context.mounted) {
-      showToast(context, on ? 'Plan on: one short session a week' : 'Plan off. Your results are kept.', aboveTabs: false);
+      showToast(context, on ? (improve ? 'Plan on: three short sessions a week' : 'Plan on: one short session a week') : 'Plan off. Your results are kept.', aboveTabs: false);
     }
   } catch (e) {
     if (context.mounted) showToast(context, "Couldn't change that", detail: '$e', ok: false, aboveTabs: false);
@@ -99,7 +101,7 @@ class MyPlanScreen extends StatelessWidget {
             title: 'No plan yet',
             text: "You don't need one to enjoy your football. If you'd like, I'll fit one short session a week around your games.",
           ),
-          if (cfg?.plan == PlanActivation.optIn) BCta('Turn on a plan', onTap: () => setPlan(context, on: true)),
+          if (cfg?.plan == PlanActivation.optIn || cfg?.id == 'improve') BCta('Turn on a plan', onTap: () => setPlan(context, on: true)),
         ] else ...[
           if (team.isNotEmpty) ...[
             const BLab('Your team this week'),
@@ -131,14 +133,65 @@ class MyPlanScreen extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
             child: Column(children: [
               BRow(icon: 'calendar', title: 'Schedule', sub: 'Your week: your football and Pep\'s sessions', chevron: true, onTap: () => go(const WeekScreen())),
-              BRow(icon: 'cone', iconColor: Tk.green, title: 'Sessions', sub: 'Coming up and done lately', chevron: true, divider: false, onTap: () => go(const SessionsScreen())),
+              BRow(
+                icon: 'cone',
+                iconColor: Tk.green,
+                title: 'Sessions',
+                sub: 'Coming up and done lately',
+                chevron: true,
+                divider: cfg?.id == 'improve',
+                onTap: () => go(const SessionsScreen()),
+              ),
+              // Improve my game: Pep reshapes the plan when this changes.
+              if (cfg?.id == 'improve')
+                BRow(
+                  icon: 'users',
+                  title: 'How you usually play',
+                  sub: _playsWords[s.settings.playsWith] ?? 'Not set: tell Pep',
+                  chevron: true,
+                  divider: false,
+                  onTap: () => showPlaysWithSheet(context),
+                ),
             ]),
           ),
-          if (cfg?.plan == PlanActivation.optIn) BCta('Turn the plan off', ghost: true, onTap: () => setPlan(context, on: false)),
+          if (cfg?.plan == PlanActivation.optIn || cfg?.id == 'improve') BCta('Turn the plan off', ghost: true, onTap: () => setPlan(context, on: false)),
         ],
       ],
     );
   }
+}
+
+const _playsWords = {'friends': 'With friends', 'team': 'With a team', 'alone': 'On my own', 'starting': 'Just getting started'};
+
+/// Improve my game: change how you usually play. Pep's plan follows at once
+/// (with a team: Push; otherwise Steady; a date ahead: Trial-ready).
+Future<void> showPlaysWithSheet(BuildContext context) {
+  final s = context.read<AppState>();
+  return showEditSheet<void>(
+    context,
+    title: 'How do you usually play?',
+    sub: 'Pep fits your plan around it.',
+    child: Builder(
+      builder: (ctx) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        for (final e in _playsWords.entries)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: OutlinedButton(
+              onPressed: () async {
+                Navigator.of(ctx).pop();
+                try {
+                  await s.saveSettings({'playsWith': e.key});
+                  await s.loadWeek();
+                } catch (err) {
+                  if (context.mounted) showToast(context, "Couldn't save that", detail: '$err', ok: false, aboveTabs: false);
+                }
+              },
+              child: Text(e.value),
+            ),
+          ),
+      ]),
+    ),
+  );
 }
 
 /// One of Pep's four doors on the overview: a Glow card ([VisualTile]) with

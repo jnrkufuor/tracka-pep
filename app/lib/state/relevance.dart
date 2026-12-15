@@ -31,6 +31,7 @@ class HomeFacts {
     required this.goal,
     this.level,
     this.playsWith,
+    this.hasDate,
     this.minor = false,
     this.permissions = const {},
     this.dayOne = false,
@@ -60,8 +61,12 @@ class HomeFacts {
   /// Improve my game: how the player usually plays (null if skipped).
   final String? playsWith;
 
+  /// A date ahead in the player's settings, as AppState sees it (so Home
+  /// and Pep agree on Improve's variant). Null: from [trialDate].
+  final bool? hasDate;
+
   /// This player's goal configuration, variants included.
-  GoalConfig? get config => goalConfig(goal, level: level, playsWith: playsWith, hasDate: _trialAhead(this));
+  GoalConfig? get config => goalConfig(goal, level: level, playsWith: playsWith, hasDate: hasDate ?? _trialAhead(this));
 
   /// Under 18. With [permissions] (from GET /v1/me: post, shareCard, search,
   /// games), decides what a minor is offered.

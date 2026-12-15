@@ -417,7 +417,7 @@ Map<String, Object> freshCard() {
 /// no team days; a returning Push player has team training today.
 Map<String, Object> weekFor(String goal, {bool fresh = false}) {
   final w = jsonDecode(jsonEncode(fixtures['/v1/week'])) as Map<String, dynamic>;
-  final noPlan = goal == 'fun' || goal == 'looking';
+  final noPlan = const ['fun', 'looking', 'discover', 'play'].contains(goal);
   if (noPlan) w['sessionsPerWeek'] = 0;
   for (final d in (w['days'] as List).cast<Map<String, dynamic>>()) {
     final items = (d['items'] as List).cast<Map<String, dynamic>>();
