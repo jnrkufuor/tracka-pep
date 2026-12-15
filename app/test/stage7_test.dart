@@ -242,8 +242,10 @@ void main() {
       await tester.scrollUntilVisible(find.text('Turn the plan off'), 200, scrollable: find.byType(Scrollable).first);
       sentRequests.clear();
       await tester.tap(find.text('Turn the plan off'));
-      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
-      await tester.pump();
+      for (var i = 0; i < 6; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 40)));
+        await tester.pump(const Duration(milliseconds: 100));
+      }
       final patch = sentRequests.where((r) => r.$1 == 'PATCH' && r.$2 == '/v1/me').map((r) => r.$3).join();
       expect(patch, contains('"sessionsPerWeek":0'));
       expect(patch, isNot(contains('planOptIn')));
