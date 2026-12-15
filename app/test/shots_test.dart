@@ -7,6 +7,7 @@
 @Tags(['shots'])
 library;
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -62,6 +63,110 @@ Map<String, Object> _weekWith({required int sessions}) {
   return w.cast<String, Object>();
 }
 
+/// Thumbnails for a returning account's videos and posts. In the app they
+/// come from storage; here the fake network below answers every
+/// https://example.com/thumbs/<name>.jpg with one of the bundled photos, so
+/// the real Image.network path draws a real picture (fresh accounts have no
+/// videos, so they never get one).
+const _thumbs = {'v1': 'match', 'p1': 'keepy-ups'};
+
+Map<String, Object> _returningMedia() {
+  List<Object> withThumb(Object list) => [
+        for (final x in (jsonDecode(jsonEncode(list)) as List).cast<Map<String, dynamic>>())
+          {...x, if (_thumbs.containsKey(x['id'])) 'thumbnailUrl': 'https://example.com/thumbs/${x['id']}.jpg'},
+      ];
+  final feed = jsonDecode(jsonEncode(fixtures['/v1/feed'])) as Map<String, dynamic>;
+  final saved = jsonDecode(jsonEncode(fixtures['/v1/saved'])) as Map<String, dynamic>;
+  return {
+    '/v1/videos': withThumb(fixtures['/v1/videos']!),
+    '/v1/feed': {...feed, 'posts': withThumb(feed['posts'] as Object)},
+    '/v1/saved': {...saved, 'posts': withThumb(saved['posts'] as Object)},
+  };
+}
+
+/// Every image request gets the bundled photo named in [_thumbs].
+class _ThumbNet extends HttpOverrides {
+  _ThumbNet(this.photos);
+
+  final Map<String, List<int>> photos;
+
+  @override
+  HttpClient createHttpClient(SecurityContext? context) => _ThumbClient(photos);
+}
+
+class _ThumbClient implements HttpClient {
+  _ThumbClient(this.photos);
+
+  final Map<String, List<int>> photos;
+
+  @override
+  bool autoUncompress = true;
+
+  Future<HttpClientRequest> _open(Uri url) async {
+    final id = url.pathSegments.last.split('.').first;
+    return _ThumbRequest(photos[_thumbs[id]] ?? const []);
+  }
+
+  @override
+  Future<HttpClientRequest> getUrl(Uri url) => _open(url);
+
+  @override
+  Future<HttpClientRequest> openUrl(String method, Uri url) => _open(url);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _ThumbRequest implements HttpClientRequest {
+  _ThumbRequest(this.bytes);
+
+  final List<int> bytes;
+
+  @override
+  HttpHeaders get headers => _NoHeaders();
+
+  @override
+  Future<HttpClientResponse> close() async => _ThumbResponse(bytes);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _ThumbResponse extends Stream<List<int>> implements HttpClientResponse {
+  _ThumbResponse(this.bytes);
+
+  final List<int> bytes;
+
+  @override
+  int get statusCode => bytes.isEmpty ? 404 : 200;
+
+  @override
+  int get contentLength => bytes.length;
+
+  @override
+  HttpClientResponseCompressionState get compressionState => HttpClientResponseCompressionState.notCompressed;
+
+  @override
+  StreamSubscription<List<int>> listen(void Function(List<int>)? onData, {Function? onError, void Function()? onDone, bool? cancelOnError}) =>
+      Stream<List<int>>.fromIterable([bytes]).listen(onData, onError: onError, onDone: onDone, cancelOnError: cancelOnError);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _NoHeaders implements HttpHeaders {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => null;
+}
+
+Future<void> _loadThumbs() async {
+  final photos = <String, List<int>>{};
+  for (final name in _thumbs.values.toSet()) {
+    photos[name] = (await rootBundle.load('assets/photos/$name.jpg')).buffer.asUint8List();
+  }
+  HttpOverrides.global = _ThumbNet(photos);
+}
+
 Future<void> _loadFonts() async {
   for (final (family, files) in [
     ('General Sans', ['GeneralSans-Regular', 'GeneralSans-Medium', 'GeneralSans-Semibold']),
@@ -99,7 +204,10 @@ class _Moods extends StatelessWidget {
 }
 
 void main() {
-  setUpAll(_loadFonts);
+  setUpAll(() async {
+    await _loadFonts();
+    await _loadThumbs();
+  });
 
   final shots = <String, Widget Function()>{
     '01-welcome': () => const WelcomeScreen(),
@@ -258,6 +366,7 @@ void main() {
             fresh: fresh,
             goal: goal,
             extra: {
+              if (!fresh && !name.contains('day-one')) ..._returningMedia(),
               if (name == 'g-under18-paused') '/v1/me': meWith(top: {'under18Signup': false}),
               // A Trial-ready player who set their trial date.
               if (name.endsWith('-pain')) '/v1/health': {'status': 'pain'},
@@ -281,7 +390,8 @@ void main() {
         value: s,
         child: MaterialApp(debugShowCheckedModeBanner: false, theme: trackaTheme(), home: make()),
       ));
-      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 60)));
+      // Real time for pictures to load and decode (thumbnails, photos).
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 250)));
       for (var i = 0; i < 8; i++) {
         await tester.pump(const Duration(milliseconds: 250));
       }

@@ -11,6 +11,7 @@ import '../widgets/board.dart';
 import '../widgets/ds.dart';
 import '../widgets/pep.dart';
 import '../widgets/scout_road.dart';
+import '../widgets/visual_cards.dart';
 import '../state/goal_config.dart';
 import 'home_screen.dart' show openUpload, showCountdownSheet;
 import 'pep_destinations.dart';
@@ -90,9 +91,13 @@ class _PepScreenState extends State<PepScreen> {
     final cfg = goalConfig(goal, level: s.me?.profile.level);
     final health = s.health?.status ?? s.week?.health ?? 'fine';
     final hurt = health == 'pain' || health == 'injured';
+    // Pep's face: worried when it hurts, calm when sore, excited when he has
+    // a review waiting for you (as before the refactor), otherwise his idle look.
+    final reviewWaiting = s.videos.any((v) => v.status == 'READY' && v.reviewNote != null);
     final mood = switch (health) {
       'pain' || 'injured' => PepMood.concerned,
       'sore' => PepMood.calm,
+      _ when reviewWaiting => PepMood.excited,
       _ => pepIdleMood(),
     };
     // Spec §7 "Activation and behaviour": Explore has no plan, Casual's is
@@ -188,38 +193,56 @@ class _PepScreenState extends State<PepScreen> {
             _ => PepScreen.weekLine(w),
           };
 
-    // The one next step, small: Home already shows the big card.
+    // The one next step, small: Home already shows the big card. A compact
+    // photo card (visual_cards.dart), half the height of Home's hero.
     final next = w?.nextSession;
     final firstTeam = team.firstOrNull;
-    final (nIcon, nColour, nTitle, nSub, VoidCallback? nGo) = switch (goal) {
-      'standout' when firstTeam != null => (
-          firstTeam.$2.kind == 'match' ? 'calendar' : 'users',
-          Tk.blue,
-          'Next: ${firstTeam.$2.title}',
-          [firstTeam.$1.isToday ? 'Today' : DateFormat('EEEE').format(firstTeam.$1.date), if (firstTeam.$2.time != null) firstTeam.$2.time!, 'Pep adds nothing on team days'].join(' · '),
-          () => _go(const MyPlanScreen()),
+    String day(WeekDay d) => d.isToday ? 'Today' : DateFormat('EEEE').format(d.date);
+    final Widget nextCard = switch (goal) {
+      'standout' when firstTeam != null => PhotoActivityCard(
+          height: 132,
+          photo: Modules.photos[firstTeam.$2.kind == 'match' ? 'match' : 'team'],
+          eyebrow: firstTeam.$2.kind == 'match' ? 'Next: your match' : 'Next: team training',
+          title: firstTeam.$2.title,
+          details: [('calendar', [day(firstTeam.$1), if (firstTeam.$2.time != null) firstTeam.$2.time!].join(' · ')), ('pep', 'Pep adds nothing on team days')],
+          actionLabel: 'My plan',
+          onTap: () => _go(const MyPlanScreen()),
         ),
-      'better' when (f?.focus.isNotEmpty ?? false) => (
-          'target',
-          Tk.blue,
-          'This week: ${f!.focus.first.name}',
-          'Why it matters, and how to practise it',
-          () => _go(const FocusScreen()),
+      'better' when (f?.focus.isNotEmpty ?? false) => PhotoActivityCard(
+          height: 132,
+          photo: Modules.photoFor(f!.focus.first.name),
+          eyebrow: "This week's focus",
+          title: f.focus.first.name,
+          details: const [('target', 'Why it matters, and how to practise it')],
+          actionLabel: 'My focus',
+          onTap: () => _go(const FocusScreen()),
         ),
-      _ when next != null => (
-          'cone',
-          Tk.green,
-          'Next: ${next.$2.title}',
-          [next.$1.isToday ? 'Today' : DateFormat('EEEE').format(next.$1.date), if ((next.$2.durationMin ?? 0) > 0) '${next.$2.durationMin} min', if (next.$2.mode == 'light') 'light'].join(' · '),
-          () => _go(SessionScreen(sessionKey: next.$2.id)),
+      _ when next != null => PhotoActivityCard(
+          height: 132,
+          photo: Modules.photoFor(next.$2.title),
+          eyebrow: 'Next session',
+          title: next.$2.title,
+          details: [
+            ('calendar', day(next.$1)),
+            if ((next.$2.durationMin ?? 0) > 0) ('clock', '${next.$2.durationMin} min'),
+            if (next.$2.mode == 'light') ('heart', 'light'),
+          ],
+          icon: 'play',
+          actionLabel: 'Start',
+          onTap: () => _go(SessionScreen(sessionKey: next.$2.id)),
         ),
-      _ => ('cone', Tk.green, 'Nothing planned for now', 'See your plan', () => _go(const MyPlanScreen())),
+      _ => Panel(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+          child: BRow(icon: 'cone', iconColor: Tk.green, title: 'Nothing planned for now', sub: 'See your plan', chevron: true, divider: false, onTap: () => _go(const MyPlanScreen())),
+        ),
     };
 
     // Tile order follows the goal: feedback is prominent for Pathway and Push (spec §7).
     final plan = PepDoor(
       icon: 'calendar',
       colour: Tk.green,
+      // The week at a glance, from the real schedule (paused: no strip).
+      art: hurt || w == null ? null : WeekStripArt(week: w),
       title: 'My plan',
       sub: hurt
           ? 'Paused while you rest'
@@ -231,23 +254,39 @@ class _PepScreenState extends State<PepScreen> {
     final focusTile = PepDoor(
       icon: 'target',
       colour: Tk.blue,
+      art: (f?.focus.isNotEmpty ?? false) ? SkillArt(item: f!.focus.first, size: 52) : null,
       title: 'My focus',
       sub: f == null ? '…' : (f.focus.isEmpty ? 'Picked from your goal and position' : f.focus.first.name),
       onTap: () => _go(const FocusScreen()),
     );
+    // Pep's own colour, and the video's own thumbnail when a review is ready.
+    final latest = ready.firstOrNull;
     final feedback = PepDoor(
       icon: 'eye2',
       colour: Tk.pep,
+      aura: Aura.pep,
+      art: watching > 0
+          ? const PepArt(mood: PepMood.watching)
+          : latest == null
+              ? const PepArt(mood: PepMood.asking)
+              : ThumbArt(url: latest.thumbnailUrl, status: latest.reviewNote != null ? 'Review ready' : 'Reviewed', mood: PepMood.excited),
       title: 'Video feedback',
       sub: watching > 0 ? 'Pep is watching $watching' : (ready.isEmpty ? 'Send Pep a video' : '${ready.length} ${ready.length == 1 ? 'review' : 'reviews'} · ${ready.first.displayTitle}'),
       fresh: ready.isNotEmpty && ready.first.reviewNote != null,
       onTap: () => _go(const ReviewsScreen()),
     );
+    // A line only when there are two or more results taken the same way.
+    final chart = SparkArt.comparable(nums);
     final prog = PepDoor(
       icon: 'chart',
       colour: Tk.gold,
+      art: chart == null ? null : SparkArt(series: chart, showValue: false),
       title: 'Progress',
-      sub: nums.isEmpty ? 'Nothing measured yet' : '${nums.length} measured · ${nums.first.label}',
+      sub: nums.isEmpty
+          ? 'Nothing measured yet'
+          : chart == null
+              ? '${nums.length} measured · baseline set'
+              : '${chart.label}: ${chart.show(chart.latest)}${chart.unit.isEmpty ? '' : ' ${chart.unit}'} · ${chart.change}',
       onTap: () => _go(const NumbersScreen()),
     );
     // The same four doors in the same places for every development goal; only
@@ -267,13 +306,7 @@ class _PepScreenState extends State<PepScreen> {
     return [
       _header(s, mood, line),
       // In pain: rest is the next step, not training (spec §7, health first).
-      if (hurt)
-        _restFirst()
-      else
-        Panel(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
-          child: BRow(icon: nIcon, iconColor: nColour, title: nTitle, sub: nSub, chevron: true, divider: false, onTap: nGo),
-        ),
+      if (hurt) _restFirst() else nextCard,
       Column(children: [
         for (var r = 0; r < 4; r += 2)
           Padding(
@@ -329,8 +362,32 @@ class _PepScreenState extends State<PepScreen> {
     final rows = <(String, Color, String, String, VoidCallback)>[
       ('camera', Tk.pep, 'Get a video looked at', 'Pep watches it and gives you one thing to try', () => openUpload(context, review: true)),
       ('trophy', Tk.gold, 'Try a challenge', 'Something quick and fun with a ball', () => _go(const AllChallengesScreen())),
-      if (ready.isNotEmpty) ('eye2', Tk.pep, 'Video feedback', '${ready.length} ${ready.length == 1 ? 'review' : 'reviews'}', () => _go(const ReviewsScreen())),
-      if (nums.isNotEmpty) ('chart', Tk.gold, 'Your results', '${nums.length} measured', () => _go(const NumbersScreen())),
+    ];
+    // What Pep already gave back, as pictures of the real thing.
+    final line = SparkArt.comparable(nums);
+    final tiles = <Widget Function(bool wide)>[
+      if (ready.isNotEmpty)
+        (wide) => PepDoor(
+              wide: wide,
+              icon: 'eye2',
+              colour: Tk.pep,
+              aura: Aura.pep,
+              art: ThumbArt(url: ready.first.thumbnailUrl, status: ready.first.reviewNote != null ? 'Review ready' : 'Reviewed', mood: PepMood.excited),
+              title: 'Video feedback',
+              sub: '${ready.length} ${ready.length == 1 ? 'review' : 'reviews'} · ${ready.first.displayTitle}',
+              fresh: ready.first.reviewNote != null,
+              onTap: () => _go(const ReviewsScreen()),
+            ),
+      if (nums.isNotEmpty)
+        (wide) => PepDoor(
+              wide: wide,
+              icon: 'chart',
+              colour: Tk.gold,
+              art: line == null ? null : SparkArt(series: line, showValue: wide),
+              title: 'Your results',
+              sub: '${nums.length} measured',
+              onTap: () => _go(const NumbersScreen()),
+            ),
     ];
     return [
       _header(s, mood, "I'm here when you want me. No plan, no pressure."),
@@ -342,6 +399,7 @@ class _PepScreenState extends State<PepScreen> {
             BRow(icon: icon, iconColor: colour, title: title, sub: sub, chevron: true, divider: k < rows.length - 1, onTap: go),
         ]),
       ),
+      if (tiles.isNotEmpty) TileGrid(tiles: tiles),
       BPepNote(
         mood: PepMood.asking,
         title: 'Want a training plan?',
@@ -388,9 +446,16 @@ class _PepScreenState extends State<PepScreen> {
         ),
       ),
       if (ready.isNotEmpty)
-        Panel(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
-          child: BRow(icon: 'eye2', iconColor: Tk.pep, title: 'Your video feedback', sub: '${ready.length} ${ready.length == 1 ? 'review' : 'reviews'}', chevron: true, divider: false, onTap: () => _go(const ReviewsScreen())),
+        PepDoor(
+          wide: true,
+          icon: 'eye2',
+          colour: Tk.pep,
+          aura: Aura.pep,
+          art: ThumbArt(url: ready.first.thumbnailUrl, status: ready.first.reviewNote != null ? 'Review ready' : 'Reviewed', mood: PepMood.excited),
+          title: 'Your video feedback',
+          sub: '${ready.length} ${ready.length == 1 ? 'review' : 'reviews'} · ${ready.first.displayTitle}',
+          fresh: ready.first.reviewNote != null,
+          onTap: () => _go(const ReviewsScreen()),
         ),
       Center(child: TextButton(onPressed: () => _go(const EditProfileScreen()), child: const Text('Choose a goal'))),
       const Text('A goal gives you a plan, focus and progress. You can keep browsing without one.', textAlign: TextAlign.center, style: bNote),

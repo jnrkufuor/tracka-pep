@@ -9,6 +9,7 @@ import '../theme/theme.dart';
 import '../widgets/board.dart';
 import '../widgets/ds.dart';
 import '../widgets/pep.dart';
+import '../widgets/visual_cards.dart';
 import 'training_screens.dart';
 
 /// Pep's four destinations (UX spec v1.1 §7): My plan, My focus, Video
@@ -138,9 +139,23 @@ class MyPlanScreen extends StatelessWidget {
   }
 }
 
-/// One of Pep's four doors on the overview: icon, name, one line of status.
+/// One of Pep's four doors on the overview: icon, name, one line of status,
+/// and a small picture from its own data (the week, the focus skill, the
+/// newest reviewed video, the results). A [VisualTile]: the same four doors
+/// in the same places for every development goal; only what's inside changes.
 class PepDoor extends StatelessWidget {
-  const PepDoor({super.key, required this.icon, required this.colour, required this.title, required this.sub, required this.onTap, this.fresh = false});
+  const PepDoor({
+    super.key,
+    required this.icon,
+    required this.colour,
+    required this.title,
+    required this.sub,
+    required this.onTap,
+    this.fresh = false,
+    this.art,
+    this.aura,
+    this.wide = false,
+  });
 
   final String icon;
   final Color colour;
@@ -151,25 +166,24 @@ class PepDoor extends StatelessWidget {
   /// Something new inside (a review ready): a small dot, like the old pills.
   final bool fresh;
 
+  /// The picture; null when there's nothing real to draw yet.
+  final Widget? art;
+
+  /// A coloured card (Pep's violet for video feedback).
+  final Aura? aura;
+  final bool wide;
+
   @override
-  Widget build(BuildContext context) => Pressable(
+  Widget build(BuildContext context) => VisualTile(
+        icon: icon,
+        iconColour: aura == null ? colour : Colors.white,
+        title: title,
+        sub: sub,
+        art: art,
+        aura: aura,
+        fresh: fresh,
+        wide: wide,
+        artWidth: 120,
         onTap: onTap,
-        semanticLabel: fresh ? '$title, something new. $sub' : '$title. $sub',
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 112),
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(color: Tk.card, borderRadius: BorderRadius.circular(Tk.rCard)),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              IconTile(icon: icon, size: 36, color: colour),
-              const Spacer(),
-              if (fresh) Container(width: 10, height: 10, decoration: BoxDecoration(color: context.accent.main, shape: BoxShape.circle)),
-            ]),
-            const SizedBox(height: 12),
-            Text(title, style: TType.rowTitle.copyWith(fontSize: 15.5, color: Tk.ink)),
-            const SizedBox(height: 2),
-            Text(sub, maxLines: 2, overflow: TextOverflow.ellipsis, style: bNote.copyWith(fontSize: 12.5)),
-          ]),
-        ),
       );
 }
