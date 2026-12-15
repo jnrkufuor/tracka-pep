@@ -4,7 +4,7 @@ import 'dart:ui' as ui;
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-import '../screens/home_screen.dart' show homeCardNames;
+import '../screens/home_screen.dart' show homeCardName;
 import '../screens/profile_screen.dart' show EditProfileScreen;
 import '../state/app_state.dart';
 import '../state/goal_config.dart';
@@ -25,6 +25,16 @@ class Goals {
   static final all = <String, (String, String, String, Color)>{
     for (final g in goalConfigs.values) g.id: (g.label, g.line, g.icon, g.colour),
   };
+
+  /// The goals the switch lists: the player's own goal first when it isn't
+  /// offered any more (it keeps working, and stays theirs), then the offered
+  /// ones (GET /v1/meta). Stage 7: a hidden goal never disappears from under
+  /// the player who has it.
+  static List<String> forPicker(AppState s) {
+    final current = s.me?.profile.goal;
+    final offered = s.offered;
+    return [if (current != null && !offered.contains(current) && goalConfigs.containsKey(current)) current, ...offered];
+  }
 
   /// How Pep works with you for this goal: (mode name, what Pep does).
   static (String, String) mode(String? goal, {String? level}) {
@@ -70,7 +80,7 @@ Future<void> pickGoal(BuildContext context, {required GlobalKey anchor}) async {
               boxShadow: const [BoxShadow(color: Color(0x99000000), blurRadius: 30, offset: Offset(0, 12))],
             ),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
-              for (final MapEntry(key: id, value: g) in Goals.all.entries)
+              for (final (id, g) in [for (final id in Goals.forPicker(s)) (id, Goals.all[id]!)])
                 Pressable(
                   onTap: () => Navigator.of(ctx).pop(id),
                   semanticLabel: g.$1,
@@ -104,7 +114,8 @@ Future<void> pickGoal(BuildContext context, {required GlobalKey anchor}) async {
 Future<bool> changeGoal(BuildContext context, String goal) async {
   final s = context.read<AppState>();
   final g = Goals.all[goal]!;
-  final (mode, how) = Goals.mode(goal, level: s.me?.profile.level);
+  final cfg = s.goalFor(goal);
+  final (mode, how) = cfg == null ? ('', '') : (cfg.mode, cfg.modeText);
   final ok = await showGeneralDialog<bool>(
     context: context,
     barrierDismissible: true,
@@ -186,7 +197,7 @@ Future<void> _apply(BuildContext context, String goal) async {
   s.openTab(0);
   await Future<void>.delayed(const Duration(milliseconds: 450));
   if (!nav.mounted) return;
-  await _whatChanged(nav.context, goal, s.me?.profile.level, missingLevel: s.me?.profile.level == null);
+  await _whatChanged(nav.context, goal, s.goalFor(goal), missingLevel: s.me?.profile.level == null);
 }
 
 class _Rearranging extends StatefulWidget {
@@ -270,16 +281,17 @@ class _RearrangingState extends State<_Rearranging> {
 /// Only true things: the Home cards come from the goal configuration, and the
 /// plan line says what the goal does with Pep's plan. If the new goal needs
 /// something the player never told Pep (their level), Pep asks for just that.
-Future<void> _whatChanged(BuildContext context, String goal, String? level, {bool missingLevel = false}) {
-  final (mode, how) = Goals.mode(goal, level: level);
-  final cfg = goalConfig(goal, level: level)!;
-  final cards = [for (final c in cfg.primaryOrder.take(3)) homeCardNames[c]?.$1].whereType<String>().toList();
+Future<void> _whatChanged(BuildContext context, String goal, GoalConfig? found, {bool missingLevel = false}) {
+  final cfg = found ?? goalConfig(goal)!;
+  final (mode, how) = (cfg.mode, cfg.modeText);
+  final cards = [for (final c in cfg.primaryOrder.take(3)) homeCardName(c, cfg)?.$1].whereType<String>().toList();
   final plan = switch (cfg.plan) {
     PlanActivation.byDefault => 'Pep plans sessions around your own football each week. Your results and videos are all kept.',
     PlanActivation.optIn => "There's no plan unless you want one: turn it on any time in Pep. Your results and videos are all kept.",
     PlanActivation.off => 'No plan, just look around. Your results and videos are all kept.',
   };
-  final askLevel = missingLevel && cfg.plan == PlanActivation.byDefault;
+  // The launch goals never ask for a level (Improve asks how you play instead).
+  final askLevel = missingLevel && cfg.plan == PlanActivation.byDefault && legacyGoals.contains(cfg.id);
   Widget line(String icon, String text) => Padding(
         padding: const EdgeInsets.only(top: 10),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [

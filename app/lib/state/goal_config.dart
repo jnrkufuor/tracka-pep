@@ -93,6 +93,7 @@ class GoalConfig {
     required this.features,
     this.landingTab = 0,
     this.variant,
+    this.base,
   });
 
   final String id;
@@ -128,8 +129,18 @@ class GoalConfig {
   final int landingTab;
 
   /// A variant of this goal chosen by other answers (Academy mode is Pathway
-  /// for someone already at an academy, not a seventh goal).
-  final GoalConfig Function(String? level)? variant;
+  /// for someone already at an academy, not a seventh goal; Improve my game
+  /// works as Trial-ready, Push or Steady depending on how the player plays).
+  final GoalConfig Function(GoalContext ctx)? variant;
+
+  /// Whose behaviour this goal reuses, for screens that still work per goal
+  /// (Pep's lines, the next step): Improve my game behaves as 'school',
+  /// 'standout' or 'better'; Find my game as 'fun'. Null: its own [id].
+  final String? base;
+
+  /// The goal whose behaviour screens follow. Screens switch on this, never on
+  /// [id], so a launch goal reuses the existing behaviour instead of copying it.
+  String get behaviour => base ?? id;
 
   Prominence feature(Feature f) => features[f] ?? Prominence.off;
   Prominence card(String c) => home[c] ?? Prominence.off;
@@ -138,8 +149,8 @@ class GoalConfig {
 const _h = Prominence.prominent;
 const _a = Prominence.available;
 
-/// The six goals (spec §5, §6, §7, §11). Order = the order pickers show.
-final Map<String, GoalConfig> goalConfigs = {
+/// The six goals (spec §5, §6, §7, §11), kept as they were before Stage 7.
+final Map<String, GoalConfig> _legacyConfigs = {
   'fun': const GoalConfig(
     id: 'fun',
     label: 'Play more, have fun',
@@ -210,7 +221,7 @@ final Map<String, GoalConfig> goalConfigs = {
       Feature.games: _a, Feature.challenges: _a, Feature.trialPreparation: _a, Feature.matchPreparation: _a,
     },
     // Already at an academy: same goal, Academy mode (spec §3).
-    variant: (level) => level == 'academy' ? _academyMode : goalConfigs['academy']!,
+    variant: (ctx) => ctx.level == 'academy' ? _academyMode : goalConfigs['academy']!,
   ),
   'standout': const GoalConfig(
     id: 'standout',
@@ -284,6 +295,156 @@ final Map<String, GoalConfig> goalConfigs = {
   ),
 };
 
+/// Every goal the app knows: the six above and the launch goals. Pickers
+/// show only the offered ones ([offeredGoals]); every goal here keeps
+/// working for the accounts that have it.
+final Map<String, GoalConfig> goalConfigs = {
+  ..._legacyConfigs,
+
+  // ── Stage 7, launch scope: three experiences for Ghana's street,
+  // grassroots and undiscovered players. The six goals above stay as they
+  // are for the accounts that have them, and can be offered again
+  // (offeredGoals below). These reuse their behaviour through [base].
+
+  // Get discovered: profile first, not training first. A football identity you
+  // own and share, with no academy, club, coach or plan needed.
+  'discover': const GoalConfig(
+    id: 'discover',
+    label: 'Get discovered',
+    line: 'Build a player profile you can share',
+    icon: 'star',
+    colour: Tk.gold,
+    mode: 'Profile mode',
+    modeText: "I'll help you build a player profile you can share with anyone you choose: how you play, your best videos and, if you like, my feedback and timed tests. "
+        "It shows who you are as a player. It isn't a rating, and it doesn't promise anyone will see it.",
+    homeDefaults: ['road', 'clips', 'noticed', 'challenge', 'pitchside'],
+    home: {
+      HomeCard.pathway: _h, HomeCard.portfolio: _h, HomeCard.videos: _h, //
+      HomeCard.feedback: _a, HomeCard.progress: _a, HomeCard.challenge: _a, HomeCard.community: _a, HomeCard.nearby: _a,
+      HomeCard.game: _a, HomeCard.session: _a, HomeCard.focus: _a, HomeCard.week: _a, HomeCard.trial: _a, HomeCard.saved: _a,
+    },
+    primaryOrder: [HomeCard.pathway, HomeCard.portfolio, HomeCard.feedback],
+    plan: PlanActivation.optIn,
+    features: {
+      Feature.playerCard: _h, Feature.portfolio: _h, Feature.cardShare: _h, Feature.profilePreparation: _h, //
+      Feature.videoLibrary: _h, Feature.feed: _h, Feature.privacy: _h,
+      Feature.videoFeedback: _a, Feature.tests: _a, Feature.personalProgress: _a, Feature.plan: _a,
+      Feature.positionDevelopment: _a, Feature.challenges: _a, Feature.games: _a, Feature.health: _a,
+    },
+  ),
+
+  // Improve my game: Pep's plan, on by default (0 sessions turns it off). It
+  // works as Trial-ready, Push or Steady from how the player plays and any
+  // date they set, and changes when those change (see _improve).
+  'improve': GoalConfig(
+    id: 'improve',
+    label: 'Improve my game',
+    line: 'A plan from Pep that fits how you play',
+    icon: 'target',
+    colour: Tk.blue,
+    mode: 'Improve mode',
+    modeText: "Tell me how you usually play and I'll fit short sessions around it. Got a trial or a big match coming? I'll aim at the date. You can turn the plan off any time.",
+    homeDefaults: const ['start', 'week', 'progress', 'numbers', 'noticed', 'challenge', 'clips'],
+    home: goalConfigsBase['better']!.home,
+    primaryOrder: goalConfigsBase['better']!.primaryOrder,
+    plan: PlanActivation.byDefault,
+    features: goalConfigsBase['better']!.features,
+    variant: _improve,
+  ),
+
+  // Find my game: the light, community-first Casual experience under its
+  // launch name. Pep is there when wanted; no plan unless asked for.
+  'play': _as(
+    goalConfigsBase['fun']!,
+    id: 'play',
+    label: 'Find my game',
+    line: 'Games near you, challenges, Pitchside',
+    mode: 'Casual mode',
+    modeText: goalConfigsBase['fun']!.modeText,
+  ),
+};
+
+/// The first six goals, by id: the launch goals are built from them.
+Map<String, GoalConfig> get goalConfigsBase => _legacyConfigs;
+
+/// The six goals from before Stage 7. Always valid; offered only when the
+/// server's offered list names them.
+const legacyGoals = ['fun', 'school', 'academy', 'standout', 'better', 'looking'];
+
+/// The launch goals (Stage 7) the app knows how to show.
+const launchGoals = ['discover', 'improve', 'play', 'looking'];
+
+/// Which goals to offer a new player, in order: the server's list (GET
+/// /v1/meta offeredGoals) filtered to goals this app knows. An older server
+/// that sends no list can't save the launch goals, so the app offers the six
+/// it always did (new app, old server). Explore ('looking') is offered as a
+/// smaller link wherever the list puts it.
+List<String> offeredGoals(List<String>? fromServer) {
+  if (fromServer == null) return legacyGoals;
+  final known = [for (final g in fromServer) if (goalConfigs.containsKey(g)) g];
+  return known.isEmpty ? legacyGoals : known;
+}
+
+/// What the variants look at, beyond the goal itself. All optional: a
+/// skipped question leaves its value null, and nothing is guessed.
+class GoalContext {
+  const GoalContext({this.level, this.playsWith, this.hasDate = false});
+
+  final String? level;
+
+  /// How the player usually plays: friends, team, alone or starting.
+  final String? playsWith;
+
+  /// A trial or match date still to come (settings.countdown).
+  final bool hasDate;
+}
+
+/// Improve my game, as it works now: a date ahead → Trial-ready; a team →
+/// Push; anything else → Steady. The goal id and label stay 'improve', so
+/// the player sees one experience while Pep reuses the logic that fits.
+GoalConfig _improve(GoalContext ctx) {
+  final g = goalConfigs['improve']!;
+  final (base, text) = ctx.hasDate
+      ? ('school', "I'll plan your preparation around the date you set, and fit it around how you play.")
+      : ctx.playsWith == 'team'
+          ? ('standout', 'Your team comes first. I add short sessions on free days and keep match weeks light.')
+          : ('better', 'Small, manageable sessions each week that fit around your football. Skip or move any of them.');
+  final b = goalConfigsBase[base]!;
+  return GoalConfig(
+    id: g.id,
+    label: g.label,
+    line: g.line,
+    icon: g.icon,
+    colour: g.colour,
+    mode: g.mode,
+    modeText: text,
+    homeDefaults: b.homeDefaults,
+    home: b.home,
+    primaryOrder: b.primaryOrder,
+    plan: PlanActivation.byDefault,
+    features: b.features,
+    base: base,
+  );
+}
+
+/// A copy of [b] under another id and name that behaves like [b].
+GoalConfig _as(GoalConfig b, {required String id, required String label, required String line, required String mode, required String modeText}) => GoalConfig(
+      id: id,
+      label: label,
+      line: line,
+      icon: b.icon,
+      colour: b.colour,
+      mode: mode,
+      modeText: modeText,
+      homeDefaults: b.homeDefaults,
+      home: b.home,
+      primaryOrder: b.primaryOrder,
+      plan: b.plan,
+      features: b.features,
+      landingTab: b.landingTab,
+      base: b.id,
+    );
+
 /// Academy mode: Pathway for a player already at an academy (spec §3).
 final GoalConfig _academyMode = () {
   final p = goalConfigs['academy']!;
@@ -305,8 +466,8 @@ final GoalConfig _academyMode = () {
 
 /// The config for a goal (and level, for Academy mode). Unknown or missing
 /// goal: null, so callers decide what "no goal yet" looks like.
-GoalConfig? goalConfig(String? goal, {String? level}) {
+GoalConfig? goalConfig(String? goal, {String? level, String? playsWith, bool hasDate = false}) {
   final c = goalConfigs[goal];
   if (c == null) return null;
-  return c.variant?.call(level) ?? c;
+  return c.variant?.call(GoalContext(level: level, playsWith: playsWith, hasDate: hasDate)) ?? c;
 }

@@ -58,7 +58,8 @@ class Profile {
   /// fun | amateur | school | club | academy | pro
   final String? level;
 
-  /// fun | school | academy | standout | better | looking
+  /// fun | school | academy | standout | better | looking, and since Stage 7
+  /// discover | improve | play.
   final String? goal;
   final String? style;
 
@@ -68,7 +69,7 @@ class Profile {
   final String? guardianRelation;
 
   /// Players having fun or looking around get a lighter app (no scouting profile).
-  bool get casual => goal == 'fun' || goal == 'looking';
+  bool get casual => goal == 'fun' || goal == 'looking' || goal == 'play';
 
   factory Profile.fromJson(Map<String, dynamic> j) => Profile(
         displayName: j['displayName'] as String? ?? '',
@@ -114,6 +115,7 @@ class AppSettings {
     this.homeCards,
     this.homeLayouts = const {},
     this.countdown,
+    this.playsWith,
     this.textSize = 'm',
     this.pepVoice = 'coach',
     this.highContrast = false,
@@ -161,6 +163,18 @@ class AppSettings {
   /// Home's countdown card: {title, date, kind}. Empty title = none.
   final Map<String, dynamic>? countdown;
 
+  /// Improve my game: how the player usually plays (friends | team | alone |
+  /// starting). Null when they skipped the question: nothing is guessed.
+  final String? playsWith;
+
+  /// The countdown's date, when there is one.
+  DateTime? get countdownDate {
+    final c = countdown;
+    final d = c?['date'];
+    if (c == null || (c['title'] as String? ?? '').isEmpty || d is! String) return null;
+    return DateTime.tryParse(d);
+  }
+
   /// Settings › Accessibility: s | m | l | xl.
   final String textSize;
 
@@ -192,6 +206,7 @@ class AppSettings {
             if (e.value is Map) e.key: (e.value as Map).cast<String, dynamic>(),
         },
         countdown: j['countdown'] as Map<String, dynamic>?,
+        playsWith: j['playsWith'] as String?,
         textSize: j['textSize'] as String? ?? 'm',
         pepVoice: j['pepVoice'] as String? ?? 'coach',
         highContrast: j['highContrast'] as bool? ?? false,
@@ -335,7 +350,7 @@ class Drill {
 }
 
 class Meta {
-  Meta({required this.positions, required this.regions, required this.drills, this.textsLive = false, this.guardianSelfConfirm = true});
+  Meta({required this.positions, required this.regions, required this.drills, this.textsLive = false, this.guardianSelfConfirm = true, this.offeredGoals});
 
   final List<String> positions;
   final List<String> regions;
@@ -347,6 +362,11 @@ class Meta {
   /// Show the interim "they've already said yes" tick for under-18s.
   final bool guardianSelfConfirm;
 
+  /// The goals new players are offered (Stage 7), in order. Null from a
+  /// server older than Stage 7: the app then offers the six it always did,
+  /// since that server can't save the launch goals.
+  final List<String>? offeredGoals;
+
   factory Meta.fromJson(Map<String, dynamic> j) => Meta(
         positions: (j['positions'] as List).cast<String>(),
         regions: (j['regions'] as List).cast<String>(),
@@ -354,6 +374,7 @@ class Meta {
             .map((k, v) => MapEntry(k, Drill.fromJson(k, v as Map<String, dynamic>))),
         textsLive: j['textsLive'] as bool? ?? false,
         guardianSelfConfirm: j['guardianSelfConfirm'] as bool? ?? true,
+        offeredGoals: (j['offeredGoals'] as List?)?.cast<String>(),
       );
 }
 
@@ -1057,10 +1078,14 @@ class PlayerCard {
     this.clips = const [],
     this.under18 = false,
     this.photoUrl,
+    this.bio,
   });
 
   /// Adults only, and only while "Your photo" is on (pep/players/card.py).
   final String? photoUrl;
+
+  /// The player's own words about their game (Stage 7). Adults only.
+  final String? bio;
   final String shirtName;
   final String initials;
   final int? shirtNumber;
@@ -1124,6 +1149,7 @@ class PlayerCard {
         ],
         under18: j['under18'] as bool? ?? false,
         photoUrl: j['photoUrl'] as String?,
+        bio: j['bio'] as String?,
       );
 }
 

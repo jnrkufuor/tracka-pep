@@ -29,10 +29,11 @@ import 'training_screens.dart';
 /// Casual: only if they asked (the server sends sessionsPerWeek 0 otherwise,
 /// see store.plan_sessions). Explore: never.
 bool planIsOn(AppState s) {
-  final c = goalConfig(s.me?.profile.goal, level: s.me?.profile.level);
+  final c = s.goalCfg;
   if (c == null) return false;
   return switch (c.plan) {
-    PlanActivation.byDefault => true,
+    // Improve my game plans by default and can be turned off (0 sessions).
+    PlanActivation.byDefault => c.id != 'improve' || (s.week?.sessionsPerWeek ?? 1) > 0,
     PlanActivation.optIn => (s.week?.sessionsPerWeek ?? 0) > 0,
     PlanActivation.off => false,
   };
@@ -69,8 +70,8 @@ class MyPlanScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
-    final goal = s.me?.profile.goal;
-    final cfg = goalConfig(goal, level: s.me?.profile.level);
+    final cfg = s.goalCfg;
+    final goal = cfg?.behaviour;
     final on = planIsOn(s);
     final w = s.week;
     final team = teamThisWeek(w);
@@ -84,6 +85,7 @@ class MyPlanScreen extends StatelessWidget {
       'standout' => 'Your team comes first. Pep adds short sessions on free days only, and keeps match weeks light.',
       'better' => 'A few short sessions a week. Skip or move any of them; nothing piles up.',
       'fun' => 'One short session a week to stay fit for your games. Turn it off any time.',
+      'discover' => 'Optional sessions you asked for, around your own football. Your profile never depends on them.',
       _ => 'Your week with Pep.',
     };
     return BPage(

@@ -338,7 +338,7 @@ class PlusMenu extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
-    final goal = s.me?.profile.goal;
+    final goal = s.goalCfg?.behaviour;
     final hurt = const ['pain', 'injured'].contains(s.health?.status ?? s.week?.health);
     final today = s.week?.todayDay;
     final session = today?.items.where((i) => i.kind == 'pep' && i.mode != 'rest' && i.status == 'planned').firstOrNull;
@@ -376,7 +376,7 @@ class PlusMenu extends StatelessWidget {
         ? null
         : switch (goal) {
             'fun' || 'looking' => 'challenge',
-            'academy' => 'video',
+            'academy' || 'discover' => 'video',
             _ => null,
           };
     Widget chip() => BChip('Suggested', color: context.accent.on, background: context.accent.main, caps: true);

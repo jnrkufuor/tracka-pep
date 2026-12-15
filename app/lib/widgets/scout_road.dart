@@ -27,6 +27,7 @@ typedef RoadStep = ({String title, String sub, bool done, VoidCallback? go});
 ///
 /// [onStep] opens the screen for a step (the caller knows the screens).
 List<RoadStep> roadSteps(AppState s, {required Map<String, VoidCallback> go}) {
+  if (s.goalCfg?.id == 'discover') return profileSteps(s, go: go);
   final p = s.me?.profile;
   final videos = s.videos;
   final areas = s.coach?.skillAreas;
@@ -77,6 +78,40 @@ List<RoadStep> roadSteps(AppState s, {required Map<String, VoidCallback> go}) {
   ];
 }
 
+/// Get discovered (Stage 7): setting up a player profile you can share.
+///
+/// Profile first, not training first: no test, no plan and no club in the
+/// list. Every step is optional and none of them gates sharing (the card can
+/// be shared at any point; under 18 that needs the guardian's yes, decided by
+/// the server). "Done" here means "added", never "good enough": the steps
+/// don't rate the player. Under 18, the photo never goes on the card, so the
+/// step asks only for a few words.
+List<RoadStep> profileSteps(AppState s, {required Map<String, VoidCallback> go}) {
+  final p = s.me?.profile;
+  final minor = (p?.age ?? 99) < 18;
+  final hasBio = (p?.bio ?? '').trim().isNotEmpty;
+  return [
+    (
+      title: 'Add your position and foot',
+      sub: "Recommended. Skip it if you're not sure yet",
+      done: (p?.positions.isNotEmpty ?? false) && p?.foot != null,
+      go: go['profile'],
+    ),
+    (
+      title: minor ? 'Add a few words about your game' : 'Add a photo and a few words',
+      sub: minor ? 'Optional. Your photo stays off your card while you are under 18' : 'Optional. You choose whether the photo shows on your card',
+      done: minor ? hasBio : hasBio || p?.photoUrl != null,
+      go: go['about'] ?? go['profile'],
+    ),
+    (
+      title: 'Show how you play',
+      sub: 'Street, a kickabout, a match, drills or just you and a ball: it all counts',
+      done: s.videos.isNotEmpty,
+      go: go['clip'],
+    ),
+  ];
+}
+
 class ScoutRoad extends StatelessWidget {
   const ScoutRoad({super.key, required this.go, this.compact = false});
 
@@ -93,6 +128,14 @@ class ScoutRoad extends StatelessWidget {
     final steps = roadSteps(s, go: go);
     final done = steps.where((x) => x.done).length;
     final next = steps.where((x) => !x.done).firstOrNull;
+    final profile = s.goalCfg?.id == 'discover';
+    final (String title, String line) = profile
+        ? done == steps.length
+            ? ('Your profile is set up', 'Add videos whenever you like. It shows who you are, not a rating.')
+            : ('Your player profile', "Set it up your way. Share it whenever you're ready.")
+        : done == steps.length
+            ? ('Your profile is prepared', 'Keep training and adding videos. Preparation, not a promise of a place.')
+            : ('Your academy pathway', 'Profile preparation, one step at a time.');
     return Panel(
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
@@ -100,12 +143,9 @@ class ScoutRoad extends StatelessWidget {
           const SizedBox(width: 14),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(done == steps.length ? 'Your profile is prepared' : 'Your academy pathway', style: TType.rowTitle.copyWith(fontSize: 17, color: Tk.ink)),
+              Text(title, style: TType.rowTitle.copyWith(fontSize: 17, color: Tk.ink)),
               const SizedBox(height: 2),
-              Text(
-                done == steps.length ? 'Keep training and adding videos. Preparation, not a promise of a place.' : 'Profile preparation, one step at a time.',
-                style: bNote.copyWith(fontSize: 13),
-              ),
+              Text(line, style: bNote.copyWith(fontSize: 13)),
             ]),
           ),
         ]),
@@ -114,6 +154,17 @@ class ScoutRoad extends StatelessWidget {
           _StepRow(step: next, next: true)
         else
           for (final x in steps) _StepRow(step: x, next: identical(x, next)),
+        // Get discovered: preview and share are always there, whatever is
+        // done (sharing never waits for the steps).
+        if (profile && (go['preview'] != null || go['share'] != null)) ...[
+          const SizedBox(height: 12),
+          Row(children: [
+            if (go['preview'] != null)
+              Expanded(child: OutlinedButton(onPressed: go['preview'], child: const Text('Preview my card'))),
+            if (go['preview'] != null && go['share'] != null) const SizedBox(width: 10),
+            if (go['share'] != null) Expanded(child: FilledButton(onPressed: go['share'], child: const Text('Share my card'))),
+          ]),
+        ],
       ]),
     );
   }

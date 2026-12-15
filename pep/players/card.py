@@ -15,7 +15,9 @@ small (data minimisation, handbook chapter 12):
                    a 0-100 score), timed bests, the clips the player picked,
                    and the profile photo: adults only, and only while the
                    "photo" switch is on (a face is personal data, so under
-                   18 it never leaves the app)
+                   18 it never leaves the app); the few words the player
+                   wrote about their game: adults only too (Stage 7), since
+                   free text can carry a school or a phone number
     never shown    full name, date of birth, town, school, email, phone,
                    anything Pep wrote about a clip, any way to message them
 
@@ -342,6 +344,9 @@ def card_data(uid: str, base: str = "", token: str | None = None) -> dict:
         )
         if show["photo"] and age is not None and age >= 18
         else None,
+        # Stage 7, Get discovered: the player's own words. Adults only (see the
+        # docstring); an added field, so older apps ignore it.
+        "bio": (p.get("bio") or "").strip() or None if age is not None and age >= 18 else None,
     }
 
 

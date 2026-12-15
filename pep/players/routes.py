@@ -180,12 +180,21 @@ class SettingsIn(Body):
     # Stage 2: each goal's own Home (order, and cards taken off), so switching goals
     # never loses a layout. Merged one goal at a time.
     home_layouts: (
-        dict[Literal["fun", "school", "academy", "standout", "better", "looking"], HomeLayoutIn] | None
+        dict[
+            Literal[
+                "fun", "school", "academy", "standout", "better", "looking", "discover", "improve", "play"
+            ],
+            HomeLayoutIn,
+        ]
+        | None
     ) = None
     # Settings › Accessibility
     text_size: Literal["s", "m", "l", "xl"] | None = None
     high_contrast: bool | None = None
     tour_seen: bool | None = None  # Pep's tour ("Show me around") was shown
+    # Stage 7, Improve my game: how the player usually plays. Pep picks Steady,
+    # Push or Trial-ready from this and the countdown; nothing is set if skipped.
+    plays_with: Literal["friends", "team", "alone", "starting"] | None = None
     # Home's countdown card: a day you're working towards (trials, an open day).
     # An empty title clears it.
     countdown: CountdownIn | None = None
@@ -206,7 +215,10 @@ class ProfileIn(Body):
     shirt_number: int | None = Field(None, ge=1, le=99)
     town: str | None = Field(None, max_length=60)
     level: Literal["fun", "amateur", "school", "club", "academy", "pro"] | None = None
-    goal: Literal["fun", "school", "academy", "standout", "better", "looking"] | None = None
+    goal: (
+        Literal["fun", "school", "academy", "standout", "better", "looking", "discover", "improve", "play"]
+        | None
+    ) = None
     style: str | None = Field(None, max_length=40)
     weak_foot: int | None = Field(None, ge=1, le=5)
     guardian_phone: str | None = Field(None, max_length=24, pattern=r"^\+?[0-9 ]{7,20}$")
@@ -351,6 +363,10 @@ def meta() -> dict:
         # Guardian texts are a placeholder until an SMS provider is chosen (sms.py). While they
         # can't reach phones, the app shows the interim "they've already said yes" tick.
         "textsLive": sms.live(),
+        # Stage 7: the goals new players are offered, in order. Unknown ids are
+        # dropped so a typo in the setting can't offer a goal the server refuses.
+        # Old apps ignore this; new apps that don't see it offer the first six.
+        "offeredGoals": [g for g in settings().offered_goals if g in details.GOALS],
         # Kept for installed apps. Accounts get the real answer in GET /v1/me
         # ("selfConfirm"), since the tick now counts for testers only (D1).
         "guardianSelfConfirm": settings().guardian_self_confirm
@@ -440,7 +456,7 @@ async def upload(
     # Casual and Explore players can ask Pep about one video without picking a
     # position (UX spec v1.1 §7: one-off feedback, no goal or plan needed). The
     # pipeline already handles "no position": it scores without a role.
-    casual = me_["profile"].get("goal") in details.CASUAL_GOALS
+    casual = me_["profile"].get("goal") in details.POSITION_OPTIONAL_GOALS
     if not me_["profileComplete"] or (not me_["profile"]["positions"] and not casual):
         raise HTTPException(
             409, "Finish your profile first: Pep needs your age and positions to score you fairly."

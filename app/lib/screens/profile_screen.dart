@@ -128,7 +128,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final hasCard = !explorer || (s.settings.playerCard ?? p.positions.isNotEmpty);
     // Skills only where development is on and relevant, never an empty grid
     // for a Casual or Explore player (spec §9).
-    final skills = !explorer && (p.goal != 'fun' || seen);
+    // Find my game and Get discovered too: Pep's measurements are optional
+    // there (Stage 7), so Skills appears once there's something measured.
+    final skills = !explorer && (!const ['fun', 'play', 'discover'].contains(p.goal) || seen);
+    final discover = p.goal == 'discover';
     final shown = tab ?? (skills && seen ? 'growth' : 'clips');
     final tabs = {if (skills) 'growth': 'Skills', 'clips': 'Videos', 'activity': 'Activity', 'about': 'About'};
     final current = tabs.containsKey(shown) ? shown : 'clips';
@@ -185,6 +188,37 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ('Positions', p.positions.isEmpty ? '–' : p.positions.join(', ')),
         ('Style', cc?.style ?? p.style ?? '–'),
       ]),
+      // Get discovered: the profile is the point, so its tools sit right
+      // under the card. Sharing never waits for anything else (under 18 the
+      // guardian's yes is still needed: ShareCardScreen says so).
+      if (discover)
+        Panel(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+          child: Column(children: [
+            BRow(
+              icon: 'eye2',
+              title: 'Preview your card',
+              sub: 'Exactly what people see when you share it',
+              chevron: true,
+              onTap: cc == null ? null : () => _go(PublicCardScreen(card: cc)),
+            ),
+            BRow(
+              icon: 'star',
+              title: 'Your portfolio',
+              sub: 'Pick the videos that show how you play',
+              chevron: true,
+              onTap: () => _go(const PortfolioScreen()),
+            ),
+            BRow(
+              icon: 'share',
+              title: 'Share your card',
+              sub: me.can('shareCard') ? 'With a coach, a club or anyone you choose' : 'Under 18: your guardian says yes first',
+              chevron: true,
+              divider: false,
+              onTap: () => _go(const ShareCardScreen()),
+            ),
+          ]),
+        ),
       BSeg<String>(options: tabs, value: current, onChanged: (v) => setState(() => tab = v)),
       ..._tab(s, current, areas, seen),
     ];
@@ -766,6 +800,24 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             setState(() => sex = v);
             _set('sex', v, now: true);
           },
+        ),
+        gap(),
+        // Stage 7, Get discovered: optional words for the player profile.
+        // Adults' show on the shared card; under 18 they stay in the app.
+        const FieldLabel('A few words about your game (optional)'),
+        TextFormField(
+          initialValue: _t('bio', p.bio),
+          maxLength: 400,
+          maxLines: 3,
+          minLines: 2,
+          decoration: const InputDecoration(hintText: 'How you play, where you play, what you are working on'),
+          onChanged: (v) => _set('bio', v.trim()),
+        ),
+        Text(
+          (p.age ?? 99) < 18
+              ? "Stays in the app: it isn't on your shared card while you're under 18. Don't add your phone, school or address."
+              : "Shows on your card when you share it. Don't add your phone, school or address.",
+          style: bNote,
         ),
         ] else if (_tab == 'football') ...[
         const FieldLabel('Your positions'),

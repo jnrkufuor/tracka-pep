@@ -114,6 +114,13 @@ class Settings(BaseSettings):
     under18_signup: Literal["paused", "testing", "open"] = "paused"
     # Account emails (as stored) allowed in "testing". "*" = everyone: tests only.
     under18_testers: list[str] = []
+    # ---- goals offered to new players (Stage 7, launch scope)
+    # Which goals onboarding and the goal switch offer, in order. Every goal in
+    # details.GOALS keeps working for accounts that already have it, offered or
+    # not; this only decides what a new player is shown. Any list of goal ids
+    # works (comma-separated in the environment): bring back a specialised
+    # pathway by adding its id, e.g. PEP_OFFERED_GOALS=discover,improve,play,looking,academy.
+    offered_goals: list[str] = ["discover", "improve", "play", "looking"]
     # Where guardians and card links open (the public web address of this API for now).
     web_url: str = ""
 

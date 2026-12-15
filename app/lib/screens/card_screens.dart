@@ -48,6 +48,10 @@ class PlayerCardView extends StatelessWidget {
         style: c.style,
         strengths: c.pepSees,
       ),
+      if (c.bio != null) ...[
+        const SizedBox(height: 14),
+        Text(c.bio!, style: const TextStyle(fontSize: 14.5, height: 1.5, color: Tk.inkSoft)),
+      ],
       const SizedBox(height: 14),
       FactsGrid(facts: [
         ('Age', c.ageGroup ?? '–'),

@@ -16,6 +16,7 @@ import '../widgets/tour.dart' show TourKeys;
 import '../widgets/reels_row.dart';
 import '../widgets/visual_cards.dart';
 import 'games_screens.dart' show GameScreen, PitchGamesScreen, gameWhen;
+import 'card_screens.dart' show ShareCardScreen;
 import 'guardian_screens.dart' show GuardianCard;
 import 'notifications_screen.dart' show NotificationsScreen;
 import 'pep_screen.dart' show FocusScreen, NumberRow, NumberScreen, NumbersScreen, TestScreen;
@@ -182,7 +183,7 @@ class _HomeScreenState extends State<HomeScreen> {
     // Day one (canvas "Home on day one"): no tests and no videos yet.
     final dayOne = !tested && s.videos.isEmpty;
     final ready = s.videos.where((v) => v.status == 'READY').firstOrNull;
-    final cfg = goalConfig(goal, level: level);
+    final cfg = s.goalCfg;
     final now = DateTime.now();
     final myGame = games?.games.where((g) => (g.mine || g.interestedByMe) && g.startsAt.isAfter(now)).firstOrNull;
 
@@ -193,6 +194,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final facts = HomeFacts(
       goal: goal,
       level: level,
+      playsWith: s.settings.playsWith,
       minor: (me?.profile.age ?? 99) < 18,
       // The server's answer for this player (an under-18 needs the guardian's games yes).
       permissions: {'games': games?.canJoin ?? false},
@@ -205,7 +207,12 @@ class _HomeScreenState extends State<HomeScreen> {
       hasNearby: (games?.games.isNotEmpty ?? false) || (games?.places.isNotEmpty ?? false),
       hasSession: s.week != null,
       hasFocus: focus?.focus.isNotEmpty ?? false,
-      planOn: cfg?.plan == PlanActivation.optIn ? (s.week?.sessionsPerWeek ?? 0) > 0 : null,
+      // Opt-in goals: on when asked for. Improve my game: on unless turned off.
+      planOn: cfg?.plan == PlanActivation.optIn
+          ? (s.week?.sessionsPerWeek ?? 0) > 0
+          : cfg?.id == 'improve' && s.week?.sessionsPerWeek == 0
+              ? false
+              : null,
       hasFeedback: ready != null,
       measurements: p?.numbers.length ?? 0,
       videos: s.videos.length,
@@ -284,7 +291,11 @@ class _HomeCards {
   void _tab(int i) => h.widget.onOpenTab(i);
 
   Map<String, VoidCallback> get _roadGo => {
-        'profile': () => _go(const EditProfileScreen()),
+        'profile': () => _go(const EditProfileScreen(tab: 'football')),
+        'about': () => _go(const EditProfileScreen()),
+        // Get discovered: preview (Me shows the card) and share, any time.
+        'preview': () => _tab(3),
+        'share': () => _go(const ShareCardScreen()),
         'test': () => _go(const FocusScreen()),
         'clip': () => openUpload(context),
         'skills': () => _tab(3),
@@ -1600,7 +1611,7 @@ class _CustomiseHomeScreenState extends State<CustomiseHomeScreen> {
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
     final goal = s.me?.profile.goal;
-    final cfg = goalConfig(goal, level: s.me?.profile.level);
+    final cfg = s.goalCfg;
     // Only the cards this goal can show (spec §6: eligible cards only).
     final eligible = [
       for (final k in HomeCard.all)
@@ -1639,7 +1650,7 @@ class _CustomiseHomeScreenState extends State<CustomiseHomeScreen> {
     // Canvas "Customise home": each card a dark row. Cards on your home have
     // a grip on the left: hold it and drag to move the card up or down.
     Widget row(String id, {required bool isOn, int? index}) {
-      final info = homeCardNames[id]!;
+      final info = homeCardName(id, cfg)!;
       final card = Container(
         margin: const EdgeInsets.only(bottom: 8),
         padding: const EdgeInsets.fromLTRB(6, 10, 14, 10),
@@ -1730,6 +1741,12 @@ const homeCardNames = <String, (String, String)>{
   HomeCard.videos: ('Your videos', 'Your newest videos'),
   HomeCard.pepIntro: ('Meet Pep', 'What Pep can do for you'),
 };
+
+/// A Home card's name and line for a goal: Get discovered calls the
+/// profile-steps card what it is there, a player profile (Stage 7).
+(String, String)? homeCardName(String id, GoalConfig? c) => c?.id == 'discover' && id == HomeCard.pathway
+    ? ('Your player profile', 'The next thing to add to the profile you share')
+    : homeCardNames[id];
 
 /// Three short lines: "hold here to drag".
 class _Grip extends StatelessWidget {

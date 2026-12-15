@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../api/api_client.dart';
 import '../api/models.dart';
 import '../config.dart';
+import 'goal_config.dart';
 import 'net.dart';
 import 'push.dart';
 import 'google_login.dart';
@@ -158,6 +159,24 @@ class AppState extends ChangeNotifier {
   /// uses it for any goal the server has nothing for. Concept: GRACEFUL
   /// DEGRADATION across versions (handbook chapter 09, exercise 36).
   Map<String, Map<String, dynamic>> localHomeLayouts = {};
+
+  /// The player's goal configuration as it works right now: the goal, plus
+  /// what its variant looks at (Academy mode's level; Improve my game's
+  /// "how you play" and any date ahead). Screens use this, so a launch goal
+  /// behaves like the goal it reuses ([GoalConfig.behaviour]).
+  GoalConfig? get goalCfg => goalFor(me?.profile.goal);
+
+  /// [goalCfg] for another goal (the goal switch's preview).
+  GoalConfig? goalFor(String? goal) {
+    final d = settings.countdownDate;
+    final now = DateTime.now();
+    final ahead = d != null && !DateTime(d.year, d.month, d.day).isBefore(DateTime(now.year, now.month, now.day));
+    return goalConfig(goal, level: me?.profile.level, playsWith: settings.playsWith, hasDate: ahead);
+  }
+
+  /// The goals a new player is offered (GET /v1/meta; the six from before
+  /// Stage 7 when the server doesn't say).
+  List<String> get offered => offeredGoals(meta?.offeredGoals);
 
   Map<String, Map<String, dynamic>> get homeLayouts => {...localHomeLayouts, ...settings.homeLayouts};
 

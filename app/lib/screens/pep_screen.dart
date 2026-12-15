@@ -87,8 +87,7 @@ class _PepScreenState extends State<PepScreen> {
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
-    final goal = s.me?.profile.goal;
-    final cfg = goalConfig(goal, level: s.me?.profile.level);
+    final cfg = s.goalCfg;
     final health = s.health?.status ?? s.week?.health ?? 'fine';
     final hurt = health == 'pain' || health == 'injured';
     // Pep's face: worried when it hurts, calm when sore, excited when he has
@@ -170,7 +169,7 @@ class _PepScreenState extends State<PepScreen> {
   List<Widget> _active(AppState s, GoalConfig cfg, PepMood mood, bool hurt) {
     final f = focus;
     final w = s.week;
-    final goal = cfg.id;
+    final goal = cfg.behaviour;
     final ready = s.videos.where((v) => v.status == 'READY').toList();
     final watching = s.videos.where((v) => v.processing).length;
     final nums = progress?.numbers ?? const <NumberSeries>[];
@@ -283,9 +282,11 @@ class _PepScreenState extends State<PepScreen> {
     // what's inside changes (Stage 3 refinement 5).
     final tiles = [plan, focusTile, feedback, prog];
 
-    final steps = goal == 'academy'
+    final preparing = cfg.feature(Feature.profilePreparation) == Prominence.prominent;
+    final steps = preparing
         ? roadSteps(s, go: {
             'profile': () => _go(const EditProfileScreen(tab: 'football')),
+            'about': () => _go(const EditProfileScreen()),
             'test': () => _go(const FocusScreen()),
             'clip': () => openUpload(context),
             'skills': () => s.openTab(3),
@@ -311,24 +312,30 @@ class _PepScreenState extends State<PepScreen> {
           ),
       ]),
       // Trial-ready: the date, or a way to add one (spec §5).
-      if (goal == 'school')
+      // Improve my game: a trial or match date is optional, and adding one
+      // turns the plan towards it (goal_config.dart, _improve).
+      if (goal == 'school' || cfg.id == 'improve')
         Panel(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
           child: BRow(
             icon: 'flag',
             iconColor: Tk.gold,
-            title: countdown == null ? 'Add your trial date' : 'Trial preparation',
-            sub: countdown == null ? 'Pep plans your preparation around it' : '${countdown.daysLeft} days to ${countdown.title}',
+            title: countdown == null ? (cfg.id == 'improve' ? 'Add a trial or match date' : 'Add your trial date') : 'Trial preparation',
+            sub: countdown == null
+                ? (cfg.id == 'improve' ? 'Optional. Pep aims your plan at it' : 'Pep plans your preparation around it')
+                : '${countdown.daysLeft} days to ${countdown.title}',
             chevron: true,
             divider: false,
             onTap: () => showCountdownSheet(context).then((_) => _load()),
           ),
         ),
-      // Pathway only: profile preparation, kept apart from how well you play.
-      if (goal == 'academy') ...[
+      // Pathway and Get discovered: profile preparation, kept apart from how
+      // well you play.
+      if (preparing) ...[
         BLab('Profile preparation', link: _roadOpen ? 'Show less' : 'See every step', onLink: () => setState(() => _roadOpen = !_roadOpen)),
         ScoutRoad(compact: !_roadOpen, go: {
           'profile': () => _go(const EditProfileScreen(tab: 'football')),
+          'about': () => _go(const EditProfileScreen()),
           'test': () => _go(const FocusScreen()),
           'clip': () => openUpload(context),
           'skills': () => s.openTab(3),
@@ -349,9 +356,15 @@ class _PepScreenState extends State<PepScreen> {
   List<Widget> _casual(AppState s, PepMood mood, bool hurt) {
     final ready = s.videos.where((v) => v.status == 'READY').toList();
     final nums = progress?.numbers ?? const <NumberSeries>[];
+    // Get discovered: Pep's feedback and timed tests are optional extras for
+    // the profile, never steps it depends on (Stage 7).
+    final discover = s.goalCfg?.id == 'discover';
     final rows = <(String, Color, String, String, VoidCallback)>[
       ('camera', Tk.pep, 'Get a video looked at', 'Pep watches it and gives you one thing to try', () => openUpload(context, review: true)),
-      ('trophy', Tk.gold, 'Try a challenge', 'Something quick and fun with a ball', () => _go(const AllChallengesScreen())),
+      if (discover)
+        ('clock', Tk.gold, 'Do a timed test', 'Optional. A measured result you can choose to show', () => _go(const FocusScreen()))
+      else
+        ('trophy', Tk.gold, 'Try a challenge', 'Something quick and fun with a ball', () => _go(const AllChallengesScreen())),
     ];
     // What Pep already gave back, as Glow cards.
     final tiles = <Widget Function(bool wide)>[
@@ -378,7 +391,7 @@ class _PepScreenState extends State<PepScreen> {
             ),
     ];
     return [
-      _header(s, mood, "I'm here when you want me. No plan, no pressure."),
+      _header(s, mood, discover ? 'Your profile is yours. I can add feedback and timed tests if you want them.' : "I'm here when you want me. No plan, no pressure."),
       if (hurt) _restFirst(),
       Panel(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
@@ -391,7 +404,9 @@ class _PepScreenState extends State<PepScreen> {
       BPepNote(
         mood: PepMood.asking,
         title: 'Want a training plan?',
-        text: "One short session a week, fitted around your games, to stay fit for them. You can turn it off any time.",
+        text: discover
+            ? 'Short sessions around your own football, if you want them. Your profile never depends on a plan, and you can turn it off any time.'
+            : "One short session a week, fitted around your games, to stay fit for them. You can turn it off any time.",
         chip: 'Turn on a plan',
         onTap: () => setPlan(context, on: true),
       ),
@@ -779,7 +794,7 @@ class _FocusScreenState extends State<FocusScreen> {
   Widget build(BuildContext context) {
     final v = f;
     final s = context.watch<AppState>();
-    final goal = s.me?.profile.goal;
+    final goal = s.goalCfg?.behaviour;
     if (failed || v == null) {
       return BPage(eyebrow: 'Pep', title: 'My focus', children: [
         if (failed) StateView.error(onRetry: _load) else ...[const Skeleton(height: 180), const Skeleton(height: 140)],
@@ -788,7 +803,7 @@ class _FocusScreenState extends State<FocusScreen> {
     // Tests per goal (spec §7): optional for Steady, on demand for Casual,
     // relevant or targeted for the others.
     final testLabel = switch (goal) {
-      'better' => 'Optional test',
+      'better' || 'discover' => 'Optional test',
       'fun' => 'A test, if you want one',
       _ => 'Next test',
     };

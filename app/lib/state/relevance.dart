@@ -30,6 +30,7 @@ class HomeFacts {
   const HomeFacts({
     required this.goal,
     this.level,
+    this.playsWith,
     this.minor = false,
     this.permissions = const {},
     this.dayOne = false,
@@ -55,6 +56,12 @@ class HomeFacts {
 
   final String? goal;
   final String? level;
+
+  /// Improve my game: how the player usually plays (null if skipped).
+  final String? playsWith;
+
+  /// This player's goal configuration, variants included.
+  GoalConfig? get config => goalConfig(goal, level: level, playsWith: playsWith, hasDate: _trialAhead(this));
 
   /// Under 18. With [permissions] (from GET /v1/me: post, shareCard, search,
   /// games), decides what a minor is offered.
@@ -106,7 +113,7 @@ class HomeFacts {
   final HomeLayout? layout;
 
   bool get planActive {
-    final c = goalConfig(goal, level: level);
+    final c = config;
     if (c == null) return false;
     return planOn ??
         switch (c.plan) {
@@ -211,19 +218,20 @@ bool allowed(String card, HomeFacts f) {
 
 /// Step 2: is there something real to show?
 bool available(String card, HomeFacts f) {
-  final c = goalConfig(f.goal, level: f.level);
+  final c = f.config;
   return switch (card) {
     // A real date still to come; or, for Trial-ready with no date yet, the
     // short "Add your trial date" row (never the big card: see resolveHome).
-    HomeCard.trial => _trialAhead(f) || (c?.id == 'school' && f.trialDate == null),
+    HomeCard.trial => _trialAhead(f) || (c?.behaviour == 'school' && f.trialDate == null),
     HomeCard.team => f.hasTeam,
     HomeCard.game => f.hasGame,
     HomeCard.nearby => f.hasNearby,
     HomeCard.session => f.planActive && f.hasSession,
     HomeCard.focus => f.planActive && f.hasFocus,
     HomeCard.week => f.planActive,
-    // Profile preparation is a Pathway thing only (spec §7, §11).
-    HomeCard.pathway => c?.id == 'academy',
+    // Profile preparation: the goals that list it (Pathway, and Get
+    // discovered since Stage 7; spec §7, §11).
+    HomeCard.pathway => c != null && c.card(HomeCard.pathway) != Prominence.off,
     HomeCard.feedback => f.hasFeedback,
     // One result is a baseline, still worth showing; nothing measured: no card.
     HomeCard.progress => f.measurements > 0,
@@ -233,7 +241,7 @@ bool available(String card, HomeFacts f) {
     HomeCard.saved => f.saved > 0,
     HomeCard.videos => f.videos > 0,
     // Pep's hello: for the light goals, on day one.
-    HomeCard.pepIntro => f.dayOne && (c?.id == 'fun' || c?.id == 'looking'),
+    HomeCard.pepIntro => f.dayOne && (c?.behaviour == 'fun' || c?.behaviour == 'looking'),
     _ => false,
   };
 }
@@ -246,7 +254,7 @@ bool eligible(String card, HomeFacts f) => allowed(card, f) && available(card, f
 
 /// Steps 3 to 5: the Home plan.
 HomePlan resolveHome(HomeFacts f) {
-  final c = goalConfig(f.goal, level: f.level);
+  final c = f.config;
   if (c == null) return const HomePlan();
   final lay = f.layout ?? (f.savedLayout == null ? null : HomeLayout.fromLegacy(f.savedLayout!));
 

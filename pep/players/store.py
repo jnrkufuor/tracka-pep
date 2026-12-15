@@ -204,7 +204,9 @@ def update_profile(uid: str, values: dict) -> dict:
 
 
 # Goals whose plan is opt-in (Casual) or off (Explorer): UX spec v1.1 §5, §11.
-PLAN_OPT_IN_GOALS = ("fun",)
+# Stage 7: Get discovered and Find my game are profile- and community-first, so
+# their plan is opt-in too. Improve my game plans by default (0 sessions turns it off).
+PLAN_OPT_IN_GOALS = ("fun", "discover", "play")
 PLAN_OFF_GOALS = ("looking",)
 
 
