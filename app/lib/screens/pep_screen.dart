@@ -254,7 +254,7 @@ class _PepScreenState extends State<PepScreen> {
     final focusTile = PepDoor(
       icon: 'target',
       colour: Tk.blue,
-      art: (f?.focus.isNotEmpty ?? false) ? SkillArt(item: f!.focus.first, size: 52) : null,
+      art: (f?.focus.isNotEmpty ?? false) ? SkillArt(item: f!.focus.first, size: 44) : null,
       title: 'My focus',
       sub: f == null ? '…' : (f.focus.isEmpty ? 'Picked from your goal and position' : f.focus.first.name),
       onTap: () => _go(const FocusScreen()),

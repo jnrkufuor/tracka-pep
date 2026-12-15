@@ -347,7 +347,7 @@ class SkillArt extends StatelessWidget {
             child: Center(child: TIcon(areaIcon(item.group), size: size * .36, color: aura.bright)),
           ),
         ),
-        const SizedBox(width: 10),
+        const SizedBox(width: 8),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
             if (showGroup) ...[

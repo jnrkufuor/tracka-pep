@@ -646,7 +646,7 @@ class _HomeCards {
               artWidth: 150,
               title: 'Your focus',
               sub: f.name,
-              art: SkillArt(item: f, size: wide ? 52 : 56),
+              art: SkillArt(item: f, size: 44),
               onTap: () => _go(const FocusScreen()),
             );
       }
