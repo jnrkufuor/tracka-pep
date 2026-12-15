@@ -57,7 +57,7 @@ void main() {
       // A new Steady account already has a starter focus (Stage 3 refinement 1).
       ('better', true, () => find.text("THIS WEEK'S FOCUS")),
       ('looking', false, () => find.text('Saved')),
-      ('looking', true, () => find.text('WORTH A WATCH')),
+      ('looking', true, () => find.text('Worth a watch')),
     ];
     for (final (goal, dayOne, expected) in cases) {
       testWidgets('$goal, ${dayOne ? 'day one' : 'returning'}', (tester) async {

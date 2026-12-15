@@ -10,6 +10,7 @@ import '../theme/theme.dart';
 import '../widgets/board.dart';
 import '../widgets/ds.dart';
 import '../widgets/pep.dart';
+import '../widgets/reels_row.dart';
 import 'feed_screens.dart';
 import 'games_screens.dart' show GameScreen, GamesNearYou, PitchGamesScreen;
 import 'home_screen.dart' show openUpload;
@@ -39,8 +40,7 @@ class _PitchsideScreenState extends State<PitchsideScreen> {
   _Section section = _Section.challenges;
   ChallengesState? challenges;
   List<Pitch>? pitches;
-  String? feedThumb;
-  int feedCount = 0;
+  List<FeedPost> feed = const [];
   bool failed = false;
   bool scrolled = false;
 
@@ -66,10 +66,7 @@ class _PitchsideScreenState extends State<PitchsideScreen> {
     try {
       final f = await api.feed();
       if (mounted) {
-        setState(() {
-          feedThumb = f.posts.firstOrNull?.thumbnailUrl;
-          feedCount = f.posts.length;
-        });
+        setState(() => feed = f.posts);
       }
     } catch (_) {}
   }
@@ -99,52 +96,17 @@ class _PitchsideScreenState extends State<PitchsideScreen> {
                   const SizedBox(width: 8),
                   BRoundButton(icon: 'search', label: 'Search players', onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SearchScreen()))),
                 ]),
-                const SizedBox(height: 18),
-                Semantics(
-                  button: true,
-                  label: 'Feed: videos from players your age and the ones you follow',
-                  excludeSemantics: true,
-                  child: Pressable(
-                    onTap: _feed,
-                    // Canvas "Watch card": same layout as Today on Home, a frosted play.
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(Tk.rCard),
-                      child: SizedBox(
-                        height: 300,
-                        child: Stack(fit: StackFit.expand, children: [
-                          // The photo drifts slowly behind the words.
-                          DriftingPhoto(
-                            child: feedThumb != null
-                                ? Image.network(feedThumb!, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Image.asset(Modules.photos['wall']!, fit: BoxFit.cover))
-                                : Image.asset(Modules.photos['wall']!, fit: BoxFit.cover),
-                          ),
-                          const DecoratedBox(
-                            decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x33000000), Color(0xDD000000)])),
-                          ),
-                          Positioned(left: 20, top: 18, child: Text('WATCH', style: TType.eyebrow.copyWith(color: Colors.white))),
-                          Positioned(
-                            left: 20,
-                            right: 20,
-                            bottom: 20,
-                            child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                              Expanded(
-                                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                                  const Text('Watch others play', style: TextStyle(fontFamily: TType.display, fontSize: 30, height: 1.02, fontWeight: FontWeight.w600, color: Colors.white)),
-                                  const SizedBox(height: 8),
-                                  const Text('The best videos on Tracka, and from players you follow', style: TextStyle(fontSize: 14, height: 1.4, color: Color(0xCCFFFFFF))),
-                                  const SizedBox(height: 12),
-                                  IconDetail('clip', feedCount == 1 ? '1 new video' : '$feedCount new videos', color: Colors.white, size: 13),
-                                ]),
-                              ),
-                              const SizedBox(width: 12),
-                              GlassButton(icon: 'play', label: 'Open the feed', size: 58, onTap: _feed),
-                            ]),
-                          ),
-                        ]),
-                      ),
-                    ),
+                const SizedBox(height: 14),
+                // Videos first (Reels-style): the real feed, swiped sideways.
+                // Nothing yet: one quiet row into the feed instead of a big
+                // empty picture.
+                if (feed.isNotEmpty)
+                  ReelsRow(title: 'Watch', posts: feed, onSeeAll: _feed)
+                else
+                  Panel(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                    child: BRow(icon: 'play', title: 'Watch others play', sub: 'The best videos on Tracka', chevron: true, onTap: _feed),
                   ),
-                ),
                 const SizedBox(height: 18),
                 SingleChips<_Section>(
                   options: const {
@@ -177,7 +139,7 @@ class _PitchsideScreenState extends State<PitchsideScreen> {
             ),
           ),
           // Above the frosted tab bar, which the screen scrolls under.
-          Positioned(right: 16, bottom: 16 + MediaQuery.paddingOf(context).bottom, child: _FeedButton(folded: scrolled, thumb: feedThumb, onTap: _feed)),
+          Positioned(right: 16, bottom: 16 + MediaQuery.paddingOf(context).bottom, child: _FeedButton(folded: scrolled, thumb: feed.firstOrNull?.thumbnailUrl, onTap: _feed)),
         ]),
       ),
     );

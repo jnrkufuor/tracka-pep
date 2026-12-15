@@ -3,12 +3,15 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tracka/screens/home_screen.dart' show CountdownCard, TodayHero;
 import 'package:tracka/screens/pep_screen.dart';
+import 'package:tracka/screens/pitchside_screen.dart' show PitchsideScreen;
 import 'package:tracka/screens/shell.dart';
 import 'package:tracka/state/app_state.dart';
 import 'package:tracka/theme/theme.dart';
 import 'package:tracka/widgets/pep.dart';
+import 'package:tracka/widgets/reels_row.dart';
 import 'package:tracka/widgets/visual_cards.dart';
 
 import 'screens_test.dart' show fixtures, readyState;
@@ -110,6 +113,70 @@ void main() {
       final s = await _pump(tester, const Shell(initialTab: 0), goal: 'school');
       expect(find.byType(CountdownCard), findsOneWidget);
       expect(find.byType(PhotoActivityCard), findsWidgets);
+      await _done(tester, s);
+    });
+  });
+
+  group('Round 2: plain cards, short tiles, videos first', () {
+    testWidgets('Home tiles are the short kind, plain dark cards', (tester) async {
+      final s = await _pump(tester, const Shell(initialTab: 0), goal: 'academy');
+      final tiles = tester.widgetList<VisualTile>(find.byType(VisualTile)).toList();
+      expect(tiles, isNotEmpty);
+      for (final t in tiles) {
+        expect(t.compact || t.wide, isTrue);
+      }
+      await _done(tester, s);
+    });
+
+    testWidgets('a wide tile shows a real status as its tag', (tester) async {
+      await tester.pumpWidget(MaterialApp(
+        theme: trackaTheme(),
+        home: Scaffold(
+          body: VisualTile(wide: true, title: 'Your focus', sub: 'First touch', icon: 'target', colour: VisualTile.focus, tag: 'Growing', onTap: () {}),
+        ),
+      ));
+      expect(find.text('Growing'), findsOneWidget);
+      expect(find.text('First touch'), findsOneWidget);
+    });
+
+    testWidgets('Pitchside: the Watch row of real videos comes first', (tester) async {
+      final s = await _pump(tester, const PitchsideScreen(), goal: 'fun');
+      expect(find.byType(ReelsRow), findsOneWidget);
+      expect(find.byType(ReelCard), findsWidgets);
+      expect(find.text('Watch others play'), findsNothing); // the old hero
+      final row = tester.getTopLeft(find.byType(ReelsRow)).dy;
+      expect(row, lessThan(tester.getTopLeft(find.text('Near you')).dy));
+      await _done(tester, s);
+    });
+
+    testWidgets('every video card has a working "More" button', (tester) async {
+      final s = await _pump(tester, const PitchsideScreen(), goal: 'fun');
+      await tester.tap(find.bySemanticsLabel('More').first);
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('Report this video'), findsWidgets);
+      await _done(tester, s);
+    });
+
+    testWidgets('Explore, day one: Worth a watch is a row on the page', (tester) async {
+      final s = await _pump(tester, const Shell(initialTab: 0), goal: 'looking', fresh: true);
+      expect(find.text('Worth a watch'), findsOneWidget);
+      expect(find.byType(ReelCard), findsWidgets);
+      await _done(tester, s);
+    });
+
+    testWidgets('Customise is kept on the phone when the server drops it', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final s = await _pump(tester, const SizedBox(), goal: 'fun');
+      // The fake server, like the live one today, answers without homeLayouts.
+      await tester.runAsync(() => s.saveSettings({
+            'homeLayouts': {
+              'fun': {'order': <String>[], 'hidden': ['nearby']},
+            },
+          }));
+      expect(s.settings.homeLayouts, isEmpty);
+      expect(s.homeLayouts['fun']?['hidden'], ['nearby']);
+      final kept = (await tester.runAsync(SharedPreferences.getInstance))!.getString('homeLayouts');
+      expect(kept, contains('nearby'));
       await _done(tester, s);
     });
   });

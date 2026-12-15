@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:image_picker/image_picker.dart';
@@ -151,6 +152,39 @@ class AppState extends ChangeNotifier {
 
   AppSettings get settings => me?.settings ?? AppSettings();
 
+  /// Home layouts per goal (Customise). The server's copy wins; until a
+  /// server knows this setting (it was added in Stage 2), the live API drops
+  /// it silently, so the app keeps the player's choice on the phone too and
+  /// uses it for any goal the server has nothing for. Concept: GRACEFUL
+  /// DEGRADATION across versions (handbook chapter 09, exercise 36).
+  Map<String, Map<String, dynamic>> localHomeLayouts = {};
+
+  Map<String, Map<String, dynamic>> get homeLayouts => {...localHomeLayouts, ...settings.homeLayouts};
+
+  Future<void> _loadLocalLayouts() async {
+    try {
+      final raw = (await SharedPreferences.getInstance()).getString('homeLayouts');
+      if (raw != null) {
+        localHomeLayouts = {for (final e in (jsonDecode(raw) as Map<String, dynamic>).entries) e.key: (e.value as Map).cast<String, dynamic>()};
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _keepLayoutsLocally(Map<String, dynamic> layouts) async {
+    // Only what the server didn't keep; what it kept is its to own.
+    final kept = settings.homeLayouts;
+    for (final e in layouts.entries) {
+      if (kept.containsKey(e.key)) {
+        localHomeLayouts.remove(e.key);
+      } else {
+        localHomeLayouts[e.key] = (e.value as Map).cast<String, dynamic>();
+      }
+    }
+    try {
+      await (await SharedPreferences.getInstance()).setString('homeLayouts', jsonEncode(localHomeLayouts));
+    } catch (_) {}
+  }
+
   Future<void> start() async {
     try {
       meta = await api.meta();
@@ -183,6 +217,7 @@ class AppState extends ChangeNotifier {
     notifyListeners();
     await queue.load();
     await _loadDismissed();
+    await _loadLocalLayouts();
     if (stage == Stage.ready) await refresh();
     unawaited(api.warmUp());
     unawaited(Push.start(api, onOpen: (data) => onPushOpened?.call(data), onMessage: loadUnread));
@@ -285,6 +320,8 @@ class AppState extends ChangeNotifier {
 
   Future<void> saveSettings(Map<String, dynamic> changes) async {
     me = await api.updateMe({'settings': changes});
+    final layouts = changes['homeLayouts'];
+    if (layouts is Map<String, dynamic>) await _keepLayoutsLocally(layouts);
     notifyListeners();
   }
 

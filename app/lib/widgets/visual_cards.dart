@@ -14,9 +14,9 @@ import 'pep.dart';
 ///                               the Pitchside Watch hero.)
 ///   2. Compact visual activity  the same language, smaller: a photo card
 ///      card                     ([PhotoActivityCard]) for a supporting
-///                               activity, or a Glow card ([VisualTile]): a
-///                               glow of the card's job colour, a subtle glass
-///                               icon, a label, a name and one line.
+///                               activity, or a [VisualTile]: a plain dark
+///                               card, a glass icon in the job colour, a
+///                               label, a name, one line (and a tag when wide).
 ///   3. Functional navigation    an icon, a name, one line, a chevron (BRow in a
 ///      row                      Panel). For utility places: health, settings,
 ///                               adding a date.
@@ -59,6 +59,9 @@ class PhotoActivityCard extends StatelessWidget {
   final VoidCallback onTap;
   final double height;
 
+  /// A soft shadow under white words on a photo.
+  static const _shadow = [Shadow(color: Color(0x8C000000), blurRadius: 2, offset: Offset(0, 1)), Shadow(color: Color(0x59000000), blurRadius: 12)];
+
   @override
   Widget build(BuildContext context) {
     const dark = ColoredBox(color: Color(0xFF1A1D16));
@@ -75,21 +78,25 @@ class PhotoActivityCard extends StatelessWidget {
             height: height,
             child: Stack(fit: StackFit.expand, children: [
               if (url != null) Image.network(url!, fit: BoxFit.cover, errorBuilder: (_, __, ___) => fallback) else fallback,
-              // Darker on the left, where the words are; the photo shows on the right.
-              const DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(begin: Alignment.centerLeft, end: Alignment.centerRight, colors: [Color(0xE6000000), Color(0x8C000000), Color(0x26000000)]),
-                ),
-              ),
-              const DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, stops: [.5, 1], colors: [Color(0x00000000), Color(0x99000000)]),
+              // A light 10% veil so the photo brings the life, and a soft
+              // shade rising from the bottom behind the words only, so white
+              // type stays readable on bright grass, kits and sky.
+              const ColoredBox(color: Color(0x1A000000)),
+              const Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                height: 100,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x00000000), Color(0x73000000)]),
+                  ),
                 ),
               ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(18, 16, 76, 16),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(eyebrow.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: TType.eyebrow.copyWith(color: Colors.white)),
+                  Text(eyebrow.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: TType.eyebrow.copyWith(color: Colors.white, shadows: _shadow)),
                   // Title and details sit at the bottom and give way (ellipsis)
                   // rather than overflow when a short card meets long words.
                   Expanded(
@@ -98,7 +105,7 @@ class PhotoActivityCard extends StatelessWidget {
                         child: Text(title,
                             maxLines: height < 140 ? 1 : 2,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontFamily: TType.display, fontSize: 21, height: 1.08, fontWeight: FontWeight.w600, color: Colors.white)),
+                            style: const TextStyle(fontFamily: TType.display, fontSize: 21, height: 1.08, fontWeight: FontWeight.w600, color: Colors.white, shadows: _shadow)),
                       ),
                       if (details.isNotEmpty) ...[
                         const SizedBox(height: 6),
@@ -112,7 +119,7 @@ class PhotoActivityCard extends StatelessWidget {
                           ]),
                           maxLines: height < 170 ? 1 : 2,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 12.5, height: 1.4, color: Colors.white),
+                          style: const TextStyle(fontSize: 12.5, height: 1.4, color: Colors.white, shadows: _shadow),
                         ),
                       ],
                     ]),
@@ -128,17 +135,21 @@ class PhotoActivityCard extends StatelessWidget {
   }
 }
 
-/// A Glow card (the Pep doors and the tiles on Home): a soft glow of the
-/// card's colour from the top-left corner, a subtle glass icon, then a small
-/// coloured label, the name and one line. No charts or thumbnails: the
-/// colour and icon say what it is, the words say how it's going.
+/// A card for one of the player's own places (Pep's doors, the tiles on
+/// Home): a plain dark card, a subtle glass icon in the card's job colour, a
+/// small coloured label, the name and one line. Colour lives only in the
+/// icon, the label and (on wide cards) the tag; the card itself stays calm.
 ///
-/// [wide] lays the same parts out in a row (icon, words, arrow) for a card
-/// that is alone on its row. In a row of two, the words start at the same
-/// height under the icon, so the names line up.
-/// [pep] puts Pep himself in the glass (a feedback card with no video yet).
+/// [wide] lays it out in a row for a card that is alone on its row, with an
+/// optional [tag]: one short, real status in a soft pill of the job colour
+/// (Growing, 0.5 s faster, 0 / 1, 12 days). No tag: an arrow. [compact] is
+/// the shorter tile used two to a row on Home (Pep's doors stay full size).
+/// [pep] puts Pep himself in the glass (feedback with no video yet).
 /// [fresh] puts the main-colour dot on the card's corner edge, like the
 /// bell's badge, with no number.
+///
+/// Copy is written short so it fits; two lines are allowed rather than
+/// cutting a word off.
 class VisualTile extends StatelessWidget {
   const VisualTile({
     super.key,
@@ -150,6 +161,9 @@ class VisualTile extends StatelessWidget {
     this.pep,
     this.fresh = false,
     this.wide = false,
+    this.compact = false,
+    this.tag,
+    this.tagColour,
     this.onTap,
   });
 
@@ -157,12 +171,17 @@ class VisualTile extends StatelessWidget {
   final String sub;
   final String icon;
 
-  /// The card's job colour: the glow, the icon and the label.
+  /// The card's job colour: the icon, the label and the tag.
   final Color colour;
   final String? eyebrow;
   final PepMood? pep;
   final bool fresh;
   final bool wide;
+  final bool compact;
+  final String? tag;
+
+  /// The tag's colour when it isn't the job colour (green for "faster").
+  final Color? tagColour;
   final VoidCallback? onTap;
 
   /// Job colours for the cards, the same everywhere (spec: one colour per job).
@@ -173,58 +192,61 @@ class VisualTile extends StatelessWidget {
   static const dates = Tk.gold;
   static const videos = Tk.stone;
 
+  /// Pep's violet is too dark for small text on black: labels use his light tint.
+  Color get _label => colour == feedback ? Tk.pep : colour;
+
   @override
   Widget build(BuildContext context) {
+    final size = compact ? 40.0 : 48.0;
     final glass = Container(
-      width: 48,
-      height: 48,
+      width: size,
+      height: size,
       alignment: Alignment.center,
       decoration: GlassCircle.decoration,
-      child: pep != null ? PepFace(pep!, size: 30, color: colour, breathe: false) : TIcon(icon, size: 20, color: colour),
+      child: pep != null ? PepFace(pep!, size: size * .62, color: Tk.pep, breathe: false) : TIcon(icon, size: size * .42, color: _label),
     );
     final words = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
       if (eyebrow != null) ...[
-        Text(eyebrow!.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: TType.eyebrow.copyWith(color: colour, fontSize: 10.5)),
+        Text(eyebrow!.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: TType.eyebrow.copyWith(color: _label, fontSize: 10.5)),
         const SizedBox(height: 4),
       ],
-      Text(title, maxLines: wide ? 1 : 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: TType.display, fontSize: wide ? 17 : 18, height: 1.12, fontWeight: FontWeight.w600, color: Colors.white)),
+      Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: TType.display, fontSize: wide ? 17 : 18, height: 1.12, fontWeight: FontWeight.w600, color: Colors.white)),
       const SizedBox(height: 4),
       Text(sub, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5, height: 1.4, color: Color(0xFFA3A89C))),
     ]);
-    final body = wide
+    final t = tag;
+    final tc = tagColour ?? _label;
+    final Widget body = wide
         ? Row(children: [
             glass,
             const SizedBox(width: 14),
             Expanded(child: words),
-            const SizedBox(width: 6),
-            const TIcon('chevron', size: 12, color: Tk.muted),
+            const SizedBox(width: 10),
+            if (t != null)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(color: tc.withValues(alpha: .14), borderRadius: BorderRadius.circular(999)),
+                child: Text(t, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: tc)),
+              )
+            else
+              const TIcon('chevron', size: 12, color: Tk.muted),
           ])
         : Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
             glass,
-            const SizedBox(height: 22),
+            SizedBox(height: compact ? 14 : 22),
             words,
           ]);
     return Semantics(
       button: onTap != null,
-      label: fresh ? '$title, something new. $sub' : '$title. $sub',
+      label: [title, if (fresh) 'something new', sub, if (t != null) t].join('. '),
       excludeSemantics: true,
       child: Pressable(
         onTap: onTap,
         child: Stack(clipBehavior: Clip.none, fit: StackFit.passthrough, children: [
           Container(
-            constraints: BoxConstraints(minHeight: wide ? 0 : 168),
+            constraints: BoxConstraints(minHeight: wide ? 0 : (compact ? 132 : 168)),
             padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(Tk.rCard),
-              gradient: RadialGradient(
-                center: Alignment.topLeft,
-                radius: wide ? 2.4 : 1.25,
-                // Blended onto the card first: fading through see-through
-                // colours would let the black page show as a dark band.
-                colors: [Color.alphaBlend(colour.withValues(alpha: .24), Tk.card), Color.alphaBlend(colour.withValues(alpha: .08), Tk.card), Tk.card],
-                stops: const [0, .45, .8],
-              ),
-            ),
+            decoration: BoxDecoration(color: Tk.card, borderRadius: BorderRadius.circular(Tk.rCard)),
             child: body,
           ),
           if (fresh)

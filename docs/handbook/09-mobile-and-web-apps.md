@@ -364,8 +364,11 @@ Exercises added as features were built. Each one points at real code.
 
    *Answer:* The pathway is the primary card (immersive). Today's session is
    an activity you'll do, so it's a compact PHOTO card. Focus and progress
-   are GLOW cards, side by side: a glow of the job colour (blue focus, amber
-   progress), a glass icon, a label, the name and one line. Small charts were
+   are TILES, side by side: a plain dark card with a glass icon in the job
+   colour (blue focus, amber progress), a label, the name and one line.
+   (A colour glow behind the card was tried too, and dropped: the colour in
+   the icon and label is enough, and a calm card lets photos stand out.)
+   Small charts were
    tried in these cards and read as clutter at that size, so the card says
    what it is with colour and icon and how it's going in words; the charts
    live one tap away in My focus and Progress. This is VISUAL HIERARCHY:
@@ -383,3 +386,26 @@ Exercises added as features were built. Each one points at real code.
    there's a photo or colour behind it; on a flat dark card it would cost
    GPU time and look the same. The token fakes just the part you can see:
    a faint fill, a lighter top edge and a hairline rim.
+36. **When the server forgets.** Open `homeLayouts` in
+   `app/lib/state/app_state.dart`. The app was updated before the server, and
+   the live server drops a setting it doesn't know yet. What did players see
+   in Customise before this code, what do they see now, and why does the
+   server's copy still win when it has one?
+
+   *Answer:* Before: they hid a card, the save "worked", the reply came back
+   without `homeLayouts`, and the card came straight back. Now the app keeps
+   any layout the server didn't keep on the phone (`SharedPreferences`) and
+   merges it under the server's copy. This is GRACEFUL DEGRADATION across
+   VERSION SKEW: an old server and a new app still behave sensibly. The
+   server wins because it's the one copy every phone shares; once it's
+   updated it keeps the layout and the phone's copy for that goal is dropped.
+37. **A row, not a hero.** Open `ReelsRow` in `app/lib/widgets/reels_row.dart`
+   and Pitchside's build. Why did one big "Watch" picture become a row of tall
+   cards, and why does each card's "…" open `showPostMenu`?
+
+   *Answer:* A single hero shows one video; a HORIZONTAL CAROUSEL shows at a
+   glance that there's plenty to watch, and each card opens the feed at that
+   video, so videos come first. The "…" reuses the feed's own menu (save,
+   report, take your post down) because a control that does nothing teaches
+   players to stop tapping; reusing the menu also keeps reporting in one
+   place.

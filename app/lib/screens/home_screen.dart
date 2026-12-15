@@ -13,6 +13,7 @@ import '../widgets/goal_switch.dart';
 import '../widgets/pep.dart';
 import '../widgets/scout_road.dart';
 import '../widgets/tour.dart' show TourKeys;
+import '../widgets/reels_row.dart';
 import '../widgets/visual_cards.dart';
 import 'feed_screens.dart';
 import 'games_screens.dart' show GameScreen, PitchGamesScreen, gameWhen;
@@ -188,7 +189,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
     // What Home puts first (state/relevance.dart, UX spec v1.1 §3, §6):
     // allowed → real → one next action → up to three summaries → the rest.
-    final layouts = {for (final e in s.settings.homeLayouts.entries) e.key: HomeLayout.fromJson(e.value)};
+    final layouts = {for (final e in s.homeLayouts.entries) e.key: HomeLayout.fromJson(e.value)};
     final hurt = const ['pain', 'injured'].contains(s.health?.status ?? s.week?.health);
     final facts = HomeFacts(
       goal: goal,
@@ -396,13 +397,10 @@ class _HomeCards {
         ]);
       }
       case HomeCard.community: {
-        return _communityHero(h.feed!);
+        return ReelsRow(title: 'Worth a watch', posts: h.feed!, onSeeAll: () => _tab(1));
       }
       case HomeCard.saved: {
-        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          BLab('Saved', link: 'See all', onLink: () => _go(const SavedScreen())),
-          _WorthAWatch(posts: h.saved!),
-        ]);
+        return ReelsRow(title: 'Saved', posts: h.saved!, onSeeAll: () => _go(const SavedScreen()));
       }
       case HomeCard.videos: {
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -598,42 +596,34 @@ class _HomeCards {
         return ChallengeAura(challenge: c, label: "This week's challenge", onTap: () => _go(ChallengeRecordScreen(challenge: c)));
       }
       case HomeCard.community: {
+        // Worth a watch: a Reels-style row straight on the page.
         final f = h.feed;
         if (f == null || f.isEmpty) return null;
-        final top = f.first;
-        // The post's own picture when it has one; otherwise a pitch photo
-        // under neutral words, so it never looks like someone's video.
-        final own = top.thumbnailUrl != null;
-        return PhotoActivityCard(
-          url: top.thumbnailUrl,
-          photo: Modules.photos['pitch'],
-          eyebrow: 'Worth a watch',
-          title: own ? top.author.shirtName : 'New videos on Pitchside',
-          details: [if (own && top.caption.isNotEmpty) ('play', top.caption) else ('play', 'From players your age')],
-          icon: 'play',
-          actionLabel: 'Watch',
-          onTap: () => _go(FeedScreen(posts: f, startAt: 0)),
-        );
+        return ReelsRow(title: 'Worth a watch', posts: f, onSeeAll: () => _tab(1));
       }
     }
     return null;
   }
 
-  /// Supporting cards that open one of the player's own places, as Glow
-  /// cards (two to a row, or wide when alone). Null: the row takes over.
+  /// Supporting cards that open one of the player's own places: two to a
+  /// row as short tiles, or wide (alone on a row) with one small, real tag.
+  /// Null: the row takes over.
   Widget Function(bool wide)? _tile(String id) {
     final p = h.progress;
     switch (id) {
       case HomeCard.focus: {
         final f = h.focus?.focus.firstOrNull;
         if (f == null) return null;
+        final trend = f.state != 'measured' ? null : switch (f.trend) { 'growing' => 'Growing', 'steady' => 'Steady', 'dipping' => 'Dipping', _ => null };
         return (wide) => VisualTile(
               wide: wide,
+              compact: !wide,
               icon: 'target',
               colour: VisualTile.focus,
               eyebrow: 'Working on',
               title: 'Your focus',
-              sub: f.state == 'measured' ? '${f.name} · ${f.trendWords.toLowerCase()}' : f.name,
+              sub: f.name,
+              tag: trend,
               onTap: () => _go(const FocusScreen()),
             );
       }
@@ -641,13 +631,17 @@ class _HomeCards {
         final n = p?.numbers.firstOrNull;
         if (n == null) return null;
         final value = '${n.show(n.latest)}${n.unit.isEmpty ? '' : ' ${n.unit}'}';
+        final baseline = n.results.length < 2;
         return (wide) => VisualTile(
               wide: wide,
+              compact: !wide,
               icon: 'chart',
               colour: VisualTile.progress,
-              eyebrow: n.results.length < 2 ? 'Baseline' : 'Latest',
+              eyebrow: baseline ? 'Baseline' : 'Latest',
               title: 'Your progress',
               sub: '${n.label}: $value',
+              tag: baseline ? null : n.change,
+              tagColour: n.better ? Tk.green : Tk.stone,
               onTap: () => _go(const NumbersScreen()),
             );
       }
@@ -656,11 +650,12 @@ class _HomeCards {
         if (v == null) return null;
         return (wide) => VisualTile(
               wide: wide,
+              compact: !wide,
               icon: 'eye2',
               colour: VisualTile.feedback,
               eyebrow: 'Review ready',
               title: 'Latest from Pep',
-              sub: v.reviewNote ?? v.displayTitle,
+              sub: v.displayTitle,
               fresh: v.reviewNote != null,
               onTap: () => _go(VideoScreen(videoId: v.id)),
             );
@@ -670,13 +665,16 @@ class _HomeCards {
         if (w == null) return null;
         final pep = [for (final d in w.days) ...d.items.where((i) => i.isPep && i.mode != 'rest')];
         final done = pep.where((i) => i.status == 'done').length;
+        final next = w.nextSession;
         return (wide) => VisualTile(
               wide: wide,
+              compact: !wide,
               icon: 'calendar',
               colour: VisualTile.plan,
               eyebrow: 'This week',
               title: 'This week',
-              sub: '$done of ${pep.length} ${pep.length == 1 ? 'session' : 'sessions'} done',
+              sub: next == null ? 'Nothing else planned' : '${next.$2.title}, ${next.$1.isToday ? 'today' : DateFormat('EEEE').format(next.$1.date)}',
+              tag: pep.isEmpty ? null : '$done / ${pep.length}',
               onTap: () => _go(const WeekScreen()),
             );
       }
@@ -685,11 +683,13 @@ class _HomeCards {
         if (c == null) return null;
         return (wide) => VisualTile(
               wide: wide,
+              compact: !wide,
               icon: 'flag',
               colour: VisualTile.dates,
-              eyebrow: c.daysLeft == 0 ? "It's today" : '${c.daysLeft} days to go',
+              eyebrow: 'Countdown',
               title: c.title,
               sub: DateFormat('EEE d MMM').format(c.date),
+              tag: c.daysLeft == 0 ? 'Today' : (c.daysLeft == 1 ? '1 day' : '${c.daysLeft} days'),
               onTap: () => showCountdownSheet(context),
             );
       }
@@ -698,11 +698,13 @@ class _HomeCards {
         if (f == null || f.isEmpty) return null;
         return (wide) => VisualTile(
               wide: wide,
+              compact: !wide,
               icon: 'bookmark',
               colour: VisualTile.dates,
               eyebrow: 'Saved',
               title: 'Saved',
-              sub: '${f.length} saved ${f.length == 1 ? 'video' : 'videos'}',
+              sub: 'Videos you kept from Pitchside',
+              tag: '${f.length}',
               onTap: () => _go(const SavedScreen()),
             );
       }
@@ -711,11 +713,12 @@ class _HomeCards {
         if (v == null) return null;
         return (wide) => VisualTile(
               wide: wide,
+              compact: !wide,
               icon: 'clip',
               colour: VisualTile.videos,
               eyebrow: 'Your videos',
               title: 'Your videos',
-              sub: '${v.displayTitle} · ${v.statusLabel.toLowerCase()}',
+              sub: v.displayTitle,
               onTap: () => _go(const VideosScreen()),
             );
       }
@@ -852,29 +855,6 @@ class _HomeCards {
   static String _num(num? x) => x == null ? '–' : (x == x.roundToDouble() ? x.toStringAsFixed(0) : x.toStringAsFixed(2));
 
   /// Explorers and Casual players: the top video near you, big.
-  Widget _communityHero(List<FeedPost> feed) {
-    final top = feed.first;
-    return Pressable(
-      onTap: () => _go(FeedScreen(posts: feed, startAt: 0)),
-      child: BThumb(url: top.thumbnailUrl, height: 300, radius: Tk.rCard, children: [
-        Positioned(left: 18, top: 16, child: Text('WORTH A WATCH', style: TType.eyebrow.copyWith(color: Colors.white))),
-        Positioned(
-          left: 18,
-          right: 18,
-          bottom: 18,
-          child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(top.author.shirtName, style: TType.rowTitle.copyWith(color: Colors.white)),
-                if (top.caption.isNotEmpty) Text(top.caption, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13.5, color: Color(0xDDFFFFFF))),
-              ]),
-            ),
-            GlassButton(icon: 'play', label: 'Watch', size: 52, onTap: () => _go(FeedScreen(posts: feed, startAt: 0))),
-          ]),
-        ),
-      ]),
-    );
-  }
 }
 
 /// The skill being worked on, as the next action (Steady, Trial-ready).
@@ -1605,76 +1585,6 @@ class _LatestClips extends StatelessWidget {
   }
 }
 
-/// Worth a watch (canvas Home): players your age, cards you swipe sideways.
-/// Respect (likes) top right in frosted glass; who and what at the bottom.
-class _WorthAWatch extends StatelessWidget {
-  const _WorthAWatch({required this.posts});
-
-  final List<FeedPost> posts;
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-        height: 196,
-        child: ListView.separated(
-          scrollDirection: Axis.horizontal,
-          clipBehavior: Clip.none,
-          itemCount: posts.length,
-          separatorBuilder: (_, __) => const SizedBox(width: 10),
-          itemBuilder: (_, i) {
-            final p = posts[i];
-            return SizedBox(
-              width: 140,
-              child: Pressable(
-                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => FeedScreen(posts: posts, startAt: i))),
-                child: BThumb(url: p.thumbnailUrl, height: 196, children: [
-                  Positioned(
-                    right: 8,
-                    top: 8,
-                    child: Glass(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                      child: Row(mainAxisSize: MainAxisSize.min, children: [
-                        const TIcon('heart', size: 11, color: Tk.red),
-                        const SizedBox(width: 4),
-                        Text(p.respect >= 1000 ? '${(p.respect / 1000).toStringAsFixed(1)}k' : '${p.respect}', style: const TextStyle(fontSize: 11, color: Colors.white)),
-                      ]),
-                    ),
-                  ),
-                  Positioned(
-                    left: 10,
-                    right: 10,
-                    bottom: 10,
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Row(children: [
-                        Container(
-                          width: 22,
-                          height: 22,
-                          alignment: Alignment.center,
-                          decoration: const BoxDecoration(color: Color(0xFF8E2C6B), shape: BoxShape.circle),
-                          child: Text(p.author.initials.isEmpty ? '?' : p.author.initials.substring(0, 1), style: const TextStyle(fontSize: 11, color: Colors.white)),
-                        ),
-                        const SizedBox(width: 6),
-                        Expanded(
-                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            Text(p.author.shirtName, maxLines: 1, overflow: TextOverflow.ellipsis, style: TType.rowTitle.copyWith(fontSize: 12.5, color: Colors.white)),
-                            if (p.author.region != null) Text(p.author.region!, style: const TextStyle(fontSize: 10.5, color: Color(0xCCFFFFFF))),
-                          ]),
-                        ),
-                      ]),
-                      if (p.caption.isNotEmpty) ...[
-                        const SizedBox(height: 6),
-                        Text(p.caption, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, height: 1.3, color: Colors.white)),
-                      ],
-                    ]),
-                  ),
-                ]),
-              ),
-            );
-          },
-        ),
-      );
-}
-
-
 class CustomiseHomeScreen extends StatefulWidget {
   const CustomiseHomeScreen({super.key});
 
@@ -1697,7 +1607,7 @@ class _CustomiseHomeScreenState extends State<CustomiseHomeScreen> {
       for (final k in HomeCard.all)
         if (cfg != null && cfg.card(k) != Prominence.off) k,
     ];
-    final layouts = {for (final e in s.settings.homeLayouts.entries) e.key: HomeLayout.fromJson(e.value)};
+    final layouts = {for (final e in s.homeLayouts.entries) e.key: HomeLayout.fromJson(e.value)};
     final own = _mine ?? layouts[goal];
     final current = own ?? layoutFor(goal, layouts: layouts, legacy: s.settings.homeCards) ?? const HomeLayout();
     // The same rule as Home (relevance.dart cardOn): the goal's own cards are

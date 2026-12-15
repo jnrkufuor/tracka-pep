@@ -166,7 +166,7 @@ Future<void> _apply(BuildContext context, String goal) async {
   final legacy = s.settings.homeCards;
   final work = Future.wait([
     s.saveProfile({'goal': goal}),
-    if (old != null && legacy != null && s.settings.homeLayouts.isEmpty)
+    if (old != null && legacy != null && s.homeLayouts.isEmpty)
       s.saveSettings({
         // What was taken off carries over; nothing extra is switched on
         // (old lists were often set automatically: relevance decides).
