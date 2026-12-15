@@ -7,6 +7,7 @@
 @Tags(['shots'])
 library;
 
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -37,7 +38,7 @@ import 'package:tracka/state/app_state.dart';
 import 'package:tracka/theme/theme.dart';
 import 'package:tracka/widgets/pep.dart';
 
-import 'screens_test.dart' show readyState;
+import 'screens_test.dart' show fixtures, readyState;
 
 Future<void> _loadFonts() async {
   for (final (family, files) in [
@@ -73,6 +74,16 @@ class _Moods extends StatelessWidget {
           ),
         ),
       );
+}
+
+const goals = ['fun', 'school', 'academy', 'standout', 'better', 'looking'];
+
+Map<String, Object> _withCountdown(String title, String kind) {
+  final p = jsonDecode(jsonEncode(fixtures['/v1/progress'])) as Map<String, dynamic>;
+  (p['countdown'] as Map<String, dynamic>)
+    ..['title'] = title
+    ..['kind'] = kind;
+  return p.cast<String, Object>();
 }
 
 void main() {
@@ -165,12 +176,29 @@ void main() {
     '52-add-a-clip': () => const UploadScreen(),
   };
 
+  // Matched-fixture run: only the tab screens, plus Home and Pep for each
+  // goal, fresh and returning, with the same data Stage 6 is pictured with.
+  shots.removeWhere((k, _) => !const {'11-home', '12-pitchside', '13-pep', '14-me', '16-home-day-one', '17-pep-day-one', '18-me-day-one'}.contains(k));
+  for (final g in goals) {
+    shots['g-$g-home-day-one'] = () => const Shell(initialTab: 0);
+    shots['g-$g-home-returning'] = () => const Shell(initialTab: 0);
+    shots['g-$g-pep-fresh'] = () => const Shell(initialTab: 2);
+    shots['g-$g-pep-returning'] = () => const Shell(initialTab: 2);
+  }
+
   for (final MapEntry(key: name, value: make) in shots.entries) {
     testWidgets('picture: $name', (tester) async {
       tester.view.physicalSize = const Size(390 * 3, 844 * 3);
       tester.view.devicePixelRatio = 3;
       addTearDown(tester.view.reset);
-      final s = (await tester.runAsync(() => readyState(dayOne: name.contains('day-one'))))!;
+      final goal = name.startsWith('g-') ? goals.where((g) => name.startsWith('g-$g-')).firstOrNull : null;
+      final fresh = goal != null && (name.contains('fresh') || name.contains('day-one'));
+      final s = (await tester.runAsync(() => readyState(
+            dayOne: name.contains('day-one'),
+            fresh: fresh,
+            goal: goal,
+            extra: {if (goal == 'school' && !fresh) '/v1/progress': _withCountdown('School team trials', 'school')},
+          )))!;
       await tester.pumpWidget(ChangeNotifierProvider<AppState>.value(
         value: s,
         child: MaterialApp(debugShowCheckedModeBanner: false, theme: trackaTheme(), home: make()),

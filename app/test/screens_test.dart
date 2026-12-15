@@ -118,25 +118,28 @@ final Map<String, Object> fixtures = {
       {'kind': 'tests', 'label': 'Pep tests', 'planned': 1, 'done': 1},
       {'kind': 'matches', 'label': 'Matches', 'planned': 1, 'done': 0},
     ],
+    // A date the player set themselves (never inferred from the goal).
     'countdown': {
-      'title': 'School team trials',
-      'kind': 'school',
+      'title': 'Academy open day',
+      'kind': 'academy',
       'date': _d(12),
       'daysLeft': 12,
       'days': [for (var i = 0; i <= 12; i++) {'date': _d(i), 'plan': i == 12 ? 'day' : i >= 10 ? 'easy' : 'train', 'isToday': i == 0}],
     },
     'numbers': [
       {
-        'metric': 'sprint_30m_s', 'label': '30 m sprint', 'unit': 's', 'lower': true, 'area': 'Body', 'latest': 4.6, 'best': 4.6, 'first': 5.1,
+        'metric': 'sprint_30m_s', 'conditions': 'test', 'conditionsNote': 'Pep test: same drill, same set-up each time',
+        'label': '30 m sprint', 'unit': 's', 'lower': true, 'area': 'Body', 'latest': 4.6, 'best': 4.6, 'first': 5.1,
         'results': [
-          {'date': '2026-10-19', 'value': 5.1, 'source': 'test'}, {'date': '2026-10-26', 'value': 4.9, 'source': 'clip'},
+          {'date': '2026-10-19', 'value': 5.1, 'source': 'test'},
           {'date': '2026-11-09', 'value': 4.8, 'source': 'test'}, {'date': '2026-11-16', 'value': 4.7, 'source': 'test'},
           {'date': '2026-11-26', 'value': 4.6, 'source': 'test'},
         ],
       },
       {
-        'metric': 'juggles_best', 'label': 'Juggling, weaker foot', 'unit': '', 'lower': false, 'area': 'Skills', 'latest': 14, 'best': 14, 'first': 6,
-        'results': [{'date': '2026-11-01', 'value': 6, 'source': 'clip'}, {'date': '2026-11-12', 'value': 10, 'source': 'clip'}, {'date': '2026-11-24', 'value': 14, 'source': 'test'}],
+        'metric': 'juggles_best', 'conditions': 'video', 'conditionsNote': 'From match and training videos: conditions vary',
+        'label': 'Juggling, weaker foot', 'unit': '', 'lower': false, 'area': 'Skills', 'latest': 14, 'best': 14, 'first': 6,
+        'results': [{'date': '2026-11-01', 'value': 6, 'source': 'clip'}, {'date': '2026-11-12', 'value': 10, 'source': 'clip'}, {'date': '2026-11-24', 'value': 14, 'source': 'clip'}],
       },
     ],
     'tests': [
@@ -180,15 +183,28 @@ final Map<String, Object> fixtures = {
     ],
     'canPost': true,
   },
+  '/v1/saved': {
+    'posts': [
+      {
+        'id': 'p1',
+        'author': {'id': 'u2', 'shirtName': 'A. MENSAH', 'initials': 'AM', 'position': 'CM', 'ageGroup': 'U17', 'region': 'Greater Accra'},
+        'videoUrl': 'https://example.com/clip.mp4',
+        'caption': 'Weak-foot volley at the end of training. Took me weeks.',
+        'respect': 214,
+        'saved': true,
+      },
+    ],
+  },
   '/v1/focus': {
     'focus': [
-      {'id': 'scanning', 'name': 'Looking around before the ball comes', 'group': 'Reading the game', 'band': 'strong', 'trend': 'growing', 'state': 'measured'},
-      {'id': 'weak_foot', 'name': 'Weak foot', 'group': 'Skills', 'trend': 'new', 'state': 'not_seen'},
+      {'id': 'scanning', 'name': 'Looking around before the ball comes', 'group': 'Reading the game', 'band': 'strong', 'trend': 'growing', 'state': 'measured', 'reason': 'review',
+       'what': 'Quick looks over your shoulder before the ball arrives.', 'why': 'You know your next move before the ball gets to you.'},
+      {'id': 'weak_foot', 'name': 'Weak foot', 'group': 'Skills', 'trend': 'new', 'state': 'not_seen', 'reason': 'position'},
     ],
     'growing': [
       {'id': 'scanning', 'name': 'Looking around before the ball comes', 'group': 'Reading the game', 'band': 'strong', 'trend': 'growing', 'state': 'measured'},
     ],
-    'nextTest': {'drill': 'sprint_30m', 'name': 'Speed test: 30 m sprint', 'date': _d(2)},
+    'nextTest': {'drill': 'sprint_30m', 'name': 'Speed test: 30 m sprint', 'date': _d(2), 'purpose': 'A starting point: one result now, so you can see real change when you test again.'},
     'bests': [
       {'metric': 'sprint_30m_s', 'label': '30 m sprint', 'value': '4.60', 'unit': 's'},
     ],
@@ -245,6 +261,7 @@ final Map<String, Object> fixtures = {
   },
   '/v1/games': {
     'canJoin': true,
+    'canHost': false, // the fixture player is 16
     'games': [
       {
         'id': 'g1',
@@ -319,23 +336,136 @@ final Map<String, Object> fixtures = {
     'status': 'approved',
     'name': 'Ama',
     'phone': '+233 24 ••• 4567',
-    'permissions': {'account': true, 'post': true, 'shareCard': true, 'search': false},
+    'permissions': {'account': true, 'post': true, 'shareCard': true, 'search': false, 'games': false},
+    'statuses': {'post': 'granted', 'shareCard': 'granted', 'search': 'revoked', 'games': 'pending'},
     'requests': <Object>[],
   },
 };
 
 /// A brand-new player: no clips, no tests yet (the canvas's "day one" boards).
-const dayOneFixtures = <String, Object>{'/v1/videos': <Object>[], '/v1/progress': <String, Object>{}, '/v1/focus': <String, Object>{}};
+const dayOneFixtures = <String, Object>{
+  '/v1/videos': <Object>[],
+  '/v1/progress': <String, Object>{},
+  // What the server really gives a new account with no position (Stage 3
+  // refinement 1): a starter focus and a test tied to it, no video needed.
+  '/v1/focus': {
+    'focus': [
+      {'id': 'passing_forward', 'name': 'Passing forward', 'group': 'Skills', 'trend': 'new', 'state': 'not_seen', 'reason': 'starter',
+       'what': 'Passes that move the ball up the pitch.', 'why': 'Forward passes are how a team gets near the goal.'},
+      {'id': 'ball_mastery', 'name': 'Ball mastery', 'group': 'Skills', 'trend': 'new', 'state': 'not_seen', 'reason': 'starter'},
+    ],
+    'nextTest': {'drill': 'wall_passes', 'name': 'Wall-pass test', 'date': null, 'purpose': "Measures passing forward, one of the skills you're working on."},
+  },
+  '/v1/saved': {'posts': <Object>[]},
+};
+
+/// The sample player with another goal (and any other profile fields), for
+/// the per-goal tests and pictures (UX spec v1.1 Stage 2).
+Map<String, Object> meWith({String? goal, Map<String, Object?> profile = const {}, Map<String, Object?> top = const {}}) {
+  final me = jsonDecode(jsonEncode(fixtures['/v1/me'])) as Map<String, dynamic>;
+  final p = me['profile'] as Map<String, dynamic>;
+  if (goal != null) p['goal'] = goal;
+  p.addAll(profile);
+  me.addAll(top);
+  return me.cast<String, Object>();
+}
+
+/// A genuinely new account for [goal] (Stage 2 refinement 7): only what the
+/// person typed on the first page (name, date of birth, shirt name). No club,
+/// position, level, foot, height, measurements, videos, saved posts or team
+/// days, and the plan the server would really make for that goal.
+Map<String, Object> freshMe(String goal) => meWith(goal: goal, profile: {
+      'birthDate': '2006-05-02',
+      'age': 20,
+      'sex': null,
+      'positions': <String>[],
+      'region': null,
+      'town': null,
+      'foot': null,
+      'heightM': null,
+      'level': null,
+      'style': null,
+      'weakFoot': null,
+      'guardianConsent': false,
+    }, top: {
+      'needsGuardian': false,
+      'guardianStatus': 'none',
+    });
+
+/// The card a new adult account gets back (GET /v1/card).
+Map<String, Object> freshCard() {
+  final c = jsonDecode(jsonEncode(fixtures['/v1/card'])) as Map<String, dynamic>;
+  c['link'] = {'on': false, 'url': 'https://tracka.app/c/abc123def4'};
+  c['portfolio'] = <String>[];
+  (c['card'] as Map<String, dynamic>)
+    ..['ageGroup'] = 'Adult'
+    ..['positions'] = <String>[]
+    ..['positionName'] = null
+    ..['foot'] = null
+    ..['level'] = null
+    ..['style'] = null
+    ..['pepSees'] = <String>[]
+    ..['bests'] = <Object>[]
+    ..['skills'] = <Object>[]
+    ..['comparedWith'] = ''
+    ..['clips'] = <Object>[];
+  return c.cast<String, Object>();
+}
+
+/// The week as the server sends it for [goal]: Casual (not opted in) and
+/// Explorer get no Pep sessions (store.plan_sessions); a fresh account has
+/// no team days; a returning Push player has team training today.
+Map<String, Object> weekFor(String goal, {bool fresh = false}) {
+  final w = jsonDecode(jsonEncode(fixtures['/v1/week'])) as Map<String, dynamic>;
+  final noPlan = goal == 'fun' || goal == 'looking';
+  if (noPlan) w['sessionsPerWeek'] = 0;
+  for (final d in (w['days'] as List).cast<Map<String, dynamic>>()) {
+    final items = (d['items'] as List).cast<Map<String, dynamic>>();
+    items.removeWhere((i) => (noPlan && i['kind'] == 'pep') || (fresh && i['kind'] == 'match'));
+    if (fresh) d['matchDay'] = false;
+    // Push, returning: team training today. As on the server, Pep's session
+    // isn't on a team day, so today's session moves to tomorrow.
+    if (goal == 'standout' && !fresh && d['isToday'] == true) {
+      items.removeWhere((i) => i['kind'] == 'pep');
+      items.add({'id': 'team-1', 'kind': 'team', 'title': 'Team training', 'status': 'planned', 'time': '17:00'});
+    }
+    if (goal == 'standout' && !fresh && d['date'] == _d(1)) {
+      items.add({'id': 'pep-y', 'kind': 'pep', 'title': 'Scanning rondo and turns', 'status': 'planned', 'durationMin': 30, 'mode': 'normal'});
+    }
+  }
+  return w.cast<String, Object>();
+}
+
+/// Every request the fake server got: (method, path, body). Tests read it
+/// to check what the app saved.
+final sentRequests = <(String, String, String)>[];
 
 http.Client fakeServer({Map<String, Object> overrides = const {}}) => MockClient((req) async {
       final path = req.url.path;
+      sentRequests.add((req.method, path, req.body));
+      // A new event comes back as the server would send it (an id added).
+      if (req.method == 'POST' && path == '/v1/events') {
+        return http.Response(jsonEncode({'id': 'e-new', ...jsonDecode(req.body) as Map<String, dynamic>}), 200, headers: {'content-type': 'application/json'});
+      }
       final body = overrides[path] ?? fixtures[path] ?? (path.startsWith('/v1/') ? <String, Object>{} : null);
       if (body == null) return http.Response('not found', 404);
       return http.Response(jsonEncode(body), 200, headers: {'content-type': 'application/json'});
     });
 
-Future<AppState> readyState({bool dayOne = false}) async {
-  final api = ApiClient(client: fakeServer(overrides: dayOne ? dayOneFixtures : const {}), cache: MemoryCache());
+Future<AppState> readyState({bool dayOne = false, bool fresh = false, String? goal, Map<String, Object> extra = const {}}) async {
+  final overrides = <String, Object>{
+    if (dayOne || fresh) ...dayOneFixtures,
+    if (goal != null) '/v1/me': fresh ? freshMe(goal) : meWith(goal: goal),
+    if (goal != null) '/v1/week': weekFor(goal, fresh: fresh),
+    // A new account has no reviews, tips or measured skills either.
+    if (fresh) '/v1/tips': <Object>[],
+    if (fresh) '/v1/coach': {'clipsUploaded': 0, 'clipsAnalysed': 0},
+    // ...and a card that matches them: adult, no position, nothing measured
+    // (the old fixture said U17 next to age 20: Stage 5 carry-over).
+    if (fresh) '/v1/card': freshCard(),
+    ...extra,
+  };
+  final api = ApiClient(client: fakeServer(overrides: overrides), cache: MemoryCache());
   final s = AppState(api: api, net: FakeNet());
   s.me = await api.me();
   s.meta = await api.meta();
