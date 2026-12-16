@@ -1428,9 +1428,10 @@ class _FadeInUpState extends State<FadeInUp> with SingleTickerProviderStateMixin
     super.didChangeDependencies();
     // Opening the tab again replays the entrance (TabVisit counts visits).
     final v = TabVisit.of(context);
-    if (_visit != null && v != _visit && !Motion.reduced(context)) {
+    // Round 5: lists fade in once, on first load. Coming back to a tab
+    // shows it as you left it (no replay), which reads as calm, not busy.
+    if (_visit != null && v != _visit) {
       _visit = v;
-      _c.forward(from: 0);
       return;
     }
     _visit = v;

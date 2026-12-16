@@ -83,7 +83,7 @@ class _PepScreenState extends State<PepScreen> {
   }
 
   // Pep's cards grow into their page and shrink back (Stage 7b).
-  void _go(Widget page) => Navigator.of(context).push(ExpandRoute.from<void>(page)).then((_) => _load());
+  void _go(Widget page) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page)).then((_) => _load());
 
   @override
   Widget build(BuildContext context) {

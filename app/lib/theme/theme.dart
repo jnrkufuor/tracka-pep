@@ -191,15 +191,20 @@ class SmoothPageTransitionsBuilder extends PageTransitionsBuilder {
     // Stage 7c: swipe from the left edge to go back, on every phone.
     child = route.isFirst ? child : EdgeSwipeBack(route: route, child: child);
     if (Motion.reduced(context)) return child;
-    // Feedback 9: new pages fade in (with the faintest grow), no sideways swipe.
-    // The page under it dims a touch, so it still feels like going "in".
+    // Round 5 (motion review): one move for every page. It fades in and
+    // rises 8 px, quick (the route's own timing), and the page under it dims
+    // a touch. Only swipe-back moves sideways.
     final a = CurvedAnimation(parent: animation, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInCubic);
     final under = CurvedAnimation(parent: secondary, curve: Curves.easeOutCubic);
     return FadeTransition(
       opacity: Tween(begin: 1.0, end: .6).animate(under),
       child: FadeTransition(
         opacity: a,
-        child: ScaleTransition(scale: Tween(begin: .985, end: 1.0).animate(a), child: child),
+        child: AnimatedBuilder(
+          animation: a,
+          builder: (_, c) => Transform.translate(offset: Offset(0, 8 * (1 - a.value)), child: c),
+          child: child,
+        ),
       ),
     );
   }
