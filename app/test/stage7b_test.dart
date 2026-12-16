@@ -61,8 +61,10 @@ void main() {
         layout: const HomeLayout(order: [HomeCard.feedback, HomeCard.week, HomeCard.focus]),
       );
       final plan = resolveHome(mine);
-      final order = [for (final k in [HomeCard.feedback, HomeCard.week, HomeCard.focus]) plan.all.indexOf(k)].where((i) => i >= 0).toList();
-      expect(order, [...order]..sort());
+      // Under Pep's top card, your order: feedback before the week.
+      final rest = plan.supporting;
+      expect(rest.indexOf(HomeCard.feedback), lessThan(rest.indexOf(HomeCard.week)));
+      expect(rest.indexOf(HomeCard.feedback), greaterThanOrEqualTo(0));
     });
 
     testWidgets('opening a review clears its "new" mark', (tester) async {

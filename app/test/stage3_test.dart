@@ -175,6 +175,7 @@ void main() {
       final s = await _pump(tester, const MyPlanScreen(), goal: 'standout');
       expect(find.text('My plan'), findsOneWidget);
       expect(find.text('Your team this week'), findsOneWidget);
+      await _see(tester, find.text('Sessions'));
       expect(find.text('Schedule'), findsOneWidget);
       expect(find.text('Sessions'), findsOneWidget);
       await _done(tester, s);

@@ -675,7 +675,7 @@ class SingleChips<V> extends StatelessWidget {
       return Row(children: [
         for (final (i, c) in chips.indexed) ...[
           if (i > 0) const SizedBox(width: 8),
-          Expanded(child: c),
+          Expanded(child: _Chip(label: c.label, selected: c.selected, check: false, onTap: c.onTap, fill: true)),
         ],
       ]);
     }
@@ -713,7 +713,10 @@ class MultiChips<V> extends StatelessWidget {
 }
 
 class _Chip extends StatelessWidget {
-  const _Chip({required this.label, required this.selected, required this.check, required this.onTap});
+  const _Chip({required this.label, required this.selected, required this.check, required this.onTap, this.fill = false});
+
+  /// Sharing a row's width (a few tabs): the label shrinks to fit.
+  final bool fill;
 
   final String label;
   final bool selected;
@@ -733,7 +736,7 @@ class _Chip extends StatelessWidget {
           curve: Motion.change,
           // Taller pills (feedback): easier to hit, and they grow with big text.
           constraints: const BoxConstraints(minHeight: Tk.btnSmall + 8),
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+          padding: EdgeInsets.symmetric(horizontal: fill ? 10 : 18, vertical: 8),
           decoration: BoxDecoration(
             color: selected ? a.main : Tk.field,
             borderRadius: BorderRadius.circular(999),
@@ -743,6 +746,18 @@ class _Chip extends StatelessWidget {
             if (check && selected) ...[TIcon('check', size: 14, color: a.on, stroke: 5), const SizedBox(width: 6)],
             // Long labels wrap instead of running off a small phone (chips also sit in
             // sideways-scrolling rows, where Flexible can't be used).
+            if (fill)
+              Flexible(child: Text(label,
+                textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis,
+                // The header font (Stage 7b), like section titles.
+                style: TextStyle(
+                  fontFamily: TType.display,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: selected ? a.on : Tk.ink,
+                )),
+            )
+            else
             ConstrainedBox(
               constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width - 90),
               child: Text(label,

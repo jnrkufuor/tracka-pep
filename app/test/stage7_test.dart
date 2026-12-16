@@ -238,7 +238,8 @@ void main() {
     testWidgets('Improve: on by default, and can be turned off', (tester) async {
       final s = await _pump(tester, const MyPlanScreen(), goal: 'improve');
       expect(planIsOn(s), isTrue);
-      expect(find.text('How you usually play', skipOffstage: false), findsOneWidget);
+      await tester.scrollUntilVisible(find.text('How you usually play'), 200, scrollable: find.byType(Scrollable).first);
+      expect(find.text('How you usually play'), findsOneWidget);
       sentRequests.clear();
       // The button sits under the screen's footer in a test window, so call it.
       tester.widget<BCta>(find.widgetWithText(BCta, 'Turn the plan off', skipOffstage: false)).onTap!();

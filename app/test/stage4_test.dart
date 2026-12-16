@@ -197,12 +197,14 @@ void main() {
     testWidgets('private by default, sharing is a separate choice', (tester) async {
       final s = await _pump(tester, const UploadScreen(), goal: 'school');
       expect(find.textContaining('Only you can see it'), findsOneWidget);
+      await tester.scrollUntilVisible(find.text('Add Video'), 200, scrollable: find.byType(Scrollable).first);
       expect(find.text('Add Video'), findsOneWidget); // Pep is optional for a match video
       await _done(tester, s);
     });
 
     testWidgets('asking Pep about a video starts with Pep on', (tester) async {
       final s = await _pump(tester, const UploadScreen(review: true), goal: 'looking');
+      await tester.scrollUntilVisible(find.text('Add & Send To Pep'), 200, scrollable: find.byType(Scrollable).first);
       expect(find.text('Add & Send To Pep'), findsOneWidget);
       await _done(tester, s);
     });
