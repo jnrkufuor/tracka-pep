@@ -518,3 +518,20 @@ Exercises added as features were built. Each one points at real code.
    tab is hidden or another page covers it. Name two costs this saves.
    *Answer:* Data and battery (one video decoding, not three), and attention:
    one moving thing draws the eye; several compete and feel like noise.
+
+51. While a video loads, Tracka draws a thin white line along its bottom
+   that grows from the middle and fades, instead of a spinner with a
+   percentage. Why can't it show a percentage, and when is that fine?
+   *Answer:* It's an INDETERMINATE progress indicator: the app doesn't know
+   how long the network will take, so it can only show that something is
+   happening. That's fine for short waits; for long, measurable work (an
+   upload) a DETERMINATE bar with real progress is better.
+
+52. Adding a trial date used to leave the calendar unchanged, and Your game's
+   tiles swapped places. Stage 7e sends the date on each day of `/v1/week` as
+   a NEW FIELD (`countdown`) rather than a new kind of item, and keeps the
+   tiles in a fixed order. Why a new field and not a new item kind?
+   *Answer:* BACKWARD COMPATIBILITY. Apps already installed ignore a field
+   they don't know, but they would try to open an unknown item as an event
+   and fail. Adding fields, never changing what old ones mean, keeps `/v1`
+   working for every app version.

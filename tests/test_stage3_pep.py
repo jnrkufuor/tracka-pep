@@ -104,6 +104,30 @@ def test_after_a_match_and_before_a_countdown_day_sessions_are_light():
         assert modes.get(sat) == "light" and modes.get(sun) == "light"
 
 
+def test_the_countdown_day_shows_on_the_calendar():
+    """Stage 7e: adding a trial or match date puts it on that day of the week
+    (a new `countdown` field, so installed apps that don't know it ignore it)."""
+    with TestClient(app) as client:
+        h = signup(client)
+        complete_profile(client, h, consent=True)
+        wed = (MON + timedelta(days=2)).isoformat()
+        client.patch(
+            "/v1/me",
+            json={"settings": {"countdown": {"title": "Barcelona v Real", "date": wed, "kind": "match"}}},
+            headers=headers(h),
+        )
+        wk = client.get("/v1/week", headers=headers(h)).json()
+        by_day = {d["date"]: d["countdown"] for d in wk["days"]}
+        assert by_day[wed] == {"title": "Barcelona v Real", "kind": "match"}
+        assert all(v is None for k, v in by_day.items() if k != wed)
+        # Cleared: gone from the calendar too.
+        client.patch(
+            "/v1/me", json={"settings": {"countdown": {"title": "", "kind": "other"}}}, headers=headers(h)
+        )
+        wk = client.get("/v1/week", headers=headers(h)).json()
+        assert all(d["countdown"] is None for d in wk["days"])
+
+
 def test_sessions_only_pick_drills_the_player_has_kit_for():
     lib = training.library()
     focus = [{"id": a, "name": a} for d in lib["drills"] for a in d["areas"]][:4]

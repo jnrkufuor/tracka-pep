@@ -326,10 +326,12 @@ class _PepScreenState extends State<PepScreen> {
           child: BRow(
             icon: 'flag',
             iconColor: Tk.gold,
-            title: countdown == null ? (cfg.id == 'improve' ? 'Add a trial or match date' : 'Add your trial date') : 'Trial preparation',
+            // Stage 7e: the days to go are in Pep's line above; here just
+            // what and when (never the same countdown twice).
+            title: countdown == null ? (cfg.id == 'improve' ? 'Add a trial or match date' : 'Add your trial date') : countdown.title,
             sub: countdown == null
                 ? (cfg.id == 'improve' ? 'Optional. Pep aims your plan at it' : 'Pep plans your preparation around it')
-                : '${countdown.daysLeft} days to ${countdown.title}',
+                : '${DateFormat('EEE d MMM').format(countdown.date)} · Change',
             chevron: true,
             divider: false,
             onTap: () => showCountdownSheet(context).then((_) => _load()),

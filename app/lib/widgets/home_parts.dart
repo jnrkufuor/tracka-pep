@@ -51,7 +51,8 @@ class _WeekStripState extends State<WeekStrip> {
   bool _same(DateTime a, DateTime b) => a.year == b.year && a.month == b.month && a.day == b.day;
 
   List<(Color, String)> _on(WeekDay d) {
-    final out = <(Color, String)>[];
+    // Stage 7e: the countdown day first, in gold (as on the calendar).
+    final out = <(Color, String)>[if (d.countdown != null) (Tk.gold, d.countdown!)];
     for (final i in d.items) {
       final k = weekKind(i);
       if (k != null && !out.any((o) => o.$2 == k.$2)) out.add(k);
