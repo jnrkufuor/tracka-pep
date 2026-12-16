@@ -289,16 +289,27 @@ HomePlan resolveHome(HomeFacts f) {
     }
   }
 
-  // 4. Supporting: cards that are on, the goal's own first, then the
-  // player's order, then the fixed card order. Deterministic.
+  // 4. Supporting: cards that are on. When the player ordered this goal's
+  // Home in Customise, their order wins (Stage 7b: before, the goal's own
+  // cards always came first, so dragging a card changed nothing). Otherwise
+  // the goal's own first, then the fixed card order. Deterministic.
+  final ordered = f.layout?.order.isNotEmpty ?? false;
   int rank(String k) => c.card(k) == Prominence.prominent ? 0 : 1;
-  int position(String k) => lay?.order.indexOf(k) ?? -1;
+  int position(String k) {
+    final i = lay?.order.indexOf(k) ?? -1;
+    return i < 0 ? 1 << 20 : i;
+  }
+
   final rest = candidates.where((k) => k != primary && isOn(k)).toList()
     ..sort((a, b) {
+      if (ordered) {
+        final p = position(a).compareTo(position(b));
+        if (p != 0) return p;
+      }
       final r = rank(a).compareTo(rank(b));
       if (r != 0) return r;
-      final pa = position(a), pb = position(b);
-      if (pa != pb) return (pa < 0 ? 1 << 20 : pa).compareTo(pb < 0 ? 1 << 20 : pb);
+      final p = position(a).compareTo(position(b));
+      if (p != 0) return p;
       return HomeCard.all.indexOf(a).compareTo(HomeCard.all.indexOf(b));
     });
   final supporting = rest.take(3).toList();

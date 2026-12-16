@@ -110,6 +110,22 @@ class AppState extends ChangeNotifier {
     try {
       final prefs = await SharedPreferences.getInstance();
       dismissedDone = {...?prefs.getStringList('dismissedDone')};
+      seenVideos = {...?prefs.getStringList('seenVideos')};
+    } catch (_) {}
+  }
+
+  /// Videos whose review the player has opened (Stage 7b). A review is "new"
+  /// (the dot, Pep excited) only until it's opened; kept on the phone.
+  Set<String> seenVideos = {};
+
+  /// Is there a review the player hasn't opened yet?
+  bool isNewReview(Video v) => v.status == 'READY' && v.reviewNote != null && !seenVideos.contains(v.id);
+
+  Future<void> markVideoSeen(String id) async {
+    if (!seenVideos.add(id)) return;
+    notifyListeners();
+    try {
+      await (await SharedPreferences.getInstance()).setStringList('seenVideos', seenVideos.toList());
     } catch (_) {}
   }
   CoachSummary? coach;

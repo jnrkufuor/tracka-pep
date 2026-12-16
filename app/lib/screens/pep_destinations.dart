@@ -210,7 +210,11 @@ class PepDoor extends StatelessWidget {
     this.pep,
     this.fresh = false,
     this.wide = false,
+    this.pepTint = false,
   });
+
+  /// In Pep's violet: a review of his is ready (Stage 7b).
+  final bool pepTint;
 
   final String icon;
   final Color colour;
@@ -236,6 +240,7 @@ class PepDoor extends StatelessWidget {
         pep: pep,
         fresh: fresh,
         wide: wide,
+        pepTint: pepTint,
         onTap: onTap,
       );
 }

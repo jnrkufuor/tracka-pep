@@ -1,7 +1,9 @@
 import 'dart:math' as math;
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../state/app_state.dart';
 import '../theme/theme.dart';
@@ -410,6 +412,13 @@ class _AuthScreenState extends State<AuthScreen> {
   void initState() {
     super.initState();
     _password.addListener(() => setState(() {}));
+    // Stage 7b: the email last used to log in on this phone is filled in for
+    // you. The password is never kept by Tracka: the phone's own password
+    // manager offers to save it (AutofillGroup + finishAutofillContext below).
+    SharedPreferences.getInstance().then((p) {
+      final last = p.getString('lastEmail');
+      if (last != null && _email.text.isEmpty && mounted) setState(() => _email.text = last);
+    }).catchError((_) {});
   }
 
   @override
@@ -431,6 +440,11 @@ class _AuthScreenState extends State<AuthScreen> {
       } else {
         await state.logIn(_email.text.trim(), _password.text);
       }
+      // Tell the phone the sign-in worked, so it offers to save the password.
+      TextInput.finishAutofillContext();
+      try {
+        await (await SharedPreferences.getInstance()).setString('lastEmail', _email.text.trim());
+      } catch (_) {}
       nav.popUntil((r) => r.isFirst);
     } catch (e) {
       if (mounted) showToast(context, widget.signUp ? "Couldn't create your account" : "Couldn't log you in", detail: '$e', ok: false, aboveTabs: false);
@@ -460,7 +474,8 @@ class _AuthScreenState extends State<AuthScreen> {
       body: SafeArea(
         child: Form(
           key: _form,
-          child: ListView(padding: const EdgeInsets.fromLTRB(24, 8, 24, 24), children: [
+          child: AutofillGroup(
+            child: ListView(padding: const EdgeInsets.fromLTRB(24, 8, 24, 24), children: [
             _title(context, up ? 'Sign up' : 'Log in', up ? 'Your email and a password' : 'Welcome back'),
             const SizedBox(height: 22),
             if (!up) ...[
@@ -521,6 +536,7 @@ class _AuthScreenState extends State<AuthScreen> {
               _SwitchLine(lead: 'New here?', action: 'Sign up', onTap: () => swap(const AuthScreen(signUp: true)), colour: a.main),
             ],
           ]),
+          ),
         ),
       ),
     );

@@ -42,6 +42,10 @@ class _VideoScreenState extends State<VideoScreen> {
   void initState() {
     super.initState();
     _load();
+    // Opening a video means its review isn't new any more (dots go away).
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) context.read<AppState>().markVideoSeen(widget.videoId);
+    });
   }
 
   @override

@@ -164,8 +164,13 @@ class VisualTile extends StatelessWidget {
     this.compact = false,
     this.tag,
     this.tagColour,
+    this.pepTint = false,
     this.onTap,
   });
+
+  /// Pep's own cards (his feedback): the card itself in Pep's violet
+  /// (Stage 7b), so what Pep made reads as his at a glance.
+  final bool pepTint;
 
   final String title;
   final String sub;
@@ -246,7 +251,13 @@ class VisualTile extends StatelessWidget {
           Container(
             constraints: BoxConstraints(minHeight: wide ? 0 : (compact ? 132 : 168)),
             padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(color: Tk.card, borderRadius: BorderRadius.circular(Tk.rCard)),
+            decoration: BoxDecoration(
+              color: pepTint ? null : Tk.card,
+              gradient: pepTint
+                  ? const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF4A2A9C), Color(0xFF2A1A5E)])
+                  : null,
+              borderRadius: BorderRadius.circular(Tk.rCard),
+            ),
             child: body,
           ),
           if (fresh)

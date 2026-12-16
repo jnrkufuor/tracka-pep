@@ -92,7 +92,7 @@ class _PepScreenState extends State<PepScreen> {
     final hurt = health == 'pain' || health == 'injured';
     // Pep's face: worried when it hurts, calm when sore, excited when he has
     // a review waiting for you (as before the refactor), otherwise his idle look.
-    final reviewWaiting = s.videos.any((v) => v.status == 'READY' && v.reviewNote != null);
+    final reviewWaiting = s.videos.any(s.isNewReview);
     final mood = switch (health) {
       'pain' || 'injured' => PepMood.concerned,
       'sore' => PepMood.calm,
@@ -262,11 +262,12 @@ class _PepScreenState extends State<PepScreen> {
     final feedback = PepDoor(
       icon: 'eye2',
       colour: VisualTile.feedback,
-      pep: latest == null && watching == 0 ? PepMood.asking : null,
-      eyebrow: watching > 0 ? 'Pep is watching' : (latest == null ? 'Pep watches' : (latest.reviewNote != null ? 'Review ready' : 'Reviewed')),
+      pep: latest == null && watching == 0 ? PepMood.asking : (latest != null && s.isNewReview(latest) ? PepMood.excited : null),
+      pepTint: latest != null && s.isNewReview(latest),
+      eyebrow: watching > 0 ? 'Pep is watching' : (latest == null ? 'Pep watches' : (s.isNewReview(latest) ? 'Review ready' : 'Reviewed')),
       title: 'Video feedback',
       sub: watching > 0 ? 'Pep is watching $watching' : (ready.isEmpty ? 'Send Pep a video' : '${ready.length} ${ready.length == 1 ? 'review' : 'reviews'} · ${ready.first.displayTitle}'),
-      fresh: ready.isNotEmpty && ready.first.reviewNote != null,
+      fresh: ready.isNotEmpty && s.isNewReview(ready.first),
       onTap: () => _go(const ReviewsScreen()),
     );
     final first = nums.firstOrNull;
@@ -373,10 +374,10 @@ class _PepScreenState extends State<PepScreen> {
               wide: wide,
               icon: 'eye2',
               colour: VisualTile.feedback,
-              eyebrow: ready.first.reviewNote != null ? 'Review ready' : 'Reviewed',
+              eyebrow: s.isNewReview(ready.first) ? 'Review ready' : 'Reviewed',
               title: 'Video feedback',
               sub: '${ready.length} ${ready.length == 1 ? 'review' : 'reviews'} · ${ready.first.displayTitle}',
-              fresh: ready.first.reviewNote != null,
+              fresh: s.isNewReview(ready.first),
               onTap: () => _go(const ReviewsScreen()),
             ),
       if (nums.isNotEmpty)
@@ -453,10 +454,10 @@ class _PepScreenState extends State<PepScreen> {
           wide: true,
           icon: 'eye2',
           colour: VisualTile.feedback,
-          eyebrow: ready.first.reviewNote != null ? 'Review ready' : 'Reviewed',
+          eyebrow: s.isNewReview(ready.first) ? 'Review ready' : 'Reviewed',
           title: 'Your video feedback',
           sub: '${ready.length} ${ready.length == 1 ? 'review' : 'reviews'} · ${ready.first.displayTitle}',
-          fresh: ready.first.reviewNote != null,
+          fresh: s.isNewReview(ready.first),
           onTap: () => _go(const ReviewsScreen()),
         ),
       Center(child: TextButton(onPressed: () => _go(const EditProfileScreen()), child: const Text('Choose a goal'))),

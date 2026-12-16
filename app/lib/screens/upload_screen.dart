@@ -40,6 +40,10 @@ class _UploadScreenState extends State<UploadScreen> {
   /// Let Pep watch it (a review). Off by default for a clip you're adding to
   /// your profile; tests and challenges always go to Pep, because Pep counts them.
   bool _pep = false;
+  // Stage 7b: what happens once it's uploaded, chosen here, not hidden
+  // behind press-and-hold afterwards. Both off: private by default.
+  bool _post = false;
+  bool _portfolio = false;
   bool get _pepAlways => _clipType == 'drill' || widget.challenge != null;
   String? _drill;
   Offset? _target; // where you are, as a share of the frame (0..1)
@@ -130,6 +134,8 @@ class _UploadScreenState extends State<UploadScreen> {
       'title': _title.text.trim(),
       'clipType': _clipType,
       'review': _pep || _pepAlways,
+      if (_post) 'post': true,
+      if (_portfolio) 'portfolio': true,
       if (_clipType == 'drill') 'drill': _drill,
       if (widget.challenge != null) 'challenge': widget.challenge,
       if (_target != null) 'target': {'x': _target!.dx, 'y': _target!.dy},
@@ -259,7 +265,30 @@ class _UploadScreenState extends State<UploadScreen> {
           const SizedBox(height: 10),
           // One video, private by default (UX spec v1.1 §10). Reviews, the
           // portfolio and Pitchside are separate choices on the same video.
-          const InfoNote('Only you can see it. Afterwards, press and hold the video to post it to Pitchside or add it to your portfolio.'),
+          BGroup([
+            BSettingRow(
+              title: 'Add to your portfolio',
+              sub: 'Shows on your player card',
+              toggle: _portfolio,
+              onToggle: (v) => setState(() => _portfolio = v),
+            ),
+            if (context.watch<AppState>().me?.can('post') ?? false)
+              BSettingRow(
+                title: 'Post on Pitchside',
+                sub: 'Everyone on Tracka can watch it',
+                toggle: _post,
+                onToggle: (v) => setState(() => _post = v),
+                divider: false,
+              )
+            else
+              const BSettingRow(
+                title: 'Post on Pitchside',
+                sub: 'Under 18: your guardian says yes first',
+                divider: false,
+              ),
+          ]),
+          const SizedBox(height: 10),
+          InfoNote(_post ? 'It goes on Pitchside once it has uploaded.' : 'Only you can see it unless you post it.'),
           const SizedBox(height: 12),
           if (_progress != null) ...[
             const Text('Saving your video…', style: TextStyle(fontWeight: FontWeight.w600)),

@@ -638,27 +638,38 @@ def create_post(body: PostIn, req: Request, user: dict = Depends(auth.current_us
     v = store.get_video(user["id"], body.video_id)
     if v is None:
         raise HTTPException(404, "Video not found.")
-    if v.get("status") != "READY":
-        raise HTTPException(409, "Wait until Pep has watched this clip.")
+    if store.video_status(v) == "FAILED":
+        raise HTTPException(409, "This clip couldn't be opened, so it can't be posted.")
     if _rows(select(posts.c.id).where(posts.c.video_id == body.video_id)):
         raise HTTPException(409, "You've already posted this clip.")
-    att = _rows(
-        select(challenge_attempts.c.challenge_id).where(challenge_attempts.c.video_id == body.video_id)
-    )
+    pid = add_post(user["id"], body.video_id, body.caption)
+    return _post_views(_rows(select(posts).where(posts.c.id == pid)), user["id"], str(req.base_url))[0]
+
+
+def add_post(uid: str, video_id: str, caption: str = "") -> str:
+    """
+    Put one of the player's clips on Pitchside and return the post's id.
+
+    Any clip that opened can be posted: Pep's review is optional (Stage 7b).
+    Before, only clips Pep had watched could go on Pitchside, so a clip saved
+    without Pep could never be posted. The caller checks permission (the
+    guardian's yes) and contact details first.
+    """
+    att = _rows(select(challenge_attempts.c.challenge_id).where(challenge_attempts.c.video_id == video_id))
     pid = str(uuid.uuid4())
     with db.engine().begin() as c:
         c.execute(
             insert(posts).values(
                 id=pid,
-                user_id=user["id"],
-                video_id=body.video_id,
-                caption=body.caption.strip(),
+                user_id=uid,
+                video_id=video_id,
+                caption=caption.strip(),
                 challenge_id=att[0]["challenge_id"] if att else None,
                 hidden=False,
                 created_at=now(),
             )
         )
-    return _post_views(_rows(select(posts).where(posts.c.id == pid)), user["id"], str(req.base_url))[0]
+    return pid
 
 
 def _post(pid: str) -> dict:

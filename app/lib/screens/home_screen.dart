@@ -378,7 +378,7 @@ class _HomeCards {
           big: true,
           image: v.thumbnailUrl,
           icon: 'eye2',
-          label: 'Review ready',
+          label: s.isNewReview(v) ? 'Review ready' : 'Latest from Pep',
           title: v.displayTitle,
           body: Text(v.reviewNote ?? 'I watched it. Your tips are ready.', style: const TextStyle(fontSize: 14, height: 1.45)),
           trailing: GlassButton(icon: 'chevron', label: 'Open the review', size: 48, onTap: () => _go(VideoScreen(videoId: v.id))),
@@ -664,10 +664,13 @@ class _HomeCards {
               compact: !wide,
               icon: 'eye2',
               colour: VisualTile.feedback,
-              eyebrow: 'Review ready',
+              // Pep's own card: his face, in his colour.
+              pep: s.isNewReview(v) ? PepMood.excited : PepMood.happy,
+              pepTint: true,
+              eyebrow: s.isNewReview(v) ? 'Review ready' : 'Reviewed',
               title: 'Latest from Pep',
               sub: v.displayTitle,
-              fresh: v.reviewNote != null,
+              fresh: s.isNewReview(v),
               onTap: () => _go(VideoScreen(videoId: v.id)),
             );
       }
@@ -1683,7 +1686,7 @@ class _CustomiseHomeScreenState extends State<CustomiseHomeScreen> {
     return BPage(
       eyebrow: 'Your home',
       title: 'Customise home',
-      sub: "Pep puts the most useful card first and shows up to three more. Cards you switch on or drag here stay on, under More. Each goal keeps its own Home.",
+      sub: 'Pep picks the top card. Your order sets the cards under it, and a card shows when there is something in it. Each goal keeps its own Home.',
       children: [
         const BLab('On your home'),
         ReorderableListView(

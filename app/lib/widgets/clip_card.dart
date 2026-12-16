@@ -198,7 +198,14 @@ Future<void> showClipMenu(BuildContext context, Video v, {List<String>? portfoli
               } else {
                 next.add(v.id);
               }
-              act(ctx, () => s.api.updateCard(portfolio: next), inPortfolio ? 'Taken out of your portfolio' : 'Added to your portfolio');
+              act(ctx, () async {
+                final saved = await s.api.updateCard(portfolio: next);
+                // Say so honestly if the server didn't keep it (an older
+                // server kept only clips Pep had watched).
+                if (!inPortfolio && !saved.portfolio.contains(v.id)) {
+                  throw "This clip couldn't go in your portfolio yet. Try again after Pep has watched it.";
+                }
+              }, inPortfolio ? 'Taken out of your portfolio' : 'Added to your portfolio');
             },
           ),
         if (v.postId != null)
@@ -208,7 +215,8 @@ Future<void> showClipMenu(BuildContext context, Video v, {List<String>? portfoli
             title: 'Take it off Pitchside',
             onTap: () => act(ctx, () => s.api.deletePost(v.postId!), 'Taken off Pitchside'),
           )
-        else if (v.status == 'READY')
+        // Any clip that opened can go on Pitchside: Pep's review is optional.
+        else if (v.status != 'FAILED')
           PillRow(
             icon: 'share',
             color: Tk.blue,

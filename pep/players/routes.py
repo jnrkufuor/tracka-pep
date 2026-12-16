@@ -395,6 +395,12 @@ class UploadMeta(Body):
     # challenges are always watched: Pep counts them. Default True, so apps
     # from before this field behave as they did.
     review: bool = True
+    # Stage 7b: choices made on the upload screen, carried out once the clip
+    # arrives (the app's upload queue may send it much later). Posting still
+    # needs the guardian's yes; a caption with contact details is refused.
+    post: bool = False
+    caption: str = Field("", max_length=300)
+    portfolio: bool = False
 
 
 def _video_view(v: dict, base: str, full: bool = False, kit: list[str] | None = None) -> dict:
@@ -523,6 +529,12 @@ async def upload(
         store.remember_client_id(user["id"], m.client_id, video_id)
     if m.challenge:
         pitchside.record_attempt(user["id"], video_id, m.challenge)
+    if m.portfolio:
+        from . import card
+
+        card.set_clips(user["id"], [*card.clips(user["id"]), video_id])
+    if m.post and pitchside.can_post(user["id"]) and not pitchside.has_contact_details(m.caption):
+        pitchside.add_post(user["id"], video_id, m.caption)
     if not watch:
         log.info("player.upload", user_id=user["id"], video_id=video_id, bytes=size, review=False)
         return {"id": video_id, "status": "SAVED"}
