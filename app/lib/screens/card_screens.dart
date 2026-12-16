@@ -946,7 +946,7 @@ class _ShareAction extends StatelessWidget {
             width: 56,
             height: 56,
             alignment: Alignment.center,
-            decoration: const BoxDecoration(color: Tk.field, shape: BoxShape.circle),
+            decoration: GlassCircle.decoration,
             child: TIcon(icon, size: 20, color: Tk.ink),
           ),
           const SizedBox(height: 8),

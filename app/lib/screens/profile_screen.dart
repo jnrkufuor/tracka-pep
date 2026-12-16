@@ -344,21 +344,39 @@ class _ProfileScreenState extends State<ProfileScreen> {
     return [
       if (areas != null) ...[
         BLab('Your skill profile', link: 'About the areas', onLink: () => _go(const AreasScreen())),
-        // One small grey line (canvas Me): your position decides which skills count most.
-        // Main position, then Change (it decides which skills Pep rates).
-        Panel(
-          padding: const EdgeInsets.fromLTRB(16, 12, 10, 12),
-          child: Row(children: [
-            const Text('Main:', style: TextStyle(fontSize: 14, color: Tk.muted)),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(_posName(context.read<AppState>().me?.profile.positions.firstOrNull),
-                  style: TType.rowTitle.copyWith(fontSize: 15, color: Tk.ink)),
+        // Round 3, option C: the main position as a row, like the goal pill
+        // and other rows: a glass circle with the short code, the name, a
+        // chevron. It decides which skills Pep rates.
+        Builder(builder: (context) {
+          final code = context.read<AppState>().me?.profile.positions.firstOrNull;
+          return Panel(
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+            onTap: () => _go(const EditProfileScreen(tab: 'football')),
+            child: Semantics(
+              button: true,
+              label: 'Main position, ${_posName(code)}. Change',
+              excludeSemantics: true,
+              child: Row(children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  alignment: Alignment.center,
+                  decoration: GlassCircle.decoration,
+                  child: Text(code ?? '–', style: TType.rowTitle.copyWith(fontSize: 13, color: context.accent.main)),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('MAIN POSITION', style: TType.eyebrow.copyWith(fontSize: 10.5, color: Tk.muted)),
+                    const SizedBox(height: 2),
+                    Text(_posName(code), style: TType.rowTitle.copyWith(fontSize: 16, color: Tk.ink)),
+                  ]),
+                ),
+                const TIcon('chevron', size: 12, color: Tk.muted),
+              ]),
             ),
-            SeeAll('Change', onTap: () => _go(const EditProfileScreen(tab: 'football'))),
-            const SizedBox(width: 6),
-          ]),
-        ),
+          );
+        }),
         SkillAreasView(areas: areas, onOpen: (i) => _openSkill(areas, i)),
       ],
       if (bests.isNotEmpty) ...[
@@ -870,14 +888,18 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         const SizedBox(height: 12),
         TextFormField(initialValue: _t('club', p.club), decoration: const InputDecoration(labelText: 'Club, academy or school'), onChanged: (v) => _set('club', v.trim())),
         gap(),
-        const FieldLabel('Your level now'),
-        SingleChips<String>(options: _levels, value: level ?? '', scroll: false, onChanged: (v) {
+        DropdownField<String>(label: 'Your level now', options: {'': 'Not set', ..._levels}, value: level ?? '', onChanged: (v) {
+          if (v.isEmpty) return;
           setState(() => level = v);
           _set('level', v, now: true);
         }),
         gap(),
-        const FieldLabel('Your goal'),
-        SingleChips<String>(options: _goals, value: goal ?? '', scroll: false, onChanged: (v) async {
+        DropdownField<String>(
+          label: 'Your goal',
+          // The offered goals, plus your own if it isn't offered any more.
+          options: {'': 'Pick a goal', for (final id in Goals.forPicker(context.read<AppState>())) id: _goals[id] ?? id},
+          value: goal ?? '', onChanged: (v) async {
+          if (v.isEmpty) return;
           if (v == goal) return;
           // A new goal means a new Home: Pep asks first, then rearranges it,
           // takes you Home and says what changed (widgets/goal_switch.dart).

@@ -423,3 +423,21 @@ Exercises added as features were built. Each one points at real code.
    that server would refuse the new ids. That's BACKWARD COMPATIBILITY across
    the app/server boundary. `behaviour` lets a new goal REUSE existing logic
    (Improve runs as Trial-ready, Push or Steady) instead of copying it.
+39. **Check twice, but only for big things.** Open `confirmTwice` in
+   `app/lib/widgets/ds.dart`. Why do deleting an account and changing goal get
+   a full-screen page with a tick and a last check, while renaming a video
+   doesn't?
+
+   *Answer:* CONFIRMATION FRICTION should match how hard a change is to undo.
+   Deleting an account can't be undone and a goal change rebuilds Home, so two
+   deliberate actions make an accident unlikely. A rename is one tap to fix, so
+   extra checks there would just slow people down.
+40. **Pills or a dropdown?** Compare `SingleChips` and `DropdownField` /
+   `MultiDropdownField` in `ds.dart`, and the player-search filters in
+   `feed_screens.dart`. When is each the right choice?
+
+   *Answer:* Two or three options read best as pills: everything is visible and
+   one tap picks. Long lists (ten positions, five age groups, many skill areas)
+   turn a page into a wall of pills, so they go behind one field that shows what's
+   picked and opens a list: PROGRESSIVE DISCLOSURE. A multi-select dropdown lets
+   you pick several (LW and RW), which the server now accepts as "LW,RW".

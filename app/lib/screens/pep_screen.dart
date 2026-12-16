@@ -590,7 +590,11 @@ class _NumbersScreenState extends State<NumbersScreen> {
             text: "Do a test or send a video and I'll show your first result here. One result is your starting point; with two or more you'll see how it changes.",
           )
         else ...[
-          SingleChips<String>(options: {'All': 'All', for (final a in areas) a: a}, value: area, onChanged: (v) => setState(() => area = v)),
+          // Many areas: a dropdown, not a row of pills (Stage 7b).
+          if (areas.length > 3)
+            DropdownField<String>(label: 'Show', options: {'All': 'All areas', for (final a in areas) a: a}, value: area, onChanged: (v) => setState(() => area = v))
+          else
+            SingleChips<String>(options: {'All': 'All', for (final a in areas) a: a}, value: area, onChanged: (v) => setState(() => area = v)),
           for (final a in areas)
             if (area == 'All' || area == a) ...[
               BLab(a),

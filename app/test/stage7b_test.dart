@@ -163,4 +163,40 @@ void main() {
       await _done(tester, s);
     });
   });
+
+  group('round 3', () {
+    testWidgets('Skills: the main position as a row', (tester) async {
+      final s = await _pump(tester, const ProfileScreen(initialTab: 'growth'), goal: 'academy');
+      expect(find.text('MAIN POSITION'), findsOneWidget);
+      expect(find.text('Main:'), findsNothing);
+      await _done(tester, s);
+    });
+
+    testWidgets('a multi-select dropdown picks several and shows them', (tester) async {
+      var picked = <String>{};
+      await tester.pumpWidget(MaterialApp(
+        theme: trackaTheme(),
+        home: Scaffold(
+          body: StatefulBuilder(
+            builder: (_, set) => MultiDropdownField<String>(
+              label: 'Position',
+              options: const {'LW': 'LW', 'RW': 'RW', 'ST': 'ST'},
+              values: picked,
+              onChanged: (v) => set(() => picked = v),
+            ),
+          ),
+        ),
+      ));
+      expect(find.text('Any'), findsOneWidget);
+      await tester.tap(find.text('Position'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('LW').last);
+      await tester.tap(find.text('RW').last);
+      await tester.pump();
+      await tester.tap(find.text('Done'));
+      await tester.pumpAndSettle();
+      expect(picked, {'LW', 'RW'});
+      expect(find.text('LW, RW'), findsOneWidget);
+    });
+  });
 }

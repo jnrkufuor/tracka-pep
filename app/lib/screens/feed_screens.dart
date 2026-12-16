@@ -624,20 +624,32 @@ class _SearchScreenState extends State<SearchScreen> {
       title: 'Filters',
       child: StatefulBuilder(
         builder: (ctx, set) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          // Stage 7b: dropdowns instead of rows of pills. Positions and age
+          // groups take several at once (sent comma separated).
           for (final e in _filterNames.entries) ...[
-            Text(e.value.$1, style: TType.rowTitle.copyWith(fontSize: 15, color: Tk.ink)),
-            const SizedBox(height: 8),
-            SingleChips<String>(
-              options: {'': 'Any', ...e.value.$2},
-              value: next[e.key] ?? '',
-              onChanged: (v) => set(() => v.isEmpty ? next.remove(e.key) : (next[e.key] = v)),
-            ),
-            const SizedBox(height: 16),
+            if (e.key == 'foot')
+              DropdownField<String>(
+                label: e.value.$1,
+                options: {'': 'Any', ...e.value.$2},
+                value: next[e.key] ?? '',
+                onChanged: (v) => set(() => v.isEmpty ? next.remove(e.key) : (next[e.key] = v)),
+              )
+            else
+              MultiDropdownField<String>(
+                label: e.value.$1,
+                options: e.value.$2,
+                values: {...?next[e.key]?.split(',').where((x) => x.isNotEmpty)},
+                onChanged: (v) => set(() => v.isEmpty ? next.remove(e.key) : (next[e.key] = v.join(','))),
+              ),
+            const SizedBox(height: 10),
           ],
           if (region != null) ...[
-            Text('Region', style: TType.rowTitle.copyWith(fontSize: 15, color: Tk.ink)),
-            const SizedBox(height: 8),
-            SingleChips<String>(options: {'': 'Anywhere', region: region}, value: next['region'] ?? '', onChanged: (v) => set(() => v.isEmpty ? next.remove('region') : (next['region'] = v))),
+            DropdownField<String>(
+              label: 'Region',
+              options: {'': 'Anywhere', region: region},
+              value: next['region'] ?? '',
+              onChanged: (v) => set(() => v.isEmpty ? next.remove('region') : (next['region'] = v)),
+            ),
             const SizedBox(height: 18),
           ],
           BCta('Show players', onTap: () {

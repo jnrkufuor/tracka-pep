@@ -101,7 +101,7 @@ class _PitchsideScreenState extends State<PitchsideScreen> {
                 // Nothing yet: one quiet row into the feed instead of a big
                 // empty picture.
                 if (feed.isNotEmpty)
-                  ReelsRow(title: 'Watch', posts: feed, onSeeAll: _feed)
+                  ReelsRow(title: 'Trending', posts: feed, onSeeAll: _feed)
                 else
                   Panel(
                     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
@@ -551,6 +551,10 @@ class ChallengeRecordScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => BPage(
+        // The inner-page template (Round 3).
+        eyebrow: fun ? 'Just for fun' : 'Challenge of the week',
+        title: challenge.name,
+        sub: fun ? 'Any time' : 'Ends ${DateFormat('EEEE d MMMM').format(challenge.endsOn)}',
         children: [
           ChallengeAura(challenge: challenge, big: true, label: fun ? 'Just for fun' : 'Challenge of the week'),
           if (challenge.best != null || challenge.tries > 0)

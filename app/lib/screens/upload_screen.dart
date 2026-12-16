@@ -256,7 +256,6 @@ class _UploadScreenState extends State<UploadScreen> {
             BGroup([
               BSettingRow(
                 title: 'Let Pep watch it',
-                sub: 'Get tips on what went well and what to work on',
                 toggle: _pep,
                 onToggle: (v) => setState(() => _pep = v),
                 divider: false,
@@ -268,14 +267,12 @@ class _UploadScreenState extends State<UploadScreen> {
           BGroup([
             BSettingRow(
               title: 'Add to your portfolio',
-              sub: 'Shows on your player card',
               toggle: _portfolio,
               onToggle: (v) => setState(() => _portfolio = v),
             ),
             if (context.watch<AppState>().me?.can('post') ?? false)
               BSettingRow(
                 title: 'Post on Pitchside',
-                sub: 'Everyone on Tracka can watch it',
                 toggle: _post,
                 onToggle: (v) => setState(() => _post = v),
                 divider: false,

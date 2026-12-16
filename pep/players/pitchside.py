@@ -779,8 +779,10 @@ def search(
         a = author(uid) | {"following": uid in following}
         p = store.get_profile(uid)
         if (
-            (position and position not in (p["positions"] or []))
-            or (age_group and a.get("ageGroup") != age_group)
+            # Stage 7b: position and age group take several values, comma
+            # separated ("LW,RW"); one value works as before.
+            (position and not set(position.split(",")) & set(p["positions"] or []))
+            or (age_group and a.get("ageGroup") not in age_group.split(","))
             or (region and p["region"] != region)
             or (foot and p["foot"] != foot)
         ):

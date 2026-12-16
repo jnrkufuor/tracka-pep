@@ -1205,7 +1205,7 @@ class StateView extends StatelessWidget {
             Container(
               width: 76,
               height: 76,
-              decoration: BoxDecoration(color: bg, shape: BoxShape.circle),
+              decoration: GlassCircle.decoration,
               alignment: Alignment.center,
               child: TIcon(icon, size: 34, color: fg),
             ),
@@ -1692,4 +1692,156 @@ class _GrowClip extends CustomClipper<Path> {
 
   @override
   bool shouldReclip(_GrowClip old) => old.rect != rect || old.radius != radius;
+}
+
+/// A dropdown for a choice with many options (Stage 7b): one tidy field
+/// that shows what's picked, opening a list in a sheet. Chips stay for two
+/// or three options; long lists (areas, levels, regions) use this, so a
+/// page isn't a wall of pills. Concept: PROGRESSIVE DISCLOSURE (handbook 09,
+/// exercise 40).
+class DropdownField<V> extends StatelessWidget {
+  const DropdownField({super.key, required this.label, required this.options, required this.value, required this.onChanged});
+
+  final String label;
+  final Map<V, String> options;
+  final V value;
+  final ValueChanged<V> onChanged;
+
+  @override
+  Widget build(BuildContext context) => _FieldButton(
+        label: label,
+        shown: options[value] ?? '',
+        onTap: () async {
+          final picked = await showEditSheet<V>(
+            context,
+            title: label,
+            child: Builder(
+              builder: (ctx) => Column(mainAxisSize: MainAxisSize.min, children: [
+                for (final e in options.entries)
+                  _OptionRow(text: e.value, on: e.key == value, onTap: () => Navigator.of(ctx).pop(e.key)),
+              ]),
+            ),
+          );
+          if (picked != null) onChanged(picked);
+        },
+      );
+}
+
+/// A dropdown where several can be picked (positions, age groups). Shows
+/// "Any" when none are picked, the names when one or two are, and a count
+/// beyond that.
+class MultiDropdownField<V> extends StatelessWidget {
+  const MultiDropdownField({super.key, required this.label, required this.options, required this.values, required this.onChanged, this.none = 'Any'});
+
+  final String label;
+  final Map<V, String> options;
+  final Set<V> values;
+  final ValueChanged<Set<V>> onChanged;
+  final String none;
+
+  @override
+  Widget build(BuildContext context) {
+    final names = [for (final e in options.entries) if (values.contains(e.key)) e.value];
+    final shown = names.isEmpty ? none : (names.length <= 2 ? names.join(', ') : '${names.length} picked');
+    return _FieldButton(
+      label: label,
+      shown: shown,
+      onTap: () async {
+        var next = {...values};
+        final done = await showEditSheet<bool>(
+          context,
+          title: label,
+          child: StatefulBuilder(
+            builder: (ctx, set) => Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              for (final e in options.entries)
+                _OptionRow(
+                  text: e.value,
+                  on: next.contains(e.key),
+                  multi: true,
+                  onTap: () => set(() => next.contains(e.key) ? next.remove(e.key) : next.add(e.key)),
+                ),
+              const SizedBox(height: 10),
+              FilledButton(onPressed: () => Navigator.of(ctx).pop(true), child: const Text('Done')),
+              TextButton(onPressed: () => set(() => next = {}), child: const Text('Clear')),
+            ]),
+          ),
+        );
+        if (done == true) onChanged(next);
+      },
+    );
+  }
+}
+
+class _FieldButton extends StatelessWidget {
+  const _FieldButton({required this.label, required this.shown, required this.onTap});
+
+  final String label;
+  final String shown;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        label: '$label: $shown',
+        excludeSemantics: true,
+        child: Pressable(
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(18, 10, 16, 10),
+            constraints: const BoxConstraints(minHeight: 56),
+            decoration: BoxDecoration(color: Tk.field, borderRadius: BorderRadius.circular(999)),
+            child: Row(children: [
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                  Text(label, style: const TextStyle(fontSize: 11.5, color: Tk.muted)),
+                  const SizedBox(height: 2),
+                  Text(shown, maxLines: 1, overflow: TextOverflow.ellipsis, style: TType.rowTitle.copyWith(fontSize: 15, color: Tk.ink)),
+                ]),
+              ),
+              const RotatedBox(quarterTurns: 1, child: TIcon('chevron', size: 12, color: Tk.muted)),
+            ]),
+          ),
+        ),
+      );
+}
+
+class _OptionRow extends StatelessWidget {
+  const _OptionRow({required this.text, required this.on, required this.onTap, this.multi = false});
+
+  final String text;
+  final bool on;
+  final bool multi;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final a = context.accent;
+    return Semantics(
+      selected: on,
+      button: true,
+      child: Pressable(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 14),
+          decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Tk.line))),
+          child: Row(children: [
+            Expanded(child: Text(text, style: TType.rowTitle.copyWith(fontSize: 15.5, color: on ? Tk.ink : Tk.inkSoft))),
+            if (multi)
+              Container(
+                width: 22,
+                height: 22,
+                decoration: BoxDecoration(
+                  color: on ? a.main : Colors.transparent,
+                  borderRadius: BorderRadius.circular(7),
+                  border: Border.all(color: on ? a.main : Tk.muted, width: 1.5),
+                ),
+                child: on ? Center(child: TIcon('check', size: 13, color: a.on, stroke: 5)) : null,
+              )
+            else if (on)
+              TIcon('check', size: 16, color: a.main, stroke: 5),
+          ]),
+        ),
+      ),
+    );
+  }
 }

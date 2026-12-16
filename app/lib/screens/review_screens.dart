@@ -461,7 +461,9 @@ class _TipsScreenState extends State<TipsScreen> {
             ] else if (all.isEmpty)
               const EmptyNote('No tips yet.')
             else ...[
-              if (groups.length > 2)
+              if (groups.length > 3)
+                DropdownField<String>(label: 'Show', options: {for (final g in groups) g: g}, value: _group, onChanged: (g) => setState(() => _group = g))
+              else if (groups.length > 2)
                 SingleChips<String>(options: {for (final g in groups) g: g}, value: _group, onChanged: (g) => setState(() => _group = g)),
               for (final t in shown) TipCard(tip: t, showClip: true),
               const InfoNote(InfoNote.pep),

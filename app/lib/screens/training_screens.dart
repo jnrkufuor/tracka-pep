@@ -515,21 +515,24 @@ class _SessionScreenState extends State<SessionScreen> {
           body: SafeArea(
             child: EnterFade(
               child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 32), children: [
+                // The inner-page template (Round 3): back, then the date as the
+                // eyebrow, the title big, the length as one line.
                 Row(children: [
                   BRoundButton(icon: 'back', label: 'Back', onTap: () => Navigator.of(context).maybePop()),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      // The session's own date, in full (Stage 7b): "Wednesday 28 March".
-                      Text([
-                        DateUtils.isSameDay(p.date, DateTime.now()) ? 'Today, ${DateFormat('EEEE d MMMM').format(p.date)}' : DateFormat('EEEE d MMMM').format(p.date),
-                        if (p.minutes > 0) '${p.minutes} min',
-                      ].join(' · '), style: bNote),
-                      Text(p.title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Tk.ink)),
-                    ]),
-                  ),
-                  PepFace(_running ? PepMood.counting : PepMood.focused, size: 26),
+                  const Spacer(),
+                  PepFace(_running ? PepMood.counting : PepMood.focused, size: 30),
                 ]),
+                const SizedBox(height: 14),
+                Text(
+                  (DateUtils.isSameDay(p.date, DateTime.now()) ? 'Today, ${DateFormat('EEEE d MMMM').format(p.date)}' : DateFormat('EEEE d MMMM').format(p.date)).toUpperCase(),
+                  style: TType.eyebrow.copyWith(color: a.main),
+                ),
+                const SizedBox(height: 6),
+                Text(p.title, style: Theme.of(context).textTheme.headlineLarge),
+                if (p.minutes > 0) ...[
+                  const SizedBox(height: 6),
+                  Text('${p.minutes} min · ${p.steps.length} ${p.steps.length == 1 ? 'drill' : 'drills'}', style: bNote.copyWith(fontSize: 13.5)),
+                ],
                 const SizedBox(height: 18),
                 if (step != null && live)
                   Container(
@@ -733,7 +736,6 @@ class _SessionDoneScreenState extends State<SessionDoneScreen> {
                   child: BRow(
                     icon: 'camera',
                     iconColor: Tk.pep,
-                    tileColor: Tk.pepTile,
                     tile: 40,
                     title: 'Filmed it?',
                     sub: "Send it and I'll review it with you.",

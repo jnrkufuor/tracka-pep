@@ -175,6 +175,15 @@ def test_search_filters_by_position_and_foot():
         assert names(client.get("/v1/players?position=CB", headers=headers(me))) == ["K. BOATENG"]
         assert names(client.get("/v1/players?foot=right", headers=headers(me))) == ["A. MENSAH"]
         assert names(client.get("/v1/players?position=ST&q=k.", headers=headers(me))) == []
+        # Several values at once (Stage 7b multi-select filters).
+        assert sorted(names(client.get("/v1/players?position=CB,ST", headers=headers(me)))) == [
+            "A. MENSAH",
+            "K. BOATENG",
+        ]
+        assert sorted(names(client.get("/v1/players?ageGroup=U17,Adult", headers=headers(me)))) == [
+            "A. MENSAH",
+            "K. BOATENG",
+        ]
 
 
 def test_saved_posts_list_follows_the_feed_rules(blank_video, fake_perceiver):
