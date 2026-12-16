@@ -176,7 +176,8 @@ void main() {
       expect(find.text('My plan'), findsOneWidget);
       expect(find.text('Your team this week'), findsOneWidget);
       await _see(tester, find.text('Sessions'));
-      expect(find.text('Schedule'), findsOneWidget);
+      // The week widget has a Schedule link of its own too.
+      expect(find.text('Schedule'), findsWidgets);
       expect(find.text('Sessions'), findsOneWidget);
       await _done(tester, s);
     });
