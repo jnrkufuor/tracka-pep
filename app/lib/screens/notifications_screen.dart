@@ -75,7 +75,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   Widget build(BuildContext context) {
     final all = items;
     return Scaffold(
-      appBar: AppBar(actions: [
+      appBar: GlassAppBar(actions: [
         if (all != null && all.any((n) => !n.read)) TextButton(onPressed: _readAll, child: const Text('Mark all read')),
       ]),
       body: failed

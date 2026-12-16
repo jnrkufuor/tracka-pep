@@ -218,9 +218,9 @@ class _ShareCardScreenState extends State<ShareCardScreen> {
   Widget build(BuildContext context) {
     final s = context.read<AppState>();
     final v = c;
-    if (failed) return Scaffold(appBar: AppBar(), body: StateView.error(onRetry: _load));
+    if (failed) return Scaffold(appBar: GlassAppBar(), body: StateView.error(onRetry: _load));
     if (v == null) {
-      return Scaffold(appBar: AppBar(), body: ListView(padding: const EdgeInsets.all(20), children: const [Skeleton(height: 180)]));
+      return Scaffold(appBar: GlassAppBar(), body: ListView(padding: const EdgeInsets.all(20), children: const [Skeleton(height: 180)]));
     }
     final minor = s.me?.profile.age != null && s.me!.profile.age! < 18;
     return Scaffold(

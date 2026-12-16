@@ -12,7 +12,7 @@ import '../widgets/player.dart';
 import '../widgets/pep.dart';
 import 'guardian_screens.dart';
 import 'pitchside_screen.dart' show ChallengeAura, ChallengeRecordScreen, EventRow;
-import '../widgets/board.dart' show BCta, BLab, BPage, BRow, bNote;
+import '../widgets/board.dart' show BCta, BLab, BPage, BRow, bNote, GlassAppBar;
 
 /// Pitchside's Feed, a player's page, search, and posting your own clip
 /// (canvas: Pitchside › Feed, Another player's profile, Search players).
@@ -476,7 +476,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     final v = p;
     if (failed) {
       return Scaffold(
-        appBar: AppBar(),
+        appBar: GlassAppBar(),
         body: StateView(icon: 'users', title: "Can't show this player", message: 'They may have made their profile private.', actionLabel: 'Back', onAction: () => Navigator.of(context).pop()),
       );
     }

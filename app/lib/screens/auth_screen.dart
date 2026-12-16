@@ -7,7 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../state/app_state.dart';
 import '../theme/theme.dart';
-import '../widgets/board.dart' show UnderlineTabs;
+import '../widgets/board.dart' show UnderlineTabs, GlassAppBar;
 import '../widgets/brand.dart';
 import '../widgets/ds.dart';
 import '../widgets/sign_in_marks.dart';
@@ -368,7 +368,7 @@ class PhoneScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(),
+        appBar: GlassAppBar(),
         body: SafeArea(
           child: ListView(padding: const EdgeInsets.fromLTRB(24, 8, 24, 24), children: [
             _title(context, 'Sign up', "What's your number?"),
@@ -471,7 +471,7 @@ class _AuthScreenState extends State<AuthScreen> {
     final up = widget.signUp;
     void swap(Widget page) => Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => page));
     return Scaffold(
-      appBar: AppBar(),
+      appBar: GlassAppBar(),
       body: SafeArea(
         child: Form(
           key: _form,

@@ -133,10 +133,10 @@ class _GuardianScreenState extends State<GuardianScreen> {
   @override
   Widget build(BuildContext context) {
     final v = g;
-    if (failed) return Scaffold(appBar: AppBar(), body: StateView.error(onRetry: _load));
+    if (failed) return Scaffold(appBar: GlassAppBar(), body: StateView.error(onRetry: _load));
     if (v == null) {
       return Scaffold(
-        appBar: AppBar(),
+        appBar: GlassAppBar(),
         body: ListView(padding: const EdgeInsets.all(20), children: const [Skeleton(height: 30, width: 240), SizedBox(height: 16), Skeleton(height: 160)]),
       );
     }
@@ -162,7 +162,7 @@ class _GuardianScreenState extends State<GuardianScreen> {
           const SizedBox(height: 18),
         ]);
     return Scaffold(
-      appBar: AppBar(),
+      appBar: GlassAppBar(),
       body: RefreshIndicator(
         onRefresh: () async {
           await _load();
