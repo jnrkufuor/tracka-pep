@@ -66,7 +66,7 @@ class _ReelsRowState extends State<ReelsRow> {
   Widget build(BuildContext context) {
     final posts = widget.posts, title = widget.title, link = widget.link, onSeeAll = widget.onSeeAll;
     final heightOf = ReelsRow.heightOf;
-    void open(int i) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => FeedScreen(posts: posts, startAt: i)));
+    void open(int i) => openPage<void>(context, FeedScreen(posts: posts, startAt: i));
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       BLab(title, link: link, onLink: onSeeAll ?? () => open(0)),
       const SizedBox(height: 10),
@@ -117,7 +117,7 @@ class ReelCard extends StatelessWidget {
                 color: Tk.card,
                 child: p.thumbnailUrl == null
                     ? const Center(child: TIcon('play', size: 28, color: Tk.muted))
-                    : Image.network(p.thumbnailUrl!, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox()),
+                    : netImage(p.thumbnailUrl!, fit: BoxFit.cover, decodeWidth: 420, errorBuilder: (_, __, ___) => const SizedBox()),
               ),
               if (preview && !Motion.reduced(context)) ReelPreview(url: p.videoUrl),
               // A shade at the top and the bottom only, so the words read and
@@ -167,7 +167,7 @@ class ReelCard extends StatelessWidget {
                       decoration: BoxDecoration(color: context.accent.main, shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 1.5)),
                       // An adult's photo (Stage 7d); under 18, initials only (the server decides).
                       child: p.author.photoUrl != null
-                          ? Image.network(p.author.photoUrl!, width: 24, height: 24, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Text(initial, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Tk.bg)))
+                          ? netImage(p.author.photoUrl!, width: 24, height: 24, decodeWidth: 96, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Text(initial, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Tk.bg)))
                           : Text(initial, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Tk.bg)),
                     ),
                     const SizedBox(width: 6),

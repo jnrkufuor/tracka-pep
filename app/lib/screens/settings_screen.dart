@@ -25,10 +25,9 @@ Future<void> showSettingsSheet(BuildContext context) => showModalBottomSheet<voi
       useSafeArea: true,
       backgroundColor: Tk.bg,
       barrierColor: Colors.black,
-      sheetAnimationStyle: Motion.reduced(context)
-          ? const AnimationStyle(duration: Duration.zero, reverseDuration: Duration.zero)
-          : const AnimationStyle(duration: Motion.sheet, reverseDuration: Motion.select),
-      builder: (_) => const SettingsScreen(),
+      enableDrag: false,
+      sheetAnimationStyle: sheetMotion(context),
+      builder: (_) => const DragToClose(child: SettingsScreen()),
     );
 
 /// Settings (canvas: Settings and its sections). Every switch saves as you go.

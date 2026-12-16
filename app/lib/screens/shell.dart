@@ -59,7 +59,7 @@ class ShellState extends State<Shell> with SingleTickerProviderStateMixin {
 
   /// Switching tabs: the old tab slides out and the new one slides in
   /// beside it, like turning a page (0.34 s, fast start and a soft stop).
-  late final AnimationController _fade = AnimationController(vsync: this, duration: const Duration(milliseconds: 160), value: 1)
+  late final AnimationController _fade = AnimationController(vsync: this, duration: Motion.component, value: 1)
     ..addStatusListener((st) {
       if (st == AnimationStatus.completed && mounted) setState(() => _prev = null);
     });
@@ -99,6 +99,7 @@ class ShellState extends State<Shell> with SingleTickerProviderStateMixin {
 
   void go(int i) {
     if (i == index) return;
+    Haptic.tick();
     _toTop(i);
     final reduced = Motion.reduced(context);
     setState(() {
@@ -110,7 +111,10 @@ class ShellState extends State<Shell> with SingleTickerProviderStateMixin {
   }
 
   /// The + button (canvas: The + button): what do you want to do?
-  void _add() => showPlusSheet(context);
+  void _add() {
+    Haptic.confirm();
+    showPlusSheet(context);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -283,7 +287,7 @@ class _TabIcon extends StatefulWidget {
 }
 
 class _TabIconState extends State<_TabIcon> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, value: 1, duration: const Duration(milliseconds: 520));
+  late final AnimationController _c = AnimationController(vsync: this, value: 1, duration: Motion.spatial);
 
   @override
   void didUpdateWidget(_TabIcon old) {
@@ -307,8 +311,8 @@ class _TabIconState extends State<_TabIcon> with SingleTickerProviderStateMixin 
     return AnimatedBuilder(
       animation: _c,
       builder: (_, child) {
-        // A spring: up fast, settle with a small overshoot (elasticOut).
-        final t = Curves.elasticOut.transform(_c.value);
+        // Stage 7f: up fast and settle softly, no wobble (was elasticOut).
+        final t = Motion.emphasized.transform(_c.value);
         final bump = math.sin(_c.value * math.pi); // 0 → 1 → 0
         return switch (widget.name) {
           'clip' => Transform.rotate(angle: -0.25 * bump, child: Transform.scale(scale: 0.85 + 0.15 * t, child: child)),

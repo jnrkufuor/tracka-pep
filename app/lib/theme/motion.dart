@@ -1,3 +1,5 @@
+import 'package:flutter/physics.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 /// Motion tokens: how long things take and how they ease.
@@ -26,9 +28,26 @@ class Motion {
   static const toastStay = Duration(seconds: 4);
   static const pulse = Duration(milliseconds: 1600); // loading shapes
 
+  // Stage 7f: the four TIERS every animation picks from (the motion brief:
+  // small feedback 100-150 ms, components 180-250, screens 250-350, big
+  // spatial moves 300-450). Pick by how far things move and how much of the
+  // screen changes, not by taste: bigger change, a little longer.
+  static const tap = Duration(milliseconds: 120); // a press, a tick, a heart
+  static const component = Duration(milliseconds: 220); // a chip, a tile, a fade between states
+  static const screen = Duration(milliseconds: 300); // a page or sheet arriving
+  static const spatial = Duration(milliseconds: 400); // a card growing into a page, the card flip
+  static const exit = Duration(milliseconds: 220); // leaving is quicker than arriving
+
   // Easing: ease-out for things arriving, ease-in-out for things changing.
   static const arrive = Curves.easeOutCubic;
   static const change = Curves.easeInOutCubic;
+
+  /// Things leaving: they speed up as they go (and go quicker than they came).
+  static const leave = Curves.easeInCubic;
+
+  /// Big moves (a card into a page, a sheet): a fast start that settles very
+  /// softly. Material's "emphasized decelerate" curve.
+  static const emphasized = Cubic(.05, .7, .1, 1);
 
   /// The app's own "reduce motion" switch. Set from the player's settings
   /// (AppState) so widgets don't need to know where it comes from.
@@ -41,4 +60,58 @@ class Motion {
   /// [d], or no time at all when motion is reduced. Use for any one-off
   /// animation: the change still happens, it just happens at once.
   static Duration of(BuildContext context, Duration d) => reduced(context) ? Duration.zero : d;
+
+  /// Runs [c] to [to] on a [spring], carrying the finger's [velocity] (a
+  /// drag let go mid-swipe keeps its speed). Reduced motion: jumps there.
+  static TickerFuture springTo(BuildContext context, AnimationController c, double to, {SpringDescription spring = Springs.settle, double velocity = 0}) {
+    if (reduced(context)) {
+      c.value = to;
+      return TickerFuture.complete();
+    }
+    return c.animateWith(SpringSimulation(spring, c.value, to, velocity, tolerance: const Tolerance(distance: .001, velocity: .01)));
+  }
+}
+
+/// Springs (Stage 7f). Concept: a SPRING animation has no fixed duration; it
+/// moves like a weight on a spring, so it can start from wherever a finger
+/// left it, at the finger's speed, and still settle naturally. The DAMPING
+/// RATIO says how it settles: 1 settles with no overshoot (what Tracka uses
+/// for most things, the brief asks for no bouncing), below 1 overshoots a
+/// little. Stiffness is how quick: higher, snappier.
+class Springs {
+  Springs._();
+
+  /// A press letting go: quick, no overshoot.
+  static const press = SpringDescription(mass: 1, stiffness: 900, damping: 60); // ratio 1.0
+
+  /// Most things settling into place (sheets, drags, tiles): soft, no overshoot.
+  static const settle = SpringDescription(mass: 1, stiffness: 420, damping: 41); // ratio 1.0
+
+  /// The player card turning over: heavier, with the faintest settle.
+  static const card = SpringDescription(mass: 1, stiffness: 180, damping: 24); // ratio 0.89
+}
+
+/// Haptics (Stage 7f): what a tap FEELS like, always paired with something
+/// you can see, never instead of it. Three kinds only, so they keep a
+/// meaning: [tick] for picking something, [confirm] for doing something,
+/// [success] for finishing something. Off with Tracka's reduce-motion switch.
+class Haptic {
+  Haptic._();
+
+  static bool get _on => !Motion.appSetting;
+
+  /// Picking: a chip, a tab, a day, a position.
+  static void tick() {
+    if (_on) HapticFeedback.selectionClick();
+  }
+
+  /// Doing: saving, following, liking, opening the + menu.
+  static void confirm() {
+    if (_on) HapticFeedback.lightImpact();
+  }
+
+  /// Finishing: a session done, a new best, a badge.
+  static void success() {
+    if (_on) HapticFeedback.mediumImpact();
+  }
 }

@@ -86,7 +86,10 @@ class PitchPicker extends StatelessWidget {
                   label: '${nameOf(s.$1)}${positions.isNotEmpty && positions.first == s.$1 ? ', main position' : positions.contains(s.$1) ? ', also play' : ''}',
                   excludeSemantics: true,
                   child: Pressable(
-                    onTap: () => _tap(s.$1),
+                    onTap: () {
+                      Haptic.tick();
+                      _tap(s.$1);
+                    },
                     child: _Spot(
                       code: s.$2,
                       size: dot,

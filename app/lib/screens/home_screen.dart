@@ -90,6 +90,9 @@ List<String> homeCardsFor(AppSettings s, String? goal) {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  /// Stage 7f: the items Home showed last time (to tell which are new).
+  Set<String> _shownIds = const {};
+
   ProgressState? progress;
   ChallengesState? challenges;
   List<FeedPost>? feed;
@@ -257,7 +260,8 @@ class _HomeScreenState extends State<HomeScreen> {
   DateTime? picked;
   void _pick(DateTime d) => setState(() => picked = d);
 
-  void _go(Widget page) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => page)).then((_) => _load());
+  // Stage 7f: cards grow into their page (and shrink back into the card).
+  void _go(Widget page) => openPage<void>(context, page).then((_) => _load());
 
   /// Greeting, your name, and the settings and bell buttons (canvas Home top).
   Widget _top(AppState s, String name, {bool welcome = false}) => Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
@@ -364,20 +368,36 @@ class _HomeScreenState extends State<HomeScreen> {
       // Your video's progress: uploading, Pep watching, ready (it changes by itself).
       if (s.queue.active.isNotEmpty || s.videos.any((v) => v.processing) || s.doneToShow != null) const UploadsCard(),
       // One next action.
-      if (!_loaded)
-        const Skeleton(height: 260, radius: Tk.rCard)
-      else ...[
-        // Section headings (Stage 7b), except where the card has its own
-        // (rows of videos, your progress).
-        if (plan.primary != null)
-          KeyedSubtree(key: TourKeys.road, child: cards.primary(plan.primary!))
-        else
-          KeyedSubtree(key: TourKeys.road, child: cards.fallback(goal)),
-      ],
+      // Stage 7f: the placeholder fades into the top card (same slot, same
+      // key), instead of cutting over.
+      // A new top card (goal or date changed) cross-fades the same way.
+      KeyedSubtree(
+        key: TourKeys.road,
+        child: Reveal(
+          loading: !_loaded,
+          contentKey: '${plan.primary ?? 'first-step'}|$goal',
+          skeleton: const Skeleton(height: 260, radius: Tk.rCard),
+          child: !_loaded ? const SizedBox() : (plan.primary != null ? cards.primary(plan.primary!) : cards.fallback(goal)),
+        ),
+      ),
       // Round 7: the sections under the top card, in a fixed shape. The
       // goal only decides which sits higher (widgets/home_parts.dart).
       if (_loaded) ..._sections(s, plan, cards, goal),
     ];
+    // What each item is, for its key: its own key, a heading's words, or
+    // its kind (numbered when there are several of a kind).
+    final seen = <String, int>{};
+    final ids = [
+      for (final c in children)
+        (() {
+          final base = c.key != null ? '${c.key}' : (c is BLab ? 'BLab:${c.text}' : '${c.runtimeType}');
+          final n = seen[base] = (seen[base] ?? -1) + 1;
+          return '$base#$n';
+        })(),
+    ];
+    if (_loaded) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _shownIds = ids.toSet());
+    }
     return Scaffold(
       body: SafeArea(
         bottom: false,
@@ -392,10 +412,21 @@ class _HomeScreenState extends State<HomeScreen> {
               // One spacing rule (Stage 7c): a heading sits 10 under the
               // section before it plus its own 10 (so 28 between sections),
               // and its content 10 under it; cards in a section 12 apart.
-              for (final (i, c) in children.indexed) ...[
-                if (i > 0) SizedBox(height: c is BLab ? 18 : (children[i - 1] is BLab ? 10 : 12)),
-                FadeInUp(index: i, child: c),
-              ],
+              // Stage 7f: every item keeps a stable key (what it is, not
+              // where it is), so when the goal or layout changes the items
+              // that stay keep their state and place (a playing reel keeps
+              // playing) and only new ones animate in.
+              for (final (i, c) in children.indexed)
+                KeyedSubtree(
+                  key: ValueKey(ids[i]),
+                  child: SettleIn(
+                    animate: _shownIds.isNotEmpty && !_shownIds.contains(ids[i]),
+                    child: Padding(
+                      padding: EdgeInsets.only(top: i == 0 ? 0 : (c is BLab ? 18 : (children[i - 1] is BLab ? 10 : 12))),
+                      child: FadeInUp(index: i, child: c),
+                    ),
+                  ),
+                ),
             ],
           ),
         ),

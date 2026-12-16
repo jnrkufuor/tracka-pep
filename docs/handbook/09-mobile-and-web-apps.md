@@ -535,3 +535,28 @@ Exercises added as features were built. Each one points at real code.
    they don't know, but they would try to open an unknown item as an event
    and fail. Adding fields, never changing what old ones mean, keeps `/v1`
    working for every app version.
+
+53. Stage 7f's sheets follow your finger while you pull them down, then a
+   SPRING takes over when you let go. Why a spring there, and not a normal
+   300 ms animation?
+   *Answer:* A timed animation always starts from rest and takes the same
+   time however far it has to go, so letting go mid-flick causes a jolt. A
+   spring starts from the finger's position AND speed and settles by
+   physics, so dragging and animating join up with no seam. That's
+   GESTURE-DRIVEN motion.
+
+54. Tracka's motion system has four TIERS (tap 120 ms, component 220 ms,
+   screen 300 ms, spatial 400 ms), and exits are quicker than entrances.
+   Why should leaving be quicker than arriving?
+   *Answer:* When something arrives you need a moment to see where it came
+   from and what it is; when it leaves you've already decided, and waiting
+   for it feels slow. A quick, accelerating exit (ease-in) gets out of the
+   way; a decelerating entrance (ease-out) lands softly where your eye is.
+
+55. Every glass button blurs what's behind it. Stage 7f wraps the app in a
+   `BackdropGroup` and makes the glass `BackdropFilter.grouped`. What does
+   that save on a cheap Android phone?
+   *Answer:* Without grouping, each blur reads the screen behind it
+   separately: five glass buttons, five expensive passes a frame. Grouped,
+   they share ONE read of the backdrop, so the cost hardly grows with the
+   number of buttons and the feed stays at 60 frames a second.

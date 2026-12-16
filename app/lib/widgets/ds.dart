@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'dart:ui' show ImageFilter;
 
+import 'package:flutter/physics.dart' show SpringSimulation;
+
 import 'package:flutter_svg/flutter_svg.dart';
 
 import '../theme/theme.dart';
@@ -152,14 +154,23 @@ class _PressableState extends State<Pressable> {
     // settles (easeOutBack, 380 ms), so every tap visibly "lands".
     final reduced = Motion.reduced(context);
     // Stage 7b (felt laggy): a lighter press (97%) and a quicker spring back.
-    final dIn = reduced ? Duration.zero : const Duration(milliseconds: 70);
-    final dOut = reduced ? Duration.zero : const Duration(milliseconds: 220);
+    // Stage 7f: back to 100% with no overshoot (the brief: no needless
+    // bouncing), in the "tap" tier, settling softly.
+    final dIn = reduced ? Duration.zero : const Duration(milliseconds: 80);
+    final dOut = reduced ? Duration.zero : Motion.component;
     return Semantics(
       button: widget.onTap != null,
       label: widget.semanticLabel,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: widget.onTap,
+        // Stage 7f: remember where it was tapped, so a page it opens can
+        // grow out of it (ExpandRoute.from; only cards are big enough).
+        onTap: widget.onTap == null
+            ? null
+            : () {
+                ExpandRoute.remember(context);
+                widget.onTap!();
+              },
         onLongPress: widget.onLongPress,
         onTapDown: (_) => _press(),
         onTapUp: (_) => _release(),
@@ -170,7 +181,7 @@ class _PressableState extends State<Pressable> {
           child: AnimatedScale(
             scale: _down ? 0.97 : 1,
             duration: _down ? dIn : dOut,
-            curve: _down ? Curves.easeOut : Curves.easeOutBack,
+            curve: _down ? Curves.easeOut : Motion.arrive,
             child: widget.child,
           ),
         ),
@@ -299,7 +310,11 @@ class Glass extends StatelessWidget {
         // Stage 7c: clear glass, not milky frost. A light blur so what's
         // behind still shows through, a bright top edge, a hairline rim and
         // a soft bottom shade, like the glass mock-up (Round 3, option B).
-        child: BackdropFilter(
+        // Stage 7f: GROUPED with every other glass piece on screen (the
+        // BackdropGroup in main.dart), so the phone reads what's behind them
+        // once per frame instead of once per button. Same look, a fraction
+        // of the GPU work on a screen with five glass buttons.
+        child: BackdropFilter.grouped(
           filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
           child: Container(
             padding: padding,
@@ -575,9 +590,9 @@ class _DropdownState<V> extends State<Dropdown<V>> {
       barrierDismissible: true,
       barrierLabel: 'Close',
       barrierColor: const Color(0x4D000000),
-      transitionDuration: Motion.of(context, const Duration(milliseconds: 200)),
+      transitionDuration: Motion.of(context, Motion.component),
       transitionBuilder: (_, a, __, child) {
-        final t = CurvedAnimation(parent: a, curve: Curves.easeOutCubic);
+        final t = CurvedAnimation(parent: a, curve: Motion.emphasized, reverseCurve: Motion.leave);
         return FadeTransition(
           opacity: t,
           child: ScaleTransition(scale: Tween(begin: .96, end: 1.0).animate(t), alignment: Alignment.topLeft, child: child),
@@ -758,9 +773,13 @@ class _Chip extends StatelessWidget {
       selected: selected,
       button: true,
       child: Pressable(
-        onTap: onTap,
+        // Stage 7f: picking ticks; the colour change sits in the component tier.
+        onTap: () {
+          if (!selected) Haptic.tick();
+          onTap();
+        },
         child: AnimatedContainer(
-          duration: Motion.of(context, Motion.select),
+          duration: Motion.of(context, Motion.component),
           curve: Motion.change,
           // Taller pills (feedback): easier to hit, and they grow with big text.
           constraints: const BoxConstraints(minHeight: Tk.btnSmall + 8),
@@ -1047,11 +1066,107 @@ Future<T?> showEditSheet<T>(BuildContext context, {String? title, String? sub, r
     useSafeArea: true,
     backgroundColor: Colors.transparent,
     barrierColor: const Color(0xB8000000),
-    sheetAnimationStyle: Motion.reduced(context)
-        ? const AnimationStyle(duration: Duration.zero, reverseDuration: Duration.zero)
-        : const AnimationStyle(duration: Motion.sheet, reverseDuration: Motion.select),
-    builder: (ctx) => EditSheet(title: title, sub: sub, child: child),
+    // Stage 7f: the sheet's own drag (below) replaces Flutter's, so it can
+    // also be pulled down from the top of a scrolled list.
+    enableDrag: false,
+    sheetAnimationStyle: sheetMotion(context),
+    builder: (ctx) => DragToClose(child: EditSheet(title: title, sub: sub, child: child)),
   );
+}
+
+/// How every sheet arrives and leaves (Stage 7f): up in the "screen" tier
+/// with a fast start and a very soft landing, away a little quicker,
+/// speeding up as it goes. Reduced motion: it's just there.
+AnimationStyle sheetMotion(BuildContext context) => Motion.reduced(context)
+    ? const AnimationStyle(duration: Duration.zero, reverseDuration: Duration.zero)
+    : const AnimationStyle(duration: Motion.screen, curve: Motion.emphasized, reverseDuration: Motion.exit, reverseCurve: Motion.leave);
+
+/// Pull a sheet down to close it (Stage 7f). It follows your finger from
+/// anywhere on the sheet, even a list inside it once that list is at its
+/// top. Let go past a third of the way, or with a flick, and it closes from
+/// where it is; otherwise it springs back up, carrying your finger's speed.
+///
+/// Concept: GESTURE-DRIVEN motion. The finger is the animation while it's
+/// down; on release a SPRING takes over from the same place at the same
+/// speed, so there's no jump between "dragging" and "animating" (handbook
+/// chapter 09, exercise 53).
+class DragToClose extends StatefulWidget {
+  const DragToClose({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  State<DragToClose> createState() => _DragToCloseState();
+}
+
+class _DragToCloseState extends State<DragToClose> with SingleTickerProviderStateMixin {
+  /// How far down the sheet has been pulled, in pixels (unbounded).
+  late final AnimationController _y = AnimationController.unbounded(vsync: this);
+  bool _closing = false;
+
+  @override
+  void dispose() {
+    _y.dispose();
+    super.dispose();
+  }
+
+  double get _height => (context.size?.height ?? 400).clamp(1, double.infinity);
+
+  void _drag(double dy) {
+    if (_closing) return;
+    _y.stop();
+    // Pulling up past the top resists (a quarter as far), so it feels held.
+    final next = _y.value + dy;
+    _y.value = next < 0 ? _y.value + dy * .25 : next;
+  }
+
+  void _release(double velocity) {
+    if (_closing) return;
+    if (_y.value > _height / 3 || velocity > 700) {
+      _closing = true;
+      Navigator.of(context).maybePop();
+      return;
+    }
+    if (_y.value == 0) return;
+    // Back to 0 on a spring, starting at the finger's speed (pixels → units).
+    if (Motion.reduced(context)) {
+      _y.value = 0;
+    } else {
+      _y.animateWith(SpringSimulation(Springs.settle, _y.value, 0, velocity));
+    }
+  }
+
+  bool _onScroll(ScrollNotification n) {
+    if (n.metrics.axis != Axis.vertical) return false;
+    // At the top of the list and still pulling down: move the sheet instead.
+    if (n is OverscrollNotification && n.overscroll < 0 && n.dragDetails != null) {
+      _drag(-n.overscroll);
+    } else if (n is ScrollUpdateNotification && _y.value > 0 && n.dragDetails != null) {
+      // Pushing back up while the sheet is pulled: the sheet goes up first.
+      final d = n.scrollDelta ?? 0;
+      if (d > 0) _drag(-d);
+    } else if (n is ScrollEndNotification && _y.value > 0) {
+      _release(n.dragDetails?.velocity.pixelsPerSecond.dy ?? 0);
+    }
+    return false;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onVerticalDragUpdate: (d) => _drag(d.delta.dy),
+      onVerticalDragEnd: (d) => _release(d.velocity.pixelsPerSecond.dy),
+      child: NotificationListener<ScrollNotification>(
+        onNotification: _onScroll,
+        child: AnimatedBuilder(
+          animation: _y,
+          builder: (_, child) => Transform.translate(offset: Offset(0, _y.value), child: child),
+          child: widget.child,
+        ),
+      ),
+    );
+  }
 }
 
 class EditSheet extends StatelessWidget {
@@ -1671,12 +1786,13 @@ class _ConfirmTwicePageState extends State<_ConfirmTwicePage> {
 class ExpandRoute<T> extends PageRouteBuilder<T> {
   ExpandRoute({required Widget page, required Rect origin})
       : super(
-          transitionDuration: const Duration(milliseconds: 320),
-          reverseTransitionDuration: const Duration(milliseconds: 260),
+          // Stage 7f: the "spatial" tier out, a little quicker back.
+          transitionDuration: Motion.spatial,
+          reverseTransitionDuration: Motion.screen,
           pageBuilder: (_, __, ___) => page,
           transitionsBuilder: (context, anim, _, child) {
-            if (MediaQuery.of(context).disableAnimations) return child;
-            final curve = CurvedAnimation(parent: anim, curve: Curves.easeInOutCubic);
+            if (Motion.reduced(context)) return child;
+            final curve = CurvedAnimation(parent: anim, curve: Motion.emphasized, reverseCurve: Curves.easeInOutCubic);
             return AnimatedBuilder(
               animation: curve,
               child: child,
@@ -1685,32 +1801,92 @@ class ExpandRoute<T> extends PageRouteBuilder<T> {
                 final full = Offset.zero & MediaQuery.sizeOf(context);
                 return ClipPath(
                   clipper: _GrowClip(Rect.lerp(origin, full, t)!, Tk.rCard * (1 - t)),
-                  child: Opacity(opacity: (t * 2.5).clamp(0, 1), child: page),
+                  // The page shows almost at once (by a fifth of the way),
+                  // so you read where you're going while it grows.
+                  child: Opacity(opacity: (t * 5).clamp(0, 1), child: page),
                 );
               },
             );
           },
         );
 
+  // Stage 7f: swipe from the left edge to go back, the page shrinking back
+  // toward its card under your finger (like every other page's back swipe).
+  @override
+  Widget buildTransitions(BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation, Widget child) {
+    final moved = super.buildTransitions(context, animation, secondaryAnimation, child);
+    if (Motion.reduced(context)) return moved;
+    return Stack(children: [
+      moved,
+      Positioned(
+        left: 0,
+        top: 0,
+        bottom: 0,
+        width: 20,
+        child: GestureDetector(
+          behavior: HitTestBehavior.translucent,
+          onHorizontalDragStart: (_) => navigator?.didStartUserGesture(),
+          onHorizontalDragUpdate: (d) {
+            final w = MediaQuery.sizeOf(context).width;
+            controller!.value = (controller!.value - d.delta.dx / w * 1.4).clamp(0.0, 1.0);
+          },
+          onHorizontalDragEnd: (d) => _endBack(d.velocity.pixelsPerSecond.dx),
+          onHorizontalDragCancel: () => _endBack(0),
+        ),
+      ),
+    ]);
+  }
+
+  void _endBack(double vx) {
+    final c = controller!;
+    final nav = navigator;
+    if (vx > 500 || (vx > -300 && c.value < .6)) {
+      // Going back: finish shrinking from here, then leave.
+      nav?.pop();
+      if (c.isAnimating) {
+        c.animateBack(0, duration: Motion.exit, curve: Motion.arrive);
+      }
+    } else {
+      c.animateTo(1, duration: Motion.component, curve: Motion.arrive);
+    }
+    if (c.isAnimating) {
+      late AnimationStatusListener done;
+      done = (_) {
+        nav?.didStopUserGesture();
+        c.removeStatusListener(done);
+      };
+      c.addStatusListener(done);
+    } else {
+      nav?.didStopUserGesture();
+    }
+  }
+
   static Rect? _origin;
   static DateTime? _at;
 
-  /// A card was tapped here (global coordinates).
+  /// A card was tapped here (global coordinates). Every [Pressable] calls
+  /// this on tap; only [from] decides whether to use it.
   static void remember(BuildContext card) {
     final box = card.findRenderObject() as RenderBox?;
-    if (box == null || !box.hasSize) return;
+    if (box == null || !box.hasSize || !box.attached) return;
     _origin = box.localToGlobal(Offset.zero) & box.size;
     _at = DateTime.now();
   }
 
-  /// The route for [page]: grown from the card just tapped, if any.
+  /// The route for [page]: grown from the card just tapped, if it was a card
+  /// (at least 96 x 64; a small link or button just slides the page in).
   static Route<T> from<T>(Widget page) {
     final o = _origin;
     final fresh = _at != null && DateTime.now().difference(_at!) < const Duration(milliseconds: 600);
     _origin = null;
-    return o != null && fresh ? ExpandRoute<T>(page: page, origin: o) : MaterialPageRoute<T>(builder: (_) => page);
+    final card = o != null && o.width >= 96 && o.height >= 64;
+    return fresh && card ? ExpandRoute<T>(page: page, origin: o) : MaterialPageRoute<T>(builder: (_) => page);
   }
 }
+
+/// Open [page] the Tracka way (Stage 7f): grown from the card you tapped,
+/// or slid in from the side when it wasn't a card.
+Future<T?> openPage<T>(BuildContext context, Widget page) => Navigator.of(context).push<T>(ExpandRoute.from<T>(page));
 
 class _GrowClip extends CustomClipper<Path> {
   const _GrowClip(this.rect, this.radius);
@@ -1947,3 +2123,141 @@ class _ShinePainter extends CustomPainter {
   @override
   bool shouldRepaint(_ShinePainter old) => old.colour != colour;
 }
+
+/// A completion mark arriving (Stage 7f): the tick on "It's live", a badge,
+/// a done state. It grows from 70% and fades in on the "spatial" tier with
+/// a soft landing (no bounce), with an optional firm haptic. Reduced
+/// motion: it's simply there.
+class PopIn extends StatefulWidget {
+  const PopIn({super.key, required this.child, this.haptic = false, this.delay = Duration.zero});
+
+  final Widget child;
+  final bool haptic;
+  final Duration delay;
+
+  @override
+  State<PopIn> createState() => _PopInState();
+}
+
+class _PopInState extends State<PopIn> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this, duration: Motion.spatial);
+  bool _started = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+    if (Motion.reduced(context)) {
+      _c.value = 1;
+    } else {
+      Future<void>.delayed(widget.delay, () {
+        if (mounted) _c.forward();
+      });
+    }
+    if (widget.haptic) Haptic.success();
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+        animation: _c,
+        child: widget.child,
+        builder: (_, child) {
+          final t = Motion.emphasized.transform(_c.value);
+          return Opacity(opacity: (_c.value * 2).clamp(0.0, 1.0), child: Transform.scale(scale: .7 + .3 * t, child: child));
+        },
+      );
+}
+
+/// Loading → content (Stage 7f): the skeleton fades out as the real content
+/// fades in, in the "component" tier, instead of cutting over. Give it the
+/// placeholder and, once it's there, the content.
+class Reveal extends StatelessWidget {
+  const Reveal({super.key, required this.loading, required this.skeleton, required this.child, this.contentKey = 'ready'});
+
+  final bool loading;
+  final Widget skeleton;
+  final Widget child;
+
+  /// What the content is: when it changes (a different top card), the old
+  /// content fades into the new the same way.
+  final String contentKey;
+
+  @override
+  Widget build(BuildContext context) => AnimatedSwitcher(
+        duration: Motion.of(context, Motion.component),
+        switchInCurve: Motion.arrive,
+        switchOutCurve: Motion.leave,
+        layoutBuilder: (current, previous) => Stack(alignment: Alignment.topCenter, children: [...previous, if (current != null) current]),
+        child: loading ? KeyedSubtree(key: const ValueKey('loading'), child: skeleton) : KeyedSubtree(key: ValueKey('ready:$contentKey'), child: child),
+      );
+}
+
+/// An item that arrives after the page is already showing (Stage 7f: a card
+/// added by a goal or layout change). It opens up from nothing, so what's
+/// below slides down instead of jumping, and fades in. Items there from the
+/// start ([animate] false) just show.
+class SettleIn extends StatefulWidget {
+  const SettleIn({super.key, required this.animate, required this.child});
+
+  final bool animate;
+  final Widget child;
+
+  @override
+  State<SettleIn> createState() => _SettleInState();
+}
+
+class _SettleInState extends State<SettleIn> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this, duration: Motion.screen, value: widget.animate ? 0 : 1);
+  late final Animation<double> _size = CurvedAnimation(parent: _c, curve: Motion.emphasized);
+  late final Animation<double> _fade = CurvedAnimation(parent: _c, curve: const Interval(.3, 1, curve: Curves.easeOut));
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_c.value < 1 && !_c.isAnimating) {
+      if (Motion.reduced(context)) {
+        _c.value = 1;
+      } else {
+        _c.forward();
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  // Always the same tree, so the item is never rebuilt from scratch when
+  // its arrival ends (a reel would restart).
+  Widget build(BuildContext context) =>
+      SizeTransition(sizeFactor: _size, axisAlignment: -1, child: FadeTransition(opacity: _fade, child: widget.child));
+}
+
+/// A photo from the server (Stage 7f): it fades in when it arrives instead
+/// of popping in, and small ones are decoded small ([decodeWidth], in
+/// pixels), so a list of thumbnails and avatars doesn't hold full-size
+/// pictures in memory on an ordinary phone.
+///
+/// Concept: DECODE TO DISPLAY SIZE. A 1080-wide photo shown 120 wide still
+/// costs 1080-wide memory unless you ask the decoder for less (cacheWidth).
+Widget netImage(String url, {BoxFit? fit, double? width, double? height, int? decodeWidth, ImageErrorWidgetBuilder? errorBuilder}) => Image.network(
+      url,
+      fit: fit,
+      width: width,
+      height: height,
+      cacheWidth: decodeWidth,
+      errorBuilder: errorBuilder,
+      frameBuilder: (context, child, frame, sync) => sync
+          ? child
+          : AnimatedOpacity(opacity: frame == null ? 0 : 1, duration: Motion.of(context, Motion.component), curve: Motion.arrive, child: child),
+    );

@@ -56,12 +56,14 @@ Future<void> pickGoal(BuildContext context, {required GlobalKey anchor}) async {
     barrierDismissible: true,
     barrierLabel: 'Close',
     barrierColor: const Color(0x66000000),
-    transitionDuration: Motion.of(context, const Duration(milliseconds: 220)),
+    transitionDuration: Motion.of(context, Motion.component),
+    // Stage 7f: the list grows out of the goal pill (scale from its top-left
+    // corner) and folds back into it, quicker on the way out.
     transitionBuilder: (_, a, __, child) {
-      final t = CurvedAnimation(parent: a, curve: Curves.easeOutCubic);
+      final t = CurvedAnimation(parent: a, curve: Motion.emphasized, reverseCurve: Motion.leave);
       return FadeTransition(
         opacity: t,
-        child: SlideTransition(position: Tween(begin: const Offset(0, -.03), end: Offset.zero).animate(t), child: child),
+        child: ScaleTransition(scale: Tween(begin: .94, end: 1.0).animate(t), alignment: Alignment.topLeft, child: child),
       );
     },
     pageBuilder: (ctx, _, __) => Stack(children: [
@@ -302,9 +304,9 @@ Future<void> _whatChanged(BuildContext context, String goal, GoalConfig? found, 
     barrierDismissible: true,
     barrierLabel: 'Close',
     barrierColor: const Color(0x99000000),
-    transitionDuration: Motion.of(context, const Duration(milliseconds: 320)),
+    transitionDuration: Motion.of(context, Motion.screen),
     transitionBuilder: (_, a, __, child) {
-      final t = CurvedAnimation(parent: a, curve: Curves.easeOutCubic);
+      final t = CurvedAnimation(parent: a, curve: Motion.emphasized, reverseCurve: Motion.leave);
       return FadeTransition(
         opacity: t,
         child: SlideTransition(position: Tween(begin: const Offset(0, .15), end: Offset.zero).animate(t), child: child),

@@ -42,9 +42,7 @@ class _SavedScreenState extends State<SavedScreen> {
     }
   }
 
-  void _open(int i) => Navigator.of(context)
-      .push(MaterialPageRoute(builder: (_) => FeedScreen(posts: posts, startAt: i)))
-      .then((_) => _load()); // un-saved in the player: it leaves the list
+  void _open(int i) => openPage<void>(context, FeedScreen(posts: posts, startAt: i)).then((_) => _load()); // un-saved in the player: it leaves the list
 
   @override
   Widget build(BuildContext context) {

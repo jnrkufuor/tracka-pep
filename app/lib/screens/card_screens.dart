@@ -672,7 +672,12 @@ class PlayerCardHero extends StatefulWidget {
 }
 
 class _PlayerCardHeroState extends State<PlayerCardHero> with SingleTickerProviderStateMixin {
-  late final _flip = AnimationController(vsync: this, duration: const Duration(milliseconds: 600));
+  // Stage 7f: the turn runs on a SPRING (no fixed time), so a tap and a
+  // drag let go halfway both settle the same natural way. 0 front, 1 back.
+  late final _flip = AnimationController.unbounded(vsync: this);
+
+  /// Where the card is heading (0 front, 1 back).
+  double _to = 0;
 
   @override
   void dispose() {
@@ -680,7 +685,28 @@ class _PlayerCardHeroState extends State<PlayerCardHero> with SingleTickerProvid
     super.dispose();
   }
 
-  void _turn() => _flip.status == AnimationStatus.completed || _flip.status == AnimationStatus.forward ? _flip.reverse() : _flip.forward();
+  void _settle(double to, {double velocity = 0}) {
+    if (to != _to) Haptic.tick();
+    _to = to;
+    Motion.springTo(context, _flip, to, spring: Springs.card, velocity: velocity);
+  }
+
+  void _turn() => _settle(_to == 0 ? 1 : 0);
+
+  /// Turning it with a finger: a full card width is half a turn. The card
+  /// follows the finger, then settles on the nearer face (or the flicked one).
+  void _drag(DragUpdateDetails d, double width) {
+    _flip.stop();
+    final dir = _to == 0 ? -1 : 1; // swipe left to see the back, right to come back
+    _flip.value = (_flip.value + dir * d.delta.dx / width).clamp(-.05, 1.05);
+  }
+
+  void _dragEnd(DragEndDetails d, double width) {
+    final dir = _to == 0 ? -1.0 : 1.0; // same sign as in _drag
+    final v = dir * d.velocity.pixelsPerSecond.dx / width;
+    final to = v.abs() > 1.2 ? (v > 0 ? 1.0 : 0.0) : (_flip.value > .5 ? 1.0 : 0.0);
+    _settle(to, velocity: v);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -692,16 +718,35 @@ class _PlayerCardHeroState extends State<PlayerCardHero> with SingleTickerProvid
         child: AnimatedBuilder(
           animation: _flip,
           builder: (_, __) {
-            final t = Curves.easeInOutCubic.transform(_flip.value);
+            final t = _flip.value;
             final back = t > .5;
+            // Depth: the card dips back a little mid-turn (scale) and the
+            // face turning away from the light darkens, as a real card would.
+            final edge = math.sin(t.clamp(0.0, 1.0) * math.pi); // 0 flat, 1 edge-on
+            final face = back
+                ? Transform(alignment: Alignment.center, transform: Matrix4.identity()..rotateY(math.pi), child: _back())
+                : _front();
             return Transform(
               alignment: Alignment.center,
               transform: Matrix4.identity()
-                ..setEntry(3, 2, .0012)
+                ..setEntry(3, 2, .0014)
+                ..multiply(Matrix4.diagonal3Values(1 - .05 * edge, 1 - .05 * edge, 1))
                 ..rotateY(t * math.pi),
-              child: back
-                  ? Transform(alignment: Alignment.center, transform: Matrix4.identity()..rotateY(math.pi), child: _back())
-                  : _front(),
+              // Always the same tree (face + shade), so the face is never
+              // rebuilt from scratch mid-turn; the shade is clear when flat.
+              child: Stack(fit: StackFit.passthrough, children: [
+                face,
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(Tk.rCard),
+                        color: Colors.black.withValues(alpha: .38 * edge),
+                      ),
+                    ),
+                  ),
+                ),
+              ]),
             );
           },
         ),
@@ -712,7 +757,15 @@ class _PlayerCardHeroState extends State<PlayerCardHero> with SingleTickerProvid
       hint: w.flippable ? 'Tap to turn the card over' : null,
       excludeSemantics: true,
       button: w.flippable,
-      child: w.flippable ? Pressable(onTap: _turn, child: card) : card,
+      child: w.flippable
+          ? LayoutBuilder(
+              builder: (context, box) => GestureDetector(
+                onHorizontalDragUpdate: (d) => _drag(d, box.maxWidth),
+                onHorizontalDragEnd: (d) => _dragEnd(d, box.maxWidth),
+                child: Pressable(onTap: _turn, child: card),
+              ),
+            )
+          : card,
     );
   }
 

@@ -819,7 +819,10 @@ class UnderlineTabs<V> extends StatelessWidget {
                   excludeSemantics: true,
                   child: GestureDetector(
                     behavior: HitTestBehavior.opaque,
-                    onTap: () => onChanged(k),
+                    onTap: () {
+                      if (k != value) Haptic.tick();
+                      onChanged(k);
+                    },
                     child: Center(
                       child: AnimatedDefaultTextStyle(
                         duration: Motion.of(context, Motion.select),
@@ -832,8 +835,8 @@ class UnderlineTabs<V> extends StatelessWidget {
               ),
           ]),
           AnimatedPositioned(
-            duration: Motion.of(context, const Duration(milliseconds: 220)),
-            curve: Curves.easeOutCubic,
+            duration: Motion.of(context, Motion.component),
+            curve: Motion.emphasized,
             left: at * w + w * .3,
             width: w * .4,
             bottom: 0,

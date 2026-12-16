@@ -26,7 +26,7 @@ import 'package:tracka/screens/pep_destinations.dart' show MyPlanScreen;
 import 'package:tracka/screens/pep_screen.dart' show FocusScreen, NumberScreen, NumbersScreen, TestScreen;
 import 'package:tracka/screens/profile_screen.dart' show EditProfileScreen, ProfileScreen;
 import 'package:tracka/screens/saved_screen.dart';
-import 'package:tracka/screens/card_screens.dart' show PrivacyScreen, ShareCardScreen;
+import 'package:tracka/screens/card_screens.dart' show PlayerCardHero, PrivacyScreen, ShareCardScreen;
 import 'package:tracka/screens/guardian_screens.dart' show GuardianScreen;
 import 'package:tracka/screens/notifications_screen.dart' show NotificationsScreen;
 import 'package:tracka/screens/uploads_screen.dart' show UploadsScreen;
@@ -40,6 +40,9 @@ import 'package:tracka/screens/upload_screen.dart' show UploadScreen;
 import 'package:tracka/state/app_state.dart';
 import 'package:tracka/theme/theme.dart';
 import 'package:tracka/widgets/pep.dart';
+import 'package:tracka/widgets/home_parts.dart' show MiniTile;
+import 'package:tracka/widgets/reels_row.dart' show ReelCard;
+import 'package:tracka/widgets/tour.dart' show TourKeys;
 
 import 'screens_test.dart' show fixtures, meWith, readyState, weekFor;
 
@@ -455,6 +458,139 @@ void main() {
       s.dispose();
     });
   }
+
+  // Stage 7f: motion clips. Each transition is recorded frame by frame on
+  // the test clock (33 ms apart, about 30 frames a second) and saved as
+  // shots/motion-<clip>-NNN.png; CI's pictures branch keeps them, and they
+  // are joined into short videos for review. The clock is exact, so a clip
+  // shows the real curves, not how fast this computer happens to draw.
+  group('motion', () {
+    Future<AppState> open(WidgetTester t, Widget home) async {
+      t.view.physicalSize = const Size(390 * 2, 844 * 2);
+      t.view.devicePixelRatio = 2;
+      addTearDown(t.view.reset);
+      final s = (await t.runAsync(() => readyState(goal: 'improve', extra: {..._returningMedia(), '/v1/meta': _launchMeta()})))!;
+      await t.pumpWidget(ChangeNotifierProvider<AppState>.value(
+        value: s,
+        child: MaterialApp(debugShowCheckedModeBanner: false, theme: trackaTheme(), home: home),
+      ));
+      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 250)));
+      for (var i = 0; i < 8; i++) {
+        await t.pump(const Duration(milliseconds: 250));
+      }
+      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 60)));
+      await t.pump();
+      return s;
+    }
+
+    final frame = <String, int>{};
+    Future<void> rec(WidgetTester t, String clip, int n) async {
+      for (var i = 0; i < n; i++) {
+        final f = frame[clip] = (frame[clip] ?? -1) + 1;
+        await expectLater(find.byType(MaterialApp), matchesGoldenFile('shots/motion-$clip-${f.toString().padLeft(3, '0')}.png'));
+        await t.pump(const Duration(milliseconds: 33));
+      }
+    }
+
+    Future<void> close(WidgetTester t, AppState s) async {
+      await t.pumpWidget(const SizedBox());
+      s.dispose();
+    }
+
+    Future<void> toTiles(WidgetTester t) async {
+      await t.scrollUntilVisible(find.byKey(TourKeys.progress), 300, scrollable: find.byType(Scrollable).first);
+      await t.pump(const Duration(milliseconds: 400));
+    }
+
+    testWidgets('motion: press', (t) async {
+      final s = await open(t, const Shell());
+      await toTiles(t);
+      final tile = find.descendant(of: find.byKey(TourKeys.progress), matching: find.byType(MiniTile)).first;
+      final g = await t.startGesture(t.getCenter(tile));
+      await rec(t, 'press', 5);
+      await g.cancel();
+      await rec(t, 'press', 9);
+      await close(t, s);
+    });
+
+    testWidgets('motion: card into page and back', (t) async {
+      final s = await open(t, const Shell());
+      await toTiles(t);
+      await t.tap(find.descendant(of: find.byKey(TourKeys.progress), matching: find.byType(MiniTile)).first, warnIfMissed: false);
+      await rec(t, 'card-to-page', 15);
+      await t.pump(const Duration(milliseconds: 400));
+      t.state<NavigatorState>(find.byType(Navigator).first).pop();
+      await rec(t, 'card-to-page', 12);
+      await close(t, s);
+    });
+
+    testWidgets('motion: tab switch', (t) async {
+      final s = await open(t, const Shell());
+      await rec(t, 'tabs', 2);
+      await t.tap(find.text('Pitchside').last, warnIfMissed: false);
+      await rec(t, 'tabs', 10);
+      await close(t, s);
+    });
+
+    testWidgets('motion: sheet up, dragged down', (t) async {
+      final s = await open(t, const Shell());
+      await t.tap(find.byKey(TourKeys.plus), warnIfMissed: false);
+      await rec(t, 'sheet', 12);
+      await t.pump(const Duration(milliseconds: 300));
+      final g = await t.startGesture(t.getCenter(find.text('What do you want to do?')));
+      for (var i = 0; i < 6; i++) {
+        await g.moveBy(const Offset(0, 22));
+        await rec(t, 'sheet', 1);
+      }
+      await g.up();
+      await rec(t, 'sheet', 12);
+      // And now pulled further: it closes from where it is.
+      final g2 = await t.startGesture(t.getCenter(find.text('What do you want to do?')));
+      for (var i = 0; i < 5; i++) {
+        await g2.moveBy(const Offset(0, 40));
+        await rec(t, 'sheet', 1);
+      }
+      await g2.up();
+      await rec(t, 'sheet', 10);
+      await close(t, s);
+    });
+
+    testWidgets('motion: card flip', (t) async {
+      final s = await open(t, const Shell(initialTab: 3));
+      await t.tap(find.byType(PlayerCardHero).first, warnIfMissed: false);
+      await rec(t, 'card-flip', 26);
+      await t.pump(const Duration(seconds: 1));
+      await t.tap(find.byType(PlayerCardHero).first, warnIfMissed: false);
+      await rec(t, 'card-flip', 26);
+      await close(t, s);
+    });
+
+    testWidgets('motion: reel into the feed', (t) async {
+      final s = await open(t, const Shell());
+      await t.scrollUntilVisible(find.byType(ReelCard).first, 300, scrollable: find.byType(Scrollable).first);
+      await t.pump(const Duration(milliseconds: 400));
+      await t.tap(find.byType(ReelCard).first, warnIfMissed: false);
+      await rec(t, 'reel-to-feed', 15);
+      await close(t, s);
+    });
+
+    testWidgets('motion: Pep changes mood, then cheers', (t) async {
+      final mood = ValueNotifier(PepMood.reading);
+      final s = await open(
+        t,
+        Scaffold(
+          body: Center(child: ValueListenableBuilder<PepMood>(valueListenable: mood, builder: (_, m, __) => PepFace(m, size: 140))),
+        ),
+      );
+      await rec(t, 'pep', 3);
+      mood.value = PepMood.happy;
+      await rec(t, 'pep', 9);
+      await t.pump(const Duration(milliseconds: 300));
+      PepFace.cheer();
+      await rec(t, 'pep', 15);
+      await close(t, s);
+    });
+  });
 
   tearDownAll(() {
     // A marker so CI knows the pictures were written by this run.

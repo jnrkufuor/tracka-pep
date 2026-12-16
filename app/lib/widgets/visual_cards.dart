@@ -257,12 +257,7 @@ class VisualTile extends StatelessWidget {
       excludeSemantics: true,
       child: Pressable(
         // Remember where the card is, so the page can grow out of it.
-        onTap: onTap == null
-            ? null
-            : () {
-                ExpandRoute.remember(context);
-                onTap!();
-              },
+        onTap: onTap,
         child: Stack(clipBehavior: Clip.none, fit: StackFit.passthrough, children: [
           Container(
             constraints: BoxConstraints(minHeight: wide ? 0 : (compact ? (sub.isEmpty ? 112 : 132) : (sub.isEmpty ? 132 : 168))),
