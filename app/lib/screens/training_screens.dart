@@ -10,7 +10,7 @@ import '../theme/theme.dart';
 import '../widgets/board.dart';
 import '../widgets/ds.dart';
 import '../widgets/pep.dart';
-import 'home_screen.dart' show TodayHero;
+import 'home_screen.dart' show TodayHero, showCountdownSheet;
 import 'upload_screen.dart';
 
 /// Training screens (canvas: Pep › Schedule, Sessions, In a session, Training
@@ -259,7 +259,23 @@ class _DayBlock extends StatelessWidget {
           ],
         ]),
       ),
-      if (day.items.isEmpty)
+      // Stage 7e: the countdown day (trials, a big match) in gold, as on
+      // Home's countdown card. Tap to change or remove it.
+      if (day.countdown != null) ...[
+        BBlock(
+          title: day.countdown!,
+          sub: 'Your countdown day',
+          edge: Tk.gold,
+          fill: Tk.field,
+          faded: past,
+          onTap: () async {
+            await showCountdownSheet(context);
+            onChanged();
+          },
+        ),
+        if (day.items.isNotEmpty) const SizedBox(height: 6),
+      ],
+      if (day.items.isEmpty && day.countdown == null)
         Pressable(
           onTap: past ? null : onAdd,
           semanticLabel: 'Nothing planned on $label. Add something',
@@ -1184,6 +1200,7 @@ class _MonthViewState extends State<MonthView> {
               Builder(builder: (_) {
                 final inMonth = d.month == _first.month;
                 final kinds = {
+                  if (_days[d]?.countdown != null) Tk.gold,
                   for (final i in _days[d]?.items ?? const <WeekItem>[])
                     if (i.mode != 'rest') colour(i.kind),
                 }.whereType<Color>().toList();

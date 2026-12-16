@@ -359,6 +359,7 @@ def week(
     match = {d for d in days if any(e["kind"] == "match" for e in _events_on(evts, d))}
     team_days = {d for d in days if any(e["kind"] in COMMITMENTS for e in _events_on(evts, d))}
     big_day, easy = _countdown_days(uid)
+    big_title = _countdown_title(uid) if big_day else None
 
     # Pep's sessions: placed by the rules, then moved/skipped by the player.
     sessions: dict[date, list[dict]] = {d: [] for d in days}
@@ -443,6 +444,10 @@ def week(
                 "isToday": d == today,
                 "matchDay": d in match,
                 "items": items,
+                # Stage 7e: the countdown day the player set (trials, a big
+                # match) shows on their calendar. A new field, not a new item
+                # kind, so apps already installed simply ignore it.
+                "countdown": big_title if d == big_day else None,
             }
         )
     return {
@@ -465,6 +470,16 @@ def _countdown_days(uid: str) -> tuple[date | None, set[date]]:
         return None, set()
     day = date.fromisoformat(str(c["date"]))
     return day, {day - timedelta(days=i) for i in range(1, EASY_DAYS + 1)}
+
+
+def _countdown_title(uid: str) -> dict | None:
+    """What the countdown day is, for the calendar: {"title", "kind"}."""
+    from . import store
+
+    c = store.get_profile(uid)["settings"].get("countdown") or {}
+    if not c.get("title"):
+        return None
+    return {"title": str(c["title"]), "kind": str(c.get("kind") or "other")}
 
 
 def default_title(kind: str) -> str:

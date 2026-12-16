@@ -925,7 +925,7 @@ class WeekItem {
 }
 
 class WeekDay {
-  WeekDay({required this.date, required this.weekday, required this.isToday, required this.matchDay, required this.items});
+  WeekDay({required this.date, required this.weekday, required this.isToday, required this.matchDay, required this.items, this.countdown});
 
   final DateTime date;
   final String weekday;
@@ -933,12 +933,18 @@ class WeekDay {
   final bool matchDay;
   final List<WeekItem> items;
 
+  /// Stage 7e: the countdown day the player set falls on this day (trials, a
+  /// big match): its title. Kept apart from [items], so nothing that looks
+  /// for today's session ever mistakes it for one.
+  final String? countdown;
+
   factory WeekDay.fromJson(Map<String, dynamic> j) => WeekDay(
         date: DateTime.parse(j['date'] as String),
         weekday: j['weekday'] as String? ?? '',
         isToday: j['isToday'] as bool? ?? false,
         matchDay: j['matchDay'] as bool? ?? false,
         items: _list(j['items'], WeekItem.fromJson),
+        countdown: (j['countdown'] as Map<String, dynamic>?)?['title'] as String?,
       );
 }
 

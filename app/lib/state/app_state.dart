@@ -384,6 +384,9 @@ class AppState extends ChangeNotifier {
     final layouts = changes['homeLayouts'];
     if (layouts is Map<String, dynamic>) await _keepLayoutsLocally(layouts);
     notifyListeners();
+    // Stage 7e: a new countdown day changes the week (the day shows on the
+    // calendar, the days before it go light), so fetch the week again.
+    if (changes.containsKey('countdown')) await loadWeek();
   }
 
   /// Reload the library and the coach summary.

@@ -69,7 +69,6 @@ class PitchPicker extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final a = context.accent;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       AspectRatio(
         aspectRatio: 0.78,
@@ -88,30 +87,14 @@ class PitchPicker extends StatelessWidget {
                   excludeSemantics: true,
                   child: Pressable(
                     onTap: () => _tap(s.$1),
-                    child: AnimatedContainer(
-                      duration: Motion.of(context, Motion.select),
-                      width: dot,
-                      height: dot,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: positions.isNotEmpty && positions.first == s.$1
-                            ? a.main
-                            : positions.contains(s.$1)
-                                ? a.tile
-                                // Frosted (see-through white) on the pitch, like glass.
-                                : const Color(0x2EFFFFFF),
-                      ),
-                      child: Text(s.$2,
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w600,
-                            color: positions.isNotEmpty && positions.first == s.$1
-                                ? a.on
-                                : positions.contains(s.$1)
-                                    ? a.main
-                                    : Colors.white,
-                          )),
+                    child: _Spot(
+                      code: s.$2,
+                      size: dot,
+                      state: positions.isNotEmpty && positions.first == s.$1
+                          ? _SpotState.main
+                          : positions.contains(s.$1)
+                              ? _SpotState.also
+                              : _SpotState.off,
                     ),
                   ),
                 ),
@@ -169,4 +152,64 @@ class _PitchPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+enum _SpotState { off, also, main }
+
+/// One position on the pitch, as glass like the app's icon circles
+/// (Stage 7e): a clear lens with a bright top edge and a hairline rim. Your
+/// main position fills with your colour; one you also play is tinted glass
+/// with a coloured rim.
+///
+/// Concept: REUSE A MATERIAL, NOT A WIDGET. The pitch is dark green, not a
+/// photo, so there's nothing to blur; the glass look here is the same
+/// gradient-and-rim recipe as [GlassCircle], a little brighter so the
+/// letters read on the grass.
+class _Spot extends StatelessWidget {
+  const _Spot({required this.code, required this.size, required this.state});
+
+  final String code;
+  final double size;
+  final _SpotState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final a = context.accent;
+    final deco = switch (state) {
+      _SpotState.main => BoxDecoration(shape: BoxShape.circle, color: a.main, border: Border.all(color: const Color(0x59FFFFFF), width: .8)),
+      _SpotState.also => BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [a.main.withValues(alpha: .30), a.main.withValues(alpha: .14), a.main.withValues(alpha: .08)],
+            stops: const [0, .35, 1],
+          ),
+          border: Border.all(color: a.main.withValues(alpha: .7), width: 1),
+        ),
+      _SpotState.off => const BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0x2EFFFFFF), Color(0x14FFFFFF), Color(0x08FFFFFF)],
+            stops: [0, .35, 1],
+          ),
+          border: Border.fromBorderSide(BorderSide(color: Color(0x33FFFFFF), width: .8)),
+        ),
+    };
+    return AnimatedContainer(
+      duration: Motion.of(context, Motion.select),
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: deco,
+      child: Text(code,
+          style: TextStyle(
+            fontSize: 12.5,
+            fontWeight: FontWeight.w600,
+            color: switch (state) { _SpotState.main => a.on, _SpotState.also => a.main, _SpotState.off => Colors.white },
+          )),
+    );
+  }
 }

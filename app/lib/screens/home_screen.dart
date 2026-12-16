@@ -116,10 +116,13 @@ class _HomeScreenState extends State<HomeScreen> {
   /// stack, so after a goal switch it kept the old goal's data (and the old
   /// plan state), and Improve's Focus and Today never showed.
   String? _loadedGoal;
+  String? _loadedCountdown;
 
   Future<void> _load() async {
     final api = context.read<AppState>().api;
     _loadedGoal = context.read<AppState>().me?.profile.goal;
+    final cd = context.read<AppState>().settings.countdown;
+    _loadedCountdown = '${cd?['title']}|${cd?['date']}';
     Future<T?> get<T>(Future<T> Function() f) async {
       try {
         return await f();
@@ -159,7 +162,7 @@ class _HomeScreenState extends State<HomeScreen> {
     // Your week: only when the week has something on it (no empty strips).
     final w = s.week;
     final week = <Widget>[
-      if (w != null && plan.football.contains(HomeCard.week) && !plan.starters.contains(HomeCard.week) && w.days.any((d) => d.items.any((i) => weekKind(i) != null))) ...[
+      if (w != null && plan.football.contains(HomeCard.week) && !plan.starters.contains(HomeCard.week) && w.days.any((d) => d.countdown != null || d.items.any((i) => weekKind(i) != null))) ...[
         BLab('Your week', link: 'My plan', onLink: () => _go(const WeekScreen())),
         WeekStrip(week: w, challengeEnds: challenges?.thisWeek.endsOn, onOpen: () => _go(const WeekScreen())),
       ],
@@ -169,11 +172,14 @@ class _HomeScreenState extends State<HomeScreen> {
     // is about being seen; anything else (team, countdown...) as before.
     final ids = plan.football.where((k) => !shown.contains(k) && k != HomeCard.week).toList();
     final bigPortfolio = ids.contains(HomeCard.portfolio) && s.goalCfg?.card(HomeCard.portfolio) == Prominence.prominent;
+    // Stage 7e: the tiles always sit in the same places (Focus, From Pep,
+    // Progress, Portfolio...), whatever the goal or a new date does to the
+    // ranking. Only which tiles show changes, never where they are.
     final tiles = <Widget>[
-      for (final k in ids)
-        if (!(bigPortfolio && k == HomeCard.portfolio)) ...[cards.mini(k, starter: plan.starters.contains(k))].whereType<Widget>(),
+      for (final k in _tileOrder)
+        if (ids.contains(k) && !(bigPortfolio && k == HomeCard.portfolio)) ...[cards.mini(k, starter: plan.starters.contains(k))].whereType<Widget>(),
     ];
-    final rest = [for (final k in ids) if (cards.mini(k, starter: plan.starters.contains(k)) == null && k != HomeCard.portfolio) k];
+    final rest = [for (final k in ids) if (!_tileOrder.contains(k) && k != HomeCard.portfolio) k];
     final game = <Widget>[
       if (tiles.isNotEmpty || bigPortfolio || rest.isNotEmpty) BLab('Your game', link: 'Customise', onLink: () => _go(const CustomiseHomeScreen())),
       // Dated and team things first (a session, the countdown, your team):
@@ -208,8 +214,9 @@ class _HomeScreenState extends State<HomeScreen> {
           details: [('clock', _endsIn(c.thisWeek.endsOn))],
           onTap: () => _go(ChallengeRecordScreen(challenge: c.thisWeek)),
         ),
+      // Never the game already on the top card (Stage 7e: nothing twice).
       if (plan.explore.contains(HomeCard.nearby))
-        for (final game in g.where((x) => !(shown.contains(HomeCard.nearby) && x == g.first)).take(3))
+        for (final game in g.where((x) => !(shown.contains(HomeCard.nearby) && x == g.first) && !(shown.contains(HomeCard.game) && x.id == cards.myGame?.id)).take(3))
           CompactGameCard(game: game, onTap: () => _go(GameScreen(game: game))),
       if (c != null && plan.explore.contains(HomeCard.challenge))
         for (final (i, f) in c.fun.take(3).indexed)
@@ -282,8 +289,12 @@ class _HomeScreenState extends State<HomeScreen> {
     final name = me?.profile.firstName ?? '';
     final goal = me?.profile.goal;
     // A new goal since the last load: load again (once, after this frame).
-    if (_loaded && goal != _loadedGoal) {
+    // Stage 7e: the same for a new countdown day (the card, the order and
+    // the tiles all follow it).
+    final countdownKey = '${s.settings.countdown?['title']}|${s.settings.countdown?['date']}';
+    if (_loaded && (goal != _loadedGoal || countdownKey != _loadedCountdown)) {
       _loadedGoal = goal;
+      _loadedCountdown = countdownKey;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _load();
       });
@@ -2010,25 +2021,24 @@ class _RingPainter extends CustomPainter {
   bool shouldRepaint(_RingPainter old) => old.value != value || old.colour != colour;
 }
 
-/// The countdown card (canvas: "Countdown card: one card for any date"): the
-/// day you're working towards, how many days to go, and a strip of the days
-/// ahead. Train days are neon, the last easy days grey, today a bigger neon pill.
+/// Your game's small tiles, always in this order (Stage 7e).
+const _tileOrder = [HomeCard.focus, HomeCard.feedback, HomeCard.progress, HomeCard.portfolio, HomeCard.videos, HomeCard.saved];
+
+/// The countdown card (Stage 7e, cleaner): what and when, the days to go,
+/// one strip of the days ahead in your colour ending on the day itself in
+/// gold, and one short line. No legend: gold is the day, as on the calendar.
 class CountdownCard extends StatelessWidget {
   const CountdownCard({super.key, required this.c});
 
   final Countdown c;
 
-  static const _icons = {'school': 'users', 'academy': 'shield', 'trial': 'target', 'match': 'calendar', 'other': 'flag'};
-
   @override
   Widget build(BuildContext context) {
     final a = context.accent;
-    final easy = c.days.where((d) => d.plan == 'easy').length;
+    final s = context.watch<AppState>();
     return Panel(
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          IconTile(icon: _icons[c.kind] ?? 'flag', size: 44),
-          const SizedBox(width: 12),
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(c.title, style: TType.rowTitle.copyWith(fontSize: 17, color: Tk.ink)),
@@ -2037,11 +2047,16 @@ class CountdownCard extends StatelessWidget {
           ),
           SeeAll('Change', onTap: () => showCountdownSheet(context)),
         ]),
-        const SizedBox(height: 12),
+        const SizedBox(height: 10),
         Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
-          Text('${c.daysLeft}', style: TType.stat.copyWith(fontSize: 56, color: Tk.ink)),
-          const SizedBox(width: 8),
-          Flexible(child: Text(c.daysLeft == 0 ? "It's today" : c.daysLeft == 1 ? 'day to go' : 'days to go', style: const TextStyle(fontSize: 15, color: Tk.inkSoft))),
+          if (c.daysLeft > 0) ...[
+            Text('${c.daysLeft}', style: TType.stat.copyWith(fontSize: 56, color: Tk.ink)),
+            const SizedBox(width: 8),
+          ],
+          Flexible(
+            child: Text(c.daysLeft == 0 ? "It's today" : c.daysLeft == 1 ? 'day to go' : 'days to go',
+                style: c.daysLeft == 0 ? TType.stat.copyWith(fontSize: 40, color: Tk.ink) : const TextStyle(fontSize: 15, color: Tk.inkSoft)),
+          ),
         ]),
         const SizedBox(height: 12),
         Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
@@ -2050,59 +2065,25 @@ class CountdownCard extends StatelessWidget {
               child: Container(
                 height: d.isToday ? 18 : 10,
                 margin: const EdgeInsets.symmetric(horizontal: 1.5),
-                decoration: BoxDecoration(
-                  color: d.isToday || d.plan == 'train' ? a.main : d.plan == 'day' ? Tk.gold : const Color(0xFF5A5A5A),
-                  borderRadius: BorderRadius.circular(9),
-                ),
+                decoration: BoxDecoration(color: d.plan == 'day' ? Tk.gold : a.main, borderRadius: BorderRadius.circular(9)),
               ),
             ),
         ]),
-        const SizedBox(height: 10),
-        Wrap(spacing: 14, children: [
-          _Legend(colour: a.main, label: 'Prepare'),
-          const _Legend(colour: Color(0xFF5A5A5A), label: 'Light days'),
-        ]),
-        const SizedBox(height: 10),
-        Text(
-          _advice(c.kind, c.daysLeft, easy, health: context.watch<AppState>().health?.status ?? context.watch<AppState>().week?.health),
-          style: const TextStyle(fontSize: 13.5, height: 1.45, color: Tk.muted),
-        ),
+        const SizedBox(height: 12),
+        Text(countdownLine(c.daysLeft, health: s.health?.status ?? s.week?.health), style: const TextStyle(fontSize: 13.5, height: 1.45, color: Tk.muted)),
       ]),
     );
   }
 }
 
-/// What to do between now and the day, in words that fit the day (no
-/// "train hard": young players, and it's preparation, not a promise).
-String _advice(String kind, int daysLeft, int easy, {String? health}) {
-  // How the body feels comes first (Stage 4 carry-over): no preparation
-  // advice while it hurts.
-  if (health == 'pain' || health == 'injured') {
-    return "You said something hurts, so rest comes first. Pep plans the run-in once you feel better. If it still hurts, see a doctor or physio.";
-  }
-  if (health == 'sore') return 'Keep it light while you\'re sore. Short, easy touches only, and good sleep.';
-  if (daysLeft == 0) return "It's today. Eat well, warm up properly and enjoy it.";
-  if (easy == 0 || daysLeft <= easy) return 'Keep it light now: short, sharp touches and good sleep, so you arrive fresh.';
-  final what = switch (kind) {
-    'school' || 'trial' || 'academy' => 'Prepare for what the coaches will watch: your first touch, passing under pressure and your position.',
-    'match' => 'Build up steadily with your team and your sessions.',
-    _ => 'Keep building steadily with your sessions.',
-  };
-  return '$what The last $easy days stay light, so you arrive fresh.';
-}
-
-class _Legend extends StatelessWidget {
-  const _Legend({required this.colour, required this.label});
-
-  final Color colour;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
-        Container(width: 10, height: 10, decoration: BoxDecoration(color: colour, shape: BoxShape.circle)),
-        const SizedBox(width: 6),
-        Text(label, style: const TextStyle(fontSize: 12.5, color: Tk.muted)),
-      ]);
+/// The countdown card's one line. How the body feels comes first (Stage 4
+/// carry-over): no build-up while it hurts.
+String countdownLine(int daysLeft, {String? health}) {
+  if (health == 'pain' || health == 'injured') return 'Something hurts, so rest comes first. See a doctor or physio if it lasts.';
+  if (health == 'sore') return "Keep it light while you're sore.";
+  if (daysLeft == 0) return 'Warm up well and enjoy it.';
+  if (daysLeft <= 2) return 'Keep it light now, so you arrive fresh.';
+  return 'Build up to the day.';
 }
 
 /// Set (or clear) the day the countdown card counts down to.

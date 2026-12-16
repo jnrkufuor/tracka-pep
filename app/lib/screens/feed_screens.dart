@@ -231,6 +231,8 @@ class _FeedPageState extends State<FeedPage> {
       // the video page, over the bottom of the video.
       if (c != null && c.value.isInitialized)
         Positioned(left: 12, right: 12, bottom: 4, child: ClipSlider(controller: c, onLight: true)),
+      // Stage 7e: loading or buffering, a thin white line along the very bottom.
+      Positioned(left: 0, right: 0, bottom: 0, child: BufferLine(controller: c)),
       // Tap to pause: the play button shows while it's paused.
       if (c != null && c.value.isInitialized)
         IgnorePointer(
