@@ -200,7 +200,7 @@ class _GuardianScreenState extends State<GuardianScreen> {
                 open: false),
           ] else ...[
             const SectionLabel('What your guardian has decided'),
-            Panel(
+            Panel(flat: true, 
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
               child: Column(children: [
                 for (final (i, e) in _kindWords.entries.indexed)

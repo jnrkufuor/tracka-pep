@@ -412,7 +412,8 @@ class BRow extends StatelessWidget {
             if (sub != null) ...[const SizedBox(height: 2), Text(sub!, style: bNote)],
           ]),
         ),
-        if (value != null) ...[
+        // Round 5: rows that open a page don't preview what's inside.
+        if (value != null && onTap == null) ...[
           const SizedBox(width: 8),
           ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 120),
@@ -780,7 +781,7 @@ class BGroup extends StatelessWidget {
   final List<Widget> rows;
 
   @override
-  Widget build(BuildContext context) => Panel(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2), child: Column(children: rows));
+  Widget build(BuildContext context) => Panel(flat: true, padding: EdgeInsets.zero, child: Column(children: rows));
 }
 
 /// Tabs as words with a short main-colour bar under the open one (Round 4,

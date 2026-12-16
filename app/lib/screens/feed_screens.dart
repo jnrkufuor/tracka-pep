@@ -970,7 +970,7 @@ class _PostScreenState extends State<PostScreen> {
         ]),
         const Text('No names or phone numbers.', style: bNote),
         const BLab('Who can see it?'),
-        Panel(
+        Panel(flat: true, 
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
           child: const Column(children: [
             BRow(icon: 'globe', title: 'Everyone on Pitchside', sub: 'Players see your shirt name, position, age group and region'),

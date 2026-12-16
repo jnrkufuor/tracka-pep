@@ -740,7 +740,7 @@ class _SessionDoneScreenState extends State<SessionDoneScreen> {
                   const BPepNote(mood: PepMood.listening, text: "Thanks for telling me. I'll make the next one a bit easier."),
                 ],
                 const SizedBox(height: 14),
-                Panel(
+                Panel(flat: true, 
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
                   child: BRow(
                     icon: 'camera',
@@ -849,7 +849,7 @@ class HealthScreen extends StatelessWidget {
           ]),
         ),
         const BLab('Food and water'),
-        const Panel(
+        const Panel(flat: true, 
           padding: EdgeInsets.symmetric(horizontal: 16, vertical: 2),
           child: Column(children: [
             BRow(icon: 'streak', title: 'Drink water through the day', sub: 'More on hot days and match days', iconColor: Tk.blue),
@@ -894,7 +894,7 @@ class SessionsScreen extends StatelessWidget {
         if (w != null) TodayHero(week: w) else const TrainingCard(),
         if (coming.isNotEmpty) ...[
           const BLab('Coming up'),
-          Panel(
+          Panel(flat: true, 
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
             child: Column(children: [
               for (final (k, (d, i)) in coming.indexed)
@@ -911,7 +911,7 @@ class SessionsScreen extends StatelessWidget {
         ],
         if (done.isNotEmpty) ...[
           const BLab('Done lately'),
-          Panel(
+          Panel(flat: true, 
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
             child: Column(children: [
               for (final (k, (d, i)) in done.indexed)

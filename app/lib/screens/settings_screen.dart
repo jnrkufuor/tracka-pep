@@ -56,7 +56,7 @@ class SettingsScreen extends StatelessWidget {
     final colour = MainColour.fromName(st.mainColour);
     // Canvas "Settings": a page; you first, then rows that say what's set
     // now on the right, with a chevron to open them.
-    Widget group(List<BRow> rows) => Panel(
+    Widget group(List<BRow> rows) => Panel(flat: true, 
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
           child: Column(children: [
             for (final (i, r) in rows.indexed)
@@ -72,9 +72,11 @@ class SettingsScreen extends StatelessWidget {
               ),
           ]),
         );
+    // Round 5: quiet pills, an outline and no fill, so they label without
+    // shouting. [bg] is only used for "Waiting for your guardian".
     Widget pill(String t, Color fg, Color bg) => Container(
           padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-          decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(999)),
+          decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(999), border: bg == Colors.transparent ? Border.all(color: const Color(0xFF2A2A2A)) : null),
           child: Text(t, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: fg)),
         );
     final quiet = me?.settings.quietHours ?? true;
@@ -100,13 +102,20 @@ class SettingsScreen extends StatelessWidget {
             const SizedBox(width: 14),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(p?.displayName ?? '', style: TType.rowTitle.copyWith(fontSize: 17, color: Tk.ink)),
+                // A gold shield by the name once a guardian has approved.
+                Row(children: [
+                  Flexible(child: Text(p?.displayName ?? '', maxLines: 1, overflow: TextOverflow.ellipsis, style: TType.rowTitle.copyWith(fontSize: 17, color: Tk.ink))),
+                  if (minor && me?.guardianStatus == 'approved') ...[
+                    const SizedBox(width: 6),
+                    Semantics(label: 'Guardian approved', child: const TIcon('shield', size: 17, color: Tk.gold)),
+                  ],
+                ]),
                 const SizedBox(height: 6),
                 Wrap(spacing: 6, runSpacing: 4, children: [
-                  pill('Player', Tk.ink, Tk.pill),
+                  pill('Player', Tk.inkSoft, Colors.transparent),
                   if (minor)
                     me?.guardianStatus == 'approved'
-                        ? pill('Guardian approved', Colors.black, Tk.gold)
+                        ? pill('Guardian Approved', Tk.inkSoft, Colors.transparent)
                         : pill('Waiting for your guardian', Tk.gold, Tk.goldTile),
                 ]),
               ]),
@@ -381,7 +390,7 @@ class DataScreen extends StatelessWidget {
             Text(s.videos.length == 1 ? 'clip' : 'clips', style: const TextStyle(fontSize: 15, color: Tk.muted)),
           ]),
         ),
-        Panel(
+        Panel(flat: true, 
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
           child: Column(children: [
             BRow(icon: 'download', title: 'Download your data', value: 'One file', chevron: true, onTap: () => _download(context)),

@@ -348,7 +348,7 @@ class _HomeCards {
           ),
           if (more.isNotEmpty) ...[
             const SizedBox(height: 10),
-            Panel(
+            Panel(flat: true, 
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
               child: Column(children: [
                 for (final (i, pl) in more.indexed)
@@ -510,7 +510,7 @@ class _HomeCards {
 
   /// One-line rows in one panel: icon, what it is, the one detail that
   /// matters, and where it opens.
-  Widget _rows(List<({String icon, Color colour, String title, String sub, VoidCallback go})> rows) => Panel(
+  Widget _rows(List<({String icon, Color colour, String title, String sub, VoidCallback go})> rows) => Panel(flat: true, 
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
         child: Column(children: [
           for (final (i, r) in rows.indexed)
@@ -1717,7 +1717,7 @@ class _CustomiseHomeScreenState extends State<CustomiseHomeScreen> {
         ],
         if (cfg?.card(HomeCard.trial) != Prominence.off) ...[
           const BLab('Countdown'),
-          Panel(
+          Panel(flat: true, 
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
             child: BRow(
               icon: 'flag',

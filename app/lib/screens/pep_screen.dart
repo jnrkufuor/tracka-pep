@@ -147,7 +147,7 @@ class _PepScreenState extends State<PepScreen> {
 
   Widget _healthRow(AppState s) {
     final status = s.health?.status ?? s.week?.health ?? 'fine';
-    return Panel(
+    return Panel(flat: true, 
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
       child: BRow(
         icon: 'heart',
@@ -231,7 +231,7 @@ class _PepScreenState extends State<PepScreen> {
           actionLabel: 'Start',
           onTap: () => _go(SessionScreen(sessionKey: next.$2.id)),
         ),
-      _ => Panel(
+      _ => Panel(flat: true, 
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
           child: BRow(icon: 'cone', iconColor: Tk.green, title: 'Nothing planned for now', sub: 'See your plan', chevron: true, divider: false, onTap: () => _go(const MyPlanScreen())),
         ),
@@ -321,7 +321,7 @@ class _PepScreenState extends State<PepScreen> {
       // Improve my game: a trial or match date is optional, and adding one
       // turns the plan towards it (goal_config.dart, _improve).
       if (goal == 'school' || cfg.id == 'improve')
-        Panel(
+        Panel(flat: true, 
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
           child: BRow(
             icon: 'flag',
@@ -399,7 +399,7 @@ class _PepScreenState extends State<PepScreen> {
     return [
       _header(s, mood, discover ? 'Your profile is yours. I can add feedback and timed tests if you want them.' : "I'm here when you want me. No plan, no pressure."),
       if (hurt) _restFirst(),
-      Panel(
+      Panel(flat: true, 
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
         child: Column(children: [
           for (final (k, (icon, colour, title, sub, go)) in rows.indexed)
@@ -860,7 +860,7 @@ class _FocusScreenState extends State<FocusScreen> {
           NextTestCard(test: v.nextTest!, onTap: () => go(TestScreen(drill: v.nextTest!.drill, name: v.nextTest!.name))),
         ],
         // Results live in Progress, the skill list in Me: linked, not copied.
-        Panel(
+        Panel(flat: true, 
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
           child: Column(children: [
             BRow(icon: 'chart', iconColor: Tk.gold, title: 'Your results', sub: 'Every test and measurement, in Progress', chevron: true, onTap: () => go(const NumbersScreen())),
@@ -957,7 +957,7 @@ class TestScreen extends StatelessWidget {
       children: [
         const BLab('You need'),
         // What you need, as icon rows (never pills).
-        Panel(
+        Panel(flat: true, 
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
           child: Column(children: [
             for (final (k, (icon, label)) in needs.indexed) BRow(icon: icon, title: label, divider: k < needs.length - 1),

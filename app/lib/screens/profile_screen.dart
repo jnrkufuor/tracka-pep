@@ -191,7 +191,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       // under the card. Sharing never waits for anything else (under 18 the
       // guardian's yes is still needed: ShareCardScreen says so).
       if (discover)
-        Panel(
+        Panel(flat: true, 
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
           child: Column(children: [
             BRow(
@@ -276,7 +276,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       if (planIsOn(s)) ('cone', Tk.green, 'Sessions done this week', sessionsDone == 1 ? '1 session' : '$sessionsDone sessions', () => _go(const SessionsScreen())),
     ];
     return [
-      Panel(
+      Panel(flat: true, 
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
         child: Column(children: [
           for (final (k, (icon, colour, title, sub, go)) in rows.indexed)
@@ -484,7 +484,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       // Explore: the card is optional, so it can be hidden again. Nothing is
       // deleted, and a shared link stops working while it's hidden.
       if (explorerCard)
-        Panel(
+        Panel(flat: true, 
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
           child: BRow(
             icon: 'eye2',

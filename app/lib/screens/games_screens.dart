@@ -705,7 +705,7 @@ class WhereYouPlay extends StatelessWidget {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       const BLab('Where you play'),
       const SizedBox(height: 10),
-      Panel(
+      Panel(flat: true, 
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
         child: Column(children: [
           for (final (i, p) in places.indexed)

@@ -111,7 +111,7 @@ class MyPlanScreen extends StatelessWidget {
           ],
           if (team.isNotEmpty) ...[
             const BLab('Your team this week'),
-            Panel(
+            Panel(flat: true, 
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
               child: Column(children: [
                 for (final (k, (d, i)) in team.indexed)
@@ -135,7 +135,7 @@ class MyPlanScreen extends StatelessWidget {
             const BLab('Next session'),
             const TrainingCard(),
           ],
-          Panel(
+          Panel(flat: true, 
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
             child: Column(children: [
               BRow(icon: 'calendar', title: 'Schedule', sub: 'Your week: your football and Pep\'s sessions', chevron: true, onTap: () => go(const WeekScreen())),

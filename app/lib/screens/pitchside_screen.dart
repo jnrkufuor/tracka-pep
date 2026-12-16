@@ -100,7 +100,7 @@ class _PitchsideScreenState extends State<PitchsideScreen> {
                 if (feed.isNotEmpty)
                   ReelsRow(title: 'Trending', posts: feed, link: 'Feed', onSeeAll: _feed)
                 else
-                  Panel(
+                  Panel(flat: true, 
                     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                     child: BRow(icon: 'play', title: 'Watch others play', sub: 'The best videos on Tracka', chevron: true, onTap: _feed),
                   ),
@@ -115,7 +115,7 @@ class _PitchsideScreenState extends State<PitchsideScreen> {
                     ]),
                   )
                 else
-                  Panel(
+                  Panel(flat: true, 
                     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
                     child: Column(children: [
                       BRow(

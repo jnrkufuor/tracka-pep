@@ -184,7 +184,12 @@ class _PressableState extends State<Pressable> {
 /// A dark card: the basic box everything sits in (canvas: #0F0F0F, corners 28,
 /// no edge line).
 class Panel extends StatelessWidget {
-  const Panel({super.key, required this.child, this.padding = const EdgeInsets.all(16), this.onTap, this.color, this.border, this.radius, this.gradient});
+  const Panel({super.key, required this.child, this.padding = const EdgeInsets.all(16), this.onTap, this.color, this.border, this.radius, this.gradient, this.flat = false});
+
+  /// Round 5 (option D): a list with no panel. Rows sit straight on the
+  /// page, with only the thin line between them. Every list in the app uses
+  /// this; cards that aren't lists keep the panel.
+  final bool flat;
 
   /// A soft glow for the one card that matters most on a screen (the
   /// pathway, Stage 7b). Drawn over the card colour, so it never goes
@@ -204,6 +209,10 @@ class Panel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (flat) {
+      final rows = Padding(padding: EdgeInsets.fromLTRB(2, padding.top, 2, padding.bottom), child: Material(type: MaterialType.transparency, child: child));
+      return onTap == null ? rows : Pressable(onTap: onTap, child: rows);
+    }
     final box = Container(
       width: double.infinity,
       padding: padding,
