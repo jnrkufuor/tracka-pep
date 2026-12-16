@@ -167,7 +167,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
     // Your game: small tiles; the portfolio as its own card where the goal
     // is about being seen; anything else (team, countdown...) as before.
-    final ids = plan.football.where((k) => !shown.contains(k) && k != HomeCard.session && k != HomeCard.week).toList();
+    final ids = plan.football.where((k) => !shown.contains(k) && k != HomeCard.week).toList();
     final bigPortfolio = ids.contains(HomeCard.portfolio) && s.goalCfg?.card(HomeCard.portfolio) == Prominence.prominent;
     final tiles = <Widget>[
       for (final k in ids)
@@ -176,9 +176,11 @@ class _HomeScreenState extends State<HomeScreen> {
     final rest = [for (final k in ids) if (cards.mini(k, starter: plan.starters.contains(k)) == null && k != HomeCard.portfolio) k];
     final game = <Widget>[
       if (tiles.isNotEmpty || bigPortfolio || rest.isNotEmpty) BLab('Your game', link: 'Customise', onLink: () => _go(const CustomiseHomeScreen())),
+      // Dated and team things first (a session, the countdown, your team):
+      // they matter more than the tiles.
+      if (rest.isNotEmpty) cards.summaries(rest, starters: plan.starters),
       if (bigPortfolio) PortfolioCard(clips: [for (final id in card?.portfolio ?? const <String>[]) ...s.videos.where((v) => v.id == id).take(1)], onTap: () => _go(const PortfolioScreen())),
       if (tiles.isNotEmpty) KeyedSubtree(key: TourKeys.progress, child: MiniGrid(tiles: tiles)),
-      if (rest.isNotEmpty) cards.summaries(rest, starters: plan.starters),
     ];
 
     // On Pitchside: the Reels row (only the card in focus plays).

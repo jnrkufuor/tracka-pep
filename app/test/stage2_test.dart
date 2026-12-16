@@ -141,8 +141,9 @@ void main() {
         },
       });
       final s = await _pump(tester, const Shell(initialTab: 0), goal: 'school', extra: {'/v1/me': me});
-      await tester.scrollUntilVisible(find.text('Your videos'), 300, scrollable: find.byType(Scrollable).first);
-      expect(find.text('Your videos'), findsOneWidget);
+      // Round 7: a small tile in Your game.
+      await tester.scrollUntilVisible(find.bySemanticsLabel(RegExp(r'^Videos\.')), 300, scrollable: find.byType(Scrollable).first);
+      expect(find.bySemanticsLabel(RegExp(r'^Videos\.')), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
       s.dispose();
     });

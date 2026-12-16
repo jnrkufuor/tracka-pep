@@ -153,8 +153,9 @@ class MiniTile extends StatelessWidget {
           onTap: onTap,
           child: Stack(clipBehavior: Clip.none, children: [
             Container(
-              height: 68,
-              padding: const EdgeInsets.symmetric(horizontal: 12),
+              // At least 68 tall; it grows with large text instead of overflowing.
+              constraints: const BoxConstraints(minHeight: 68),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               decoration: BoxDecoration(color: Tk.card, borderRadius: BorderRadius.circular(20)),
               child: Row(children: [
                 Container(width: 36, height: 36, alignment: Alignment.center, decoration: GlassCircle.decoration, child: TIcon(icon, size: 16, color: colour)),
@@ -292,11 +293,11 @@ class CompactGameCard extends StatelessWidget {
           onTap: onTap,
           child: ClipRRect(
             borderRadius: BorderRadius.circular(24),
-            child: SizedBox(
-              height: 104,
-              child: Stack(fit: StackFit.expand, children: [
-                Image.asset(Modules.photos['pitch']!, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const ColoredBox(color: Tk.card)),
-                const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(colors: [Color(0xCC000000), Color(0x59000000)]))),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 104),
+              child: Stack(children: [
+                Positioned.fill(child: Image.asset(Modules.photos['pitch']!, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const ColoredBox(color: Tk.card))),
+                const Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(colors: [Color(0xCC000000), Color(0x59000000)])))),
                 Padding(
                   padding: const EdgeInsets.all(14),
                   child: Row(children: [
