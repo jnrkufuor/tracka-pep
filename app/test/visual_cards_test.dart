@@ -66,7 +66,7 @@ void main() {
         expect(door('My plan').colour, VisualTile.plan);
         expect(door('My focus').colour, VisualTile.focus);
         expect(door('Video feedback').colour, VisualTile.feedback);
-        expect(door('Video feedback').fresh, isTrue);
+        expect(door('Video feedback').status, TileStatus.fresh);
         expect(door('Progress').colour, VisualTile.progress);
         // The next step is a compact photo card, not Home's big hero.
         expect(find.byType(PhotoActivityCard), findsOneWidget);
@@ -78,8 +78,9 @@ void main() {
         final s = await _pump(tester, const PepScreen(), goal: g, fresh: true);
         final fb = tester.widget<VisualTile>(find.ancestor(of: find.text('Video feedback'), matching: find.byType(VisualTile)));
         expect(fb.pep, PepMood.asking); // Pep asking for a video, no thumbnail
-        expect(fb.fresh, isFalse);
-        expect(find.text('Nothing measured yet'), findsOneWidget);
+        expect(fb.status, TileStatus.empty);
+        // Nothing measured: Progress shows the grey dot, no words.
+        expect(tester.widget<VisualTile>(find.ancestor(of: find.text('Progress'), matching: find.byType(VisualTile))).status, TileStatus.empty);
         await _done(tester, s);
       });
     }

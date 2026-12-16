@@ -12,6 +12,7 @@ import 'package:tracka/screens/shell.dart';
 import 'package:tracka/state/app_state.dart';
 import 'package:tracka/theme/theme.dart';
 import 'package:tracka/widgets/ds.dart' show BandPill;
+import 'package:tracka/widgets/visual_cards.dart' show TileStatus, VisualTile;
 
 import 'screens_test.dart' show fixtures, meWith, readyState;
 
@@ -132,7 +133,8 @@ void main() {
       final s = await _pump(tester, const PepScreen(), goal: 'standout', extra: {'/v1/health': {'status': 'pain'}});
       expect(find.textContaining('Rest first'), findsOneWidget);
       expect(find.textContaining('Next:'), findsNothing); // no training suggested
-      expect(find.text('Paused while you rest'), findsOneWidget);
+      // My plan shows the grey dot while resting.
+      expect(tester.widget<VisualTile>(find.ancestor(of: find.text('My plan'), matching: find.byType(VisualTile))).status, TileStatus.empty);
       await _done(tester, s);
     });
   });

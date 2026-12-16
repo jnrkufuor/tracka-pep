@@ -253,7 +253,7 @@ class VisualTile extends StatelessWidget {
           ]);
     return Semantics(
       button: onTap != null,
-      label: [title, if (fresh) 'something new', sub, if (t != null) t].join('. '),
+      label: [title, if (status != null) switch (status!) { TileStatus.empty => 'nothing yet', TileStatus.some => 'something here', TileStatus.fresh => 'something new' } else if (fresh) 'something new', if (sub.isNotEmpty) sub, if (t != null) t].join('. '),
       excludeSemantics: true,
       child: Pressable(
         // Remember where the card is, so the page can grow out of it.

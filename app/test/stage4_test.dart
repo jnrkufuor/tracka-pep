@@ -14,6 +14,7 @@ import 'package:tracka/screens/training_screens.dart' show okToMoveOnto;
 import 'package:tracka/screens/upload_screen.dart';
 import 'package:tracka/state/app_state.dart';
 import 'package:tracka/theme/theme.dart';
+import 'package:tracka/widgets/board.dart' show UnderlineTabs;
 
 import 'screens_test.dart' show meWith, readyState;
 
@@ -93,7 +94,8 @@ void main() {
         for (final t in ['Skills', 'Videos', 'Activity']) {
           expect(find.text(t), findsWidgets, reason: t);
         }
-        expect(find.text('About'), findsNothing);
+        // No About tab (the Skills heading may still link to "About").
+        expect(find.descendant(of: find.byType(UnderlineTabs<String>), matching: find.text('About')), findsNothing);
         // Development lives in Pep: no "start your first test" here.
         expect(find.text('Start your first test'), findsNothing);
         await _done(tester, s);
