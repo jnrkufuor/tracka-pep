@@ -13,6 +13,7 @@ import 'package:tracka/theme/theme.dart';
 import 'package:tracka/widgets/pep.dart';
 import 'package:tracka/widgets/reels_row.dart';
 import 'package:tracka/widgets/home_parts.dart' show MiniTile;
+import 'package:tracka/widgets/tour.dart' show TourKeys;
 import 'package:tracka/widgets/visual_cards.dart';
 
 import 'screens_test.dart' show fixtures, readyState;
@@ -104,7 +105,7 @@ void main() {
       final s = await _pump(tester, const Shell(initialTab: 0), goal: 'academy');
       expect(find.byType(PhotoActivityCard), findsWidgets);
       // Round 7: Your game's small tiles (further down: scroll to them).
-      await tester.scrollUntilVisible(find.byType(MiniTile), 300, scrollable: find.byType(Scrollable).first);
+      await tester.scrollUntilVisible(find.byKey(TourKeys.progress), 300, scrollable: find.byType(Scrollable).first);
       expect(find.bySemanticsLabel(RegExp(r'^Focus\.')), findsOneWidget);
       expect(find.bySemanticsLabel(RegExp(r'^Progress\.')), findsOneWidget);
       expect(find.byType(MiniTile), findsAtLeastNWidgets(2));
@@ -125,7 +126,7 @@ void main() {
     testWidgets('Home tiles are the short kind, plain dark cards', (tester) async {
       final s = await _pump(tester, const Shell(initialTab: 0), goal: 'academy');
       // Round 7: Your game is small tiles.
-      await tester.scrollUntilVisible(find.byType(MiniTile), 300, scrollable: find.byType(Scrollable).first);
+      await tester.scrollUntilVisible(find.byKey(TourKeys.progress), 300, scrollable: find.byType(Scrollable).first);
       expect(find.byType(MiniTile), findsWidgets);
       await _done(tester, s);
     });
