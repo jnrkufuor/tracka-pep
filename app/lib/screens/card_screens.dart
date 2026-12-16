@@ -688,7 +688,7 @@ class _PlayerCardHeroState extends State<PlayerCardHero> with SingleTickerProvid
   void _settle(double to, {double velocity = 0}) {
     if (to != _to) Haptic.tick();
     _to = to;
-    Motion.springTo(context, _flip, to, spring: Springs.card, velocity: velocity);
+    Motion.springTo(context, _flip, to, spring: MotionSprings.card, velocity: velocity);
   }
 
   void _turn() => _settle(_to == 0 ? 1 : 0);

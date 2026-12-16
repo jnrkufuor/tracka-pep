@@ -706,7 +706,11 @@ class _SessionDoneScreenState extends State<SessionDoneScreen> {
       Navigator.of(context).pop(true);
       showToast(context, 'Training logged', detail: next);
       // Stage 7f: Pep gives one small hop (not when something hurts).
-      if (!hurt) PepFace.cheer() else Haptic.confirm();
+      if (!hurt) {
+        PepFace.cheer();
+      } else {
+        Haptic.confirm();
+      }
     } catch (e) {
       if (!mounted) return;
       setState(() => saving = false);

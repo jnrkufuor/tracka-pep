@@ -1132,7 +1132,7 @@ class _DragToCloseState extends State<DragToClose> with SingleTickerProviderStat
     if (Motion.reduced(context)) {
       _y.value = 0;
     } else {
-      _y.animateWith(SpringSimulation(Springs.settle, _y.value, 0, velocity));
+      _y.animateWith(SpringSimulation(MotionSprings.settle, _y.value, 0, velocity));
     }
   }
 

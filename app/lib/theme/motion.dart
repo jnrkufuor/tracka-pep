@@ -63,7 +63,7 @@ class Motion {
 
   /// Runs [c] to [to] on a [spring], carrying the finger's [velocity] (a
   /// drag let go mid-swipe keeps its speed). Reduced motion: jumps there.
-  static TickerFuture springTo(BuildContext context, AnimationController c, double to, {SpringDescription spring = Springs.settle, double velocity = 0}) {
+  static TickerFuture springTo(BuildContext context, AnimationController c, double to, {SpringDescription spring = MotionSprings.settle, double velocity = 0}) {
     if (reduced(context)) {
       c.value = to;
       return TickerFuture.complete();
@@ -78,8 +78,8 @@ class Motion {
 /// RATIO says how it settles: 1 settles with no overshoot (what Tracka uses
 /// for most things, the brief asks for no bouncing), below 1 overshoots a
 /// little. Stiffness is how quick: higher, snappier.
-class Springs {
-  Springs._();
+class MotionSprings {
+  MotionSprings._();
 
   /// A press letting go: quick, no overshoot.
   static const press = SpringDescription(mass: 1, stiffness: 900, damping: 60); // ratio 1.0
