@@ -113,7 +113,7 @@ class PlayerCardView extends StatelessWidget {
             for (final (i, sk) in c.skills.indexed)
               Container(
                 padding: const EdgeInsets.symmetric(vertical: 12),
-                decoration: i == c.skills.length - 1 ? null : const BoxDecoration(border: Border(bottom: BorderSide(color: Tk.line))),
+                decoration: null, // Round 6: no lines in lists
                 child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -135,7 +135,7 @@ class PlayerCardView extends StatelessWidget {
             for (final (i, b) in c.bests.indexed)
               Container(
                 padding: const EdgeInsets.symmetric(vertical: 12),
-                decoration: i == c.bests.length - 1 ? null : const BoxDecoration(border: Border(bottom: BorderSide(color: Tk.line))),
+                decoration: null, // Round 6: no lines in lists
                 child: Row(children: [
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -731,15 +731,18 @@ class _PlayerCardHeroState extends State<PlayerCardHero> with SingleTickerProvid
           builder: (_, c) => Align(
             alignment: Alignment.bottomCenter,
             child: SizedBox(
-              height: c.maxHeight * (hasPhoto ? .55 : .7),
+              height: c.maxHeight * (hasPhoto ? .45 : .7),
               width: c.maxWidth,
               child: ShaderMask(
                 blendMode: BlendMode.dstIn,
                 shaderCallback: (r) => const LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  colors: [Color(0x00000000), Color(0xFF000000)],
-                  stops: [0, .6],
+                  // Round 6: lighter, so the photo shows through. The mesh
+                  // tops out at 70% under the name (was solid) and only
+                  // over the bottom part of the photo.
+                  colors: [Color(0x00000000), Color(0xB3000000)],
+                  stops: [0, .75],
                 ).createShader(r),
                 child: const WarmMesh(),
               ),
@@ -829,7 +832,12 @@ class _PlayerCardHeroState extends State<PlayerCardHero> with SingleTickerProvid
                               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                                 label(k),
                                 const SizedBox(height: 3),
-                                Text(v, maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15.5, height: 1.25, fontWeight: FontWeight.w600, color: Colors.white)),
+                                // Round 6: the weaker foot as five dots, filled up to
+                                // the player's level ("5 of 5" read oddly).
+                                if (k == 'Weaker foot' && int.tryParse(v) != null)
+                                  FootDots(level: int.parse(v))
+                                else
+                                  Text(v, maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15.5, height: 1.25, fontWeight: FontWeight.w600, color: Colors.white)),
                               ]),
                             ),
                           ),
@@ -964,4 +972,31 @@ class _ShareAction extends StatelessWidget {
           Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5, color: Tk.inkSoft)),
         ]),
       ));
+}
+
+
+/// The weaker foot, 1 to 5, as five dots: filled up to the level, the rest
+/// grey (Round 6).
+class FootDots extends StatelessWidget {
+  const FootDots({super.key, required this.level});
+
+  final int level;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        label: 'Weaker foot $level of 5',
+        excludeSemantics: true,
+        child: Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            for (var i = 1; i <= 5; i++)
+              Container(
+                width: 10,
+                height: 10,
+                margin: const EdgeInsets.only(right: 5),
+                decoration: BoxDecoration(shape: BoxShape.circle, color: i <= level ? Colors.white : Colors.white.withValues(alpha: .25)),
+              ),
+          ]),
+        ),
+      );
 }

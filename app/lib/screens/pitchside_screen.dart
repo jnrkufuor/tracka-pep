@@ -261,7 +261,7 @@ class PastChallenges extends StatelessWidget {
         for (final (i, p) in past.indexed)
           Container(
             padding: const EdgeInsets.symmetric(vertical: 14),
-            decoration: i == past.length - 1 ? null : const BoxDecoration(border: Border(bottom: BorderSide(color: Tk.line))),
+            decoration: null, // Round 6: no lines in lists
             child: Row(children: [
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

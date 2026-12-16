@@ -174,16 +174,17 @@ class _Dots extends StatelessWidget {
 }
 
 
-/// A silent preview of a clip (Stage 7d): the first [clip] plays, then it
-/// waits [rest] and starts again, so a row of videos feels alive without
-/// becoming noise. Concept: PROGRESSIVE ENHANCEMENT. The cover is drawn
+/// A silent preview of a clip (Stage 7d, round 6): the first [clip] plays
+/// [loops] times back to back with no gap, then it rests for [rest] and goes
+/// again, so a row of videos feels alive without becoming noise. Concept: PROGRESSIVE ENHANCEMENT. The cover is drawn
 /// underneath; if the video can't load (offline, slow, a test), the cover is
 /// simply what you see. It never plays with "reduce motion" on.
 class ReelPreview extends StatefulWidget {
-  const ReelPreview({super.key, required this.url, this.clip = const Duration(milliseconds: 3500), this.rest = const Duration(milliseconds: 2500)});
+  const ReelPreview({super.key, required this.url, this.clip = const Duration(milliseconds: 3500), this.loops = 3, this.rest = const Duration(seconds: 4)});
 
   final String url;
   final Duration clip;
+  final int loops;
   final Duration rest;
 
   /// Off under widget tests (no video plugin there, and no timers left over).
@@ -198,6 +199,8 @@ class _ReelPreviewState extends State<ReelPreview> {
   Timer? _wait;
   bool _ready = false;
   bool _resting = false;
+  bool _seeking = false;
+  int _played = 0;
 
   @override
   void initState() {
@@ -221,9 +224,17 @@ class _ReelPreviewState extends State<ReelPreview> {
 
   void _tick() {
     final c = _c;
-    if (c == null || _resting || !c.value.isPlaying) return;
+    if (c == null || _resting || _seeking || !c.value.isPlaying) return;
     final end = c.value.duration < widget.clip ? c.value.duration - const Duration(milliseconds: 100) : widget.clip;
     if (c.value.position >= end) {
+      _played++;
+      if (_played < widget.loops) {
+        // Straight back to the start: no pause between these.
+        _seeking = true;
+        c.seekTo(Duration.zero).whenComplete(() => _seeking = false);
+        return;
+      }
+      _played = 0;
       _resting = true;
       c.pause();
       _wait = Timer(widget.rest, () async {

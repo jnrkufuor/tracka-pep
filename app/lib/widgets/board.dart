@@ -387,7 +387,9 @@ class BRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final row = Container(
       padding: const EdgeInsets.symmetric(vertical: 12),
-      decoration: divider ? const BoxDecoration(border: Border(bottom: BorderSide(color: Tk.line))) : null,
+      // Round 6 (option E): lists have no lines; space and section titles
+      // group the rows. [divider] is kept so callers needn't change.
+      decoration: null,
       child: Row(children: [
         if (leading != null)
           Container(
@@ -751,7 +753,9 @@ class BSettingRow extends StatelessWidget {
     final row = Container(
       constraints: const BoxConstraints(minHeight: 56),
       padding: const EdgeInsets.symmetric(vertical: 12),
-      decoration: divider ? const BoxDecoration(border: Border(bottom: BorderSide(color: Tk.line))) : null,
+      // Round 6 (option E): lists have no lines; space and section titles
+      // group the rows. [divider] is kept so callers needn't change.
+      decoration: null,
       child: Row(children: [
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [

@@ -137,7 +137,7 @@ class _Moments extends StatelessWidget {
                 child: Container(
                   padding: const EdgeInsets.symmetric(vertical: 12),
                   decoration: BoxDecoration(
-                    border: i == moments.length - 1 ? null : const Border(bottom: BorderSide(color: Tk.line)),
+                    // Round 6: no lines in lists
                   ),
                   child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Padding(padding: const EdgeInsets.only(top: 1), child: _TimeTag(m.atSeconds, background: tag, ink: tagInk)),

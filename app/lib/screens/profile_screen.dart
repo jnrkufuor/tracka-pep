@@ -175,7 +175,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ('Age', p.age == null ? '–' : '${p.age} (${ageGroupFor(p.age!)})'),
           ('Positions', p.positions.isEmpty ? '–' : p.positions.join(', ')),
           ('Foot', p.foot == null ? '–' : cap(p.foot!)),
-          ('Weaker foot', p.weakFoot == null ? '–' : '${p.weakFoot} of 5'),
+          ('Weaker foot', p.weakFoot == null ? '–' : '${p.weakFoot}'), // drawn as 5 dots on the card
           ('Height', p.heightM == null ? '–' : '${(p.heightM! * 100).round()} cm'),
           ('Level', cc?.level ?? (p.level == null ? '–' : _levelWords[p.level] ?? p.level!)),
           ('Club', p.club?.isNotEmpty ?? false ? p.club! : '–'),
@@ -377,7 +377,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             for (final (i, b) in bests.indexed)
               Container(
                 padding: const EdgeInsets.symmetric(vertical: 12),
-                decoration: i == bests.length - 1 ? null : const BoxDecoration(border: Border(bottom: BorderSide(color: Tk.line))),
+                decoration: null, // Round 6: no lines in lists
                 child: Row(children: [
                   IconTile(icon: b.unit == 's' ? 'clock' : 'target', size: 38),
                   const SizedBox(width: 12),
@@ -436,7 +436,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   List<Widget> _about(Profile p) {
     Widget detail(String k, String v, {bool last = false}) => Container(
           padding: const EdgeInsets.symmetric(vertical: 11),
-          decoration: last ? null : const BoxDecoration(border: Border(bottom: BorderSide(color: Tk.line))),
+          decoration: null, // Round 6: no lines in lists
           child: Row(children: [
             Expanded(child: Text(k, style: const TextStyle(fontSize: 14, color: Tk.muted))),
             Flexible(child: Text(v, textAlign: TextAlign.right, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: Tk.ink))),

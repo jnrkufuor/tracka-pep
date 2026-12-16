@@ -489,7 +489,7 @@ class NumberRow extends StatelessWidget {
         onTap: onTap,
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 12),
-          decoration: divider ? const BoxDecoration(border: Border(bottom: BorderSide(color: Tk.line))) : null,
+          decoration: null, // Round 6: no lines in lists
           child: Row(children: [
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -672,7 +672,7 @@ class NumberScreen extends StatelessWidget {
             for (final (i, r) in list.indexed)
               Container(
                 padding: const EdgeInsets.symmetric(vertical: 11),
-                decoration: i == list.length - 1 ? null : const BoxDecoration(border: Border(bottom: BorderSide(color: Tk.line))),
+                decoration: null, // Round 6: no lines in lists
                 child: Row(children: [
                   IconTile(icon: r.source == 'test' ? 'target' : 'clip', size: 36),
                   const SizedBox(width: 12),
@@ -975,7 +975,7 @@ class TestScreen extends StatelessWidget {
             for (final (i, (title, how)) in steps.indexed)
               Container(
                 padding: const EdgeInsets.symmetric(vertical: 12),
-                decoration: i == steps.length - 1 ? null : const BoxDecoration(border: Border(bottom: BorderSide(color: Tk.line))),
+                decoration: null, // Round 6: no lines in lists
                 child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Container(
                     width: 26,
