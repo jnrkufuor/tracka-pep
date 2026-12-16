@@ -432,7 +432,7 @@ class _PepFaceState extends State<PepFace> with TickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
     // Reduced motion (or a still Pep): no fades, no hop, just the face.
-    if (!_alive) return _face(context);
+    if (Motion.reduced(context) || !widget.breathe) return _face(context);
     final face = AnimatedSwitcher(
       duration: Motion.of(context, Motion.component),
       switchInCurve: Motion.arrive,
