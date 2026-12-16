@@ -343,7 +343,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final bests = focus?.bests ?? const [];
     return [
       if (areas != null) ...[
-        BLab('Your skill profile', link: 'About the areas', onLink: () => _go(const AreasScreen())),
+        BLab('Your skill profile', link: 'About', onLink: () => _go(const AreasScreen())),
         // Round 3, option C: the main position as a row, like the goal pill
         // and other rows: a glass circle with the short code, the name, a
         // chevron. It decides which skills Pep rates.

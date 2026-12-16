@@ -273,7 +273,13 @@ class _HomeScreenState extends State<HomeScreen> {
           child: ListView(
             padding: EdgeInsets.fromLTRB(16, 14, 16, 110 + MediaQuery.paddingOf(context).bottom),
             children: [
-              for (final (i, c) in children.indexed) ...[if (i > 0) const SizedBox(height: 14), FadeInUp(index: i, child: c)],
+              // One spacing rule (Stage 7c): a heading sits 10 under the
+              // section before it plus its own 10 (so 28 between sections),
+              // and its content 10 under it; cards in a section 12 apart.
+              for (final (i, c) in children.indexed) ...[
+                if (i > 0) SizedBox(height: c is BLab ? 18 : (children[i - 1] is BLab ? 10 : 12)),
+                FadeInUp(index: i, child: c),
+              ],
             ],
           ),
         ),
@@ -499,7 +505,7 @@ class _HomeCards {
     flushTiles();
     flushRows();
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      for (final (i, b) in blocks.indexed) ...[if (i > 0) const SizedBox(height: 10), b],
+      for (final (i, b) in blocks.indexed) ...[if (i > 0) SizedBox(height: b is ReelsRow ? 18 : 12), b],
     ]);
   }
 

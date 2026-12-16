@@ -438,7 +438,10 @@ class AuraCard extends StatelessWidget {
 /// A dark pill row with a coloured icon and a name: the + sheet, a clip's
 /// more menu, the New clip choices. One look for every "pick one" list.
 class PillRow extends StatelessWidget {
-  const PillRow({super.key, required this.icon, required this.title, required this.onTap, this.color, this.titleColor, this.sub, this.trailing});
+  const PillRow({super.key, required this.icon, required this.title, required this.onTap, this.color, this.titleColor, this.sub, this.trailing, this.suggested = false});
+
+  /// Pep suggests this one: a very thin glass edge in Pep's gradient (Stage 7c).
+  final bool suggested;
 
   final String icon;
   final String title;
@@ -459,14 +462,20 @@ class PillRow extends StatelessWidget {
         padding: const EdgeInsets.only(bottom: 8),
         child: Semantics(
           button: true,
-          label: sub == null ? title : '$title. $sub',
+          label: [title, if (sub != null) sub!, if (suggested) 'Pep suggests this'].join('. '),
           excludeSemantics: true,
           child: Pressable(
             onTap: onTap,
             child: Container(
               constraints: const BoxConstraints(minHeight: Tk.pillRow),
               padding: const EdgeInsets.fromLTRB(7, 7, 18, 7),
-              decoration: BoxDecoration(color: Tk.pill, borderRadius: BorderRadius.circular(999)),
+              decoration: suggested
+                  ? ShapeDecoration(
+                      color: Tk.pill,
+                      shape: StadiumBorder(side: BorderSide(color: Tk.pep.withValues(alpha: .45), width: .8)),
+                      shadows: [BoxShadow(color: Tk.pep.withValues(alpha: .18), blurRadius: 14, spreadRadius: -4)],
+                    )
+                  : BoxDecoration(color: Tk.pill, borderRadius: BorderRadius.circular(999)),
               child: Row(children: [
                 IconTile(icon: icon, color: color, size: 42),
                 const SizedBox(width: 12),

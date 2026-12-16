@@ -26,16 +26,18 @@ class ReelsRow extends StatelessWidget {
   /// "See all". Null: opens the feed with these posts.
   final VoidCallback? onSeeAll;
 
-  static const cardWidth = 150.0;
-  static const cardHeight = 266.0;
+  /// About 45% of the screen wide (Stage 7c), 9:16 tall.
+  static double widthOf(BuildContext context) => (MediaQuery.sizeOf(context).width * .45).clamp(140.0, 260.0);
+  static double heightOf(BuildContext context) => widthOf(context) * 16 / 9;
 
   @override
   Widget build(BuildContext context) {
     void open(int i) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => FeedScreen(posts: posts, startAt: i)));
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       BLab(title, link: 'See all', onLink: onSeeAll ?? () => open(0)),
+      const SizedBox(height: 10),
       SizedBox(
-        height: cardHeight,
+        height: heightOf(context),
         child: ListView.separated(
           scrollDirection: Axis.horizontal,
           clipBehavior: Clip.none,
@@ -66,7 +68,7 @@ class ReelCard extends StatelessWidget {
       button: true,
       label: '${p.author.shirtName}. $respect respect. ${p.caption}',
       child: SizedBox(
-        width: ReelsRow.cardWidth,
+        width: ReelsRow.widthOf(context),
         child: Pressable(
           onTap: onTap,
           child: ClipRRect(

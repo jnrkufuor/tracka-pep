@@ -332,7 +332,7 @@ class ChallengeList extends StatelessWidget {
             label: 'Just for fun',
             title: f.name,
             details: [('users', count(f.playersIn)), ('clock', 'Any time')],
-            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ChallengeRecordScreen.forFun(f))).then((_) => reload()),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ChallengeRecordScreen.forFun(f, aura: Modules.challengeAt(n + 1)))).then((_) => reload()),
           ),
         ]
       else if (c.fun.isNotEmpty) ...[
@@ -361,7 +361,7 @@ class ChallengeList extends StatelessWidget {
                       label: 'Just for fun',
                       title: f.name,
                       details: [('users', count(f.playersIn)), ('clock', 'Any time')],
-                      onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ChallengeRecordScreen.forFun(f))).then((_) => reload()),
+                      onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ChallengeRecordScreen.forFun(f, aura: Modules.challengeAt(i + 1)))).then((_) => reload()),
                     ),
                   ),
                 ),
@@ -534,7 +534,11 @@ class _AllChallengesScreenState extends State<AllChallengesScreen> {
 /// do in numbered steps, a safety note, then Start. Pep counts your try from
 /// the video; it stays private unless you post it.
 class ChallengeRecordScreen extends StatelessWidget {
-  const ChallengeRecordScreen({super.key, required this.challenge, this.fun = false});
+  const ChallengeRecordScreen({super.key, required this.challenge, this.fun = false, this.aura});
+
+  /// The colour of the card that opened this page (Stage 7c): the page's
+  /// card keeps its parent's colour. Null: this week's orange.
+  final Aura? aura;
 
   final WeeklyChallenge challenge;
 
@@ -544,8 +548,9 @@ class ChallengeRecordScreen extends StatelessWidget {
   final bool fun;
 
   /// The same page for a fun challenge.
-  static Widget forFun(({String id, String name, String how, int playersIn}) f) => ChallengeRecordScreen(
+  static Widget forFun(({String id, String name, String how, int playersIn}) f, {Aura? aura}) => ChallengeRecordScreen(
         fun: true,
+        aura: aura,
         challenge: WeeklyChallenge(id: f.id, name: f.name, group: 'Just for fun', how: f.how, drill: '', endsOn: DateTime(2100), steps: [f.how], playersIn: f.playersIn),
       );
 
@@ -556,7 +561,7 @@ class ChallengeRecordScreen extends StatelessWidget {
         title: challenge.name,
         sub: fun ? 'Any time' : 'Ends ${DateFormat('EEEE d MMMM').format(challenge.endsOn)}',
         children: [
-          ChallengeAura(challenge: challenge, big: true, label: fun ? 'Just for fun' : 'Challenge of the week'),
+          ChallengeAura(challenge: challenge, big: true, label: fun ? 'Just for fun' : 'Challenge of the week', aura: aura),
           if (challenge.best != null || challenge.tries > 0)
             Panel(
               child: Row(children: [
@@ -615,7 +620,10 @@ class _Num extends StatelessWidget {
 /// A challenge as an aura card, coloured from the one source ([Modules]),
 /// so it looks the same on Home, Pitchside and its own page.
 class ChallengeAura extends StatelessWidget {
-  const ChallengeAura({super.key, required this.challenge, required this.label, this.big = false, this.onTap, this.body, this.wide = false});
+  const ChallengeAura({super.key, required this.challenge, required this.label, this.big = false, this.onTap, this.body, this.wide = false, this.aura});
+
+  /// Overrides the colour (a fun challenge keeps its list colour).
+  final Aura? aura;
 
   /// A full-width frosted "Film your go" button at the bottom (the Challenges page).
   final bool wide;
@@ -634,7 +642,7 @@ class ChallengeAura extends StatelessWidget {
     final days = w.endsOn.difference(DateTime.now()).inDays + 1;
     String count(int n) => n >= 1000 ? '${(n / 1000).toStringAsFixed(1)}k' : '$n';
     return AuraCard(
-      aura: Modules.challengeAt(0), // this week's is always orange
+      aura: aura ?? Modules.challengeAt(0), // this week's is always orange
       icon: 'trophy',
       image: w.image ?? Modules.photoFor(w.name),
       big: big,

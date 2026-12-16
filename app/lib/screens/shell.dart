@@ -378,18 +378,13 @@ class PlusMenu extends StatelessWidget {
             'academy' || 'discover' => 'video',
             _ => null,
           };
-    // Pep's suggestion: his small face instead of a loud SUGGESTED badge (Stage 7b).
-    Widget chip() => Semantics(label: 'Pep suggests this', child: const PepFace(PepMood.happy, size: 26, color: Tk.pep, breathe: false));
 
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      if (extra != null) ...[
-        Text('Suggested for you', style: TType.eyebrow.copyWith(color: Tk.muted)),
-        const SizedBox(height: 8),
-        PillRow(icon: extra.$1, title: extra.$2, sub: extra.$3, onTap: extra.$4),
-        const SizedBox(height: 6),
-      ],
-      PillRow(icon: 'camera', title: 'Add a video', sub: 'Private until you share it', trailing: mark == 'video' ? chip() : null, onTap: () => go(const UploadScreen())),
-      PillRow(icon: 'trophy', title: 'Try a challenge', trailing: mark == 'challenge' ? chip() : null, onTap: challenge),
+      // Pep's suggestion: no label or badge, just a very thin glass edge in
+      // Pep's gradient around the row he suggests (Stage 7c).
+      if (extra != null) PillRow(icon: extra.$1, title: extra.$2, sub: extra.$3, suggested: true, onTap: extra.$4),
+      PillRow(icon: 'camera', title: 'Add a video', sub: 'Private until you share it', suggested: mark == 'video', onTap: () => go(const UploadScreen())),
+      PillRow(icon: 'trophy', title: 'Try a challenge', suggested: mark == 'challenge', onTap: challenge),
       PillRow(
         icon: 'calendar',
         title: 'Plan a game',

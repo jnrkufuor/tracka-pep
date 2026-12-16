@@ -579,7 +579,8 @@ class _SessionScreenState extends State<SessionScreen> {
                           const SizedBox(width: 12),
                           Expanded(
                             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                              Text(x.name, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: live && i < at ? Tk.faint : Tk.ink)),
+                              // Step names in the header font (Stage 7c), like every title.
+                              Text(x.name, style: TType.rowTitle.copyWith(fontSize: 16, color: live && i < at ? Tk.faint : Tk.ink)),
                               const SizedBox(height: 2),
                               Text(x.how, maxLines: live && i == at ? 1 : 3, overflow: TextOverflow.ellipsis, style: bNote),
                             ]),
@@ -590,16 +591,12 @@ class _SessionScreenState extends State<SessionScreen> {
                       ),
                   ]),
                 ),
-                // Say it plainly, as a real button: film this one and Pep counts it.
-                if (film != null) ...[
-                  const SizedBox(height: 12),
-                  BCta('Film: ${film.name}', icon: 'camera', ghost: true,
-                      onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => UploadScreen(drill: film.film)))),
+                // Filming moved to the coloured button at the bottom (Stage 7c).
+                if (film != null && !live)
                   const Padding(
-                    padding: EdgeInsets.only(top: 6),
-                    child: Text('Pep counts it for you from the video.', textAlign: TextAlign.center, style: bNote),
+                    padding: EdgeInsets.only(top: 10),
+                    child: Text('Film the test and Pep counts it for you from the video.', textAlign: TextAlign.center, style: bNote),
                   ),
-                ],
                 const SizedBox(height: 18),
                 SafetyNote(p.safety),
                 const SizedBox(height: 18),
@@ -614,6 +611,16 @@ class _SessionScreenState extends State<SessionScreen> {
               ]),
             ),
           ),
+          // The inner-page template: the main action, coloured, at the bottom.
+          bottomNavigationBar: !live && p.status == 'planned' && p.mode != 'rest' && (film != null || p.steps.isNotEmpty)
+              ? SafeArea(
+                  minimum: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+                  child: film != null
+                      ? BCta('Film: ${film.name}', icon: 'camera',
+                          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => UploadScreen(drill: film.film))))
+                      : BCta(p.date.isAfter(DateTime.now()) ? 'Coming up' : 'Start', onTap: p.date.isAfter(DateTime.now()) ? null : () => _toggle(p)),
+                )
+              : null,
         );
       },
     );

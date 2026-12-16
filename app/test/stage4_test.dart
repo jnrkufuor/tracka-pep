@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import 'package:tracka/widgets/ds.dart' show PillRow;
 import 'package:tracka/screens/card_screens.dart' show PlayerCardHero;
 import 'package:tracka/screens/pitchside_screen.dart' show ChallengeResultScreen, PitchsideScreen;
 import 'package:tracka/screens/profile_screen.dart';
@@ -171,14 +172,14 @@ void main() {
 
     testWidgets("a plan goal with a session today suggests it, once", (tester) async {
       final s = await _pump(tester, const PlusMenu(), goal: 'school');
-      expect(find.text('Suggested for you'), findsOneWidget);
-      expect(find.textContaining("Today's session"), findsOneWidget);
+      // Suggested by Pep: the row has the thin Pep edge (no label any more).
+      expect(find.byWidgetPredicate((w) => w is PillRow && w.suggested && w.title.startsWith("Today's session")), findsOneWidget);
       await _done(tester, s);
     });
 
     testWidgets('in pain: no suggestion', (tester) async {
       final s = await _pump(tester, const PlusMenu(), goal: 'school', extra: {'/v1/health': {'status': 'pain'}});
-      expect(find.text('Suggested for you'), findsNothing);
+      expect(find.byWidgetPredicate((w) => w is PillRow && w.suggested), findsNothing);
       await _done(tester, s);
     });
 

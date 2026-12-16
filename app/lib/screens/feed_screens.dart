@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:video_player/video_player.dart';
@@ -6,6 +8,7 @@ import '../api/models.dart';
 import '../state/app_state.dart';
 import '../theme/theme.dart';
 import '../widgets/ds.dart';
+import '../widgets/player.dart';
 import '../widgets/pep.dart';
 import 'guardian_screens.dart';
 import 'pitchside_screen.dart' show ChallengeAura, ChallengeRecordScreen, EventRow;
@@ -224,12 +227,28 @@ class _FeedPageState extends State<FeedPage> {
           gradient: LinearGradient(begin: Alignment.center, end: Alignment.bottomCenter, colors: [Color(0x00000000), Color(0xCC000000)]),
         ),
       ),
+      // Move through the clip, or pause it (Stage 7c): the same slider as
+      // the video page, over the bottom of the video.
+      if (c != null && c.value.isInitialized)
+        Positioned(left: 12, right: 12, bottom: 4, child: VideoScrubber(controller: c, onLight: true)),
+      // Tap to pause: the play button shows while it's paused.
+      if (c != null && c.value.isInitialized)
+        IgnorePointer(
+          child: ValueListenableBuilder<VideoPlayerValue>(
+            valueListenable: c,
+            builder: (_, v, __) => AnimatedOpacity(
+              opacity: v.isPlaying ? 0 : 1,
+              duration: const Duration(milliseconds: 150),
+              child: const Center(child: Glass(strong: true, child: SizedBox(width: 64, height: 64, child: Center(child: TIcon('play', size: 24, color: Colors.white))))),
+            ),
+          ),
+        ),
       Positioned(
         right: 10,
         bottom: 110,
         child: Column(children: [
           // On a photo: white, or the icon's job colour when on. Never lime.
-          _Side(icon: 'heart', label: '${p.respect}', on: p.respected, colour: Tk.red, onTap: p.mine ? null : _respect, semantic: 'Respect'),
+          _Side(icon: 'heart', label: '${p.respect}', on: p.respected, colour: Tk.red, onTap: _respect, semantic: 'Respect'),
           _Side(icon: 'bookmark', label: 'Save', on: p.saved, colour: Tk.gold, onTap: _save, semantic: 'Save'),
           _Side(icon: 'settings', label: 'More', onTap: () => showPostMenu(context, p), semantic: 'More'),
         ]),
@@ -237,7 +256,7 @@ class _FeedPageState extends State<FeedPage> {
       Positioned(
         left: 16,
         right: 80,
-        bottom: 40,
+        bottom: 56,
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           InkWell(
             onTap: p.mine ? null : () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => PlayerScreen(id: p.author.id))),
@@ -310,7 +329,28 @@ class _Side extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
             child: Column(children: [
-              Glass(child: SizedBox(width: 46, height: 46, child: Center(child: TIcon(icon, size: 20, color: on ? colour : Colors.white)))),
+              Glass(
+                strong: true,
+                child: SizedBox(
+                  width: 46,
+                  height: 46,
+                  // Liking pops the heart; saving floats the bookmark up (Stage 7c).
+                  child: Center(
+                    child: TweenAnimationBuilder<double>(
+                      key: ValueKey(on),
+                      tween: Tween(begin: 0, end: 1),
+                      duration: Duration(milliseconds: Motion.reduced(context) ? 0 : 360),
+                      builder: (_, t, child) {
+                        final bump = math.sin(t * math.pi);
+                        return icon == 'bookmark'
+                            ? Transform.translate(offset: Offset(0, -5 * bump), child: child)
+                            : Transform.scale(scale: 1 + .3 * bump, child: child);
+                      },
+                      child: TIcon(icon, size: 20, color: on ? colour : Colors.white),
+                    ),
+                  ),
+                ),
+              ),
               const SizedBox(height: 4),
               Text(label, style: const TextStyle(fontSize: 11.5, color: Colors.white, fontWeight: FontWeight.w500)),
             ]),

@@ -284,7 +284,7 @@ class VisualTile extends StatelessWidget {
 
 /// Lay out tiles two to a row; a tile on its own goes full width, wide.
 class TileGrid extends StatelessWidget {
-  const TileGrid({super.key, required this.tiles, this.gap = 10});
+  const TileGrid({super.key, required this.tiles, this.gap = 12});
 
   /// Each tile built for its slot: `wide` when it's alone on its row.
   final List<Widget Function(bool wide)> tiles;
