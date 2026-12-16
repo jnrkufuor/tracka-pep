@@ -554,8 +554,8 @@ class Video {
         status: j['status'] as String? ?? 'QUEUED',
         overallScore: _i(j['overallScore']),
         confidence: j['confidence'] as String?,
-        thumbnailUrl: j['thumbnailUrl'] as String?,
-        videoUrl: j['videoUrl'] as String?,
+        thumbnailUrl: absUrl(j['thumbnailUrl'] as String?),
+        videoUrl: absUrl(j['videoUrl'] as String?),
         overlayUrl: j['overlayUrl'] as String?,
         error: j['error'] as String?,
         analysis: j['analysis'] == null ? null : Analysis.fromJson(j['analysis'] as Map<String, dynamic>),
@@ -646,7 +646,7 @@ class ReviewTip {
         videoId: j['videoId'] as String?,
         videoTitle: j['videoTitle'] as String?,
         clipType: j['clipType'] as String?,
-        thumbnailUrl: j['thumbnailUrl'] as String?,
+        thumbnailUrl: absUrl(j['thumbnailUrl'] as String?),
       );
 }
 
@@ -1161,7 +1161,7 @@ class PlayerCard {
             (
               id: (c as Map)['id'] as String,
               title: c['title'] as String? ?? '',
-              thumbnailUrl: c['thumbnailUrl'] as String?,
+              thumbnailUrl: absUrl(c['thumbnailUrl'] as String?),
               videoUrl: c['videoUrl'] as String,
               date: c['date'] as String? ?? '',
             ),
@@ -1255,7 +1255,7 @@ class FeedPost {
         videoUrl: j['videoUrl'] as String,
         caption: j['caption'] as String? ?? '',
         challenge: j['challenge'] as String?,
-        thumbnailUrl: j['thumbnailUrl'] as String?,
+        thumbnailUrl: absUrl(j['thumbnailUrl'] as String?),
         respect: _i(j['respect']) ?? 0,
         respected: j['respected'] as bool? ?? false,
         saved: j['saved'] as bool? ?? false,
