@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:tracka/screens/guardian_screens.dart';
+import 'package:tracka/screens/card_screens.dart' show PlayerCardHero;
 import 'package:tracka/screens/profile_screen.dart';
 import 'package:tracka/screens/shell.dart';
 import 'package:tracka/state/app_state.dart';
@@ -82,8 +83,10 @@ void main() {
 
   testWidgets('age and age group always agree', (tester) async {
     final s = await _pump(tester, const ProfileScreen(), goal: 'school', fresh: true);
-    expect(find.text('20 (Adult)'), findsOneWidget);
-    expect(find.textContaining('(U17)'), findsNothing);
+    // Stage 7b: the details are on the back of the card.
+    final hero = tester.widget<PlayerCardHero>(find.byType(PlayerCardHero));
+    expect(hero.facts.firstWhere((f) => f.$1 == 'Age').$2, '20 (Adult)');
+    expect(hero.facts.any((f) => f.$2.contains('(U17)')), isFalse);
     await _done(tester, s);
   });
 
