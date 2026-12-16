@@ -133,7 +133,8 @@ void main() {
       final plan = resolveHome(f);
       expect(plan.primary, HomeCard.pathway);
       expect(plan.all, isNot(contains(HomeCard.session)));
-      expect(plan.all, isNot(contains(HomeCard.week)));
+      // Stage 7d: the plan only as an offer (a starter), never a plan.
+      expect(plan.starters.contains(HomeCard.week) || !plan.all.contains(HomeCard.week), isTrue);
     });
 
     test('Improve turned off: no sessions, focus or week on Home', () {
