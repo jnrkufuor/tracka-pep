@@ -510,6 +510,12 @@ async def upload(
                 503,
                 "We couldn't save your clip right now. It's still on your phone: try again in a few minutes.",
             ) from None
+        watch = m.review or m.clip_type == "drill" or bool(m.challenge)
+        # No Pep, no cover from Pep: take one ourselves (pep/players/thumbs.py).
+        if not watch:
+            from . import thumbs
+
+            thumbs.make(Path(tmp.name), video_id)
 
     watch = m.review or m.clip_type == "drill" or bool(m.challenge)
     job_id = None

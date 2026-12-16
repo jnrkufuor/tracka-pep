@@ -135,7 +135,7 @@ class _PressableState extends State<Pressable> {
   void _release() {
     if (!_down) return;
     final shown = DateTime.now().difference(_since);
-    const minimum = Duration(milliseconds: 140);
+    const minimum = Duration(milliseconds: 90);
     if (shown >= minimum) {
       if (mounted) setState(() => _down = false);
     } else {
@@ -151,8 +151,9 @@ class _PressableState extends State<Pressable> {
     // clear (93%, a little dimmer, 90 ms). Out: springs back past 100% and
     // settles (easeOutBack, 380 ms), so every tap visibly "lands".
     final reduced = Motion.reduced(context);
-    final dIn = reduced ? Duration.zero : const Duration(milliseconds: 90);
-    final dOut = reduced ? Duration.zero : const Duration(milliseconds: 380);
+    // Stage 7b (felt laggy): a lighter press (97%) and a quicker spring back.
+    final dIn = reduced ? Duration.zero : const Duration(milliseconds: 70);
+    final dOut = reduced ? Duration.zero : const Duration(milliseconds: 220);
     return Semantics(
       button: widget.onTap != null,
       label: widget.semanticLabel,
@@ -164,10 +165,10 @@ class _PressableState extends State<Pressable> {
         onTapUp: (_) => _release(),
         onTapCancel: _release,
         child: AnimatedOpacity(
-          opacity: _down ? 0.8 : 1,
+          opacity: _down ? 0.85 : 1,
           duration: _down ? dIn : dOut,
           child: AnimatedScale(
-            scale: _down ? 0.93 : 1,
+            scale: _down ? 0.97 : 1,
             duration: _down ? dIn : dOut,
             curve: _down ? Curves.easeOut : Curves.easeOutBack,
             child: widget.child,
@@ -1390,9 +1391,11 @@ class _FadeInUpState extends State<FadeInUp> with SingleTickerProviderStateMixin
   // The wait is part of the animation (no timers): it starts at once, and
   // nothing moves until this item's turn.
   // Feedback 9: start a moment later (90 ms), once the page has settled in.
-  late final int _wait = 90 + 35 * widget.index.clamp(0, 10);
-  late final AnimationController _c = AnimationController(vsync: this, duration: Duration(milliseconds: _wait + 380));
-  late final double _from = _wait / (_wait + 380);
+  // Stage 7b (felt laggy): no wait before the first item, a shorter stagger
+  // and a shorter move, so a page is readable almost at once.
+  late final int _wait = 20 * widget.index.clamp(0, 6);
+  late final AnimationController _c = AnimationController(vsync: this, duration: Duration(milliseconds: _wait + 240));
+  late final double _from = _wait / (_wait + 240);
   late final Animation<double> _move = CurvedAnimation(parent: _c, curve: Interval(_from, 1, curve: Curves.easeOutCubic));
   late final Animation<double> _fade = CurvedAnimation(parent: _c, curve: Interval(_from, _from + (1 - _from) * .6));
 
@@ -1640,8 +1643,8 @@ class _ConfirmTwicePageState extends State<_ConfirmTwicePage> {
 class ExpandRoute<T> extends PageRouteBuilder<T> {
   ExpandRoute({required Widget page, required Rect origin})
       : super(
-          transitionDuration: const Duration(milliseconds: 420),
-          reverseTransitionDuration: const Duration(milliseconds: 340),
+          transitionDuration: const Duration(milliseconds: 320),
+          reverseTransitionDuration: const Duration(milliseconds: 260),
           pageBuilder: (_, __, ___) => page,
           transitionsBuilder: (context, anim, _, child) {
             if (MediaQuery.of(context).disableAnimations) return child;

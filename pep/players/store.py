@@ -34,7 +34,7 @@ from sqlalchemy import (
 )
 
 from .. import db
-from . import details, training  # noqa: F401  (their tables must exist before delete_user walks them)
+from . import details, thumbs, training  # noqa: F401  (their tables must exist before delete_user walks them)
 
 users = Table(
     "users",
@@ -163,6 +163,10 @@ def delete_user(uid: str) -> list[str]:
     with db.engine().begin() as c:
         for v in c.execute(select(videos).where(videos.c.user_id == uid)):
             keys.append(v.video_key)
+            # The cover the API made for a clip Pep didn't watch (thumbs.py).
+            for t in c.execute(select(thumbs.video_thumbs).where(thumbs.video_thumbs.c.video_id == v.id)):
+                keys.append(t.thumb_key)
+            c.execute(delete(thumbs.video_thumbs).where(thumbs.video_thumbs.c.video_id == v.id))
             if v.job_id:
                 job = c.execute(select(db.jobs).where(db.jobs.c.id == v.job_id)).first()
                 if job is not None:
@@ -310,7 +314,19 @@ def list_videos(uid: str, limit: int = 200) -> list[dict]:
         .limit(limit)
     )
     with db.engine().connect() as c:
-        return [_aware(dict(r._mapping)) for r in c.execute(q)]
+        return with_covers([_aware(dict(r._mapping)) for r in c.execute(q)])
+
+
+def with_covers(rows: list[dict]) -> list[dict]:
+    """Fill in the cover the API made for clips Pep didn't watch (thumbs.py)."""
+    from . import thumbs
+
+    missing = [r["id"] for r in rows if not r.get("thumb_key")]
+    made = thumbs.keys(missing)
+    for r in rows:
+        if not r.get("thumb_key") and r["id"] in made:
+            r["thumb_key"] = made[r["id"]]
+    return rows
 
 
 def get_video(uid: str, video_id: str) -> dict | None:
@@ -328,7 +344,7 @@ def get_video(uid: str, video_id: str) -> dict | None:
     )
     with db.engine().connect() as c:
         row = c.execute(q).first()
-        return _aware(dict(row._mapping)) if row else None
+    return with_covers([_aware(dict(row._mapping))])[0] if row else None
 
 
 def rename_video(uid: str, video_id: str, title: str) -> bool:

@@ -253,7 +253,7 @@ class _HomeScreenState extends State<HomeScreen> {
       ],
       // Up to three short summaries, each opening one place.
       if (_loaded && plan.supporting.isNotEmpty) ...[
-        const BLab('At a glance'),
+        const BLab('For you'),
         KeyedSubtree(key: TourKeys.progress, child: cards.summaries(plan.supporting)),
       ],
       // Anything else the player turned on in Customise.
@@ -674,7 +674,6 @@ class _HomeCards {
               colour: VisualTile.feedback,
               // Pep's own card: his face, in his colour.
               pep: s.isNewReview(v) ? PepMood.excited : PepMood.happy,
-              pepTint: true,
               eyebrow: s.isNewReview(v) ? 'Review ready' : 'Reviewed',
               title: 'Latest from Pep',
               sub: v.displayTitle,

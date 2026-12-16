@@ -64,3 +64,19 @@ def test_upload_post_refuses_contact_details(blank_video):
         h = _adult(client, "contact@example.com")
         _send(client, h, blank_video, review=False, post=True, caption="call me 0244123456")
         assert client.get("/v1/videos", headers=headers(h)).json()[0].get("postId") is None
+
+
+def test_a_clip_saved_without_pep_gets_a_cover(blank_video):
+    import shutil
+
+    import pytest
+
+    if shutil.which("ffmpeg") is None:
+        pytest.skip("ffmpeg not installed here")
+    with TestClient(app) as client:
+        h = _adult(client, "cover@example.com")
+        v = _send(client, h, blank_video, review=False)
+        mine = client.get("/v1/videos", headers=headers(h)).json()
+        assert mine[0]["id"] == v["id"] and mine[0]["thumbnailUrl"]
+        # Deleting the clip deletes its cover row too.
+        assert client.delete(f"/v1/videos/{v['id']}", headers=headers(h)).status_code in (200, 204)

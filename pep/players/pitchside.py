@@ -257,10 +257,12 @@ def _post_views(rows: list[dict], viewer: str, base: str) -> list[dict]:
     }
     vids = {
         r["id"]: r
-        for r in _rows(
-            select(store.videos.c.id, store.videos.c.video_key, db.jobs.c.thumb_key)
-            .select_from(store.videos.outerjoin(db.jobs, store.videos.c.job_id == db.jobs.c.id))
-            .where(store.videos.c.id.in_([r["video_id"] for r in rows]))
+        for r in store.with_covers(
+            _rows(
+                select(store.videos.c.id, store.videos.c.video_key, db.jobs.c.thumb_key)
+                .select_from(store.videos.outerjoin(db.jobs, store.videos.c.job_id == db.jobs.c.id))
+                .where(store.videos.c.id.in_([r["video_id"] for r in rows]))
+            )
         )
     }
     authors: dict[str, dict] = {}
