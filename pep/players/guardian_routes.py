@@ -18,7 +18,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from fastapi import APIRouter, Depends, Header, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
 from pydantic.alias_generators import to_camel
 
@@ -212,12 +212,48 @@ def guardian_page(uid: str) -> dict:
     }
 
 
-@router.get("/g/{code}")
-def open_link(code: str, x_guardian_session: str | None = Header(None)) -> dict:
-    """Without a session: just enough to say whose request it is. With one: the full page."""
+# ---- link-code lookups (Stage 6 safety item)
+# The 4-letter code only FINDS a request, but a short code can be guessed by
+# trying many. So each caller (by IP) gets a few wrong guesses per window;
+# after that, lookups answer 429 until the window passes. A real guardian
+# opens one link a few times; a guesser tries hundreds.
+LOOKUP_MISSES = 10
+LOOKUP_WINDOW_S = 15 * 60
+_misses: dict[str, list[float]] = {}
+
+
+def _caller(request: Request) -> str:
+    fwd = request.headers.get("x-forwarded-for", "")
+    return fwd.split(",")[0].strip() or (request.client.host if request.client else "?")
+
+
+def _find(code: str, request: Request) -> dict:
+    """guardian.by_code, with a limit on wrong guesses per caller.
+
+    Concept: RATE LIMITING failures, not successes. Counting only misses means
+    a guardian re-opening their own link is never blocked, while someone
+    walking through codes is stopped after a handful of tries.
+    """
+    import time
+
+    who, now = _caller(request), time.monotonic()
+    recent = [t for t in _misses.get(who, []) if now - t < LOOKUP_WINDOW_S]
+    if len(recent) >= LOOKUP_MISSES:
+        _misses[who] = recent
+        raise HTTPException(429, "Too many tries. Check the text for the right link and try again later.")
     g = guardian.by_code(code)
     if g is None:
+        recent.append(now)
+        _misses[who] = recent
         raise HTTPException(404, "This link doesn't work. Check the text for the right code.")
+    _misses[who] = recent
+    return g
+
+
+@router.get("/g/{code}")
+def open_link(code: str, request: Request, x_guardian_session: str | None = Header(None)) -> dict:
+    """Without a session: just enough to say whose request it is. With one: the full page."""
+    g = _find(code, request)
     uid = guardian.session_user(code, x_guardian_session)
     if uid is None:
         p, _ = _child(g["user_id"])
@@ -226,10 +262,8 @@ def open_link(code: str, x_guardian_session: str | None = Header(None)) -> dict:
 
 
 @router.post("/g/{code}/code", status_code=202)
-def send_page_code(code: str) -> dict:
-    g = guardian.by_code(code)
-    if g is None:
-        raise HTTPException(404, "This link doesn't work.")
+def send_page_code(code: str, request: Request) -> dict:
+    g = _find(code, request)
     if guardian.can_resend(g) is not None:
         raise HTTPException(429, "We just sent a code. Give it a minute.")
     if guardian.codes_today(g["user_id"]) >= guardian.CODES_PER_DAY:
@@ -243,10 +277,8 @@ class CodeIn(Body):
 
 
 @router.post("/g/{code}/verify")
-def verify(code: str, body: CodeIn) -> dict:
-    g = guardian.by_code(code)
-    if g is None:
-        raise HTTPException(404, "This link doesn't work.")
+def verify(code: str, body: CodeIn, request: Request) -> dict:
+    g = _find(code, request)
     token = guardian.verify_code(g["user_id"], body.code)
     if token is None:
         raise HTTPException(401, "That code isn't right, or it's too old. Ask for a new one.")

@@ -473,3 +473,34 @@ Exercises added as features were built. Each one points at real code.
    tells you nothing. Using one movement per job (fade = switch in place,
    rise = open, slide = go back under your finger) makes the app feel calm
    and tells you where you are.
+
+45. The app's video picker stops at three minutes. Why does the server check
+   the length again (`_check_length` in `pep/players/routes.py`)?
+   *Answer:* NEVER TRUST THE CLIENT. Anyone can send a request without the
+   app, or with an old or changed app. Limits that protect the server (and
+   Pep's GPU time) must be enforced where the work happens. The app's limit
+   is for a nice experience; the server's is for safety.
+
+46. Guardian link codes are four letters. What stops someone guessing them,
+   and why count only WRONG guesses?
+   *Answer:* RATE LIMITING. Each caller gets a few misses per 15 minutes,
+   then 429. Counting misses (not every request) means a parent who opens
+   their own link ten times is never blocked, while a guesser is stopped
+   almost at once.
+
+47. Home showed only a Pitchside card after a player switched to Improve my
+   game. The cause was STALE STATE, not design: the screen kept the old
+   goal's week (0 sessions, because the old goal's plan was opt-in), so it
+   decided the plan was off. What two changes fixed it?
+   *Answer:* 1) After saving the goal, reload the week and library (the
+   server answers per goal). 2) Home notices the goal changed and loads its
+   own data again, because a tab that stays alive never re-runs `initState`.
+
+48. Stage 7d's Home ranks instead of filters: every card the player may see
+   is a candidate, real content beats a STARTER, the goal sets the order,
+   and the player's own order wins. Which things still REMOVE a card?
+   *Answer:* Safety and choice: age permissions (under-18 games), a hurt
+   player (nothing that asks them to train or play), the player taking a
+   card off in Customise, and goals without a plan (Explore) never get plan
+   cards. Starters never invent content: "Send Pep a video" is an action,
+   not a made-up result.

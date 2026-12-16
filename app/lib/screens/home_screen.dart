@@ -473,7 +473,7 @@ class _HomeCards {
       return PhotoActivityCard(
         photo: Modules.photos['training'],
         height: 200,
-        eyebrow: 'Start here',
+        eyebrow: 'First step',
         title: 'Show Pep how you play',
         details: const [('camera', 'Send one short video'), ('target', 'Pep picks your focus')],
         icon: 'camera',
@@ -485,7 +485,7 @@ class _HomeCards {
       return PhotoActivityCard(
         photo: Modules.photos['pitch'],
         height: 200,
-        eyebrow: 'Start here',
+        eyebrow: 'First step',
         title: 'Find your game',
         details: const [('pin', 'Games and pitches near you'), ('trophy', 'Challenges to try')],
         icon: 'pin',

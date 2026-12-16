@@ -73,11 +73,8 @@ void main() {
           expect(find.byType(WeekCard), findsNothing);
         }
         if (goal != 'academy') expect(find.byType(ScoutRoad), findsNothing);
-        // Explorers: no Pep feedback unless they switched it on.
-        if (goal == 'looking') {
-          expect(find.text('Latest from Pep'), findsNothing);
-          expect(find.text('Meet Pep'), findsNothing);
-        }
+        // Stage 7d: the goal sets order, not access. Explorers can still
+        // meet Pep and see feedback; they just never get a plan (above).
         // Never the old "scout-ready" promise or a compulsory photo or height.
         expect(find.textContaining('scout-ready'), findsNothing);
         expect(find.textContaining('Photo, height'), findsNothing);

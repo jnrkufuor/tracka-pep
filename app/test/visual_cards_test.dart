@@ -104,7 +104,7 @@ void main() {
       expect(find.byType(PhotoActivityCard), findsWidgets);
       expect(find.text('Your focus'), findsOneWidget);
       expect(find.text('Your progress'), findsOneWidget);
-      expect(find.byType(VisualTile), findsNWidgets(2));
+      expect(find.byType(VisualTile), findsAtLeastNWidgets(2)); // Stage 7d: Your football is fuller
       // The old one-line "Focus: …" row is now a card.
       expect(find.textContaining('Focus: '), findsNothing);
       await _done(tester, s);
