@@ -8,7 +8,6 @@ import '../config.dart';
 import '../state/app_state.dart';
 import '../state/goal_config.dart';
 import '../theme/theme.dart';
-import '../widgets/board.dart';
 import '../widgets/ds.dart';
 import '../widgets/pep.dart';
 import '../widgets/tour.dart';
