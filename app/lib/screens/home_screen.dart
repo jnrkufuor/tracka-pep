@@ -841,7 +841,7 @@ class _HomeCards {
         );
       }
       case HomeCard.portfolio: {
-        return (icon: 'film', colour: a, title: 'Portfolio', sub: 'Pick up to 6 videos for your card', go: () => _tab(3));
+        return (icon: 'portfolio', colour: a, title: 'Portfolio', sub: 'Pick up to 6 videos for your card', go: () => _tab(3));
       }
       case HomeCard.challenge: {
         final c = h.challenges?.thisWeek;

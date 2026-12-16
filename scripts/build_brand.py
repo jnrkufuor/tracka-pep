@@ -264,6 +264,8 @@ LINE_ICONS: dict[str, str] = {
     "check": '<path d="M10 25 L20 35 L38 13"/>',
     "chevron": '<path d="M18 12 L30 24 L18 36"/>',
     "clip": '<rect x="7" y="11" width="34" height="26" rx="4"/><path d="M21 18 L30 24 L21 30 Z" fill="C" stroke="none"/>',
+    # Round 5: the portfolio, a small stack of your best videos.
+    "portfolio": '<path d="M13 9 H37 Q41 9 41 13"/><rect x="7" y="15" width="34" height="24" rx="4"/><path d="M21 21 L30 27 L21 33 Z" fill="C" stroke="none"/>',
     "clock": '<circle cx="24" cy="24" r="16"/><path d="M24 15 V24 H32"/>',
     "close": '<path d="M12 12 L36 36 M36 12 L12 36"/>',
     "compare": '<path d="M6 24 L19 14 V34 Z M42 24 L29 14 V34 Z" fill="C" stroke="none"/>',
