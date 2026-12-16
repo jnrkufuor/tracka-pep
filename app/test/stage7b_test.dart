@@ -83,7 +83,7 @@ void main() {
       final s = await _pump(tester, const ProfileScreen(), goal: 'academy');
       final hero = tester.widget<PlayerCardHero>(find.byType(PlayerCardHero));
       expect(hero.age, 16);
-      expect(hero.facts.map((f) => f.$1), ['Age', 'Foot', 'Height', 'Level', 'Positions']);
+      expect(hero.facts.map((f) => f.$1), ['Age', 'Positions', 'Foot', 'Weaker foot', 'Height', 'Level', 'Club', 'Town']);
       expect(find.text('Improving'), findsNothing);
       expect(find.text('Working on'), findsNothing);
       expect(find.text('Skill profile'), findsNothing);

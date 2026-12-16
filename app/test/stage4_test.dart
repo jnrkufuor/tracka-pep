@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import 'package:tracka/widgets/ds.dart' show PillRow;
 import 'package:tracka/screens/card_screens.dart' show PlayerCardHero;
 import 'package:tracka/screens/pitchside_screen.dart' show ChallengeResultScreen, PitchsideScreen;
 import 'package:tracka/screens/profile_screen.dart';
@@ -13,6 +14,7 @@ import 'package:tracka/screens/training_screens.dart' show okToMoveOnto;
 import 'package:tracka/screens/upload_screen.dart';
 import 'package:tracka/state/app_state.dart';
 import 'package:tracka/theme/theme.dart';
+import 'package:tracka/widgets/board.dart' show UnderlineTabs;
 
 import 'screens_test.dart' show meWith, readyState;
 
@@ -86,12 +88,14 @@ void main() {
 
   group('Me', () {
     for (final g in ['school', 'academy', 'standout', 'better']) {
-      testWidgets('$g: the card, then Skills, Videos, Activity, About', (tester) async {
+      testWidgets('$g: the card, then Skills, Videos, Activity (details on the card back)', (tester) async {
         final s = await _pump(tester, const ProfileScreen(), goal: g);
         expect(find.byType(PlayerCardHero), findsOneWidget);
-        for (final t in ['Skills', 'Videos', 'Activity', 'About']) {
+        for (final t in ['Skills', 'Videos', 'Activity']) {
           expect(find.text(t), findsWidgets, reason: t);
         }
+        // No About tab (the Skills heading may still link to "About").
+        expect(find.descendant(of: find.byType(UnderlineTabs<String>), matching: find.text('About')), findsNothing);
         // Development lives in Pep: no "start your first test" here.
         expect(find.text('Start your first test'), findsNothing);
         await _done(tester, s);
@@ -138,7 +142,7 @@ void main() {
         'permissions': {'account': true, 'post': false, 'shareCard': false, 'search': false, 'games': false},
       });
       final s = await _pump(tester, const ProfileScreen(), goal: 'academy', extra: {'/v1/me': me});
-      expect(find.bySemanticsLabel('Share your card'), findsNothing);
+      expect(find.bySemanticsLabel('Share'), findsNothing);
       await _done(tester, s);
     });
 
@@ -171,14 +175,14 @@ void main() {
 
     testWidgets("a plan goal with a session today suggests it, once", (tester) async {
       final s = await _pump(tester, const PlusMenu(), goal: 'school');
-      expect(find.text('Suggested for you'), findsOneWidget);
-      expect(find.textContaining("Today's session"), findsOneWidget);
+      // Suggested by Pep: the row has the thin Pep edge (no label any more).
+      expect(find.byWidgetPredicate((w) => w is PillRow && w.suggested && w.title.startsWith("Today's session")), findsOneWidget);
       await _done(tester, s);
     });
 
     testWidgets('in pain: no suggestion', (tester) async {
       final s = await _pump(tester, const PlusMenu(), goal: 'school', extra: {'/v1/health': {'status': 'pain'}});
-      expect(find.text('Suggested for you'), findsNothing);
+      expect(find.byWidgetPredicate((w) => w is PillRow && w.suggested), findsNothing);
       await _done(tester, s);
     });
 

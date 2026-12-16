@@ -47,7 +47,9 @@ class _SkillAreasViewState extends State<SkillAreasView> {
               Text(g.name.toUpperCase(), style: TType.eyebrow),
             ]),
           ),
+          // Round 5: a list, so no panel (option D).
           Panel(
+            flat: true,
             padding: EdgeInsets.zero,
             child: Column(children: [
               for (final (k, it) in g.items.where((i) => i.state != 'cant_see' && i.state != 'coming_later').indexed) ...[
@@ -147,23 +149,31 @@ class SkillScreen extends StatelessWidget {
       title: item.name,
       gap: 14,
       children: [
+        // Stage 7c: "Key skill" first; no "New" (it said nothing useful).
         Wrap(spacing: 10, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+          if (item.key) BChip('Key skill', color: a.on, background: a.main),
           BChip(item.measured ? 'Measured' : item.stateLabel, color: Tk.inkSoft, background: Tk.field),
-          if (item.measured) TrendTag(SkillAreasView.trendOf(item.trend)),
-          if (item.key) BChip('Key for your position', color: a.on, background: a.main),
+          if (item.measured && item.trend != 'new') TrendTag(SkillAreasView.trendOf(item.trend)),
         ]),
         if (item.what != null) block('What this is', item.what!),
         if (item.why != null) block('Why it matters', item.why!),
         const BLab('What Pep measured'),
         if (item.measured)
           Panel(
+            // Stage 7c: the result as one clear line (number right, words
+            // under), then how sure Pep is. No "Your average" label.
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Your average', style: bNote),
-              const SizedBox(height: 4),
-              Text(item.average ?? '–', style: TType.stat.copyWith(fontSize: 26, color: a.main)),
-              const SizedBox(height: 4),
-              Text('From your own videos and tests. Your trend compares you only with your earlier results.', style: bNote),
-              const SizedBox(height: 16),
+              Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                Expanded(child: Text('Your result', style: TType.rowTitle.copyWith(fontSize: 15, color: Tk.ink))),
+                Text(item.short, style: TType.stat.copyWith(fontSize: 28, color: a.main)),
+              ]),
+              if (item.average != null && item.average != item.short) ...[
+                const SizedBox(height: 2),
+                Text(item.average!, style: bNote),
+              ],
+              const SizedBox(height: 14),
+              const Divider(height: 1, color: Tk.line),
+              const SizedBox(height: 14),
               SureMeter(confidence: Confidence.fromName(item.confidence), measurements: item.measurements),
             ]),
           )
@@ -198,15 +208,15 @@ class SureMeter extends StatelessWidget {
   Widget build(BuildContext context) {
     final a = context.accent;
     final (word, means) = switch (confidence) {
-      Confidence.high => ('Sure', 'Several videos or tests, all recent.'),
-      Confidence.medium => ('Fairly sure', 'A few videos or tests. One more makes it firm.'),
-      Confidence.low => ('Not sure yet', 'From one video, or it\'s getting old. A retest helps.'),
+      Confidence.high => ('Sure', 'Recent and steady.'),
+      Confidence.medium => ('Fairly sure', 'One more video or test makes it firm.'),
+      Confidence.low => ('Not sure yet', 'A retest helps.'),
     };
     return Semantics(
       label: 'How sure Pep is: $word',
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          Text('How sure Pep is', style: bNote),
+          Text('How sure Pep is', style: TType.rowTitle.copyWith(fontSize: 15, color: Tk.ink)),
           const Spacer(),
           Text(word, style: TType.rowTitle.copyWith(fontSize: 14, color: Tk.ink)),
         ]),
@@ -233,7 +243,7 @@ class SureMeter extends StatelessWidget {
           ],
         ]),
         const SizedBox(height: 8),
-        Text('$means From $measurements measurement${measurements == 1 ? '' : 's'}.', style: bNote),
+        Text('From $measurements ${measurements == 1 ? 'video or test' : 'videos and tests'}. $means', style: bNote),
       ]),
     );
   }

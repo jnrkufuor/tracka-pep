@@ -66,7 +66,7 @@ void main() {
   });
 
   testWidgets('Explorer with a card can hide it; nothing is deleted', (tester) async {
-    final s = await _pump(tester, const ProfileScreen(initialTab: 'about'), goal: 'looking');
+    final s = await _pump(tester, const ProfileScreen(initialTab: 'activity'), goal: 'looking');
     await tester.scrollUntilVisible(find.text('Hide my player card'), 300, scrollable: find.byType(Scrollable).first);
     expect(find.text('Hide my player card'), findsOneWidget);
     await _done(tester, s);

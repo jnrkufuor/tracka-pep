@@ -812,20 +812,31 @@ class _PlayerCardHeroState extends State<PlayerCardHero> with SingleTickerProvid
             const SizedBox(height: 18),
             // The player's details, two to a row (Stage 7b: moved here from
             // the grid under the card).
+            // Round 5: rows of two that grow with their words, so a long club
+            // or academy name wraps onto a second line instead of being cut.
             Expanded(
-              child: GridView.count(
-                crossAxisCount: 2,
-                childAspectRatio: 2.6,
-                physics: const NeverScrollableScrollPhysics(),
-                padding: EdgeInsets.zero,
-                children: [
-                  for (final (k, v) in w.facts)
-                    Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                      label(k),
-                      const SizedBox(height: 3),
-                      Text(v, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Colors.white)),
-                    ]),
-                ],
+              child: SingleChildScrollView(
+                physics: const ClampingScrollPhysics(),
+                child: Column(children: [
+                  for (var i = 0; i < w.facts.length; i += 2)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 14),
+                      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        for (final (k, v) in w.facts.sublist(i, (i + 2).clamp(0, w.facts.length)))
+                          Expanded(
+                            child: Padding(
+                              padding: const EdgeInsets.only(right: 10),
+                              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                label(k),
+                                const SizedBox(height: 3),
+                                Text(v, maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15.5, height: 1.25, fontWeight: FontWeight.w600, color: Colors.white)),
+                              ]),
+                            ),
+                          ),
+                        if (i + 1 >= w.facts.length) const Spacer(),
+                      ]),
+                    ),
+                ]),
               ),
             ),
           ]),

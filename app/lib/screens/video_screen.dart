@@ -9,6 +9,7 @@ import '../api/models.dart';
 import '../state/app_state.dart';
 import '../theme/theme.dart';
 import '../widgets/ds.dart';
+import '../widgets/player.dart';
 import '../widgets/pep.dart';
 import '../widgets/board.dart' show BCta, BPepNote, bNote;
 import 'feed_screens.dart' show showPostSheet;
@@ -157,7 +158,8 @@ class _VideoScreenState extends State<VideoScreen> {
         child: Builder(
           // Dark pill rows with coloured icons, like every sheet of choices.
           builder: (ctx) => Column(children: [
-            if (v.status == 'READY')
+            // Any clip that opened can be posted; Pep is optional (Stage 7b).
+            if (v.status != 'FAILED' && v.postId == null)
               PillRow(
                 icon: 'share',
                 color: context.accent.main,
@@ -203,13 +205,37 @@ class _VideoScreenState extends State<VideoScreen> {
         ],
       ),
       body: v == null
-          ? (_error == null ? const Center(child: CircularProgressIndicator()) : StateView.error(onRetry: _load))
+          ? (_error == null
+              // Loading: the same shapes as the page, shimmering (Stage 7c).
+              ? ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 32), children: [
+                  Skeleton(height: VideoFrame.heightFor(context), radius: Tk.rCard),
+                  const SizedBox(height: 56),
+                  const Skeleton(height: 16, width: 180),
+                  const SizedBox(height: 18),
+                  const Skeleton(height: 120, radius: Tk.rCard),
+                ])
+              : StateView.error(onRetry: _load))
           : ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 32), children: [
-              if (_player != null) _Player(controller: _player!, moments: v.analysis?.moments ?? const [], onSeek: _seek),
-              if (_player == null && _playFailed) ...[
-                const InfoNote("This video won't play right now. Your notes and scores are still here."),
-                Align(alignment: Alignment.centerLeft, child: TextButton(onPressed: _load, child: const Text('Try again'))),
-              ],
+              // The frame keeps its size while the video loads (Stage 7c), so
+              // nothing below it jumps; it shimmers until the video is ready.
+              if (v.videoUrl != null || _player != null)
+                VideoFrame(
+                  controller: _player,
+                  cover: v.thumbnailUrl,
+                  moments: v.analysis?.moments ?? const [],
+                  failed: _playFailed
+                      ? Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(20),
+                            child: Column(mainAxisSize: MainAxisSize.min, children: [
+                              const Text("This video won't play right now. Your notes and scores are still here.",
+                                  textAlign: TextAlign.center, style: TextStyle(fontSize: 14, color: Tk.inkSoft)),
+                              TextButton(onPressed: _load, child: const Text('Try again')),
+                            ]),
+                          ),
+                        )
+                      : null,
+                ),
               if (v.overlayUrl != null)
                 Align(
                   alignment: Alignment.centerRight,
@@ -284,85 +310,6 @@ class _VideoScreenState extends State<VideoScreen> {
               if (v.analysis != null) _Measured(a: v.analysis!, settings: settings),
             ]),
     );
-  }
-}
-
-class _Player extends StatelessWidget {
-  const _Player({required this.controller, required this.moments, required this.onSeek});
-
-  final VideoPlayerController controller;
-  final List<Moment> moments;
-  final ValueChanged<double> onSeek;
-
-  @override
-  Widget build(BuildContext context) {
-    final total = controller.value.duration.inMilliseconds / 1000;
-    return Column(children: [
-      ClipRRect(
-        borderRadius: BorderRadius.circular(Tk.rCard),
-        child: AspectRatio(
-          aspectRatio: controller.value.aspectRatio,
-          child: GestureDetector(
-            onTap: () => controller.value.isPlaying ? controller.pause() : controller.play(),
-            child: Stack(fit: StackFit.expand, children: [
-              VideoPlayer(controller),
-              ValueListenableBuilder(
-                valueListenable: controller,
-                builder: (_, v, __) => v.isPlaying
-                    ? const SizedBox.shrink()
-                    : Center(
-                        child: const Glass(strong: true, child: SizedBox(width: 62, height: 62, child: Center(child: TIcon('play', size: 22, color: Colors.white)))),
-                      ),
-              ),
-            ]),
-          ),
-        ),
-      ),
-      const SizedBox(height: 10),
-      // Timeline: the playhead plus a dot for every moment (neon = good, cherry = work on).
-      SizedBox(
-        height: 28,
-        child: LayoutBuilder(builder: (context, box) {
-          return ValueListenableBuilder(
-            valueListenable: controller,
-            builder: (_, v, __) {
-              final at = total == 0 ? 0.0 : (v.position.inMilliseconds / 1000) / total;
-              return Stack(clipBehavior: Clip.none, children: [
-                Positioned.fill(
-                  child: Container(
-                    decoration: BoxDecoration(color: Tk.field, borderRadius: BorderRadius.circular(999)),
-                  ),
-                ),
-                Positioned(
-                  left: (box.maxWidth * at).clamp(0, box.maxWidth - 2),
-                  top: 4,
-                  bottom: 4,
-                  child: Container(width: 2, color: Tk.ink),
-                ),
-                for (final m in moments)
-                  if (total > 0)
-                    Positioned(
-                      left: (box.maxWidth * (m.atSeconds / total)).clamp(0, box.maxWidth - 16),
-                      top: 6,
-                      child: GestureDetector(
-                        onTap: () => onSeek(m.atSeconds),
-                        child: Container(
-                          width: 16,
-                          height: 16,
-                          decoration: BoxDecoration(
-                            color: m.good ? context.accent.main : Tk.gold,
-                            shape: BoxShape.circle,
-                            border: Border.all(color: Tk.bg, width: 3),
-                          ),
-                        ),
-                      ),
-                    ),
-              ]);
-            },
-          );
-        }),
-      ),
-    ]);
   }
 }
 

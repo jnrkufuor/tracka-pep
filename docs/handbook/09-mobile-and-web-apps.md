@@ -441,3 +441,35 @@ Exercises added as features were built. Each one points at real code.
    turn a page into a wall of pills, so they go behind one field that shows what's
    picked and opens a list: PROGRESSIVE DISCLOSURE. A multi-select dropdown lets
    you pick several (LW and RW), which the server now accepts as "LW,RW".
+41. **Icons that act out their job.** Open `_BRoundButtonState` in
+   `app/lib/widgets/board.dart`. Why does the gear turn, the bell ring and the
+   bookmark float, and why are they all under 400 ms and off with "reduce motion"?
+
+   *Answer:* MICRO-INTERACTIONS confirm a tap and hint at what happens next,
+   by acting out the icon's meaning. They must be quick so they never slow the
+   player down, and some people get dizzy from motion, so the phone's "reduce
+   motion" setting turns them off.
+42. **Keep the space for what's loading.** Open `VideoFrame` in
+   `app/lib/widgets/player.dart`. Why is the frame a fixed height before the
+   video loads, with a shimmer?
+
+   *Answer:* When content arrives and takes space that wasn't reserved, the
+   words below jump down: LAYOUT SHIFT. Reserving the space with a
+   SKELETON (the same shapes, shimmering) keeps the page still and shows that
+   something is coming.
+
+43. The profile card on Home has a Finish button once every step is done,
+   and Finish takes the card away. Why does the card come back by itself if
+   a step stops being done, instead of staying hidden for good?
+   *Answer:* "Finished" is a STATE OF THE DATA (every step done), not just a
+   button press. The app stores the press, but it only hides the card while
+   the steps are still all done (`roadFinished` in `HomeFacts`). If a photo
+   is removed, the condition is false again and the card returns showing
+   only what's left to do. Hiding forever on one tap would let real gaps go
+   unseen.
+
+44. Why do tabs cross-fade while only "back" slides sideways?
+   *Answer:* MOTION SHOULD MEAN SOMETHING. If every change slides, sliding
+   tells you nothing. Using one movement per job (fade = switch in place,
+   rise = open, slide = go back under your finger) makes the app feel calm
+   and tells you where you are.

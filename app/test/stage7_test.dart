@@ -148,10 +148,10 @@ void main() {
       expect(p.primary, HomeCard.team);
     });
 
-    testWidgets('Get discovered, day one: the profile card with Share, before any step is done', (tester) async {
+    testWidgets('Get discovered, day one: the profile card, before any step is done', (tester) async {
       final s = await _pump(tester, const Shell(initialTab: 0), goal: 'discover', fresh: true);
       expect(find.text('Your player profile'), findsOneWidget);
-      expect(find.text('Share my card'), findsOneWidget); // sharing never waits for the steps
+      expect(find.text('Finish'), findsNothing); // only once every step is done
       expect(find.text('Do your first test'), findsNothing); // profile first, not training first
       expect(find.textContaining('academy'), findsNothing);
       await _done(tester, s);
@@ -264,13 +264,12 @@ void main() {
   });
 
   group('sharing permissions and privacy', () {
-    testWidgets('Me, Get discovered: preview, portfolio and share sit under the card', (tester) async {
+    testWidgets('Me, Get discovered: Portfolio and Share card sit under the card', (tester) async {
       final s = await _pump(tester, const ProfileScreen(), goal: 'discover', extra: {
         '/v1/me': _me('discover', profile: {'birthDate': '2000-01-01', 'age': 26}),
       });
-      expect(find.text('Preview your card'), findsOneWidget);
-      expect(find.text('Your portfolio'), findsOneWidget);
-      expect(find.text('Share your card'), findsWidgets);
+      expect(find.bySemanticsLabel('Portfolio'), findsOneWidget);
+      expect(find.bySemanticsLabel('Share'), findsOneWidget);
       await _done(tester, s);
     });
 
@@ -281,8 +280,8 @@ void main() {
         }),
       });
       expect(find.text('Under 18: your guardian says yes first'), findsOneWidget);
-      // The share button at the top only shows when sharing is allowed.
-      expect(find.bySemanticsLabel('Share your card'), findsNothing);
+      // The Share card button only shows when sharing is allowed.
+      expect(find.bySemanticsLabel('Share'), findsNothing);
       await _done(tester, s);
     });
 

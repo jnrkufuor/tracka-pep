@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/theme.dart';
@@ -121,22 +123,31 @@ class BPepNote extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       decoration: BoxDecoration(gradient: Aura.pep.gradient, borderRadius: BorderRadius.circular(Tk.rCard)),
-      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Padding(padding: const EdgeInsets.only(top: 2), child: PepFace(mood, size: 24, color: Colors.white)),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            if (title != null) ...[
-              Text(title!, style: const TextStyle(fontFamily: TType.display, fontSize: 16, fontWeight: FontWeight.w600, color: Colors.white)),
-              const SizedBox(height: 2),
-            ],
-            Text(text, style: const TextStyle(fontSize: 14, height: 1.45, color: Color(0xFFEDE6FF))),
-            if (chip != null) ...[
-              const SizedBox(height: 8),
-              BChip(chip!, color: Colors.white, background: const Color(0x33FFFFFF)),
-            ],
-          ]),
-        ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Padding(padding: const EdgeInsets.only(top: 2), child: PepFace(mood, size: 24, color: Colors.white)),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              if (title != null) ...[
+                Text(title!, style: const TextStyle(fontFamily: TType.display, fontSize: 16, fontWeight: FontWeight.w600, color: Colors.white)),
+                const SizedBox(height: 2),
+              ],
+              Text(text, style: const TextStyle(fontSize: 14, height: 1.45, color: Color(0xFFEDE6FF))),
+            ]),
+          ),
+        ]),
+        // The action as a full-width button inside the card, like "Film your
+        // go" on the challenge card (Stage 7c), not a small chip.
+        if (chip != null) ...[
+          const SizedBox(height: 14),
+          Container(
+            height: 52,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(color: const Color(0x33FFFFFF), borderRadius: BorderRadius.circular(999)),
+            child: Text(chip!, style: const TextStyle(fontFamily: TType.display, fontSize: 16, fontWeight: FontWeight.w600, color: Colors.white)),
+          ),
+        ],
       ]),
     );
     return onTap == null ? box : Pressable(onTap: onTap, child: box);
@@ -163,7 +174,7 @@ class BChip extends StatelessWidget {
 
 /// The round button at the top of a screen (settings, bell, share).
 /// [count] puts a small number on it (the bell): hidden at 0, "9+" from 10.
-class BRoundButton extends StatelessWidget {
+class BRoundButton extends StatefulWidget {
   const BRoundButton({super.key, required this.icon, required this.label, required this.onTap, this.dot = false, this.count = 0, this.glass = false});
 
   final String icon;
@@ -178,14 +189,80 @@ class BRoundButton extends StatelessWidget {
   final bool glass;
 
   @override
+  State<BRoundButton> createState() => _BRoundButtonState();
+}
+
+/// Each functional icon does a small move that says what it does (Stage 7c):
+/// the gear turns, the bookmark floats up, the bell rings, share lifts off,
+/// search zooms in, back nudges back. Concept: MICRO-INTERACTIONS, short
+/// (under 400 ms) and skipped when "reduce motion" is on (handbook 09).
+class _BRoundButtonState extends State<BRoundButton> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 380));
+
+  /// Held down: the glass looks pressed in (brighter, with an inner shadow).
+  bool _held = false;
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  Widget _move(Widget icon) => AnimatedBuilder(
+        animation: _c,
+        child: icon,
+        builder: (_, child) {
+          // Every move goes out and comes back, so the icon always ends as it
+          // started (Stage 7c: the gear used to stay turned).
+          final bump = math.sin(_c.value * math.pi); // 0 → 1 → 0
+          return switch (widget.icon) {
+            // Customise (sliders): the two knobs swap sides and back.
+            'settings' => Transform(alignment: Alignment.center, transform: Matrix4.diagonal3Values(math.cos(_c.value * 2 * math.pi), 1, 1), child: child),
+            'gear' => Transform.rotate(angle: bump * math.pi / 3, child: child),
+            'bookmark' || 'saved' => Transform.translate(offset: Offset(0, -5 * bump), child: child),
+            'bell' => Transform.rotate(angle: math.sin(_c.value * math.pi * 4) * .35 * (1 - _c.value), child: child),
+            'share' => Transform.translate(offset: Offset(3 * bump, -4 * bump), child: child),
+            'search' => Transform.scale(scale: 1 + .25 * bump, child: child),
+            'back' => Transform.translate(offset: Offset(-4 * bump, 0), child: child),
+            'turn' => Transform.rotate(angle: Curves.easeInOutCubic.transform(_c.value) * 2 * math.pi, child: child),
+            _ => Transform.scale(scale: 1 + .12 * bump, child: child),
+          };
+        },
+      );
+
+  @override
   Widget build(BuildContext context) {
-    final face = SizedBox(width: 44, height: 44, child: Center(child: TIcon(icon, size: 18, color: Tk.ink)));
+    final w = widget;
+    final icon = w.icon;
+    final label = w.label;
+    final count = w.count;
+    final dot = w.dot;
+    final glass = w.glass;
+    final face = Listener(
+      onPointerDown: (_) => setState(() => _held = true),
+      onPointerUp: (_) => setState(() => _held = false),
+      onPointerCancel: (_) => setState(() => _held = false),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 120),
+        width: 44,
+        height: 44,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: _held ? const Color(0x1FFFFFFF) : Colors.transparent,
+          boxShadow: _held ? const [BoxShadow(color: Color(0x66000000), blurRadius: 6, spreadRadius: -2, offset: Offset(0, 2))] : null,
+        ),
+        child: Center(child: _move(TIcon(icon, size: 18, color: Tk.ink))),
+      ),
+    );
     return Semantics(
       button: true,
       label: label,
       excludeSemantics: true,
       child: Pressable(
-        onTap: onTap,
+        onTap: () {
+          if (!Motion.reduced(context)) _c.forward(from: 0);
+          w.onTap();
+        },
         child: Stack(clipBehavior: Clip.none, children: [
           // Stage 7b: the same subtle glass as every icon circle (GlassCircle).
           if (glass) Glass(child: face) else DecoratedBox(decoration: GlassCircle.decoration, child: face),
@@ -335,7 +412,8 @@ class BRow extends StatelessWidget {
             if (sub != null) ...[const SizedBox(height: 2), Text(sub!, style: bNote)],
           ]),
         ),
-        if (value != null) ...[
+        // Round 5: rows that open a page don't preview what's inside.
+        if (value != null && onTap == null) ...[
           const SizedBox(width: 8),
           ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 120),
@@ -474,7 +552,8 @@ class BPage extends StatelessWidget {
         ]),
       ...children.where((w) => w is! InfoNote),
     ];
-    final notes = children.whereType<InfoNote>().toList();
+    // Stage 7c: the small notes that used to sit fixed at the bottom of a
+    // page ("Pep counts your try...") are left out for now.
     return Scaffold(
       body: SafeArea(
         child: Column(children: [
@@ -485,11 +564,6 @@ class BPage extends StatelessWidget {
             ]),
           ),
           if (bottom != null) Padding(padding: const EdgeInsets.fromLTRB(20, 8, 20, 16), child: bottom),
-          if (notes.isNotEmpty)
-            DecoratedBox(
-              decoration: const BoxDecoration(border: Border(top: BorderSide(color: Tk.line))),
-              child: Column(children: [for (final n in notes) InfoNote.footer(n.text)]),
-            ),
         ]),
       ),
     );
@@ -707,5 +781,63 @@ class BGroup extends StatelessWidget {
   final List<Widget> rows;
 
   @override
-  Widget build(BuildContext context) => Panel(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2), child: Column(children: rows));
+  Widget build(BuildContext context) => Panel(flat: true, padding: EdgeInsets.zero, child: Column(children: rows));
+}
+
+/// Tabs as words with a short main-colour bar under the open one (Round 4,
+/// option A): quieter than pills, so it reads as parts of one page rather
+/// than buttons. The words share the width; the bar slides to the open tab.
+class UnderlineTabs<V> extends StatelessWidget {
+  const UnderlineTabs({super.key, required this.options, required this.value, required this.onChanged});
+
+  final Map<V, String> options;
+  final V value;
+  final ValueChanged<V> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final a = context.accent;
+    final keys = options.keys.toList();
+    final at = keys.indexOf(value).clamp(0, keys.length - 1);
+    return LayoutBuilder(builder: (context, box) {
+      final w = box.maxWidth / keys.length;
+      return SizedBox(
+        height: 48,
+        child: Stack(children: [
+          const Positioned(left: 0, right: 0, bottom: 0, child: Divider(height: 1, thickness: 1, color: Tk.line)),
+          Row(children: [
+            for (final k in keys)
+              Expanded(
+                child: Semantics(
+                  button: true,
+                  selected: k == value,
+                  label: options[k],
+                  excludeSemantics: true,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => onChanged(k),
+                    child: Center(
+                      child: AnimatedDefaultTextStyle(
+                        duration: Motion.of(context, Motion.select),
+                        style: TextStyle(fontFamily: TType.display, fontSize: 15.5, fontWeight: FontWeight.w600, color: k == value ? Tk.ink : Tk.muted),
+                        child: Text(options[k]!, maxLines: 1, overflow: TextOverflow.ellipsis),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ]),
+          AnimatedPositioned(
+            duration: Motion.of(context, const Duration(milliseconds: 220)),
+            curve: Curves.easeOutCubic,
+            left: at * w + w * .3,
+            width: w * .4,
+            bottom: 0,
+            height: 3,
+            child: DecoratedBox(decoration: BoxDecoration(color: a.main, borderRadius: BorderRadius.circular(999))),
+          ),
+        ]),
+      );
+    });
+  }
 }

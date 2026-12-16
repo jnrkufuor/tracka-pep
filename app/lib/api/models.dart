@@ -1,3 +1,4 @@
+import '../config.dart';
 // Data the app gets from the Pep API, as typed Dart classes.
 // Each `fromJson` mirrors a JSON shape from pep/players/routes.py.
 
@@ -93,7 +94,7 @@ class Profile {
         guardianPhone: j['guardianPhone'] as String?,
         guardianRelation: j['guardianRelation'] as String?,
         guardianConsent: j['guardianConsent'] as bool? ?? false,
-        photoUrl: j['photoUrl'] as String?,
+        photoUrl: absUrl(j['photoUrl'] as String?),
       );
 
   String get firstName => displayName.split(' ').first;
@@ -553,8 +554,8 @@ class Video {
         status: j['status'] as String? ?? 'QUEUED',
         overallScore: _i(j['overallScore']),
         confidence: j['confidence'] as String?,
-        thumbnailUrl: j['thumbnailUrl'] as String?,
-        videoUrl: j['videoUrl'] as String?,
+        thumbnailUrl: absUrl(j['thumbnailUrl'] as String?),
+        videoUrl: absUrl(j['videoUrl'] as String?),
         overlayUrl: j['overlayUrl'] as String?,
         error: j['error'] as String?,
         analysis: j['analysis'] == null ? null : Analysis.fromJson(j['analysis'] as Map<String, dynamic>),
@@ -645,7 +646,7 @@ class ReviewTip {
         videoId: j['videoId'] as String?,
         videoTitle: j['videoTitle'] as String?,
         clipType: j['clipType'] as String?,
-        thumbnailUrl: j['thumbnailUrl'] as String?,
+        thumbnailUrl: absUrl(j['thumbnailUrl'] as String?),
       );
 }
 
@@ -1160,13 +1161,13 @@ class PlayerCard {
             (
               id: (c as Map)['id'] as String,
               title: c['title'] as String? ?? '',
-              thumbnailUrl: c['thumbnailUrl'] as String?,
+              thumbnailUrl: absUrl(c['thumbnailUrl'] as String?),
               videoUrl: c['videoUrl'] as String,
               date: c['date'] as String? ?? '',
             ),
         ],
         under18: j['under18'] as bool? ?? false,
-        photoUrl: j['photoUrl'] as String?,
+        photoUrl: absUrl(j['photoUrl'] as String?),
         bio: j['bio'] as String?,
       );
 }
@@ -1254,7 +1255,7 @@ class FeedPost {
         videoUrl: j['videoUrl'] as String,
         caption: j['caption'] as String? ?? '',
         challenge: j['challenge'] as String?,
-        thumbnailUrl: j['thumbnailUrl'] as String?,
+        thumbnailUrl: absUrl(j['thumbnailUrl'] as String?),
         respect: _i(j['respect']) ?? 0,
         respected: j['respected'] as bool? ?? false,
         saved: j['saved'] as bool? ?? false,
@@ -1802,4 +1803,14 @@ class NumberSeries {
             (date: DateTime.parse((r as Map)['date'] as String), value: (r['value'] as num).toDouble(), source: r['source'] as String? ?? 'clip'),
         ],
       );
+}
+
+
+/// A link from the API made absolute (Stage 7c): local-disk storage hands
+/// out links like /files/..., which only load once the API's address is in
+/// front. Full links pass through unchanged.
+String? absUrl(String? u) {
+  if (u == null || u.isEmpty) return null;
+  if (u.startsWith('/')) return '${AppConfig.apiUrl.replaceAll(RegExp(r'/+$'), '')}$u';
+  return u;
 }

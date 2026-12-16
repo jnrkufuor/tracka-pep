@@ -83,7 +83,7 @@ class _PepScreenState extends State<PepScreen> {
   }
 
   // Pep's cards grow into their page and shrink back (Stage 7b).
-  void _go(Widget page) => Navigator.of(context).push(ExpandRoute.from<void>(page)).then((_) => _load());
+  void _go(Widget page) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page)).then((_) => _load());
 
   @override
   Widget build(BuildContext context) {
@@ -147,7 +147,7 @@ class _PepScreenState extends State<PepScreen> {
 
   Widget _healthRow(AppState s) {
     final status = s.health?.status ?? s.week?.health ?? 'fine';
-    return Panel(
+    return Panel(flat: true, 
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
       child: BRow(
         icon: 'heart',
@@ -231,7 +231,7 @@ class _PepScreenState extends State<PepScreen> {
           actionLabel: 'Start',
           onTap: () => _go(SessionScreen(sessionKey: next.$2.id)),
         ),
-      _ => Panel(
+      _ => Panel(flat: true, 
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
           child: BRow(icon: 'cone', iconColor: Tk.green, title: 'Nothing planned for now', sub: 'See your plan', chevron: true, divider: false, onTap: () => _go(const MyPlanScreen())),
         ),
@@ -243,6 +243,7 @@ class _PepScreenState extends State<PepScreen> {
       colour: VisualTile.plan,
       eyebrow: hurt ? 'Paused' : 'This week',
       title: 'My plan',
+      status: hurt || pep.isEmpty ? TileStatus.empty : TileStatus.some,
       sub: hurt
           ? 'Paused while you rest'
           : pep.isEmpty
@@ -255,6 +256,7 @@ class _PepScreenState extends State<PepScreen> {
       colour: VisualTile.focus,
       eyebrow: 'Working on',
       title: 'My focus',
+      status: (f?.focus.isEmpty ?? true) ? TileStatus.empty : TileStatus.some,
       sub: f == null ? '…' : (f.focus.isEmpty ? 'Picked from your goal and position' : f.focus.first.name),
       onTap: () => _go(const FocusScreen()),
     );
@@ -267,7 +269,9 @@ class _PepScreenState extends State<PepScreen> {
       eyebrow: watching > 0 ? 'Pep is watching' : (latest == null ? 'Pep watches' : (s.isNewReview(latest) ? 'Review ready' : 'Reviewed')),
       title: 'Video feedback',
       sub: watching > 0 ? 'Pep is watching $watching' : (ready.isEmpty ? 'Send Pep a video' : '${ready.length} ${ready.length == 1 ? 'review' : 'reviews'} · ${ready.first.displayTitle}'),
-      fresh: ready.isNotEmpty && s.isNewReview(ready.first),
+      status: ready.isNotEmpty && s.isNewReview(ready.first)
+          ? TileStatus.fresh
+          : (watching > 0 || ready.isNotEmpty ? TileStatus.some : TileStatus.empty),
       onTap: () => _go(const ReviewsScreen()),
     );
     final first = nums.firstOrNull;
@@ -276,6 +280,7 @@ class _PepScreenState extends State<PepScreen> {
       colour: VisualTile.progress,
       eyebrow: first == null ? 'Results' : (first.results.length < 2 ? 'Baseline' : 'Latest'),
       title: 'Progress',
+      status: first == null ? TileStatus.empty : TileStatus.some,
       sub: first == null ? 'Nothing measured yet' : '${first.label}: ${first.show(first.latest)}${first.unit.isEmpty ? '' : ' ${first.unit}'}',
       onTap: () => _go(const NumbersScreen()),
     );
@@ -316,7 +321,7 @@ class _PepScreenState extends State<PepScreen> {
       // Improve my game: a trial or match date is optional, and adding one
       // turns the plan towards it (goal_config.dart, _improve).
       if (goal == 'school' || cfg.id == 'improve')
-        Panel(
+        Panel(flat: true, 
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
           child: BRow(
             icon: 'flag',
@@ -332,7 +337,9 @@ class _PepScreenState extends State<PepScreen> {
         ),
       // Pathway and Get discovered: profile preparation, kept apart from how
       // well you play.
-      if (preparing) ...[
+      // Round 5: the section shows only while something is left to do, and
+      // then only those steps. A finished profile needs no card here.
+      if (preparing && steps.any((x) => !x.done)) ...[
         BLab('Profile preparation', link: _roadOpen ? 'Collapse' : 'Expand', onLink: () => setState(() => _roadOpen = !_roadOpen)),
         ScoutRoad(compact: !_roadOpen, go: {
           'profile': () => _go(const EditProfileScreen(tab: 'football')),
@@ -342,10 +349,6 @@ class _PepScreenState extends State<PepScreen> {
           'skills': () => s.openTab(3),
           'week': () => _go(const MyPlanScreen()),
         }),
-        Text(
-          "${steps.where((x) => x.done).length} of ${steps.length} prepared. This tracks what you've put together, not how good you are.",
-          style: bNote,
-        ),
       ],
       _healthRow(s),
       const InfoNote(InfoNote.pep),
@@ -367,41 +370,49 @@ class _PepScreenState extends State<PepScreen> {
       else
         ('trophy', Tk.gold, 'Try a challenge', 'Something quick and fun with a ball', () => _go(const AllChallengesScreen())),
     ];
-    // What Pep already gave back, as Glow cards.
+    // Round 5: Pep's two doors are always there, with the status dot (grey:
+    // nothing yet, white: something, neon: new), so the page has the same
+    // shape before and after Pep has seen anything.
     final tiles = <Widget Function(bool wide)>[
-      if (ready.isNotEmpty)
         (wide) => PepDoor(
               wide: wide,
               icon: 'eye2',
               colour: VisualTile.feedback,
-              eyebrow: s.isNewReview(ready.first) ? 'Review ready' : 'Reviewed',
+              eyebrow: ready.isEmpty ? 'From Pep' : (s.isNewReview(ready.first) ? 'Review ready' : 'Reviewed'),
               title: 'Video feedback',
-              sub: '${ready.length} ${ready.length == 1 ? 'review' : 'reviews'} · ${ready.first.displayTitle}',
-              fresh: s.isNewReview(ready.first),
+              sub: '',
+              fresh: ready.isNotEmpty && s.isNewReview(ready.first),
+              status: ready.isEmpty ? TileStatus.empty : (s.isNewReview(ready.first) ? TileStatus.fresh : TileStatus.some),
               onTap: () => _go(const ReviewsScreen()),
             ),
-      if (nums.isNotEmpty)
         (wide) => PepDoor(
               wide: wide,
               icon: 'chart',
               colour: VisualTile.progress,
               eyebrow: 'Results',
               title: 'Your results',
-              sub: '${nums.length} measured',
+              sub: '',
+              status: nums.isEmpty ? TileStatus.empty : TileStatus.some,
               onTap: () => _go(const NumbersScreen()),
             ),
     ];
     return [
       _header(s, mood, discover ? 'Your profile is yours. I can add feedback and timed tests if you want them.' : "I'm here when you want me. No plan, no pressure."),
       if (hurt) _restFirst(),
-      Panel(
+      // Round 5: three clear sections (what Pep gave you, what you can ask
+      // for, your body), then the plan offer, instead of a mixed list.
+      const BLab('From Pep'),
+      TileGrid(tiles: tiles),
+      const BLab('Ask Pep'),
+      Panel(flat: true,
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
         child: Column(children: [
           for (final (k, (icon, colour, title, sub, go)) in rows.indexed)
             BRow(icon: icon, iconColor: colour, title: title, sub: sub, chevron: true, divider: k < rows.length - 1, onTap: go),
         ]),
       ),
-      if (tiles.isNotEmpty) TileGrid(tiles: tiles),
+      const BLab('Your body'),
+      _healthRow(s),
       BPepNote(
         mood: PepMood.asking,
         title: 'Want a training plan?',
@@ -411,7 +422,6 @@ class _PepScreenState extends State<PepScreen> {
         chip: 'Turn on a plan',
         onTap: () => setPlan(context, on: true),
       ),
-      _healthRow(s),
     ];
   }
 
@@ -855,7 +865,7 @@ class _FocusScreenState extends State<FocusScreen> {
           NextTestCard(test: v.nextTest!, onTap: () => go(TestScreen(drill: v.nextTest!.drill, name: v.nextTest!.name))),
         ],
         // Results live in Progress, the skill list in Me: linked, not copied.
-        Panel(
+        Panel(flat: true, 
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
           child: Column(children: [
             BRow(icon: 'chart', iconColor: Tk.gold, title: 'Your results', sub: 'Every test and measurement, in Progress', chevron: true, onTap: () => go(const NumbersScreen())),
@@ -952,7 +962,7 @@ class TestScreen extends StatelessWidget {
       children: [
         const BLab('You need'),
         // What you need, as icon rows (never pills).
-        Panel(
+        Panel(flat: true, 
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
           child: Column(children: [
             for (final (k, (icon, label)) in needs.indexed) BRow(icon: icon, title: label, divider: k < needs.length - 1),

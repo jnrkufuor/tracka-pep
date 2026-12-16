@@ -87,7 +87,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                   child: ListView(padding: const EdgeInsets.fromLTRB(20, 0, 20, 32), children: [
                     Text('Notifications', style: Theme.of(context).textTheme.headlineLarge),
                     const SizedBox(height: 14),
-                    SingleChips<String>(
+                    // Round 5: underline tabs, like every other tab switch.
+                    UnderlineTabs<String>(
                       options: const {'all': 'All', 'pep': 'From Pep', 'activity': 'Activity'},
                       value: filter,
                       onChanged: (v) => setState(() => filter = v),
@@ -126,7 +127,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     if (rows.isEmpty) return const [];
     return [
       const SectionLabel('Now'),
-      Panel(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2), child: Column(children: rows)),
+      Panel(flat: true, padding: EdgeInsets.zero, child: Column(children: rows)),
       const SizedBox(height: 16),
     ];
   }
@@ -145,7 +146,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       if (group.isEmpty) return;
       out
         ..add(SectionLabel(current!))
-        ..add(Panel(
+        ..add(Panel(flat: true, 
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
           child: Column(children: [for (final (i, n) in group.indexed) _row(n, last: i == group.length - 1)]),
         ))

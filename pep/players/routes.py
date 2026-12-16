@@ -441,13 +441,17 @@ def _video_view(v: dict, base: str, full: bool = False, kit: list[str] | None = 
 
 
 @router.get("/videos")
-def my_videos(req: Request, user: dict = Depends(auth.current_user)) -> list[dict]:
+def my_videos(
+    req: Request, background: BackgroundTasks, user: dict = Depends(auth.current_user)
+) -> list[dict]:
     # postId: the clip's Pitchside post, if it's posted (so the clip menu can take it down).
     on_feed = pitchside.posted(user["id"])
-    return [
-        _video_view(v, str(req.base_url)) | {"postId": on_feed.get(v["id"])}
-        for v in store.list_videos(user["id"])
-    ]
+    rows = store.list_videos(user["id"])
+    # Older clips saved without Pep have no cover yet: make a few, after this reply.
+    from . import thumbs
+
+    background.add_task(thumbs.backfill, rows)
+    return [_video_view(v, str(req.base_url)) | {"postId": on_feed.get(v["id"])} for v in rows]
 
 
 @router.post("/videos", status_code=202)

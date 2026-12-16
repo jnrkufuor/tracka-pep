@@ -18,7 +18,10 @@ import 'ds.dart';
 /// The "…" button opens the same menu as the feed (save, report, take your
 /// own post down), so it is never a dead control.
 class ReelsRow extends StatelessWidget {
-  const ReelsRow({super.key, required this.title, required this.posts, this.onSeeAll});
+  const ReelsRow({super.key, required this.title, required this.posts, this.onSeeAll, this.link = 'See all'});
+
+  /// The link's words ("Feed" on Pitchside, Stage 7c).
+  final String link;
 
   final String title;
   final List<FeedPost> posts;
@@ -26,16 +29,18 @@ class ReelsRow extends StatelessWidget {
   /// "See all". Null: opens the feed with these posts.
   final VoidCallback? onSeeAll;
 
-  static const cardWidth = 150.0;
-  static const cardHeight = 266.0;
+  /// About 45% of the screen wide (Stage 7c), 9:16 tall.
+  static double widthOf(BuildContext context) => (MediaQuery.sizeOf(context).width * .5).clamp(150.0, 300.0);
+  static double heightOf(BuildContext context) => widthOf(context) * 16 / 9;
 
   @override
   Widget build(BuildContext context) {
     void open(int i) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => FeedScreen(posts: posts, startAt: i)));
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      BLab(title, link: 'See all', onLink: onSeeAll ?? () => open(0)),
+      BLab(title, link: link, onLink: onSeeAll ?? () => open(0)),
+      const SizedBox(height: 10),
       SizedBox(
-        height: cardHeight,
+        height: heightOf(context),
         child: ListView.separated(
           scrollDirection: Axis.horizontal,
           clipBehavior: Clip.none,
@@ -66,7 +71,7 @@ class ReelCard extends StatelessWidget {
       button: true,
       label: '${p.author.shirtName}. $respect respect. ${p.caption}',
       child: SizedBox(
-        width: ReelsRow.cardWidth,
+        width: ReelsRow.widthOf(context),
         child: Pressable(
           onTap: onTap,
           child: ClipRRect(

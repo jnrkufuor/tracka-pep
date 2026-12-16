@@ -87,3 +87,19 @@ def keys(video_ids: list[str]) -> dict[str, str]:
             r.video_id: r.thumb_key
             for r in c.execute(select(video_thumbs).where(video_thumbs.c.video_id.in_(video_ids)))
         }
+
+
+def backfill(rows: list[dict], limit: int = 3) -> None:
+    """
+    Make covers for a few older clips that have none (saved without Pep
+    before covers existed, Stage 7c). Runs after the list is sent, a few at a
+    time, so the list never waits; the next visit shows them.
+    """
+    todo = [r for r in rows if not r.get("thumb_key") and not r.get("job_id") and r.get("video_key")][:limit]
+    for r in todo:
+        try:
+            with tempfile.TemporaryDirectory(prefix="backfill-") as tmp:
+                src = storage().fetch(r["video_key"], Path(tmp) / "clip")
+                make(src, r["id"])
+        except Exception as exc:  # a missing file or storage down: try next time
+            log.info("thumb.backfill_failed", video_id=r["id"], error=str(exc))

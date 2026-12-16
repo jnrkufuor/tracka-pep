@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../state/app_state.dart';
 import '../theme/theme.dart';
+import '../widgets/board.dart' show UnderlineTabs;
 import '../widgets/brand.dart';
 import '../widgets/ds.dart';
 import '../widgets/sign_in_marks.dart';
@@ -479,7 +480,7 @@ class _AuthScreenState extends State<AuthScreen> {
             _title(context, up ? 'Sign up' : 'Log in', up ? 'Your email and a password' : 'Welcome back'),
             const SizedBox(height: 22),
             if (!up) ...[
-              SingleChips<bool>(options: const {true: 'Phone', false: 'Email'}, value: _byPhone, onChanged: (v) => setState(() => _byPhone = v), scroll: false),
+              UnderlineTabs<bool>(options: const {true: 'Phone', false: 'Email'}, value: _byPhone, onChanged: (v) => setState(() => _byPhone = v)),
               const SizedBox(height: 18),
             ],
             if (_byPhone) ...[

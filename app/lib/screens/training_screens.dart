@@ -155,7 +155,7 @@ class _WeekScreenState extends State<WeekScreen> {
       sub: 'Your week of training, matches and tests in one place. Tap a day to change it, or hold a Pep session and drag it to another day.',
       topNote: '${w.start.day} – ${_dayLabel(w.start.add(const Duration(days: 6)))}',
       children: [
-        SingleChips<bool>(options: const {false: 'Week', true: 'Month'}, value: _month, onChanged: (v) => setState(() => _month = v)),
+        UnderlineTabs<bool>(options: const {false: 'Week', true: 'Month'}, value: _month, onChanged: (v) => setState(() => _month = v)),
         if (_month)
           MonthView(
             around: w.start,
@@ -579,7 +579,8 @@ class _SessionScreenState extends State<SessionScreen> {
                           const SizedBox(width: 12),
                           Expanded(
                             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                              Text(x.name, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: live && i < at ? Tk.faint : Tk.ink)),
+                              // Step names in the header font (Stage 7c), like every title.
+                              Text(x.name, style: TType.rowTitle.copyWith(fontSize: 16, color: live && i < at ? Tk.faint : Tk.ink)),
                               const SizedBox(height: 2),
                               Text(x.how, maxLines: live && i == at ? 1 : 3, overflow: TextOverflow.ellipsis, style: bNote),
                             ]),
@@ -590,16 +591,12 @@ class _SessionScreenState extends State<SessionScreen> {
                       ),
                   ]),
                 ),
-                // Say it plainly, as a real button: film this one and Pep counts it.
-                if (film != null) ...[
-                  const SizedBox(height: 12),
-                  BCta('Film: ${film.name}', icon: 'camera', ghost: true,
-                      onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => UploadScreen(drill: film.film)))),
+                // Filming moved to the coloured button at the bottom (Stage 7c).
+                if (film != null && !live)
                   const Padding(
-                    padding: EdgeInsets.only(top: 6),
-                    child: Text('Pep counts it for you from the video.', textAlign: TextAlign.center, style: bNote),
+                    padding: EdgeInsets.only(top: 10),
+                    child: Text('Film the test and Pep counts it for you from the video.', textAlign: TextAlign.center, style: bNote),
                   ),
-                ],
                 const SizedBox(height: 18),
                 SafetyNote(p.safety),
                 const SizedBox(height: 18),
@@ -614,6 +611,16 @@ class _SessionScreenState extends State<SessionScreen> {
               ]),
             ),
           ),
+          // The inner-page template: the main action, coloured, at the bottom.
+          bottomNavigationBar: !live && p.status == 'planned' && p.mode != 'rest' && (film != null || p.steps.isNotEmpty)
+              ? SafeArea(
+                  minimum: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+                  child: film != null
+                      ? BCta('Film: ${film.name}', icon: 'camera',
+                          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => UploadScreen(drill: film.film))))
+                      : BCta(p.date.isAfter(DateTime.now()) ? 'Coming up' : 'Start', onTap: p.date.isAfter(DateTime.now()) ? null : () => _toggle(p)),
+                )
+              : null,
         );
       },
     );
@@ -637,7 +644,9 @@ class _StepMark extends StatelessWidget {
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         color: done ? a.main : null,
-        border: done ? null : Border.all(color: now ? a.main : const Color(0xFF3A3D36), width: 2),
+        // Stage 7c: the glass circle, like every other icon circle.
+        gradient: done ? null : GlassCircle.decoration.gradient,
+        border: done ? null : (now ? Border.all(color: a.main, width: 1.5) : GlassCircle.decoration.border),
         boxShadow: now ? [BoxShadow(color: a.main.withValues(alpha: .14), spreadRadius: 5)] : null,
       ),
       child: done
@@ -731,7 +740,7 @@ class _SessionDoneScreenState extends State<SessionDoneScreen> {
                   const BPepNote(mood: PepMood.listening, text: "Thanks for telling me. I'll make the next one a bit easier."),
                 ],
                 const SizedBox(height: 14),
-                Panel(
+                Panel(flat: true, 
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
                   child: BRow(
                     icon: 'camera',
@@ -840,7 +849,7 @@ class HealthScreen extends StatelessWidget {
           ]),
         ),
         const BLab('Food and water'),
-        const Panel(
+        const Panel(flat: true, 
           padding: EdgeInsets.symmetric(horizontal: 16, vertical: 2),
           child: Column(children: [
             BRow(icon: 'streak', title: 'Drink water through the day', sub: 'More on hot days and match days', iconColor: Tk.blue),
@@ -885,7 +894,7 @@ class SessionsScreen extends StatelessWidget {
         if (w != null) TodayHero(week: w) else const TrainingCard(),
         if (coming.isNotEmpty) ...[
           const BLab('Coming up'),
-          Panel(
+          Panel(flat: true, 
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
             child: Column(children: [
               for (final (k, (d, i)) in coming.indexed)
@@ -902,7 +911,7 @@ class SessionsScreen extends StatelessWidget {
         ],
         if (done.isNotEmpty) ...[
           const BLab('Done lately'),
-          Panel(
+          Panel(flat: true, 
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
             child: Column(children: [
               for (final (k, (d, i)) in done.indexed)

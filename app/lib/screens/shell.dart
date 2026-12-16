@@ -59,7 +59,7 @@ class ShellState extends State<Shell> with SingleTickerProviderStateMixin {
 
   /// Switching tabs: the old tab slides out and the new one slides in
   /// beside it, like turning a page (0.34 s, fast start and a soft stop).
-  late final AnimationController _fade = AnimationController(vsync: this, duration: const Duration(milliseconds: 300), value: 1)
+  late final AnimationController _fade = AnimationController(vsync: this, duration: const Duration(milliseconds: 160), value: 1)
     ..addStatusListener((st) {
       if (st == AnimationStatus.completed && mounted) setState(() => _prev = null);
     });
@@ -76,8 +76,6 @@ class ShellState extends State<Shell> with SingleTickerProviderStateMixin {
     super.dispose();
   }
 
-  /// Which way the new tab glides in: from the right when it's to the right.
-  int _dir = 1;
 
   /// One key per tab, so a tab's scroll can be found and reset.
   final _tabKeys = List.generate(4, (_) => GlobalKey());
@@ -102,7 +100,6 @@ class ShellState extends State<Shell> with SingleTickerProviderStateMixin {
   void go(int i) {
     if (i == index) return;
     _toTop(i);
-    _dir = i > index ? 1 : -1;
     final reduced = Motion.reduced(context);
     setState(() {
       _prev = reduced ? null : index;
@@ -131,7 +128,6 @@ class ShellState extends State<Shell> with SingleTickerProviderStateMixin {
       extendBody: true,
       body: ClipRect(
         child: LayoutBuilder(builder: (context, box) {
-          final w = box.maxWidth;
           final tabs = [HomeScreen(onOpenTab: go), const PitchsideScreen(), const PepScreen(), const ProfileScreen()];
           // The incoming tab paints on top of the one leaving.
           final order = [for (var j = 0; j < 4; j++) if (j != index && j != _prev) j, if (_prev != null) _prev!, index];
@@ -148,9 +144,12 @@ class ShellState extends State<Shell> with SingleTickerProviderStateMixin {
                   child: AnimatedBuilder(
                     animation: _fade,
                     builder: (_, child) {
-                      final t = Curves.easeOutCubic.transform(_fade.value);
-                      final x = i == index ? _dir * (1 - t) : (i == _prev ? -_dir * t * .35 : 0.0);
-                      return Transform.translate(offset: Offset(x * w, 0), child: child);
+                      // Round 5 (motion review): bottom tabs cross-fade in
+                      // place, like Airbnb. Nothing slides sideways; only
+                      // "back" moves sideways, under your finger.
+                      final t = Curves.easeOut.transform(_fade.value);
+                      final o = i == index ? t : (i == _prev ? 1 - t : 0.0);
+                      return Opacity(opacity: o, child: child);
                     },
                     child: RepaintBoundary(child: TabVisit(visit: _visits[i], child: KeyedSubtree(key: _tabKeys[i], child: tabs[i]))),
                   ),
@@ -378,18 +377,13 @@ class PlusMenu extends StatelessWidget {
             'academy' || 'discover' => 'video',
             _ => null,
           };
-    // Pep's suggestion: his small face instead of a loud SUGGESTED badge (Stage 7b).
-    Widget chip() => Semantics(label: 'Pep suggests this', child: const PepFace(PepMood.happy, size: 26, color: Tk.pep, breathe: false));
 
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      if (extra != null) ...[
-        Text('Suggested for you', style: TType.eyebrow.copyWith(color: Tk.muted)),
-        const SizedBox(height: 8),
-        PillRow(icon: extra.$1, title: extra.$2, sub: extra.$3, onTap: extra.$4),
-        const SizedBox(height: 6),
-      ],
-      PillRow(icon: 'camera', title: 'Add a video', sub: 'Private until you share it', trailing: mark == 'video' ? chip() : null, onTap: () => go(const UploadScreen())),
-      PillRow(icon: 'trophy', title: 'Try a challenge', trailing: mark == 'challenge' ? chip() : null, onTap: challenge),
+      // Pep's suggestion: no label or badge, just a very thin glass edge in
+      // Pep's gradient around the row he suggests (Stage 7c).
+      if (extra != null) PillRow(icon: extra.$1, title: extra.$2, sub: extra.$3, suggested: true, onTap: extra.$4),
+      PillRow(icon: 'camera', title: 'Add a video', sub: 'Private until you share it', suggested: mark == 'video', onTap: () => go(const UploadScreen())),
+      PillRow(icon: 'trophy', title: 'Try a challenge', suggested: mark == 'challenge', onTap: challenge),
       PillRow(
         icon: 'calendar',
         title: 'Plan a game',

@@ -184,7 +184,12 @@ class _PressableState extends State<Pressable> {
 /// A dark card: the basic box everything sits in (canvas: #0F0F0F, corners 28,
 /// no edge line).
 class Panel extends StatelessWidget {
-  const Panel({super.key, required this.child, this.padding = const EdgeInsets.all(16), this.onTap, this.color, this.border, this.radius, this.gradient});
+  const Panel({super.key, required this.child, this.padding = const EdgeInsets.all(16), this.onTap, this.color, this.border, this.radius, this.gradient, this.flat = false});
+
+  /// Round 5 (option D): a list with no panel. Rows sit straight on the
+  /// page, with only the thin line between them. Every list in the app uses
+  /// this; cards that aren't lists keep the panel.
+  final bool flat;
 
   /// A soft glow for the one card that matters most on a screen (the
   /// pathway, Stage 7b). Drawn over the card colour, so it never goes
@@ -204,6 +209,10 @@ class Panel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (flat) {
+      final rows = Padding(padding: EdgeInsets.fromLTRB(2, padding.top, 2, padding.bottom), child: Material(type: MaterialType.transparency, child: child));
+      return onTap == null ? rows : Pressable(onTap: onTap, child: rows);
+    }
     final box = Container(
       width: double.infinity,
       padding: padding,
@@ -287,17 +296,24 @@ class Glass extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ClipRRect(
         borderRadius: BorderRadius.circular(radius),
+        // Stage 7c: clear glass, not milky frost. A light blur so what's
+        // behind still shows through, a bright top edge, a hairline rim and
+        // a soft bottom shade, like the glass mock-up (Round 3, option B).
         child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
+          filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
           child: Container(
             padding: padding,
             decoration: BoxDecoration(
-              color: const Color(0x57181818),
+              borderRadius: BorderRadius.circular(radius),
               gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: strong ? const [Color(0x57FFFFFF), Color(0x1AFFFFFF)] : const [Color(0x42FFFFFF), Color(0x14FFFFFF)],
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: strong
+                    ? const [Color(0x3DFFFFFF), Color(0x0FFFFFFF), Color(0x1FFFFFFF)]
+                    : const [Color(0x2EFFFFFF), Color(0x0AFFFFFF), Color(0x17FFFFFF)],
+                stops: const [0, .5, 1],
               ),
+              border: Border.all(color: const Color(0x40FFFFFF), width: .8),
             ),
             child: child,
           ),
@@ -438,7 +454,10 @@ class AuraCard extends StatelessWidget {
 /// A dark pill row with a coloured icon and a name: the + sheet, a clip's
 /// more menu, the New clip choices. One look for every "pick one" list.
 class PillRow extends StatelessWidget {
-  const PillRow({super.key, required this.icon, required this.title, required this.onTap, this.color, this.titleColor, this.sub, this.trailing});
+  const PillRow({super.key, required this.icon, required this.title, required this.onTap, this.color, this.titleColor, this.sub, this.trailing, this.suggested = false});
+
+  /// Pep suggests this one: a very thin glass edge in Pep's gradient (Stage 7c).
+  final bool suggested;
 
   final String icon;
   final String title;
@@ -459,14 +478,20 @@ class PillRow extends StatelessWidget {
         padding: const EdgeInsets.only(bottom: 8),
         child: Semantics(
           button: true,
-          label: sub == null ? title : '$title. $sub',
+          label: [title, if (sub != null) sub!, if (suggested) 'Pep suggests this'].join('. '),
           excludeSemantics: true,
           child: Pressable(
             onTap: onTap,
             child: Container(
               constraints: const BoxConstraints(minHeight: Tk.pillRow),
               padding: const EdgeInsets.fromLTRB(7, 7, 18, 7),
-              decoration: BoxDecoration(color: Tk.pill, borderRadius: BorderRadius.circular(999)),
+              decoration: suggested
+                  ? ShapeDecoration(
+                      color: Tk.pill,
+                      shape: StadiumBorder(side: BorderSide(color: Tk.pep.withValues(alpha: .45), width: .8)),
+                      shadows: [BoxShadow(color: Tk.pep.withValues(alpha: .18), blurRadius: 14, spreadRadius: -4)],
+                    )
+                  : BoxDecoration(color: Tk.pill, borderRadius: BorderRadius.circular(999)),
               child: Row(children: [
                 IconTile(icon: icon, color: color, size: 42),
                 const SizedBox(width: 12),
@@ -1412,9 +1437,10 @@ class _FadeInUpState extends State<FadeInUp> with SingleTickerProviderStateMixin
     super.didChangeDependencies();
     // Opening the tab again replays the entrance (TabVisit counts visits).
     final v = TabVisit.of(context);
-    if (_visit != null && v != _visit && !Motion.reduced(context)) {
+    // Round 5: lists fade in once, on first load. Coming back to a tab
+    // shows it as you left it (no replay), which reads as calm, not busy.
+    if (_visit != null && v != _visit) {
       _visit = v;
-      _c.forward(from: 0);
       return;
     }
     _visit = v;
@@ -1847,4 +1873,75 @@ class _OptionRow extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A thin light that runs once round a card's edge every ten seconds
+/// (Stage 7c), on the one card with a next step (the pathway). Only the edge
+/// moves, never the card, and nothing moves with "reduce motion" on.
+class ShineBorder extends StatefulWidget {
+  const ShineBorder({super.key, required this.child, this.radius = Tk.rCard, this.every = const Duration(seconds: 10)});
+
+  final Widget child;
+  final double radius;
+  final Duration every;
+
+  @override
+  State<ShineBorder> createState() => _ShineBorderState();
+}
+
+class _ShineBorderState extends State<ShineBorder> with SingleTickerProviderStateMixin {
+  // One loop = the run round the edge (first 22%), then a rest.
+  late final AnimationController _c = AnimationController(vsync: this, duration: widget.every);
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (Motion.reduced(context)) {
+      _c.stop();
+    } else if (!_c.isAnimating) {
+      _c.repeat();
+    }
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+        foregroundPainter: _ShinePainter(_c, context.accent.main, widget.radius),
+        child: widget.child,
+      );
+}
+
+class _ShinePainter extends CustomPainter {
+  _ShinePainter(this.t, this.colour, this.radius) : super(repaint: t);
+
+  final Animation<double> t;
+  final Color colour;
+  final double radius;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const run = .22;
+    if (t.value > run) return;
+    final p = t.value / run; // 0 → 1 round the edge
+    final fade = (p < .15 ? p / .15 : (p > .85 ? (1 - p) / .15 : 1.0)).clamp(0.0, 1.0);
+    final rect = Offset.zero & size;
+    final rr = RRect.fromRectAndRadius(rect.deflate(.75), Radius.circular(radius));
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5
+      ..shader = SweepGradient(
+        transform: GradientRotation(p * 2 * 3.14159265),
+        colors: [colour.withValues(alpha: 0), colour.withValues(alpha: .9 * fade), colour.withValues(alpha: 0), colour.withValues(alpha: 0)],
+        stops: const [0, .06, .14, 1],
+      ).createShader(rect);
+    canvas.drawRRect(rr, paint);
+  }
+
+  @override
+  bool shouldRepaint(_ShinePainter old) => old.colour != colour;
 }

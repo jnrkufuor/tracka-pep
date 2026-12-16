@@ -111,7 +111,7 @@ class MyPlanScreen extends StatelessWidget {
           ],
           if (team.isNotEmpty) ...[
             const BLab('Your team this week'),
-            Panel(
+            Panel(flat: true, 
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
               child: Column(children: [
                 for (final (k, (d, i)) in team.indexed)
@@ -135,7 +135,7 @@ class MyPlanScreen extends StatelessWidget {
             const BLab('Next session'),
             const TrainingCard(),
           ],
-          Panel(
+          Panel(flat: true, 
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
             child: Column(children: [
               BRow(icon: 'calendar', title: 'Schedule', sub: 'Your week: your football and Pep\'s sessions', chevron: true, onTap: () => go(const WeekScreen())),
@@ -217,7 +217,12 @@ class PepDoor extends StatelessWidget {
     this.fresh = false,
     this.wide = false,
     this.pepTint = false,
+    this.status,
   });
+
+  /// The always-there dot (Stage 7c). Null: neon when something's new,
+  /// otherwise white.
+  final TileStatus? status;
 
   /// In Pep's violet: a review of his is ready (Stage 7b).
   final bool pepTint;
@@ -242,10 +247,12 @@ class PepDoor extends StatelessWidget {
         colour: colour,
         eyebrow: eyebrow,
         title: title,
-        sub: sub,
+        // Stage 7c: Pep's doors show their name only; the dot says the state.
+        sub: '',
         pep: pep,
-        fresh: fresh,
+        status: status ?? (fresh ? TileStatus.fresh : TileStatus.some),
         wide: wide,
+        compact: !wide,
         pepTint: pepTint,
         onTap: onTap,
       );

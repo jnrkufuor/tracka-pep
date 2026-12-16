@@ -113,7 +113,11 @@ List<RoadStep> profileSteps(AppState s, {required Map<String, VoidCallback> go})
 }
 
 class ScoutRoad extends StatelessWidget {
-  const ScoutRoad({super.key, required this.go, this.compact = false});
+  const ScoutRoad({super.key, required this.go, this.compact = false, this.onFinish});
+
+  /// Round 5: shown as a Finish button once every step is done; Home uses
+  /// it to take the card away.
+  final VoidCallback? onFinish;
 
   /// Where each step's button goes: profile, test, clip, skills, week.
   final Map<String, VoidCallback> go;
@@ -139,14 +143,10 @@ class ScoutRoad extends StatelessWidget {
     // The pathway is the most important card where it shows: a subtle
     // glow of the main colour (Stage 7b), blended onto the
     // card colour first so it never fades through to the black page.
-    return Panel(
-      // The subtle glow from the top-left corner, in the main colour only.
-      gradient: RadialGradient(
-        center: Alignment.topLeft,
-        radius: 1.3,
-        colors: [Color.alphaBlend(a.main.withValues(alpha: .12), Tk.card), Color.alphaBlend(a.main.withValues(alpha: .04), Tk.card), Tk.card],
-        stops: const [0, .45, .85],
-      ),
+    // Stage 7c: no glow. A thin light runs once round the edge every ten
+    // seconds instead, to say "there's a next step here" (ShineBorder).
+    return ShineBorder(
+      child: Panel(
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           _Ring(value: done / steps.length, colour: a.main, label: '$done/${steps.length}'),
@@ -166,24 +166,22 @@ class ScoutRoad extends StatelessWidget {
           curve: Curves.easeInOutCubic,
           alignment: Alignment.topCenter,
           child: Column(children: [
+            // Round 5: only what's still to do. Done steps drop off the
+            // list; the ring above still counts them.
             if (compact && next != null)
               _StepRow(step: next, next: true)
             else
-              for (final x in steps) _StepRow(step: x, next: identical(x, next)),
+              for (final x in steps.where((x) => !x.done)) _StepRow(step: x, next: identical(x, next)),
           ]),
         ),
-        // Get discovered: preview and share are always there, whatever is
-        // done (sharing never waits for the steps).
-        if (profile && (go['preview'] != null || go['share'] != null)) ...[
-          const SizedBox(height: 12),
-          Row(children: [
-            if (go['preview'] != null)
-              Expanded(child: OutlinedButton(onPressed: go['preview'], child: const Text('Preview my card'))),
-            if (go['preview'] != null && go['share'] != null) const SizedBox(width: 10),
-            if (go['share'] != null) Expanded(child: FilledButton(onPressed: go['share'], child: const Text('Share my card'))),
-          ]),
+        // Round 5: preview and share live under the card on Me, not here.
+        // When everything is done, one Finish button takes the card away.
+        if (next == null && onFinish != null) ...[
+          const SizedBox(height: 4),
+          SizedBox(width: double.infinity, child: FilledButton(onPressed: onFinish, child: const Text('Finish'))),
         ],
       ]),
+      ),
     );
   }
 }
@@ -229,6 +227,8 @@ class _StepRow extends StatelessWidget {
               if (!step.done) Text(step.sub, style: bNote),
             ]),
           ),
+          // Room between the words and the button (Stage 7c).
+          if (next) const SizedBox(width: 14),
           if (next)
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),

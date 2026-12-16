@@ -188,16 +188,23 @@ class SmoothPageTransitionsBuilder extends PageTransitionsBuilder {
 
   @override
   Widget buildTransitions<T>(PageRoute<T> route, BuildContext context, Animation<double> animation, Animation<double> secondary, Widget child) {
+    // Stage 7c: swipe from the left edge to go back, on every phone.
+    child = route.isFirst ? child : EdgeSwipeBack(route: route, child: child);
     if (Motion.reduced(context)) return child;
-    // Feedback 9: new pages fade in (with the faintest grow), no sideways swipe.
-    // The page under it dims a touch, so it still feels like going "in".
+    // Round 5 (motion review): one move for every page. It fades in and
+    // rises 8 px, quick (the route's own timing), and the page under it dims
+    // a touch. Only swipe-back moves sideways.
     final a = CurvedAnimation(parent: animation, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInCubic);
     final under = CurvedAnimation(parent: secondary, curve: Curves.easeOutCubic);
     return FadeTransition(
       opacity: Tween(begin: 1.0, end: .6).animate(under),
       child: FadeTransition(
         opacity: a,
-        child: ScaleTransition(scale: Tween(begin: .985, end: 1.0).animate(a), child: child),
+        child: AnimatedBuilder(
+          animation: a,
+          builder: (_, c) => Transform.translate(offset: Offset(0, 8 * (1 - a.value)), child: c),
+          child: child,
+        ),
       ),
     );
   }
@@ -225,4 +232,58 @@ class FadeInPageTransitionsBuilder extends PageTransitionsBuilder {
       ),
     );
   }
+}
+
+
+/// Swipe from the left edge to go back (Stage 7c). The page follows your
+/// finger; let go past a third of the screen (or flick) and it goes back,
+/// otherwise it springs into place. Only the first 24 px from the edge
+/// listen, so sideways scrolling inside a page (the Trending row) still works.
+class EdgeSwipeBack extends StatefulWidget {
+  const EdgeSwipeBack({super.key, required this.route, required this.child});
+
+  final PageRoute<dynamic> route;
+  final Widget child;
+
+  @override
+  State<EdgeSwipeBack> createState() => _EdgeSwipeBackState();
+}
+
+class _EdgeSwipeBackState extends State<EdgeSwipeBack> with SingleTickerProviderStateMixin {
+  double _dx = 0;
+  late final AnimationController _back = AnimationController(vsync: this, duration: const Duration(milliseconds: 200))
+    ..addListener(() => setState(() => _dx = _from * (1 - Curves.easeOut.transform(_back.value))));
+  double _from = 0;
+
+  @override
+  void dispose() {
+    _back.dispose();
+    super.dispose();
+  }
+
+  void _end(DragEndDetails d) {
+    final w = MediaQuery.sizeOf(context).width;
+    if (_dx > w / 3 || (d.primaryVelocity ?? 0) > 700) {
+      Navigator.of(context).maybePop();
+      return;
+    }
+    _from = _dx;
+    _back.forward(from: 0);
+  }
+
+  @override
+  Widget build(BuildContext context) => Stack(children: [
+        Transform.translate(offset: Offset(_dx, 0), child: widget.child),
+        Positioned(
+          left: 0,
+          top: 0,
+          bottom: 0,
+          width: 24,
+          child: GestureDetector(
+            behavior: HitTestBehavior.translucent,
+            onHorizontalDragUpdate: (d) => setState(() => _dx = (_dx + d.delta.dx).clamp(0, MediaQuery.sizeOf(context).width)),
+            onHorizontalDragEnd: _end,
+          ),
+        ),
+      ]);
 }

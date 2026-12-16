@@ -89,6 +89,18 @@ class AppState extends ChangeNotifier {
   /// Done cards you swiped away on Home (kept on the phone).
   Set<String> dismissedDone = {};
 
+  /// Round 5: the player finished profile preparation (pressed Finish).
+  bool get roadFinishPressed => dismissedDone.contains('road:finished');
+
+  Future<void> finishRoad([bool done = true]) async {
+    done ? dismissedDone.add('road:finished') : dismissedDone.remove('road:finished');
+    notifyListeners();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList('dismissedDone', dismissedDone.toList());
+    } catch (_) {}
+  }
+
   /// The clip whose result card stays on Home until you swipe it away: the
   /// newest one Pep finished (or couldn't read) in the last day.
   Video? get doneToShow => videos

@@ -397,4 +397,9 @@ void main() {
       }
     }
   });
+
+  test('Round 5: a finished pathway leaves Home; unfinished, it stays', () {
+    expect(available(HomeCard.pathway, HomeFacts(goal: 'discover', today: _today)), isTrue);
+    expect(available(HomeCard.pathway, HomeFacts(goal: 'discover', today: _today, roadFinished: true)), isFalse);
+  });
 }

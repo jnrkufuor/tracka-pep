@@ -193,6 +193,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final hurt = const ['pain', 'injured'].contains(s.health?.status ?? s.week?.health);
     final facts = HomeFacts(
       goal: goal,
+      roadFinished: s.roadFinishPressed && roadSteps(s, go: const {}).every((x) => x.done),
       level: level,
       playsWith: s.settings.playsWith,
       hasDate: s.dateAhead,
@@ -245,7 +246,6 @@ class _HomeScreenState extends State<HomeScreen> {
       else ...[
         // Section headings (Stage 7b), except where the card has its own
         // (rows of videos, your progress).
-        if (!const [HomeCard.community, HomeCard.saved, HomeCard.progress].contains(plan.primary)) const BLab('Up next'),
         if (plan.primary != null)
           KeyedSubtree(key: TourKeys.road, child: cards.primary(plan.primary!))
         else
@@ -273,7 +273,13 @@ class _HomeScreenState extends State<HomeScreen> {
           child: ListView(
             padding: EdgeInsets.fromLTRB(16, 14, 16, 110 + MediaQuery.paddingOf(context).bottom),
             children: [
-              for (final (i, c) in children.indexed) ...[if (i > 0) const SizedBox(height: 14), FadeInUp(index: i, child: c)],
+              // One spacing rule (Stage 7c): a heading sits 10 under the
+              // section before it plus its own 10 (so 28 between sections),
+              // and its content 10 under it; cards in a section 12 apart.
+              for (final (i, c) in children.indexed) ...[
+                if (i > 0) SizedBox(height: c is BLab ? 18 : (children[i - 1] is BLab ? 10 : 12)),
+                FadeInUp(index: i, child: c),
+              ],
             ],
           ),
         ),
@@ -343,7 +349,7 @@ class _HomeCards {
           ),
           if (more.isNotEmpty) ...[
             const SizedBox(height: 10),
-            Panel(
+            Panel(flat: true, 
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
               child: Column(children: [
                 for (final (i, pl) in more.indexed)
@@ -375,7 +381,7 @@ class _HomeCards {
         return WeekCard(week: s.week!, picked: h.picked, onPick: h._pick);
       }
       case HomeCard.pathway: {
-        return ScoutRoad(compact: true, go: _roadGo);
+        return ScoutRoad(compact: true, go: _roadGo, onFinish: () => context.read<AppState>().finishRoad());
       }
       case HomeCard.feedback: {
         // "Review ready" in Pep's violet, with the video's own thumbnail (or
@@ -499,13 +505,13 @@ class _HomeCards {
     flushTiles();
     flushRows();
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      for (final (i, b) in blocks.indexed) ...[if (i > 0) const SizedBox(height: 10), b],
+      for (final (i, b) in blocks.indexed) ...[if (i > 0) SizedBox(height: b is ReelsRow ? 18 : 12), b],
     ]);
   }
 
   /// One-line rows in one panel: icon, what it is, the one detail that
   /// matters, and where it opens.
-  Widget _rows(List<({String icon, Color colour, String title, String sub, VoidCallback go})> rows) => Panel(
+  Widget _rows(List<({String icon, Color colour, String title, String sub, VoidCallback go})> rows) => Panel(flat: true, 
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
         child: Column(children: [
           for (final (i, r) in rows.indexed)
@@ -641,7 +647,7 @@ class _HomeCards {
               colour: VisualTile.focus,
               eyebrow: 'Working on',
               title: 'Your focus',
-              sub: f.name,
+              sub: '',
               tag: trend,
               onTap: () => _go(const FocusScreen()),
             );
@@ -649,7 +655,6 @@ class _HomeCards {
       case HomeCard.progress: {
         final n = p?.numbers.firstOrNull;
         if (n == null) return null;
-        final value = '${n.show(n.latest)}${n.unit.isEmpty ? '' : ' ${n.unit}'}';
         final baseline = n.results.length < 2;
         return (wide) => VisualTile(
               wide: wide,
@@ -658,7 +663,7 @@ class _HomeCards {
               colour: VisualTile.progress,
               eyebrow: baseline ? 'Baseline' : 'Latest',
               title: 'Your progress',
-              sub: '${n.label}: $value',
+              sub: '',
               tag: baseline ? null : n.change,
               tagColour: n.better ? Tk.green : Tk.stone,
               onTap: () => _go(const NumbersScreen()),
@@ -676,8 +681,7 @@ class _HomeCards {
               pep: s.isNewReview(v) ? PepMood.excited : PepMood.happy,
               eyebrow: s.isNewReview(v) ? 'Review ready' : 'Reviewed',
               title: 'Latest from Pep',
-              sub: v.displayTitle,
-              fresh: s.isNewReview(v),
+              sub: '',
               onTap: () => _go(VideoScreen(videoId: v.id)),
             );
       }
@@ -686,15 +690,14 @@ class _HomeCards {
         if (w == null) return null;
         final pep = [for (final d in w.days) ...d.items.where((i) => i.isPep && i.mode != 'rest')];
         final done = pep.where((i) => i.status == 'done').length;
-        final next = w.nextSession;
         return (wide) => VisualTile(
               wide: wide,
               compact: !wide,
               icon: 'calendar',
               colour: VisualTile.plan,
               eyebrow: 'This week',
-              title: 'This week',
-              sub: next == null ? 'Nothing else planned' : '${next.$2.title}, ${next.$1.isToday ? 'today' : DateFormat('EEEE').format(next.$1.date)}',
+              title: 'Your plan',
+              sub: '',
               tag: pep.isEmpty ? null : '$done / ${pep.length}',
               onTap: () => _go(const WeekScreen()),
             );
@@ -709,7 +712,7 @@ class _HomeCards {
               colour: VisualTile.dates,
               eyebrow: 'Countdown',
               title: c.title,
-              sub: DateFormat('EEE d MMM').format(c.date),
+              sub: '',
               tag: c.daysLeft == 0 ? 'Today' : (c.daysLeft == 1 ? '1 day' : '${c.daysLeft} days'),
               onTap: () => showCountdownSheet(context),
             );
@@ -724,7 +727,7 @@ class _HomeCards {
               colour: VisualTile.dates,
               eyebrow: 'Saved',
               title: 'Saved',
-              sub: 'Videos you kept from Pitchside',
+              sub: '',
               tag: '${f.length}',
               onTap: () => _go(const SavedScreen()),
             );
@@ -739,7 +742,7 @@ class _HomeCards {
               colour: VisualTile.videos,
               eyebrow: 'Your videos',
               title: 'Your videos',
-              sub: v.displayTitle,
+              sub: '',
               onTap: () => _go(const VideosScreen()),
             );
       }
@@ -838,7 +841,7 @@ class _HomeCards {
         );
       }
       case HomeCard.portfolio: {
-        return (icon: 'star', colour: a, title: 'Portfolio', sub: 'Pick up to 6 videos for your card', go: () => _tab(3));
+        return (icon: 'portfolio', colour: a, title: 'Portfolio', sub: 'Pick up to 6 videos for your card', go: () => _tab(3));
       }
       case HomeCard.challenge: {
         final c = h.challenges?.thisWeek;
@@ -1715,7 +1718,7 @@ class _CustomiseHomeScreenState extends State<CustomiseHomeScreen> {
         ],
         if (cfg?.card(HomeCard.trial) != Prominence.off) ...[
           const BLab('Countdown'),
-          Panel(
+          Panel(flat: true, 
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
             child: BRow(
               icon: 'flag',
