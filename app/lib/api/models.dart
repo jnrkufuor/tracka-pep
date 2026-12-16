@@ -828,6 +828,24 @@ class SkillItem {
 
   bool get measured => state == 'measured';
 
+  /// The measured value cut to the number and its unit, for the narrow
+  /// right-hand column of a skill row (Stage 7b): "10 m in 1.92 s" → "1.92 s",
+  /// "4.0 head checks a minute" → "4.0/MIN", "set for 60% of shots" → "60%".
+  /// The number itself is the server's, unchanged. Not measured: a dash.
+  String get short {
+    final a = average;
+    if (!measured || a == null || a.isEmpty) return '–';
+    final perMin = RegExp(r'^([\d.]+) .* a minute$').firstMatch(a);
+    if (perMin != null) return '${perMin[1]}/MIN';
+    final per30 = RegExp(r'^([\d.]+) .* in 30 s$').firstMatch(a);
+    if (per30 != null) return '${per30[1]}/30S';
+    final time = RegExp(r' in ([\d.]+ s)$').firstMatch(a);
+    if (time != null) return time[1]!;
+    final unit = RegExp(r'([\d.]+\s?(?:m/s²|m/s|km/h|m|°|%))').firstMatch(a);
+    if (unit != null) return unit[1]!;
+    return RegExp(r'[\d.]+').firstMatch(a)?[0] ?? a;
+  }
+
   /// The words shown instead of a band when it isn't measured.
   String get stateLabel => switch (state) {
         'coming_later' => 'Coming later',

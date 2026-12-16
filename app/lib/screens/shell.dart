@@ -379,7 +379,8 @@ class PlusMenu extends StatelessWidget {
             'academy' || 'discover' => 'video',
             _ => null,
           };
-    Widget chip() => BChip('Suggested', color: context.accent.on, background: context.accent.main, caps: true);
+    // Pep's suggestion: his small face instead of a loud SUGGESTED badge (Stage 7b).
+    Widget chip() => Semantics(label: 'Pep suggests this', child: const PepFace(PepMood.happy, size: 26, color: Tk.pep, breathe: false));
 
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (extra != null) ...[

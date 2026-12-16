@@ -116,16 +116,20 @@ void main() {
       final items = areas.groups.single.items;
       expect(items.first.measured, isTrue);
       expect(items.last.stateLabel, 'Not seen yet');
+      expect(items.first.short, '1.92 s');
+      expect(items.last.short, '–');
     });
 
     testWidgets('shows your own measurement, never a band, and no overall score', (tester) async {
       await tester.pumpWidget(app(SingleChildScrollView(child: SkillAreasView(areas: areas))));
       // D3: even if a band arrives, only the measurement is drawn.
       expect(find.text('Good'), findsNothing);
-      expect(find.text('10 m in 1.92 s'), findsOneWidget);
+      // Stage 7b: the row shows the number and unit only; the full words are
+      // on the skill's own page.
+      expect(find.text('1.92 s'), findsOneWidget);
       // A list like a phone's Settings: each row opens its own page.
       expect(find.text('Speed over short distances'), findsOneWidget);
-      expect(find.text('Not seen yet'), findsOneWidget);
+      expect(find.text('–'), findsOneWidget); // not seen yet
       expect(find.textContaining('/100'), findsNothing);
     });
   });

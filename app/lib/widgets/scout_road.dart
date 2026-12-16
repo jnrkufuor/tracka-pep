@@ -136,7 +136,15 @@ class ScoutRoad extends StatelessWidget {
         : done == steps.length
             ? ('Your profile is prepared', 'Keep training and adding videos. Preparation, not a promise of a place.')
             : ('Your academy pathway', 'Profile preparation, one step at a time.');
+    // The pathway is the most important card where it shows: a two-colour
+    // glow from the main colour into the card (Stage 7b), blended onto the
+    // card colour first so it never fades through to the black page.
     return Panel(
+      gradient: LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [Color.alphaBlend(a.main.withValues(alpha: .16), Tk.card), Color.alphaBlend(Tk.pep.withValues(alpha: .10), Tk.card)],
+      ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           _Ring(value: done / steps.length, colour: a.main, label: '$done/${steps.length}'),

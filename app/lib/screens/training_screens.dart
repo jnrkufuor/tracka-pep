@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -505,7 +506,11 @@ class _SessionScreenState extends State<SessionScreen> {
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(["Today's training", if (p.minutes > 0) '${p.minutes} min'].join(' · '), style: bNote),
+                      // The session's own date, in full (Stage 7b): "Wednesday 28 March".
+                      Text([
+                        DateUtils.isSameDay(p.date, DateTime.now()) ? 'Today, ${DateFormat('EEEE d MMMM').format(p.date)}' : DateFormat('EEEE d MMMM').format(p.date),
+                        if (p.minutes > 0) '${p.minutes} min',
+                      ].join(' · '), style: bNote),
                       Text(p.title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Tk.ink)),
                     ]),
                   ),
@@ -806,7 +811,7 @@ class HealthScreen extends StatelessWidget {
         const BLab('Your plan while you recover'),
         Panel(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            BSeg<String>(options: const {'keep': 'Keep my plan', 'easier': 'Make it easier', 'pause': 'Pause it'}, value: plan, onChanged: set),
+            BSeg<String>(options: const {'keep': 'Keep', 'easier': 'Simplify', 'pause': 'Pause'}, value: plan, onChanged: set),
             const SizedBox(height: 12),
             Text(
               switch (plan) {
@@ -822,9 +827,9 @@ class HealthScreen extends StatelessWidget {
         const Panel(
           padding: EdgeInsets.symmetric(horizontal: 16, vertical: 2),
           child: Column(children: [
-            BRow(icon: 'streak', title: 'Drink water through the day', sub: 'More on hot days and match days', iconColor: Tk.muted),
-            BRow(icon: 'spot', title: 'Eat a proper meal before you play', sub: 'A few hours before, not right before', iconColor: Tk.muted),
-            BRow(icon: 'you', title: 'Want a food plan?', sub: "Ask a doctor or nutritionist. I don't make food plans.", iconColor: Tk.muted, divider: false),
+            BRow(icon: 'streak', title: 'Drink water through the day', sub: 'More on hot days and match days', iconColor: Tk.blue),
+            BRow(icon: 'spot', title: 'Eat a proper meal before you play', sub: 'A few hours before, not right before', iconColor: Tk.green),
+            BRow(icon: 'you', title: 'Want a food plan?', sub: "Ask a doctor or nutritionist. I don't make food plans.", iconColor: Tk.gold, divider: false),
           ]),
         ),
       ],

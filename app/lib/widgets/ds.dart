@@ -183,7 +183,12 @@ class _PressableState extends State<Pressable> {
 /// A dark card: the basic box everything sits in (canvas: #0F0F0F, corners 28,
 /// no edge line).
 class Panel extends StatelessWidget {
-  const Panel({super.key, required this.child, this.padding = const EdgeInsets.all(16), this.onTap, this.color, this.border, this.radius});
+  const Panel({super.key, required this.child, this.padding = const EdgeInsets.all(16), this.onTap, this.color, this.border, this.radius, this.gradient});
+
+  /// A soft glow for the one card that matters most on a screen (the
+  /// pathway, Stage 7b). Drawn over the card colour, so it never goes
+  /// see-through on the black page.
+  final Gradient? gradient;
 
   final Widget child;
   final EdgeInsets padding;
@@ -203,6 +208,7 @@ class Panel extends StatelessWidget {
       padding: padding,
       decoration: BoxDecoration(
         color: color ?? Tk.card,
+        gradient: gradient,
         borderRadius: BorderRadius.circular(radius ?? Tk.rCard),
         border: border == null ? null : Border.all(color: border!, width: 1.5),
       ),
@@ -663,6 +669,16 @@ class SingleChips<V> extends StatelessWidget {
         _Chip(label: e.value, selected: e.key == value, check: false, onTap: () => onChanged(e.key)),
     ];
     if (!scroll) return Wrap(spacing: 8, runSpacing: 8, children: chips);
+    // Stage 7b: a few tabs fill the row, sharing its width equally; more
+    // than three scroll sideways as before.
+    if (options.length <= 3) {
+      return Row(children: [
+        for (final (i, c) in chips.indexed) ...[
+          if (i > 0) const SizedBox(width: 8),
+          Expanded(child: c),
+        ],
+      ]);
+    }
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       clipBehavior: Clip.none,
@@ -723,7 +739,7 @@ class _Chip extends StatelessWidget {
             borderRadius: BorderRadius.circular(999),
             
           ),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
+          child: Row(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
             if (check && selected) ...[TIcon('check', size: 14, color: a.on, stroke: 5), const SizedBox(width: 6)],
             // Long labels wrap instead of running off a small phone (chips also sit in
             // sideways-scrolling rows, where Flexible can't be used).
@@ -731,9 +747,11 @@ class _Chip extends StatelessWidget {
               constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width - 90),
               child: Text(label,
                 textAlign: TextAlign.center,
+                // The header font (Stage 7b), like section titles.
                 style: TextStyle(
-                  fontSize: 13.5,
-                  fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                  fontFamily: TType.display,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
                   color: selected ? a.on : Tk.ink,
                 )),
             ),

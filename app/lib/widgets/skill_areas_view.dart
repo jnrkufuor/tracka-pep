@@ -94,11 +94,16 @@ class _SkillRow extends StatelessWidget {
           Expanded(child: Text(it.name, style: TType.rowTitle.copyWith(fontSize: 15.5, color: it.measured ? Tk.ink : Tk.inkSoft))),
           const SizedBox(width: 8),
           if (it.measured && it.trend == 'growing') Padding(padding: const EdgeInsets.only(right: 6), child: TIcon('up', size: 14, color: a.main, stroke: 5)),
-          Flexible(
-            child: Text(value ?? it.stateLabel,
+          // A fixed, narrow column of short values so every row lines up
+          // (Stage 7b): the number and unit, or a dash when not seen yet.
+          SizedBox(
+            width: 64,
+            child: Text(it.short,
                 textAlign: TextAlign.right,
-                maxLines: 2,
-                style: TextStyle(fontSize: 13, color: value != null ? Tk.inkSoft : Tk.faint)),
+                maxLines: 1,
+                overflow: TextOverflow.fade,
+                softWrap: false,
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: value != null ? Tk.inkSoft : Tk.faint)),
           ),
           const SizedBox(width: 10),
           const TIcon('chevron', size: 12, color: Tk.muted),

@@ -247,8 +247,8 @@ void main() {
   testWidgets('Me: skills show measurements, never bands or comparisons', (tester) async {
     final me = meWith(goal: 'academy');
     final s = await _pump(tester, const ProfileScreen(), goal: 'academy', extra: {'/v1/me': me});
-    await _see(tester, find.text('4.2 head checks a minute'));
-    expect(find.text('4.2 head checks a minute'), findsWidgets);
+    await _see(tester, find.text('4.2/MIN'));
+    expect(find.text('4.2/MIN'), findsWidgets);
     _noBands();
     await _done(tester, s);
   });

@@ -187,7 +187,8 @@ class BRoundButton extends StatelessWidget {
       child: Pressable(
         onTap: onTap,
         child: Stack(clipBehavior: Clip.none, children: [
-          if (glass) Glass(child: face) else DecoratedBox(decoration: const BoxDecoration(color: Tk.field, shape: BoxShape.circle), child: face),
+          // Stage 7b: the same subtle glass as every icon circle (GlassCircle).
+          if (glass) Glass(child: face) else DecoratedBox(decoration: GlassCircle.decoration, child: face),
           if (count > 0)
             Positioned(
               right: -4,

@@ -643,7 +643,17 @@ class PlayerCardHero extends StatefulWidget {
     this.growth = const [],
     this.onSkills,
     this.flippable = true,
+    this.age,
+    this.facts = const [],
   });
+
+  /// Shown after the name on the front: just the number ("K. ASANTE, 16").
+  final int? age;
+
+  /// The back of the card (Stage 7b): the player's details as label/value
+  /// pairs (age, foot, height, level, positions). The card is a summary;
+  /// these used to sit in a grid under it.
+  final List<(String, String)> facts;
 
   final int? number;
   final String? first;
@@ -760,7 +770,17 @@ class _PlayerCardHeroState extends State<PlayerCardHero> with SingleTickerProvid
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             if (w.first != null) Text(w.first!, style: const TextStyle(fontSize: 15, color: Colors.white)),
             Row(children: [
-              Expanded(child: Text(w.last, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontFamily: TType.display, fontSize: 32, height: 1, fontWeight: FontWeight.w600, color: Colors.white))),
+              Expanded(
+                child: Text.rich(
+                  TextSpan(children: [
+                    TextSpan(text: w.last),
+                    if (w.age != null) TextSpan(text: ', ${w.age}', style: const TextStyle(color: Color(0xB3FFFFFF))),
+                  ]),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontFamily: TType.display, fontSize: 32, height: 1, fontWeight: FontWeight.w600, color: Colors.white),
+                ),
+              ),
               if (w.position != null)
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
@@ -798,24 +818,24 @@ class _PlayerCardHeroState extends State<PlayerCardHero> with SingleTickerProvid
             const SizedBox(height: 4),
             Text(w.style ?? 'Not picked yet', style: const TextStyle(fontFamily: TType.display, fontSize: 28, height: 1, fontWeight: FontWeight.w600, color: Colors.white)),
             const SizedBox(height: 18),
-            label('Improving'),
-            const SizedBox(height: 7),
-            if (w.strengths.isEmpty) const Text('Pep fills this in from your videos.', style: TextStyle(fontSize: 13, color: Color(0xCCFFFFFF))) else pills(w.strengths),
-            const SizedBox(height: 18),
-            label('Working on'),
-            const SizedBox(height: 7),
-            if (w.growth.isEmpty) const Text('Nothing yet.', style: TextStyle(fontSize: 13, color: Color(0xCCFFFFFF))) else pills(w.growth),
-            const Spacer(),
-            if (w.onSkills != null)
-              Pressable(
-                onTap: w.onSkills,
-                semanticLabel: 'Skill profile',
-                child: const Row(mainAxisSize: MainAxisSize.min, children: [
-                  Text('Skill profile', style: TextStyle(fontFamily: TType.display, fontSize: 14, fontWeight: FontWeight.w600, color: Colors.white)),
-                  SizedBox(width: 6),
-                  TIcon('chevron', size: 12, color: Colors.white),
-                ]),
+            // The player's details, two to a row (Stage 7b: moved here from
+            // the grid under the card).
+            Expanded(
+              child: GridView.count(
+                crossAxisCount: 2,
+                childAspectRatio: 2.6,
+                physics: const NeverScrollableScrollPhysics(),
+                padding: EdgeInsets.zero,
+                children: [
+                  for (final (k, v) in w.facts)
+                    Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                      label(k),
+                      const SizedBox(height: 3),
+                      Text(v, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Colors.white)),
+                    ]),
+                ],
               ),
+            ),
           ]),
         ),
       ]),

@@ -242,15 +242,23 @@ class _HomeScreenState extends State<HomeScreen> {
       // One next action.
       if (!_loaded)
         const Skeleton(height: 260, radius: Tk.rCard)
-      else if (plan.primary != null)
-        KeyedSubtree(key: TourKeys.road, child: cards.primary(plan.primary!))
-      else
-        KeyedSubtree(key: TourKeys.road, child: cards.fallback(goal)),
+      else ...[
+        // Section headings (Stage 7b), except where the card has its own
+        // (rows of videos, your progress).
+        if (!const [HomeCard.community, HomeCard.saved, HomeCard.progress].contains(plan.primary)) const BLab('Up next'),
+        if (plan.primary != null)
+          KeyedSubtree(key: TourKeys.road, child: cards.primary(plan.primary!))
+        else
+          KeyedSubtree(key: TourKeys.road, child: cards.fallback(goal)),
+      ],
       // Up to three short summaries, each opening one place.
-      if (_loaded && plan.supporting.isNotEmpty) KeyedSubtree(key: TourKeys.progress, child: cards.summaries(plan.supporting)),
+      if (_loaded && plan.supporting.isNotEmpty) ...[
+        const BLab('At a glance'),
+        KeyedSubtree(key: TourKeys.progress, child: cards.summaries(plan.supporting)),
+      ],
       // Anything else the player turned on in Customise.
       if (_loaded && plan.more.isNotEmpty) ...[
-        BLab('More', link: 'Customise', onLink: () => _go(const CustomiseHomeScreen())),
+        BLab('Your picks', link: 'Customise', onLink: () => _go(const CustomiseHomeScreen())),
         cards.summaries(plan.more),
       ],
     ];

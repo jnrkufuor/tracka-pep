@@ -335,6 +335,8 @@ class _ReviewsScreenState extends State<ReviewsScreen> {
       eyebrow: 'Pep',
       title: 'Video feedback',
       sub: "What I saw in the videos you sent me: what went well and one thing to try next.",
+      // Stage 7b: the main action stays at the bottom of the screen.
+      bottom: BCta('Send Pep a video', onTap: () => openUpload(context, review: true)),
       children: [
         for (final v in watching)
           Panel(
@@ -367,7 +369,7 @@ class _ReviewsScreenState extends State<ReviewsScreen> {
           ),
         if (newest != null) ...[
           const BLab('Newest'),
-          _ReviewRow(newest, fresh: true),
+          _ReviewRow(newest, fresh: s.isNewReview(newest)),
         ],
         if (tip != null) ...[
           BLab('One thing to try', link: 'All tips', onLink: () => go(const TipsScreen())),
@@ -377,7 +379,6 @@ class _ReviewsScreenState extends State<ReviewsScreen> {
           const BLab('Earlier'),
           for (final v in ready.skip(1)) _ReviewRow(v),
         ],
-        BCta('Send Pep a video', onTap: () => openUpload(context, review: true)),
         const InfoNote(InfoNote.pep),
       ],
     );

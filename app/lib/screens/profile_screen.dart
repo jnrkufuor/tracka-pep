@@ -168,26 +168,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
           if (p.town?.isNotEmpty ?? false) p.town! else if ((cc?.region ?? p.region) != null) cc?.region ?? p.region!,
         ].join(', '),
         photo: p.photoUrl,
-        // The back of the card (tap to turn it): style, what's improving (your
-        // own results going up) and what you're working on. No bands (D3).
+        // Stage 7b: the card is a summary. Front: name and age. Back (tap
+        // to turn it): style and the details that used to sit under it.
+        age: p.age,
         style: cc?.style ?? p.style,
-        strengths: [
-          for (final g in areas?.groups ?? const <SkillGroup>[])
-            for (final i in g.items)
-              if (i.measured && i.trend == 'growing') i.name,
-        ].take(3).toList(),
-        growth: [for (final x in focus?.focus ?? const <AreaLine>[]) x.name].take(2).toList(),
-        onSkills: skills ? () => setState(() => tab = 'growth') : null,
+        facts: [
+          // The group from the same age, always (server: scoring/norms.age_band).
+          ('Age', p.age == null ? '–' : '${p.age} (${ageGroupFor(p.age!)})'),
+          ('Foot', p.foot == null ? '–' : cap(p.foot!)),
+          ('Height', p.heightM == null ? '–' : '${p.heightM!.toStringAsFixed(2)} m'),
+          ('Level', cc?.level ?? '–'),
+          ('Positions', p.positions.isEmpty ? '–' : p.positions.join(', ')),
+        ],
       ),
-      FactsGrid(facts: [
-        // The group from the same age, always (server: scoring/norms.age_band).
-        ('Age', p.age == null ? '–' : '${p.age} (${ageGroupFor(p.age!)})'),
-        ('Foot', p.foot == null ? '–' : cap(p.foot!)),
-        ('Height', p.heightM == null ? '–' : '${p.heightM!.toStringAsFixed(2)} m'),
-        ('Level', cc?.level ?? '–'),
-        ('Positions', p.positions.isEmpty ? '–' : p.positions.join(', ')),
-        ('Style', cc?.style ?? p.style ?? '–'),
-      ]),
       // Get discovered: the profile is the point, so its tools sit right
       // under the card. Sharing never waits for anything else (under 18 the
       // guardian's yes is still needed: ShareCardScreen says so).
@@ -486,7 +479,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
       Panel(
         onTap: () => _go(const EditProfileScreen()),
         child: Row(children: [
-          const IconTile(icon: 'flag', size: 38),
+          // The goal's own icon and colour, as on Home's goal pill.
+          IconTile(icon: goalConfigs[p.goal]?.icon ?? 'flag', color: goalConfigs[p.goal]?.colour ?? Tk.stone, size: 38),
           const SizedBox(width: 12),
           Expanded(child: Text(_goals[p.goal] ?? 'Pick a goal', style: TType.rowTitle.copyWith(fontSize: 15.5, color: Tk.ink))),
           const Text('Change', style: TextStyle(fontSize: 13, color: Tk.muted)),

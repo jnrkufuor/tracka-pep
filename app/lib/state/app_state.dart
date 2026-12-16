@@ -319,9 +319,21 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Stage 7b: the choice shows at once (an optimistic update), the week is
+  /// reloaded in the background, and a failed save puts the old one back.
   Future<void> setHealth(String status, {String? area}) async {
-    health = await api.setHealth(status, area: area);
-    await loadWeek();
+    final before = health;
+    health = HealthState(status: status, area: area, advice: before?.advice ?? '');
+    notifyListeners();
+    try {
+      health = await api.setHealth(status, area: area);
+      notifyListeners();
+    } catch (_) {
+      health = before;
+      notifyListeners();
+      rethrow;
+    }
+    unawaited(loadWeek());
   }
 
   void _signedOut() {

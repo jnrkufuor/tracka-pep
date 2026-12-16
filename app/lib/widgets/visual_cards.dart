@@ -78,10 +78,10 @@ class PhotoActivityCard extends StatelessWidget {
             height: height,
             child: Stack(fit: StackFit.expand, children: [
               if (url != null) Image.network(url!, fit: BoxFit.cover, errorBuilder: (_, __, ___) => fallback) else fallback,
-              // A light 10% veil so the photo brings the life, and a soft
+              // A 25% veil (Stage 7b) so the photo still brings the life, and a soft
               // shade rising from the bottom behind the words only, so white
               // type stays readable on bright grass, kits and sky.
-              const ColoredBox(color: Color(0x1A000000)),
+              const ColoredBox(color: Color(0x40000000)),
               const Positioned(
                 left: 0,
                 right: 0,
