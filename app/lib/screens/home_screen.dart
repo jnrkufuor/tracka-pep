@@ -16,9 +16,10 @@ import '../widgets/tour.dart' show TourKeys;
 import '../widgets/reels_row.dart';
 import '../widgets/visual_cards.dart';
 import 'games_screens.dart' show GameScreen, PitchGamesScreen, gameWhen;
-import 'card_screens.dart' show ShareCardScreen;
+import 'card_screens.dart' show PortfolioScreen, ShareCardScreen;
 import 'guardian_screens.dart' show GuardianCard;
 import 'notifications_screen.dart' show NotificationsScreen;
+import 'pep_destinations.dart' show setPlan;
 import 'pep_screen.dart' show FocusScreen, NumberRow, NumberScreen, NumbersScreen, TestScreen;
 import 'pitchside_screen.dart' show AllChallengesScreen, ChallengeAura, ChallengeRecordScreen;
 import 'profile_screen.dart' show EditProfileScreen;
@@ -106,8 +107,14 @@ class _HomeScreenState extends State<HomeScreen> {
 
   /// Everything Home reads, at the same time. Each part may fail on its own
   /// (offline, a slow endpoint): the cards that need it simply don't show.
+  /// The goal Home last loaded for. Stage 7d fix: Home stays alive in the tab
+  /// stack, so after a goal switch it kept the old goal's data (and the old
+  /// plan state), and Improve's Focus and Today never showed.
+  String? _loadedGoal;
+
   Future<void> _load() async {
     final api = context.read<AppState>().api;
+    _loadedGoal = context.read<AppState>().me?.profile.goal;
     Future<T?> get<T>(Future<T> Function() f) async {
       try {
         return await f();
@@ -177,6 +184,13 @@ class _HomeScreenState extends State<HomeScreen> {
     final me = s.me;
     final name = me?.profile.firstName ?? '';
     final goal = me?.profile.goal;
+    // A new goal since the last load: load again (once, after this frame).
+    if (_loaded && goal != _loadedGoal) {
+      _loadedGoal = goal;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _load();
+      });
+    }
     final level = me?.profile.level;
     final p = progress;
     final tested = p?.tests.isNotEmpty ?? false;
@@ -251,15 +265,16 @@ class _HomeScreenState extends State<HomeScreen> {
         else
           KeyedSubtree(key: TourKeys.road, child: cards.fallback(goal)),
       ],
-      // Up to three short summaries, each opening one place.
-      if (_loaded && plan.supporting.isNotEmpty) ...[
-        const BLab('For you'),
-        KeyedSubtree(key: TourKeys.progress, child: cards.summaries(plan.supporting)),
+      // Stage 7d: two more layers under the priority, so Home is simple
+      // but full. Your football: your own tools and development. Explore
+      // Tracka: ways to take part. Cards with no history show a starter.
+      if (_loaded && plan.football.isNotEmpty) ...[
+        BLab('Your football', link: 'Customise', onLink: () => _go(const CustomiseHomeScreen())),
+        KeyedSubtree(key: TourKeys.progress, child: cards.summaries(plan.football, starters: plan.starters)),
       ],
-      // Anything else the player turned on in Customise.
-      if (_loaded && plan.more.isNotEmpty) ...[
-        BLab('Your picks', link: 'Customise', onLink: () => _go(const CustomiseHomeScreen())),
-        cards.summaries(plan.more),
+      if (_loaded && plan.explore.isNotEmpty) ...[
+        const BLab('Explore Tracka'),
+        cards.summaries(plan.explore, starters: plan.starters),
       ],
     ];
     return Scaffold(
@@ -451,6 +466,33 @@ class _HomeCards {
   /// needs no data (spec §14 "New, no footage").
   Widget fallback(String? goal) {
     if (goal == null) return PepOffer(onTap: () => _go(const EditProfileScreen(tab: 'where')));
+    // Stage 7d: the lead with no history yet is the goal's own first step,
+    // not Pitchside for everyone (that read as "Home is empty").
+    final b = s.goalCfg?.behaviour;
+    if (goal == 'improve' || const ['better', 'push', 'school', 'academy', 'standout'].contains(b)) {
+      return PhotoActivityCard(
+        photo: Modules.photos['training'],
+        height: 200,
+        eyebrow: 'Start here',
+        title: 'Show Pep how you play',
+        details: const [('camera', 'Send one short video'), ('target', 'Pep picks your focus')],
+        icon: 'camera',
+        actionLabel: 'Send a video',
+        onTap: () => openUpload(context, review: true),
+      );
+    }
+    if (goal == 'play' || b == 'fun') {
+      return PhotoActivityCard(
+        photo: Modules.photos['pitch'],
+        height: 200,
+        eyebrow: 'Start here',
+        title: 'Find your game',
+        details: const [('pin', 'Games and pitches near you'), ('trophy', 'Challenges to try')],
+        icon: 'pin',
+        actionLabel: 'Open Pitchside',
+        onTap: () => _tab(1),
+      );
+    }
     return PhotoActivityCard(
       photo: Modules.photos['match'],
       height: 200,
@@ -468,7 +510,7 @@ class _HomeCards {
   /// a compact photo card; something with real data to draw is a visual tile
   /// (two to a row); a utility step stays a one-line row. Same cards, same
   /// order, same places they open: only how loud each one looks changes.
-  Widget summaries(List<String> ids) {
+  Widget summaries(List<String> ids, {Set<String> starters = const {}}) {
     final blocks = <Widget>[];
     final tiles = <Widget Function(bool wide)>[];
     final rows = <({String icon, Color colour, String title, String sub, VoidCallback go})>[];
@@ -483,6 +525,21 @@ class _HomeCards {
     }
 
     for (final id in ids) {
+      // No history yet: the starter, as a tile (your football) or a row.
+      if (starters.contains(id)) {
+        final st = _starterTile(id);
+        if (st != null) {
+          flushRows();
+          tiles.add(st);
+          continue;
+        }
+        final sr = _starterRow(id);
+        if (sr != null) {
+          flushTiles();
+          rows.add(sr);
+        }
+        continue;
+      }
       final photo = _photoCard(id);
       if (photo != null) {
         flushTiles();
@@ -624,7 +681,7 @@ class _HomeCards {
         // Worth a watch: a Reels-style row straight on the page.
         final f = h.feed;
         if (f == null || f.isEmpty) return null;
-        return ReelsRow(title: 'Worth a watch', posts: f, onSeeAll: () => _tab(1));
+        return ReelsRow(title: 'Trending on Pitchside', posts: f, link: 'Feed', onSeeAll: () => _tab(1));
       }
     }
     return null;
@@ -749,6 +806,35 @@ class _HomeCards {
     }
     return null;
   }
+
+  /// Stage 7d STARTER STATES: a card with no history yet, as one action
+  /// that begins it. Never a made-up result, session or game.
+  Widget Function(bool wide)? _starterTile(String id) {
+    Widget Function(bool) t(String icon, Color colour, String eyebrow, String title, VoidCallback go, {PepMood? pep}) =>
+        (wide) => VisualTile(wide: wide, compact: !wide, icon: icon, colour: colour, pep: pep, eyebrow: eyebrow, title: title, sub: '', tag: 'Start', onTap: go);
+    switch (id) {
+      case HomeCard.feedback:
+        return t('camera', VisualTile.feedback, 'Pep watches', 'Send Pep a video', () => openUpload(context, review: true), pep: PepMood.asking);
+      case HomeCard.videos:
+        return t('clip', VisualTile.videos, 'Your videos', 'Add your first video', () => openUpload(context));
+      case HomeCard.progress:
+        return t('chart', VisualTile.progress, 'Your progress', 'Do a timed test', () => _go(const FocusScreen()));
+      case HomeCard.portfolio:
+        return t('portfolio', VisualTile.focus, 'Portfolio', 'Pick your best videos', () => _go(const PortfolioScreen()));
+      case HomeCard.focus:
+        return t('target', VisualTile.focus, 'Your focus', 'Pep picks one from your video', () => openUpload(context, review: true));
+      case HomeCard.week:
+        // The plan offer (opt-in goals): asking turns it on, never by itself.
+        return t('calendar', VisualTile.plan, 'Optional', 'Want a training plan?', () => setPlan(context, on: true));
+    }
+    return null;
+  }
+
+  ({String icon, Color colour, String title, String sub, VoidCallback go})? _starterRow(String id) => switch (id) {
+        HomeCard.community => (icon: 'play', colour: Tk.blue, title: 'Pitchside', sub: 'See what other players are posting', go: () => _tab(1)),
+        HomeCard.nearby => (icon: 'pin', colour: Tk.blue, title: 'Football near you', sub: 'Games and pitches, when there are some', go: () => _tab(1)),
+        _ => null,
+      };
 
   ({String icon, Color colour, String title, String sub, VoidCallback go})? _summary(String id) {
     final p = h.progress;
