@@ -822,7 +822,7 @@ class _HomeCards {
       case HomeCard.portfolio:
         return t('portfolio', VisualTile.focus, 'Portfolio', 'Pick your best videos', () => _go(const PortfolioScreen()));
       case HomeCard.focus:
-        return t('target', VisualTile.focus, 'Your focus', 'Pep picks one from your video', () => openUpload(context, review: true));
+        return t('target', VisualTile.focus, 'Your focus', 'Picked from your video', () => openUpload(context, review: true));
       case HomeCard.week:
         // The plan offer (opt-in goals): asking turns it on, never by itself.
         return t('calendar', VisualTile.plan, 'Optional', 'Want a training plan?', () => setPlan(context, on: true));
