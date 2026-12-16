@@ -103,7 +103,8 @@ void main() {
     testWidgets('academy, returning: session as a photo card, focus and progress as Glow cards', (tester) async {
       final s = await _pump(tester, const Shell(initialTab: 0), goal: 'academy');
       expect(find.byType(PhotoActivityCard), findsWidgets);
-      // Round 7: Your game's small tiles.
+      // Round 7: Your game's small tiles (further down: scroll to them).
+      await tester.scrollUntilVisible(find.byType(MiniTile).first, 300, scrollable: find.byType(Scrollable).first);
       expect(find.bySemanticsLabel(RegExp(r'^Focus\.')), findsOneWidget);
       expect(find.bySemanticsLabel(RegExp(r'^Progress\.')), findsOneWidget);
       expect(find.byType(MiniTile), findsAtLeastNWidgets(2));
@@ -124,6 +125,7 @@ void main() {
     testWidgets('Home tiles are the short kind, plain dark cards', (tester) async {
       final s = await _pump(tester, const Shell(initialTab: 0), goal: 'academy');
       // Round 7: Your game is small tiles.
+      await tester.scrollUntilVisible(find.byType(MiniTile).first, 300, scrollable: find.byType(Scrollable).first);
       expect(find.byType(MiniTile), findsWidgets);
       await _done(tester, s);
     });

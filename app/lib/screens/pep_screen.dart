@@ -889,16 +889,19 @@ class _FocusHero extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ClipRRect(
         borderRadius: BorderRadius.circular(Tk.rCard),
-        child: SizedBox(
-          height: 250,
-          child: Stack(fit: StackFit.expand, children: [
-            Image.asset(Modules.photoFor(item.name), fit: BoxFit.cover, errorBuilder: (_, __, ___) => const ColoredBox(color: Tk.card)),
-            const DecoratedBox(
-              decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x1A000000), Color(0xD9000000)])),
+        // At least 250 tall; grows with large text rather than overflowing.
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 250),
+          child: Stack(children: [
+            Positioned.fill(child: Image.asset(Modules.photoFor(item.name), fit: BoxFit.cover, errorBuilder: (_, __, ___) => const ColoredBox(color: Tk.card))),
+            const Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x1A000000), Color(0xD9000000)])),
+              ),
             ),
             Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(mainAxisAlignment: MainAxisAlignment.end, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              padding: const EdgeInsets.fromLTRB(16, 90, 16, 16),
+              child: Column(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.end, crossAxisAlignment: CrossAxisAlignment.start, children: [
                 TrendPill(item),
                 const SizedBox(height: 10),
                 Text(item.name, style: TType.cardTitle.copyWith(fontSize: 24, height: 1.1, color: Colors.white)),
