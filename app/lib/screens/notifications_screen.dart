@@ -87,7 +87,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                   child: ListView(padding: const EdgeInsets.fromLTRB(20, 0, 20, 32), children: [
                     Text('Notifications', style: Theme.of(context).textTheme.headlineLarge),
                     const SizedBox(height: 14),
-                    SingleChips<String>(
+                    // Round 5: underline tabs, like every other tab switch.
+                    UnderlineTabs<String>(
                       options: const {'all': 'All', 'pep': 'From Pep', 'activity': 'Activity'},
                       value: filter,
                       onChanged: (v) => setState(() => filter = v),

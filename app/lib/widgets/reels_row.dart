@@ -30,7 +30,7 @@ class ReelsRow extends StatelessWidget {
   final VoidCallback? onSeeAll;
 
   /// About 45% of the screen wide (Stage 7c), 9:16 tall.
-  static double widthOf(BuildContext context) => (MediaQuery.sizeOf(context).width * .45).clamp(140.0, 260.0);
+  static double widthOf(BuildContext context) => (MediaQuery.sizeOf(context).width * .5).clamp(150.0, 300.0);
   static double heightOf(BuildContext context) => widthOf(context) * 16 / 9;
 
   @override

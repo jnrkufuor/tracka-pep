@@ -114,8 +114,10 @@ class _PitchsideScreenState extends State<PitchsideScreen> {
                       TextButton(onPressed: _load, child: const Text('Try again')),
                     ]),
                   )
-                else
-                  Panel(flat: true, 
+                else ...[
+                  // Round 5: the rows get a heading, so they read as a section.
+                  const BLab('Play this week'),
+                  Panel(flat: true,
                     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
                     child: Column(children: [
                       BRow(
@@ -137,6 +139,7 @@ class _PitchsideScreenState extends State<PitchsideScreen> {
                       ),
                     ]),
                   ),
+                ],
               ]),
             ),
           ),

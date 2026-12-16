@@ -155,7 +155,7 @@ class _WeekScreenState extends State<WeekScreen> {
       sub: 'Your week of training, matches and tests in one place. Tap a day to change it, or hold a Pep session and drag it to another day.',
       topNote: '${w.start.day} – ${_dayLabel(w.start.add(const Duration(days: 6)))}',
       children: [
-        SingleChips<bool>(options: const {false: 'Week', true: 'Month'}, value: _month, onChanged: (v) => setState(() => _month = v)),
+        UnderlineTabs<bool>(options: const {false: 'Week', true: 'Month'}, value: _month, onChanged: (v) => setState(() => _month = v)),
         if (_month)
           MonthView(
             around: w.start,
