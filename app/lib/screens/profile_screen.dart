@@ -187,7 +187,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       // Preview lives in Share (it shows what people see). Under 18, Share
       // says the guardian's yes comes first.
       Row(children: [
-        Expanded(child: _GlassAction(icon: 'widgets', label: 'Portfolio', onTap: () => _go(const PortfolioScreen()))),
+        Expanded(child: _GlassAction(icon: 'film', label: 'Portfolio', onTap: () => _go(const PortfolioScreen()))),
         // Sharing only when it's allowed (under 18: the guardian's yes).
         if (me.can('shareCard')) ...[
           const SizedBox(width: 10),
