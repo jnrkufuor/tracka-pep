@@ -281,7 +281,7 @@ class _ReelPreviewState extends State<ReelPreview> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final on = TickerMode.valuesOf(context).enabled && (ModalRoute.of(context)?.isCurrent ?? true);
+    final on = TickerMode.of(context) && (ModalRoute.of(context)?.isCurrent ?? true);
     if (on == _onScreen) return;
     _onScreen = on;
     final c = _c;
