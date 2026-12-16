@@ -16,6 +16,12 @@ WORKDIR /app
 ENV PYTHONPATH=/app
 # Run as a normal user, not root: if something is ever exploited, it can do less.
 RUN useradd --create-home --uid 10001 pep
+# ffmpeg: the API takes cover pictures for clips Pep doesn't watch, and checks
+# clip length (pep/players/thumbs.py, routes._check_length). Without it those
+# quietly did nothing, so new videos had no cover (Stage 7d fix).
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends ffmpeg \
+ && rm -rf /var/lib/apt/lists/*
 
 COPY pyproject.toml README.md ./
 # Install only the dependencies first (cached layer): install with an empty package stub,
