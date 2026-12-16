@@ -49,6 +49,7 @@ def test_clips_over_the_limit_are_refused(monkeypatch, tmp_path: Path):
         duration = 200.0
 
     monkeypatch.setattr(frames, "probe", lambda p: Info())
+    monkeypatch.setattr("shutil.which", lambda name: None)  # no ffprobe: OpenCV path
     with pytest.raises(HTTPException) as e:
         routes._check_length(tmp_path / "x.mp4")
     assert e.value.status_code == 413
@@ -63,4 +64,18 @@ def test_unreadable_files_are_left_to_the_pipeline(monkeypatch, tmp_path: Path):
         raise ValueError("nope")
 
     monkeypatch.setattr(frames, "probe", boom)
+    monkeypatch.setattr("shutil.which", lambda name: None)
     routes._check_length(tmp_path / "x.mp4")  # no error
+
+
+@pytest.mark.skipif(__import__("shutil").which("ffmpeg") is None, reason="needs ffmpeg")
+def test_covers_and_length_with_real_ffmpeg(tmp_path: Path):
+    """The API image has ffmpeg (Dockerfile): a saved clip gets a cover and a length."""
+    import subprocess
+
+    clip = tmp_path / "c.mp4"
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc=size=320x240:rate=10", "-t", "3", str(clip)],
+        check=True,
+    )
+    assert 2.5 < routes._seconds(clip) < 3.5

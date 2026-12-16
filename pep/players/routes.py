@@ -557,6 +557,31 @@ async def upload(
     return {"id": video_id, "status": "QUEUED"}
 
 
+def _seconds(path: Path) -> float | None:
+    """A clip's length in seconds: ffprobe (in the API image), else OpenCV, else None."""
+    import shutil
+    import subprocess
+
+    if shutil.which("ffprobe"):
+        r = subprocess.run(
+            ["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(path)],
+            capture_output=True,
+            text=True,
+            timeout=20,
+            check=False,
+        )
+        try:
+            return float(r.stdout.strip())
+        except ValueError:
+            return None
+    try:
+        from ..video.frames import probe
+
+        return probe(path).duration
+    except Exception:  # noqa: BLE001 - unreadable here is the pipeline's to report
+        return None
+
+
 def _check_length(path: Path) -> None:
     """Refuse a clip longer than settings.max_clip_seconds (Stage 6 safety item).
 
@@ -566,11 +591,8 @@ def _check_length(path: Path) -> None:
     A file OpenCV can't read is left to the pipeline, which already reports
     "can't be read as a video" on the clip itself.
     """
-    from ..video.frames import probe
-
-    try:
-        seconds = probe(path).duration
-    except Exception:  # noqa: BLE001 - unreadable here is the pipeline's to report
+    seconds = _seconds(path)
+    if seconds is None:
         return
     from ..config import settings
 
