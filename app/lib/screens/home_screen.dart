@@ -245,7 +245,6 @@ class _HomeScreenState extends State<HomeScreen> {
       else ...[
         // Section headings (Stage 7b), except where the card has its own
         // (rows of videos, your progress).
-        if (!const [HomeCard.community, HomeCard.saved, HomeCard.progress].contains(plan.primary)) const BLab('Up next'),
         if (plan.primary != null)
           KeyedSubtree(key: TourKeys.road, child: cards.primary(plan.primary!))
         else
@@ -647,7 +646,7 @@ class _HomeCards {
               colour: VisualTile.focus,
               eyebrow: 'Working on',
               title: 'Your focus',
-              sub: f.name,
+              sub: '',
               tag: trend,
               onTap: () => _go(const FocusScreen()),
             );
@@ -655,7 +654,6 @@ class _HomeCards {
       case HomeCard.progress: {
         final n = p?.numbers.firstOrNull;
         if (n == null) return null;
-        final value = '${n.show(n.latest)}${n.unit.isEmpty ? '' : ' ${n.unit}'}';
         final baseline = n.results.length < 2;
         return (wide) => VisualTile(
               wide: wide,
@@ -664,7 +662,7 @@ class _HomeCards {
               colour: VisualTile.progress,
               eyebrow: baseline ? 'Baseline' : 'Latest',
               title: 'Your progress',
-              sub: '${n.label}: $value',
+              sub: '',
               tag: baseline ? null : n.change,
               tagColour: n.better ? Tk.green : Tk.stone,
               onTap: () => _go(const NumbersScreen()),
@@ -682,8 +680,7 @@ class _HomeCards {
               pep: s.isNewReview(v) ? PepMood.excited : PepMood.happy,
               eyebrow: s.isNewReview(v) ? 'Review ready' : 'Reviewed',
               title: 'Latest from Pep',
-              sub: v.displayTitle,
-              fresh: s.isNewReview(v),
+              sub: '',
               onTap: () => _go(VideoScreen(videoId: v.id)),
             );
       }
@@ -692,15 +689,14 @@ class _HomeCards {
         if (w == null) return null;
         final pep = [for (final d in w.days) ...d.items.where((i) => i.isPep && i.mode != 'rest')];
         final done = pep.where((i) => i.status == 'done').length;
-        final next = w.nextSession;
         return (wide) => VisualTile(
               wide: wide,
               compact: !wide,
               icon: 'calendar',
               colour: VisualTile.plan,
               eyebrow: 'This week',
-              title: 'This week',
-              sub: next == null ? 'Nothing else planned' : '${next.$2.title}, ${next.$1.isToday ? 'today' : DateFormat('EEEE').format(next.$1.date)}',
+              title: 'Your plan',
+              sub: '',
               tag: pep.isEmpty ? null : '$done / ${pep.length}',
               onTap: () => _go(const WeekScreen()),
             );
@@ -715,7 +711,7 @@ class _HomeCards {
               colour: VisualTile.dates,
               eyebrow: 'Countdown',
               title: c.title,
-              sub: DateFormat('EEE d MMM').format(c.date),
+              sub: '',
               tag: c.daysLeft == 0 ? 'Today' : (c.daysLeft == 1 ? '1 day' : '${c.daysLeft} days'),
               onTap: () => showCountdownSheet(context),
             );
@@ -730,7 +726,7 @@ class _HomeCards {
               colour: VisualTile.dates,
               eyebrow: 'Saved',
               title: 'Saved',
-              sub: 'Videos you kept from Pitchside',
+              sub: '',
               tag: '${f.length}',
               onTap: () => _go(const SavedScreen()),
             );
@@ -745,7 +741,7 @@ class _HomeCards {
               colour: VisualTile.videos,
               eyebrow: 'Your videos',
               title: 'Your videos',
-              sub: v.displayTitle,
+              sub: '',
               onTap: () => _go(const VideosScreen()),
             );
       }

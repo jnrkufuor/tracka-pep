@@ -133,7 +133,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final skills = !explorer && (!const ['fun', 'play', 'discover'].contains(p.goal) || seen);
     final discover = p.goal == 'discover';
     final shown = tab ?? (skills && seen ? 'growth' : 'clips');
-    final tabs = {if (skills) 'growth': 'Skills', 'clips': 'Videos', 'activity': 'Activity', 'about': 'About'};
+    // Stage 7c: no About tab with a card: the details live on its back.
+    // Explorers without a card keep About (their community profile).
+    final tabs = {if (skills) 'growth': 'Skills', 'clips': 'Videos', 'activity': 'Activity', if (!hasCard) 'about': 'About'};
     final current = tabs.containsKey(shown) ? shown : 'clips';
     if (!hasCard) return _explorer(s, p, tabs, current);
     final cc = c?.card;
@@ -172,13 +174,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
         // to turn it): style and the details that used to sit under it.
         age: p.age,
         style: cc?.style ?? p.style,
+        // Everything About used to hold (Stage 7c), on the back of the card.
         facts: [
           // The group from the same age, always (server: scoring/norms.age_band).
           ('Age', p.age == null ? '–' : '${p.age} (${ageGroupFor(p.age!)})'),
-          ('Foot', p.foot == null ? '–' : cap(p.foot!)),
-          ('Height', p.heightM == null ? '–' : '${p.heightM!.toStringAsFixed(2)} m'),
-          ('Level', cc?.level ?? '–'),
           ('Positions', p.positions.isEmpty ? '–' : p.positions.join(', ')),
+          ('Foot', p.foot == null ? '–' : cap(p.foot!)),
+          ('Weaker foot', p.weakFoot == null ? '–' : '${p.weakFoot} of 5'),
+          ('Height', p.heightM == null ? '–' : '${(p.heightM! * 100).round()} cm'),
+          ('Level', cc?.level ?? (p.level == null ? '–' : _levelWords[p.level] ?? p.level!)),
+          ('Club', p.club?.isNotEmpty ?? false ? p.club! : '–'),
+          ('Town', p.town?.isNotEmpty ?? false ? p.town! : (p.region ?? '–')),
         ],
       ),
       // Get discovered: the profile is the point, so its tools sit right
@@ -212,7 +218,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ),
           ]),
         ),
-      BSeg<String>(options: tabs, value: current, onChanged: (v) => setState(() => tab = v)),
+      UnderlineTabs<String>(options: tabs, value: current, onChanged: (v) => setState(() => tab = v)),
       ..._tab(s, current, areas, seen),
     ];
     return Scaffold(
@@ -316,7 +322,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           }),
         ]),
       ),
-      BSeg<String>(options: tabs, value: current, onChanged: (v) => setState(() => tab = v)),
+      UnderlineTabs<String>(options: tabs, value: current, onChanged: (v) => setState(() => tab = v)),
       ..._tab(s, current, null, false),
     ];
     return Scaffold(
@@ -759,7 +765,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         const SizedBox(height: 14),
         Text('Edit profile', style: Theme.of(context).textTheme.headlineLarge),
         const SizedBox(height: 16),
-        BSeg<String>(
+        UnderlineTabs<String>(
           options: const {'you': 'You', 'football': 'Football', 'where': 'Where'},
           value: _tab,
           onChanged: (v) => setState(() => _tab = v),

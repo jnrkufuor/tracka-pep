@@ -34,10 +34,8 @@ class PitchsideScreen extends StatefulWidget {
   State<PitchsideScreen> createState() => _PitchsideScreenState();
 }
 
-enum _Section { challenges, near }
 
 class _PitchsideScreenState extends State<PitchsideScreen> {
-  _Section section = _Section.challenges;
   ChallengesState? challenges;
   List<Pitch>? pitches;
   List<FeedPost> feed = const [];
@@ -101,22 +99,15 @@ class _PitchsideScreenState extends State<PitchsideScreen> {
                 // Nothing yet: one quiet row into the feed instead of a big
                 // empty picture.
                 if (feed.isNotEmpty)
-                  ReelsRow(title: 'Trending', posts: feed, onSeeAll: _feed)
+                  ReelsRow(title: 'Trending', posts: feed, link: 'Feed', onSeeAll: _feed)
                 else
                   Panel(
                     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                     child: BRow(icon: 'play', title: 'Watch others play', sub: 'The best videos on Tracka', chevron: true, onTap: _feed),
                   ),
-                const SizedBox(height: 18),
-                SingleChips<_Section>(
-                  options: const {
-                    _Section.challenges: 'Challenges',
-                    _Section.near: 'Near you',
-                  },
-                  value: section,
-                  onChanged: (s) => setState(() => section = s),
-                ),
-                const SizedBox(height: 18),
+                const SizedBox(height: 28),
+                // Round 4, option B: a short list like Settings. Each row says
+                // what's waiting there; the chevron says it opens a page.
                 if (failed)
                   Panel(
                     child: Column(children: [
@@ -125,174 +116,40 @@ class _PitchsideScreenState extends State<PitchsideScreen> {
                     ]),
                   )
                 else
-                  AnimatedSwitcher(
-                    duration: Motion.of(context, Motion.select),
-                    child: switch (section) {
-                      _Section.challenges => KeyedSubtree(key: const ValueKey('c'), child: _Challenges(state: challenges, reload: _load)),
-                      _Section.near => KeyedSubtree(
-                          key: const ValueKey('n'),
-                          child: _Near(pitches: pitches, onChanged: (p) => setState(() => pitches = p)),
-                        ),
-                    },
+                  Panel(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+                    child: Column(children: [
+                      BRow(
+                        icon: 'trophy',
+                        title: 'Challenges',
+                        sub: challenges == null ? 'This week and just for fun' : '${1 + challenges!.fun.length} to try this week',
+                        chevron: true,
+                        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AllChallengesScreen())).then((_) => _load()),
+                      ),
+                      BRow(
+                        icon: 'pin',
+                        title: 'Near you',
+                        sub: pitches == null ? 'Games, pitches and events' : (pitches!.isEmpty ? 'Games, pitches and events' : '${pitches!.length} ${pitches!.length == 1 ? 'place' : 'places'} near you'),
+                        chevron: true,
+                        divider: false,
+                        onTap: () => Navigator.of(context)
+                            .push(MaterialPageRoute(builder: (_) => _NearYouScreen(pitches: pitches, onChanged: (p) => setState(() => pitches = p))))
+                            .then((_) => _load()),
+                      ),
+                    ]),
                   ),
               ]),
             ),
           ),
-          // Above the frosted tab bar, which the screen scrolls under.
-          Positioned(right: 16, bottom: 16 + MediaQuery.paddingOf(context).bottom, child: _FeedButton(folded: scrolled, thumb: feed.firstOrNull?.thumbnailUrl, onTap: _feed)),
         ]),
       ),
     );
   }
 }
 
-/// The floating Feed button (canvas "Feed button", morph 1b). At rest: a
-/// little phone, 62 × 110, with a "Feed" tag. While you scroll: the phone
-/// shrinks to 20 × 30 and sits inside an 82 × 44 pill with the word.
-class _FeedButton extends StatelessWidget {
-  const _FeedButton({required this.folded, required this.thumb, required this.onTap});
-
-  final bool folded;
-  final String? thumb;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final d = Motion.of(context, Motion.morph);
-    const curve = Cubic(.45, 0, .2, 1);
-    return Semantics(
-      button: true,
-      label: 'Open the feed',
-      excludeSemantics: true,
-      child: Pressable(
-        onTap: onTap,
-        // The tap area shrinks with the button: once folded, the space above
-        // it no longer opens the feed.
-        child: AnimatedContainer(
-          duration: d,
-          curve: curve,
-          width: folded ? 82 : 90,
-          height: folded ? 44 : 130,
-          child: Stack(clipBehavior: Clip.none, children: [
-            AnimatedPositioned(
-              duration: d,
-              curve: curve,
-              right: 0,
-              bottom: folded ? 0 : 16,
-              width: folded ? 82 : 62,
-              height: folded ? 44 : 110,
-              child: AnimatedContainer(
-                duration: d,
-                curve: curve,
-                // Feedback: a plain see-through rectangle, no border.
-                decoration: BoxDecoration(
-                  color: const Color(0xB3222222),
-                  borderRadius: BorderRadius.circular(folded ? 22 : 14),
-                  boxShadow: const [BoxShadow(color: Color(0x66000000), blurRadius: 24, offset: Offset(0, 10))],
-                ),
-              ),
-            ),
-            AnimatedPositioned(
-              duration: d,
-              curve: curve,
-              right: folded ? 52 : 0,
-              bottom: folded ? 7 : 16,
-              width: folded ? 20 : 62,
-              height: folded ? 30 : 110,
-              child: AnimatedContainer(
-                duration: d,
-                curve: curve,
-                padding: EdgeInsets.all(folded ? 1.5 : 3),
-                decoration: BoxDecoration(color: const Color(0x33FFFFFF), borderRadius: BorderRadius.circular(folded ? 6 : 14)),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(folded ? 4.5 : 11),
-                  child: Stack(fit: StackFit.expand, children: [
-                    if (thumb != null)
-                      ImageFiltered(
-                        imageFilter: ImageFilter.blur(sigmaX: 4, sigmaY: 4),
-                        child: Image.network(thumb!, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const _FeedFill()),
-                      )
-                    else
-                      const _FeedFill(),
-                    Center(
-                      child: FractionallySizedBox(
-                        widthFactor: .44,
-                        child: AspectRatio(
-                          aspectRatio: 1,
-                          child: Container(
-                            alignment: Alignment.center,
-                            // Frosted white on the photo, never lime.
-                            decoration: const BoxDecoration(color: Color(0x59FFFFFF), shape: BoxShape.circle),
-                            child: const FittedBox(child: Padding(padding: EdgeInsets.all(6), child: TIcon('play', size: 12, color: Colors.white))),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ]),
-                ),
-              ),
-            ),
-            AnimatedPositioned(
-              duration: d,
-              curve: curve,
-              right: folded ? 8 : 6,
-              bottom: folded ? 10 : 2,
-              child: AnimatedContainer(
-                duration: d,
-                curve: curve,
-                height: 24,
-                padding: EdgeInsets.symmetric(horizontal: folded ? 4 : 10),
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: folded ? const Color(0x00121212) : const Color(0xB3222222),
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: const Text('Feed', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Tk.ink)),
-              ),
-            ),
-          ]),
-        ),
-      ),
-    );
-  }
-}
-
-class _FeedFill extends StatelessWidget {
-  const _FeedFill();
-
-  @override
-  Widget build(BuildContext context) => const DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF2B3A1E), Color(0xFF101810)]),
-        ),
-      );
-}
 
 // ---------------------------------------------------------------- challenges
 
-class _Challenges extends StatelessWidget {
-  const _Challenges({required this.state, required this.reload});
-
-  final ChallengesState? state;
-  final Future<void> Function() reload;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = state;
-    if (c == null) return const Column(children: [Skeleton(height: 150), SizedBox(height: 12), Skeleton(height: 110)]);
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      BLab('Challenges', link: 'See all', onLink: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AllChallengesScreen())).then((_) => reload())),
-      const SizedBox(height: 10),
-      ChallengeList(state: c, reload: reload),
-      if (c.past.isNotEmpty) ...[
-        const SizedBox(height: 20),
-        BLab('Your challenges', link: 'See all', onLink: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AllChallengesScreen()))),
-        const SizedBox(height: 10),
-        PastChallenges(past: c.past),
-      ],
-    ]);
-  }
-}
 
 /// This week's challenge (big, with what to do and a frosted camera), then the
 /// ones just for fun (compact). Shared by Pitchside and All challenges.
@@ -925,4 +782,36 @@ class _ChallengeResultScreenState extends State<ChallengeResultScreen> {
       bottom: isThisWeek ? BCta('Try again', onTap: () => openUpload(context, drill: week.drill, challenge: week.id, title: week.name)) : null,
     );
   }
+}
+
+
+/// Near you as its own page (Stage 7c): games, pitches and events.
+class _NearYouScreen extends StatefulWidget {
+  const _NearYouScreen({required this.pitches, required this.onChanged});
+
+  final List<Pitch>? pitches;
+  final ValueChanged<List<Pitch>> onChanged;
+
+  @override
+  State<_NearYouScreen> createState() => _NearYouScreenState();
+}
+
+class _NearYouScreenState extends State<_NearYouScreen> {
+  late List<Pitch>? pitches = widget.pitches;
+
+  @override
+  Widget build(BuildContext context) => BPage(
+        eyebrow: 'Pitchside',
+        title: 'Near you',
+        sub: 'Games, pitches and events around you.',
+        children: [
+          _Near(
+            pitches: pitches,
+            onChanged: (p) {
+              setState(() => pitches = p);
+              widget.onChanged(p);
+            },
+          ),
+        ],
+      );
 }

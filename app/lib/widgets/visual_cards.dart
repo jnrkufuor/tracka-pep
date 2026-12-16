@@ -165,8 +165,14 @@ class VisualTile extends StatelessWidget {
     this.tag,
     this.tagColour,
     this.pepTint = false,
+    this.status,
     this.onTap,
   });
+
+  /// Stage 7c: a small dot that is always there on Pep's cards: grey when
+  /// there's nothing yet, white when there's something (or Pep is working on
+  /// it), neon when something is new. Null: no dot (Home's tiles).
+  final TileStatus? status;
 
   /// Pep's own cards (his feedback): the card itself in Pep's violet
   /// (Stage 7b), so what Pep made reads as his at a glance.
@@ -208,7 +214,8 @@ class VisualTile extends StatelessWidget {
       height: size,
       alignment: Alignment.center,
       decoration: GlassCircle.decoration,
-      child: pep != null ? PepFace(pep!, size: size * .62, color: Tk.pep, breathe: false) : TIcon(icon, size: size * .42, color: _label),
+      // Pep himself is always alive (he breathes), like everywhere else.
+      child: pep != null ? PepFace(pep!, size: size * .62, color: Tk.pep) : TIcon(icon, size: size * .42, color: _label),
     );
     final words = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
       if (eyebrow != null) ...[
@@ -216,8 +223,11 @@ class VisualTile extends StatelessWidget {
         const SizedBox(height: 4),
       ],
       Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: TType.display, fontSize: wide ? 17 : 18, height: 1.12, fontWeight: FontWeight.w600, color: Colors.white)),
-      const SizedBox(height: 4),
-      Text(sub, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5, height: 1.4, color: Color(0xFFA3A89C))),
+      // Stage 7c: a card can be just its name (Pep's doors, Home's tiles).
+      if (sub.isNotEmpty) ...[
+        const SizedBox(height: 4),
+        Text(sub, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5, height: 1.4, color: Color(0xFFA3A89C))),
+      ],
     ]);
     final t = tag;
     final tc = tagColour ?? _label;
@@ -255,7 +265,7 @@ class VisualTile extends StatelessWidget {
               },
         child: Stack(clipBehavior: Clip.none, fit: StackFit.passthrough, children: [
           Container(
-            constraints: BoxConstraints(minHeight: wide ? 0 : (compact ? 132 : 168)),
+            constraints: BoxConstraints(minHeight: wide ? 0 : (compact ? (sub.isEmpty ? 112 : 132) : (sub.isEmpty ? 132 : 168))),
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
               color: pepTint ? null : Tk.card,
@@ -266,7 +276,25 @@ class VisualTile extends StatelessWidget {
             ),
             child: body,
           ),
-          if (fresh)
+          if (status != null)
+            Positioned(
+              top: 16,
+              right: 16,
+              child: Semantics(
+                label: switch (status!) { TileStatus.empty => 'nothing yet', TileStatus.some => 'something here', TileStatus.fresh => 'something new' },
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 250),
+                  width: 9,
+                  height: 9,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: switch (status!) { TileStatus.empty => const Color(0xFF4A4A4A), TileStatus.some => Colors.white, TileStatus.fresh => context.accent.main },
+                    boxShadow: status == TileStatus.fresh ? [BoxShadow(color: context.accent.main.withValues(alpha: .5), blurRadius: 8)] : null,
+                  ),
+                ),
+              ),
+            )
+          else if (fresh)
             Positioned(
               top: 2,
               right: 2,
@@ -307,3 +335,8 @@ class TileGrid extends StatelessWidget {
           ),
       ]);
 }
+
+
+/// What a status dot says (Stage 7c): nothing yet, something there (or
+/// being worked on), or something new.
+enum TileStatus { empty, some, fresh }

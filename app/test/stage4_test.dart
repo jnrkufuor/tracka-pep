@@ -87,12 +87,13 @@ void main() {
 
   group('Me', () {
     for (final g in ['school', 'academy', 'standout', 'better']) {
-      testWidgets('$g: the card, then Skills, Videos, Activity, About', (tester) async {
+      testWidgets('$g: the card, then Skills, Videos, Activity (details on the card back)', (tester) async {
         final s = await _pump(tester, const ProfileScreen(), goal: g);
         expect(find.byType(PlayerCardHero), findsOneWidget);
-        for (final t in ['Skills', 'Videos', 'Activity', 'About']) {
+        for (final t in ['Skills', 'Videos', 'Activity']) {
           expect(find.text(t), findsWidgets, reason: t);
         }
+        expect(find.text('About'), findsNothing);
         // Development lives in Pep: no "start your first test" here.
         expect(find.text('Start your first test'), findsNothing);
         await _done(tester, s);

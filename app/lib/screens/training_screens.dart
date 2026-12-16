@@ -644,7 +644,9 @@ class _StepMark extends StatelessWidget {
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         color: done ? a.main : null,
-        border: done ? null : Border.all(color: now ? a.main : const Color(0xFF3A3D36), width: 2),
+        // Stage 7c: the glass circle, like every other icon circle.
+        gradient: done ? null : GlassCircle.decoration.gradient,
+        border: done ? null : (now ? Border.all(color: a.main, width: 1.5) : GlassCircle.decoration.border),
         boxShadow: now ? [BoxShadow(color: a.main.withValues(alpha: .14), spreadRadius: 5)] : null,
       ),
       child: done

@@ -287,17 +287,24 @@ class Glass extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ClipRRect(
         borderRadius: BorderRadius.circular(radius),
+        // Stage 7c: clear glass, not milky frost. A light blur so what's
+        // behind still shows through, a bright top edge, a hairline rim and
+        // a soft bottom shade, like the glass mock-up (Round 3, option B).
         child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
+          filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
           child: Container(
             padding: padding,
             decoration: BoxDecoration(
-              color: const Color(0x57181818),
+              borderRadius: BorderRadius.circular(radius),
               gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: strong ? const [Color(0x57FFFFFF), Color(0x1AFFFFFF)] : const [Color(0x42FFFFFF), Color(0x14FFFFFF)],
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: strong
+                    ? const [Color(0x3DFFFFFF), Color(0x0FFFFFFF), Color(0x1FFFFFFF)]
+                    : const [Color(0x2EFFFFFF), Color(0x0AFFFFFF), Color(0x17FFFFFF)],
+                stops: const [0, .5, 1],
               ),
+              border: Border.all(color: const Color(0x40FFFFFF), width: .8),
             ),
             child: child,
           ),
@@ -1856,4 +1863,75 @@ class _OptionRow extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A thin light that runs once round a card's edge every ten seconds
+/// (Stage 7c), on the one card with a next step (the pathway). Only the edge
+/// moves, never the card, and nothing moves with "reduce motion" on.
+class ShineBorder extends StatefulWidget {
+  const ShineBorder({super.key, required this.child, this.radius = Tk.rCard, this.every = const Duration(seconds: 10)});
+
+  final Widget child;
+  final double radius;
+  final Duration every;
+
+  @override
+  State<ShineBorder> createState() => _ShineBorderState();
+}
+
+class _ShineBorderState extends State<ShineBorder> with SingleTickerProviderStateMixin {
+  // One loop = the run round the edge (first 22%), then a rest.
+  late final AnimationController _c = AnimationController(vsync: this, duration: widget.every);
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (Motion.reduced(context)) {
+      _c.stop();
+    } else if (!_c.isAnimating) {
+      _c.repeat();
+    }
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+        foregroundPainter: _ShinePainter(_c, context.accent.main, widget.radius),
+        child: widget.child,
+      );
+}
+
+class _ShinePainter extends CustomPainter {
+  _ShinePainter(this.t, this.colour, this.radius) : super(repaint: t);
+
+  final Animation<double> t;
+  final Color colour;
+  final double radius;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const run = .22;
+    if (t.value > run) return;
+    final p = t.value / run; // 0 → 1 round the edge
+    final fade = (p < .15 ? p / .15 : (p > .85 ? (1 - p) / .15 : 1.0)).clamp(0.0, 1.0);
+    final rect = Offset.zero & size;
+    final rr = RRect.fromRectAndRadius(rect.deflate(.75), Radius.circular(radius));
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5
+      ..shader = SweepGradient(
+        transform: GradientRotation(p * 2 * 3.14159265),
+        colors: [colour.withValues(alpha: 0), colour.withValues(alpha: .9 * fade), colour.withValues(alpha: 0), colour.withValues(alpha: 0)],
+        stops: const [0, .06, .14, 1],
+      ).createShader(rect);
+    canvas.drawRRect(rr, paint);
+  }
+
+  @override
+  bool shouldRepaint(_ShinePainter old) => old.colour != colour;
 }

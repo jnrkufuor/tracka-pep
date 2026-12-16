@@ -18,7 +18,10 @@ import 'ds.dart';
 /// The "…" button opens the same menu as the feed (save, report, take your
 /// own post down), so it is never a dead control.
 class ReelsRow extends StatelessWidget {
-  const ReelsRow({super.key, required this.title, required this.posts, this.onSeeAll});
+  const ReelsRow({super.key, required this.title, required this.posts, this.onSeeAll, this.link = 'See all'});
+
+  /// The link's words ("Feed" on Pitchside, Stage 7c).
+  final String link;
 
   final String title;
   final List<FeedPost> posts;
@@ -34,7 +37,7 @@ class ReelsRow extends StatelessWidget {
   Widget build(BuildContext context) {
     void open(int i) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => FeedScreen(posts: posts, startAt: i)));
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      BLab(title, link: 'See all', onLink: onSeeAll ?? () => open(0)),
+      BLab(title, link: link, onLink: onSeeAll ?? () => open(0)),
       const SizedBox(height: 10),
       SizedBox(
         height: heightOf(context),

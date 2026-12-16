@@ -199,6 +199,9 @@ class BRoundButton extends StatefulWidget {
 class _BRoundButtonState extends State<BRoundButton> with SingleTickerProviderStateMixin {
   late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 380));
 
+  /// Held down: the glass looks pressed in (brighter, with an inner shadow).
+  bool _held = false;
+
   @override
   void dispose() {
     _c.dispose();
@@ -209,16 +212,19 @@ class _BRoundButtonState extends State<BRoundButton> with SingleTickerProviderSt
         animation: _c,
         child: icon,
         builder: (_, child) {
-          final t = Curves.easeOutCubic.transform(_c.value);
+          // Every move goes out and comes back, so the icon always ends as it
+          // started (Stage 7c: the gear used to stay turned).
           final bump = math.sin(_c.value * math.pi); // 0 → 1 → 0
           return switch (widget.icon) {
-            'settings' || 'gear' => Transform.rotate(angle: t * math.pi / 2, child: child),
+            // Customise (sliders): the two knobs swap sides and back.
+            'settings' => Transform(alignment: Alignment.center, transform: Matrix4.diagonal3Values(math.cos(_c.value * 2 * math.pi), 1, 1), child: child),
+            'gear' => Transform.rotate(angle: bump * math.pi / 3, child: child),
             'bookmark' || 'saved' => Transform.translate(offset: Offset(0, -5 * bump), child: child),
             'bell' => Transform.rotate(angle: math.sin(_c.value * math.pi * 4) * .35 * (1 - _c.value), child: child),
             'share' => Transform.translate(offset: Offset(3 * bump, -4 * bump), child: child),
             'search' => Transform.scale(scale: 1 + .25 * bump, child: child),
             'back' => Transform.translate(offset: Offset(-4 * bump, 0), child: child),
-            'turn' => Transform.rotate(angle: t * math.pi, child: child),
+            'turn' => Transform.rotate(angle: Curves.easeInOutCubic.transform(_c.value) * 2 * math.pi, child: child),
             _ => Transform.scale(scale: 1 + .12 * bump, child: child),
           };
         },
@@ -232,7 +238,22 @@ class _BRoundButtonState extends State<BRoundButton> with SingleTickerProviderSt
     final count = w.count;
     final dot = w.dot;
     final glass = w.glass;
-    final face = SizedBox(width: 44, height: 44, child: Center(child: _move(TIcon(icon, size: 18, color: Tk.ink))));
+    final face = Listener(
+      onPointerDown: (_) => setState(() => _held = true),
+      onPointerUp: (_) => setState(() => _held = false),
+      onPointerCancel: (_) => setState(() => _held = false),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 120),
+        width: 44,
+        height: 44,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: _held ? const Color(0x1FFFFFFF) : Colors.transparent,
+          boxShadow: _held ? const [BoxShadow(color: Color(0x66000000), blurRadius: 6, spreadRadius: -2, offset: Offset(0, 2))] : null,
+        ),
+        child: Center(child: _move(TIcon(icon, size: 18, color: Tk.ink))),
+      ),
+    );
     return Semantics(
       button: true,
       label: label,
@@ -530,7 +551,8 @@ class BPage extends StatelessWidget {
         ]),
       ...children.where((w) => w is! InfoNote),
     ];
-    final notes = children.whereType<InfoNote>().toList();
+    // Stage 7c: the small notes that used to sit fixed at the bottom of a
+    // page ("Pep counts your try...") are left out for now.
     return Scaffold(
       body: SafeArea(
         child: Column(children: [
@@ -541,11 +563,6 @@ class BPage extends StatelessWidget {
             ]),
           ),
           if (bottom != null) Padding(padding: const EdgeInsets.fromLTRB(20, 8, 20, 16), child: bottom),
-          if (notes.isNotEmpty)
-            DecoratedBox(
-              decoration: const BoxDecoration(border: Border(top: BorderSide(color: Tk.line))),
-              child: Column(children: [for (final n in notes) InfoNote.footer(n.text)]),
-            ),
         ]),
       ),
     );
@@ -764,4 +781,62 @@ class BGroup extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Panel(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2), child: Column(children: rows));
+}
+
+/// Tabs as words with a short main-colour bar under the open one (Round 4,
+/// option A): quieter than pills, so it reads as parts of one page rather
+/// than buttons. The words share the width; the bar slides to the open tab.
+class UnderlineTabs<V> extends StatelessWidget {
+  const UnderlineTabs({super.key, required this.options, required this.value, required this.onChanged});
+
+  final Map<V, String> options;
+  final V value;
+  final ValueChanged<V> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final a = context.accent;
+    final keys = options.keys.toList();
+    final at = keys.indexOf(value).clamp(0, keys.length - 1);
+    return LayoutBuilder(builder: (context, box) {
+      final w = box.maxWidth / keys.length;
+      return SizedBox(
+        height: 48,
+        child: Stack(children: [
+          const Positioned(left: 0, right: 0, bottom: 0, child: Divider(height: 1, thickness: 1, color: Tk.line)),
+          Row(children: [
+            for (final k in keys)
+              Expanded(
+                child: Semantics(
+                  button: true,
+                  selected: k == value,
+                  label: options[k],
+                  excludeSemantics: true,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => onChanged(k),
+                    child: Center(
+                      child: AnimatedDefaultTextStyle(
+                        duration: Motion.of(context, Motion.select),
+                        style: TextStyle(fontFamily: TType.display, fontSize: 15.5, fontWeight: FontWeight.w600, color: k == value ? Tk.ink : Tk.muted),
+                        child: Text(options[k]!, maxLines: 1, overflow: TextOverflow.ellipsis),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ]),
+          AnimatedPositioned(
+            duration: Motion.of(context, const Duration(milliseconds: 220)),
+            curve: Curves.easeOutCubic,
+            left: at * w + w * .3,
+            width: w * .4,
+            bottom: 0,
+            height: 3,
+            child: DecoratedBox(decoration: BoxDecoration(color: a.main, borderRadius: BorderRadius.circular(999))),
+          ),
+        ]),
+      );
+    });
+  }
 }

@@ -243,6 +243,7 @@ class _PepScreenState extends State<PepScreen> {
       colour: VisualTile.plan,
       eyebrow: hurt ? 'Paused' : 'This week',
       title: 'My plan',
+      status: hurt || pep.isEmpty ? TileStatus.empty : TileStatus.some,
       sub: hurt
           ? 'Paused while you rest'
           : pep.isEmpty
@@ -255,6 +256,7 @@ class _PepScreenState extends State<PepScreen> {
       colour: VisualTile.focus,
       eyebrow: 'Working on',
       title: 'My focus',
+      status: (f?.focus.isEmpty ?? true) ? TileStatus.empty : TileStatus.some,
       sub: f == null ? '…' : (f.focus.isEmpty ? 'Picked from your goal and position' : f.focus.first.name),
       onTap: () => _go(const FocusScreen()),
     );
@@ -267,7 +269,9 @@ class _PepScreenState extends State<PepScreen> {
       eyebrow: watching > 0 ? 'Pep is watching' : (latest == null ? 'Pep watches' : (s.isNewReview(latest) ? 'Review ready' : 'Reviewed')),
       title: 'Video feedback',
       sub: watching > 0 ? 'Pep is watching $watching' : (ready.isEmpty ? 'Send Pep a video' : '${ready.length} ${ready.length == 1 ? 'review' : 'reviews'} · ${ready.first.displayTitle}'),
-      fresh: ready.isNotEmpty && s.isNewReview(ready.first),
+      status: ready.isNotEmpty && s.isNewReview(ready.first)
+          ? TileStatus.fresh
+          : (watching > 0 || ready.isNotEmpty ? TileStatus.some : TileStatus.empty),
       onTap: () => _go(const ReviewsScreen()),
     );
     final first = nums.firstOrNull;
@@ -276,6 +280,7 @@ class _PepScreenState extends State<PepScreen> {
       colour: VisualTile.progress,
       eyebrow: first == null ? 'Results' : (first.results.length < 2 ? 'Baseline' : 'Latest'),
       title: 'Progress',
+      status: first == null ? TileStatus.empty : TileStatus.some,
       sub: first == null ? 'Nothing measured yet' : '${first.label}: ${first.show(first.latest)}${first.unit.isEmpty ? '' : ' ${first.unit}'}',
       onTap: () => _go(const NumbersScreen()),
     );

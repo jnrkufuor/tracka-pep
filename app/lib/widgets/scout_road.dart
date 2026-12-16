@@ -139,14 +139,10 @@ class ScoutRoad extends StatelessWidget {
     // The pathway is the most important card where it shows: a subtle
     // glow of the main colour (Stage 7b), blended onto the
     // card colour first so it never fades through to the black page.
-    return Panel(
-      // The subtle glow from the top-left corner, in the main colour only.
-      gradient: RadialGradient(
-        center: Alignment.topLeft,
-        radius: 1.3,
-        colors: [Color.alphaBlend(a.main.withValues(alpha: .12), Tk.card), Color.alphaBlend(a.main.withValues(alpha: .04), Tk.card), Tk.card],
-        stops: const [0, .45, .85],
-      ),
+    // Stage 7c: no glow. A thin light runs once round the edge every ten
+    // seconds instead, to say "there's a next step here" (ShineBorder).
+    return ShineBorder(
+      child: Panel(
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           _Ring(value: done / steps.length, colour: a.main, label: '$done/${steps.length}'),
@@ -184,6 +180,7 @@ class ScoutRoad extends StatelessWidget {
           ]),
         ],
       ]),
+      ),
     );
   }
 }
@@ -229,6 +226,8 @@ class _StepRow extends StatelessWidget {
               if (!step.done) Text(step.sub, style: bNote),
             ]),
           ),
+          // Room between the words and the button (Stage 7c).
+          if (next) const SizedBox(width: 14),
           if (next)
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
