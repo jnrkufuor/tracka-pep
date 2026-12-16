@@ -269,7 +269,7 @@ void main() {
         '/v1/me': _me('discover', profile: {'birthDate': '2000-01-01', 'age': 26}),
       });
       expect(find.bySemanticsLabel('Portfolio'), findsOneWidget);
-      expect(find.bySemanticsLabel('Share card'), findsOneWidget);
+      expect(find.bySemanticsLabel('Share'), findsOneWidget);
       await _done(tester, s);
     });
 
@@ -281,7 +281,7 @@ void main() {
       });
       expect(find.text('Under 18: your guardian says yes first'), findsOneWidget);
       // The Share card button only shows when sharing is allowed.
-      expect(find.bySemanticsLabel('Share card'), findsNothing);
+      expect(find.bySemanticsLabel('Share'), findsNothing);
       await _done(tester, s);
     });
 

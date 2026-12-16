@@ -370,41 +370,49 @@ class _PepScreenState extends State<PepScreen> {
       else
         ('trophy', Tk.gold, 'Try a challenge', 'Something quick and fun with a ball', () => _go(const AllChallengesScreen())),
     ];
-    // What Pep already gave back, as Glow cards.
+    // Round 5: Pep's two doors are always there, with the status dot (grey:
+    // nothing yet, white: something, neon: new), so the page has the same
+    // shape before and after Pep has seen anything.
     final tiles = <Widget Function(bool wide)>[
-      if (ready.isNotEmpty)
         (wide) => PepDoor(
               wide: wide,
               icon: 'eye2',
               colour: VisualTile.feedback,
-              eyebrow: s.isNewReview(ready.first) ? 'Review ready' : 'Reviewed',
+              eyebrow: ready.isEmpty ? 'From Pep' : (s.isNewReview(ready.first) ? 'Review ready' : 'Reviewed'),
               title: 'Video feedback',
-              sub: '${ready.length} ${ready.length == 1 ? 'review' : 'reviews'} · ${ready.first.displayTitle}',
-              fresh: s.isNewReview(ready.first),
+              sub: '',
+              fresh: ready.isNotEmpty && s.isNewReview(ready.first),
+              status: ready.isEmpty ? TileStatus.empty : (s.isNewReview(ready.first) ? TileStatus.fresh : TileStatus.some),
               onTap: () => _go(const ReviewsScreen()),
             ),
-      if (nums.isNotEmpty)
         (wide) => PepDoor(
               wide: wide,
               icon: 'chart',
               colour: VisualTile.progress,
               eyebrow: 'Results',
               title: 'Your results',
-              sub: '${nums.length} measured',
+              sub: '',
+              status: nums.isEmpty ? TileStatus.empty : TileStatus.some,
               onTap: () => _go(const NumbersScreen()),
             ),
     ];
     return [
       _header(s, mood, discover ? 'Your profile is yours. I can add feedback and timed tests if you want them.' : "I'm here when you want me. No plan, no pressure."),
       if (hurt) _restFirst(),
-      Panel(flat: true, 
+      // Round 5: three clear sections (what Pep gave you, what you can ask
+      // for, your body), then the plan offer, instead of a mixed list.
+      const BLab('From Pep'),
+      TileGrid(tiles: tiles),
+      const BLab('Ask Pep'),
+      Panel(flat: true,
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
         child: Column(children: [
           for (final (k, (icon, colour, title, sub, go)) in rows.indexed)
             BRow(icon: icon, iconColor: colour, title: title, sub: sub, chevron: true, divider: k < rows.length - 1, onTap: go),
         ]),
       ),
-      if (tiles.isNotEmpty) TileGrid(tiles: tiles),
+      const BLab('Your body'),
+      _healthRow(s),
       BPepNote(
         mood: PepMood.asking,
         title: 'Want a training plan?',
@@ -414,7 +422,6 @@ class _PepScreenState extends State<PepScreen> {
         chip: 'Turn on a plan',
         onTap: () => setPlan(context, on: true),
       ),
-      _healthRow(s),
     ];
   }
 

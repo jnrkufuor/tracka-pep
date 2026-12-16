@@ -319,11 +319,13 @@ final Map<String, GoalConfig> goalConfigs = {
         "It shows who you are as a player. It isn't a rating, and it doesn't promise anyone will see it.",
     homeDefaults: ['road', 'clips', 'noticed', 'challenge', 'pitchside'],
     home: {
+      // Round 5: once the profile is finished Home still has something to
+      // show: Pep's feedback, what's trending on Pitchside and a challenge.
       HomeCard.pathway: _h, HomeCard.portfolio: _h, HomeCard.videos: _h, //
-      HomeCard.feedback: _a, HomeCard.progress: _a, HomeCard.challenge: _a, HomeCard.community: _a, HomeCard.nearby: _a,
+      HomeCard.feedback: _h, HomeCard.community: _h, HomeCard.challenge: _h, HomeCard.progress: _a, HomeCard.nearby: _a,
       HomeCard.game: _a, HomeCard.session: _a, HomeCard.focus: _a, HomeCard.week: _a, HomeCard.trial: _a, HomeCard.saved: _a,
     },
-    primaryOrder: [HomeCard.pathway, HomeCard.portfolio, HomeCard.feedback],
+    primaryOrder: [HomeCard.pathway, HomeCard.feedback, HomeCard.community, HomeCard.portfolio],
     plan: PlanActivation.optIn,
     features: {
       Feature.playerCard: _h, Feature.portfolio: _h, Feature.cardShare: _h, Feature.profilePreparation: _h, //

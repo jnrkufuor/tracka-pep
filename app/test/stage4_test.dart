@@ -142,7 +142,7 @@ void main() {
         'permissions': {'account': true, 'post': false, 'shareCard': false, 'search': false, 'games': false},
       });
       final s = await _pump(tester, const ProfileScreen(), goal: 'academy', extra: {'/v1/me': me});
-      expect(find.bySemanticsLabel('Share card'), findsNothing);
+      expect(find.bySemanticsLabel('Share'), findsNothing);
       await _done(tester, s);
     });
 

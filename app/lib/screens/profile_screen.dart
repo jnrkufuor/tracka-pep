@@ -191,7 +191,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         // Sharing only when it's allowed (under 18: the guardian's yes).
         if (me.can('shareCard')) ...[
           const SizedBox(width: 10),
-          Expanded(child: _GlassAction(icon: 'share', label: 'Share card', onTap: () => _go(const ShareCardScreen()))),
+          Expanded(child: _GlassAction(icon: 'share', label: 'Share', onTap: () => _go(const ShareCardScreen()))),
         ],
       ]),
       if (!me.can('shareCard')) Text('Under 18: your guardian says yes first', style: bNote),
