@@ -12,8 +12,8 @@ import 'ds.dart';
 /// Why a real slider: a thin line with a 2 px playhead was hard to hit and
 /// gave no sense of where you were. A thick track with a round thumb is the
 /// control people already know from every other video app.
-class VideoScrubber extends StatefulWidget {
-  const VideoScrubber({super.key, required this.controller, this.moments = const [], this.onLight = false});
+class ClipSlider extends StatefulWidget {
+  const ClipSlider({super.key, required this.controller, this.moments = const [], this.onLight = false});
 
   final VideoPlayerController controller;
   final List<Moment> moments;
@@ -22,10 +22,10 @@ class VideoScrubber extends StatefulWidget {
   final bool onLight;
 
   @override
-  State<VideoScrubber> createState() => _VideoScrubberState();
+  State<ClipSlider> createState() => _ClipSliderState();
 }
 
-class _VideoScrubberState extends State<VideoScrubber> {
+class _ClipSliderState extends State<ClipSlider> {
   double? _dragging; // seconds, while the thumb is held
 
   static String _t(double s) {
@@ -171,7 +171,7 @@ class VideoFrame extends StatelessWidget {
       const SizedBox(height: 6),
       SizedBox(
         height: 44,
-        child: ready ? VideoScrubber(controller: c, moments: moments) : const SizedBox(),
+        child: ready ? ClipSlider(controller: c, moments: moments) : const SizedBox(),
       ),
     ]);
   }

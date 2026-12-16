@@ -230,7 +230,7 @@ class _FeedPageState extends State<FeedPage> {
       // Move through the clip, or pause it (Stage 7c): the same slider as
       // the video page, over the bottom of the video.
       if (c != null && c.value.isInitialized)
-        Positioned(left: 12, right: 12, bottom: 4, child: VideoScrubber(controller: c, onLight: true)),
+        Positioned(left: 12, right: 12, bottom: 4, child: ClipSlider(controller: c, onLight: true)),
       // Tap to pause: the play button shows while it's paused.
       if (c != null && c.value.isInitialized)
         IgnorePointer(
