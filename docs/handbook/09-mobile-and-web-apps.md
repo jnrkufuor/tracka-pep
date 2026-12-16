@@ -504,3 +504,17 @@ Exercises added as features were built. Each one points at real code.
    card off in Customise, and goals without a plan (Explore) never get plan
    cards. Starters never invent content: "Send Pep a video" is an action,
    not a made-up result.
+
+49. Round 7 gave Home a FIXED STRUCTURE: the top card, Your week, Your game,
+   On Pitchside and Play always keep their place and shape; the goal only
+   decides what leads and which section sits higher. Why is that easier on a
+   player than a Home that reshuffles itself every day?
+   *Answer:* RECOGNITION OVER RECALL. When every section is always in the same
+   spot, people learn where things are and stop searching. Only the content
+   changes, so a glance is enough to see what's new (the neon dot), instead of
+   relearning the page.
+
+50. Only the Reels card in focus plays its preview, and it pauses when its
+   tab is hidden or another page covers it. Name two costs this saves.
+   *Answer:* Data and battery (one video decoding, not three), and attention:
+   one moving thing draws the eye; several compete and feel like noise.
