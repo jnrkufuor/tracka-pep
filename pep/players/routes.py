@@ -50,7 +50,7 @@ from ..log import get_logger
 from ..storage import StorageDown, save, storage
 from . import auth, details, guardian, photos, pitchside, review, sms, store
 from .coach import summary
-from .skill_areas import skill_areas
+from .skill_areas import public_bands, skill_areas
 
 log = get_logger(__name__)
 router = APIRouter(prefix="/v1", tags=["player app"])
@@ -128,10 +128,23 @@ def logout(body: RefreshIn) -> None:
 # ---------------------------------------------------------------- profile
 
 
+UNDER18_PAUSED = (
+    "Tracka isn't open to players under 18 yet. We'll open it once a parent or guardian "
+    "can approve accounts by text."
+)
+
+
 class CountdownIn(Body):
     title: str = Field("", max_length=60)
     date: _dt.date | None = None  # module-qualified: the field's own name hides `date`
     kind: Literal["school", "academy", "trial", "match", "other"] = "other"
+
+
+class HomeLayoutIn(Body):
+    """One goal's Home, as the player set it in Customise (UX spec v1.1 §6)."""
+
+    order: list[str] = Field(default_factory=list, max_length=20)
+    hidden: list[str] = Field(default_factory=list, max_length=20)
 
 
 class SettingsIn(Body):
@@ -146,6 +159,12 @@ class SettingsIn(Body):
     sessions_per_week: int | None = Field(
         None, ge=0, le=6
     )  # how many Pep sessions to fit around your football
+    # Casual mode: the player asked for a plan (stage 2 refinement). Choosing a
+    # number of sessions sets it too; see store.plan_sessions.
+    plan_opt_in: bool | None = None
+    # Explore: the player turned their optional player card on (UX spec v1.1
+    # D6). Players with other goals always have one; this never shares it.
+    player_card: bool | None = None
     # Onboarding v2: what kit the player has, and how Pep talks to them.
     kit: list[Literal["ball", "wall", "space", "cones", "gym"]] | None = Field(None, max_length=5)
     pep_voice: Literal["street", "coach"] | None = None
@@ -156,11 +175,26 @@ class SettingsIn(Body):
     notifications: dict[Literal["tips", "reviews", "reminders", "events", "respect"], bool] | None = None
     quiet_hours: bool | None = None  # 9 pm to 7 am; always on for under-18s
     # Home: the cards shown, in order (Customise home). Unknown ids are ignored by the app.
+    # Kept for installed apps; since Stage 2 the app saves home_layouts instead.
     home_cards: list[str] | None = Field(None, max_length=20)
+    # Stage 2: each goal's own Home (order, and cards taken off), so switching goals
+    # never loses a layout. Merged one goal at a time.
+    home_layouts: (
+        dict[
+            Literal[
+                "fun", "school", "academy", "standout", "better", "looking", "discover", "improve", "play"
+            ],
+            HomeLayoutIn,
+        ]
+        | None
+    ) = None
     # Settings › Accessibility
     text_size: Literal["s", "m", "l", "xl"] | None = None
     high_contrast: bool | None = None
     tour_seen: bool | None = None  # Pep's tour ("Show me around") was shown
+    # Stage 7, Improve my game: how the player usually plays. Pep picks Steady,
+    # Push or Trial-ready from this and the countdown; nothing is set if skipped.
+    plays_with: Literal["friends", "team", "alone", "starting"] | None = None
     # Home's countdown card: a day you're working towards (trials, an open day).
     # An empty title clears it.
     countdown: CountdownIn | None = None
@@ -181,7 +215,10 @@ class ProfileIn(Body):
     shirt_number: int | None = Field(None, ge=1, le=99)
     town: str | None = Field(None, max_length=60)
     level: Literal["fun", "amateur", "school", "club", "academy", "pro"] | None = None
-    goal: Literal["fun", "school", "academy", "standout", "better", "looking"] | None = None
+    goal: (
+        Literal["fun", "school", "academy", "standout", "better", "looking", "discover", "improve", "play"]
+        | None
+    ) = None
     style: str | None = Field(None, max_length=40)
     weak_foot: int | None = Field(None, ge=1, le=5)
     guardian_phone: str | None = Field(None, max_length=24, pattern=r"^\+?[0-9 ]{7,20}$")
@@ -229,14 +266,24 @@ def _me(user: dict) -> dict:
         },
         "settings": p["settings"],
         # The app shows onboarding until these are filled in.
-        # Players just having fun or looking around don't need positions to finish onboarding.
-        "profileComplete": bool(
-            p["display_name"] and p["birth_date"] and (p["positions"] or d["goal"] in details.CASUAL_GOALS)
-        ),
+        # Positions are optional for every goal since Stage 2 (UX spec v1.1 §4):
+        # a goal is enough. Older accounts with positions but no goal still count.
+        "profileComplete": bool(p["display_name"] and p["birth_date"] and (p["positions"] or d["goal"])),
         # Under 18: the guardian approves the account (guardian.py). The old consent tick
         # still counts while texts are a placeholder and can't reach guardians.
         "needsGuardian": not guardian.allowed(user["id"], "account", age, p["guardian_consent"]),
         "guardianStatus": guardian.status(user["id"]) if age is not None and age < 18 else None,
+        # Under-18 sign-up (D1): may this account be under 18, and does the
+        # "already said yes" tick count (testers only, texts off)? Added fields.
+        "under18Signup": guardian.under18_signup_allowed(user["id"]),
+        "selfConfirm": guardian.self_confirm_counts(user["id"]),
+        # Stage 4: what this player may do right now (adults: everything; under
+        # 18: the guardian's answers), so the app offers only allowed actions.
+        # The server still checks each action itself. Added field.
+        "permissions": {
+            **guardian.permissions(user["id"], age, p["guardian_consent"]),
+            "post": pitchside.can_post(user["id"]),
+        },
     }
 
 
@@ -248,6 +295,12 @@ def me(user: dict = Depends(auth.current_user)) -> dict:
 @router.patch("/me")
 def update_me(body: ProfileIn, user: dict = Depends(auth.current_user)) -> dict:
     values = body.model_dump(exclude_unset=True, exclude={"settings"})
+    # Under-18 sign-up is paused until guardians can really be reached (UX spec
+    # v1.1, D1). The rule bites when a date of birth makes the player under 18.
+    if values.get("birth_date") is not None:
+        age = store.age_on(values["birth_date"])
+        if age is not None and age < 18 and not guardian.under18_signup_allowed(user["id"]):
+            raise HTTPException(403, UNDER18_PAUSED)
     if "positions" in values:
         bad = [p for p in values["positions"] or [] if p not in POSITIONS]
         if bad:
@@ -267,6 +320,11 @@ def update_me(body: ProfileIn, user: dict = Depends(auth.current_user)) -> dict:
         changes = {
             to_camel(k): v for k, v in body.settings.model_dump(mode="json", exclude_unset=True).items()
         }
+        # Picking a number of sessions is asking for a plan (0 is turning it off).
+        if "sessionsPerWeek" in changes and "planOptIn" not in changes:
+            changes["planOptIn"] = changes["sessionsPerWeek"] > 0
+        if "homeLayouts" in changes:  # one goal at a time: keep the other goals' layouts
+            changes["homeLayouts"] = {**(current.get("homeLayouts") or {}), **(changes["homeLayouts"] or {})}
         if "notifications" in changes:  # one switch at a time: keep the others
             changes["notifications"] = {
                 **(current.get("notifications") or {}),
@@ -305,7 +363,15 @@ def meta() -> dict:
         # Guardian texts are a placeholder until an SMS provider is chosen (sms.py). While they
         # can't reach phones, the app shows the interim "they've already said yes" tick.
         "textsLive": sms.live(),
-        "guardianSelfConfirm": settings().guardian_self_confirm and not sms.live(),
+        # Stage 7: the goals new players are offered, in order. Unknown ids are
+        # dropped so a typo in the setting can't offer a goal the server refuses.
+        # Old apps ignore this; new apps that don't see it offer the first six.
+        "offeredGoals": [g for g in settings().offered_goals if g in details.GOALS],
+        # Kept for installed apps. Accounts get the real answer in GET /v1/me
+        # ("selfConfirm"), since the tick now counts for testers only (D1).
+        "guardianSelfConfirm": settings().guardian_self_confirm
+        and not sms.live()
+        and settings().under18_signup == "testing",
     }
 
 
@@ -329,6 +395,12 @@ class UploadMeta(Body):
     # challenges are always watched: Pep counts them. Default True, so apps
     # from before this field behave as they did.
     review: bool = True
+    # Stage 7b: choices made on the upload screen, carried out once the clip
+    # arrives (the app's upload queue may send it much later). Posting still
+    # needs the guardian's yes; a caption with contact details is refused.
+    post: bool = False
+    caption: str = Field("", max_length=300)
+    portfolio: bool = False
 
 
 def _video_view(v: dict, base: str, full: bool = False, kit: list[str] | None = None) -> dict:
@@ -346,7 +418,7 @@ def _video_view(v: dict, base: str, full: bool = False, kit: list[str] | None = 
         "clipType": v["clip_type"],
         "drill": v.get("drill"),
         "createdAt": v["created_at"].isoformat(),
-        "status": v.get("status") or ("QUEUED" if v.get("job_id") else "SAVED"),
+        "status": store.video_status(v),
         "overallScore": r.get("overallScore"),
         "confidence": r.get("confidence"),
         "thumbnailUrl": link(v["thumb_key"]) if v.get("thumb_key") else None,
@@ -387,7 +459,11 @@ async def upload(
 ) -> dict:
     """Store the clip, queue it for Pep, and answer at once. The app polls GET /videos/{id}."""
     me_ = _me(user)
-    if not me_["profileComplete"] or not me_["profile"]["positions"]:
+    # Casual and Explore players can ask Pep about one video without picking a
+    # position (UX spec v1.1 §7: one-off feedback, no goal or plan needed). The
+    # pipeline already handles "no position": it scores without a role.
+    casual = me_["profile"].get("goal") in details.POSITION_OPTIONAL_GOALS
+    if not me_["profileComplete"] or (not me_["profile"]["positions"] and not casual):
         raise HTTPException(
             409, "Finish your profile first: Pep needs your age and positions to score you fairly."
         )
@@ -434,6 +510,12 @@ async def upload(
                 503,
                 "We couldn't save your clip right now. It's still on your phone: try again in a few minutes.",
             ) from None
+        watch = m.review or m.clip_type == "drill" or bool(m.challenge)
+        # No Pep, no cover from Pep: take one ourselves (pep/players/thumbs.py).
+        if not watch:
+            from . import thumbs
+
+            thumbs.make(Path(tmp.name), video_id)
 
     watch = m.review or m.clip_type == "drill" or bool(m.challenge)
     job_id = None
@@ -453,6 +535,12 @@ async def upload(
         store.remember_client_id(user["id"], m.client_id, video_id)
     if m.challenge:
         pitchside.record_attempt(user["id"], video_id, m.challenge)
+    if m.portfolio:
+        from . import card
+
+        card.set_clips(user["id"], [*card.clips(user["id"]), video_id])
+    if m.post and pitchside.can_post(user["id"]) and not pitchside.has_contact_details(m.caption):
+        pitchside.add_post(user["id"], video_id, m.caption)
     if not watch:
         log.info("player.upload", user_id=user["id"], video_id=video_id, bytes=size, review=False)
         return {"id": video_id, "status": "SAVED"}
@@ -548,7 +636,9 @@ def coach(user: dict = Depends(auth.current_user)) -> dict:
     videos = store.list_videos(user["id"])
     p = store.get_profile(user["id"])
     out = summary(videos, p["positions"])
-    out["skillAreas"] = skill_areas(videos, p["positions"], store.age_on(p["birth_date"]), p["sex"])
+    out["skillAreas"] = public_bands(
+        skill_areas(videos, p["positions"], store.age_on(p["birth_date"]), p["sex"])
+    )
     return out
 
 

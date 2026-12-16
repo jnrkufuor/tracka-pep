@@ -187,7 +187,8 @@ class BRoundButton extends StatelessWidget {
       child: Pressable(
         onTap: onTap,
         child: Stack(clipBehavior: Clip.none, children: [
-          if (glass) Glass(child: face) else DecoratedBox(decoration: const BoxDecoration(color: Tk.field, shape: BoxShape.circle), child: face),
+          // Stage 7b: the same subtle glass as every icon circle (GlassCircle).
+          if (glass) Glass(child: face) else DecoratedBox(decoration: GlassCircle.decoration, child: face),
           if (count > 0)
             Positioned(
               right: -4,
@@ -322,7 +323,7 @@ class BRow extends StatelessWidget {
                     color: tileColor,
                     border: tileColor == null ? Border.all(color: const Color(0xFF333333), width: 2) : null,
                   )
-                : BoxDecoration(color: tileColor ?? Tk.bg, shape: BoxShape.circle),
+                : (tileColor == null ? GlassCircle.decoration : BoxDecoration(color: tileColor, shape: BoxShape.circle)),
             child: leading,
           )
         else
@@ -420,7 +421,11 @@ class BPage extends StatelessWidget {
     required this.children,
     this.bottom,
     this.gap = 18,
+    this.actions = const [],
   });
+
+  /// Round buttons at the top right (share, more), beside the back button.
+  final List<Widget> actions;
 
   final String? eyebrow;
   final Color? eyebrowColor;
@@ -439,28 +444,33 @@ class BPage extends StatelessWidget {
           button: true,
           label: 'Back',
           excludeSemantics: true,
+          // The one inner-page template (Round 3): a glass back button like
+          // every other round button, actions on the right, then a small
+          // coloured eyebrow, a big title, one line, the sections, and the
+          // main action pinned at the bottom.
           child: Pressable(
             onTap: () => Navigator.of(context).maybePop(),
             child: Container(
-              width: 40,
-              height: 40,
+              width: 44,
+              height: 44,
               alignment: Alignment.center,
-              decoration: const BoxDecoration(color: Tk.field, shape: BoxShape.circle),
+              decoration: GlassCircle.decoration,
               child: const TIcon('back', size: 18, color: Tk.ink),
             ),
           ),
         ),
         const Spacer(),
         if (topNote != null) Text(topNote!, style: bNote),
+        for (final a in actions) ...[const SizedBox(width: 8), a],
       ]),
       if (title != null)
         Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           if (eyebrow != null) ...[
-            Text(eyebrow!.toUpperCase(), style: TType.eyebrow.copyWith(color: eyebrowColor ?? Tk.faint)),
+            Text(eyebrow!.toUpperCase(), style: TType.eyebrow.copyWith(color: eyebrowColor ?? context.accent.main)),
             const SizedBox(height: 6),
           ],
           Text(title!, style: Theme.of(context).textTheme.headlineLarge),
-          if (sub != null) ...[const SizedBox(height: 6), Text(sub!, style: bNote.copyWith(fontSize: 13))],
+          if (sub != null) ...[const SizedBox(height: 6), Text(sub!, style: bNote.copyWith(fontSize: 13.5, height: 1.45))],
         ]),
       ...children.where((w) => w is! InfoNote),
     ];

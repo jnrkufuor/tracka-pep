@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../api/models.dart';
 import '../state/app_state.dart';
 import '../theme/theme.dart';
+import '../widgets/board.dart';
 import '../widgets/ds.dart';
 
 /// Guardian approval in the player's app (canvas: Guardian flow).
@@ -18,11 +19,21 @@ import '../widgets/ds.dart';
 /// server and don't reach phones. While that's so, [GuardianState.selfConfirm]
 /// is true and the player can tick "they've already said yes".
 
+/// Each permission's state in words (distinct states, spec §12).
+const _statusWords = {
+  'granted': 'Allowed',
+  'declined': 'Your guardian said no',
+  'revoked': 'Your guardian took it back',
+  'pending': 'Waiting for your guardian',
+  'expired': 'No answer in 7 days. Ask again when they are ready.',
+  'not_asked': 'Not asked yet',
+};
+
 const _kindWords = {
   'post': ('Posting videos', 'Other players can see what you post.'),
   'share_card': ('Sharing your player card', 'Only people with your link can open it.'),
   'search': ('Showing up in search', 'Other players your age can find your profile.'),
-  'games': ('Joining football games', 'Say you are interested in, or put on, games at pitches near you.'),
+  'games': ('Joining football games', 'Join games other people put on at pitches near you. Under-18s can join, not organise.'),
 };
 
 /// The card on Home while the guardian hasn't said yes.
@@ -175,8 +186,11 @@ class _GuardianScreenState extends State<GuardianScreen> {
                 : noText
                     ? "We tried to text ${v.who} but it didn't go through. You can keep using Pep and training while you sort it out."
                     : v.phone == null
-                        ? 'Add their number. We\'ll text them a link to say yes.'
-                        : 'We texted ${v.who} on ${v.phone}. Once they say yes, everything opens up.',
+                        ? 'Add their number so Tracka can ask them to say yes.'
+                        : !v.textsLive
+                            // Honest while there's no SMS provider: nothing was sent.
+                            ? "Texts to guardians aren't switched on yet, so nothing has reached ${v.who}. Your account stays private until Tracka can check with them. Pep and training still work."
+                            : 'We texted ${v.who} on ${v.phone}. Once they say yes, everything opens up.',
             style: const TextStyle(fontSize: 14.5, height: 1.45, color: Tk.inkSoft),
           ),
           const SizedBox(height: 20),
@@ -185,13 +199,20 @@ class _GuardianScreenState extends State<GuardianScreen> {
             list('After your guardian says yes', const ['Sending videos to Pep', 'Posting videos', 'Sharing your player card', 'Other players finding your profile'],
                 open: false),
           ] else ...[
-            list('What your guardian has said yes to', [
-              'Your account',
-              for (final e in _kindWords.entries)
-                if (v.can(e.key == 'share_card' ? 'shareCard' : e.key)) e.value.$1,
-            ], open: true),
-            if (v.pendingKinds.isNotEmpty)
-              InfoNote('Waiting for an answer on: ${v.pendingKinds.map((k) => _kindWords[k]?.$1.toLowerCase() ?? k).join(', ')}.'),
+            const SectionLabel('What your guardian has decided'),
+            Panel(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+              child: Column(children: [
+                for (final (i, e) in _kindWords.entries.indexed)
+                  BRow(
+                    icon: v.can(e.key == 'share_card' ? 'shareCard' : e.key) ? 'check' : 'lock',
+                    title: e.value.$1,
+                    sub: _statusWords[v.statuses[e.key == 'share_card' ? 'shareCard' : e.key] ?? 'not_asked'],
+                    divider: i < _kindWords.length - 1,
+                  ),
+              ]),
+            ),
+            const InfoNote('Each one is separate. Your guardian can change any of them at any time.'),
           ],
           if (noText) ...[
             Panel(
@@ -204,12 +225,12 @@ class _GuardianScreenState extends State<GuardianScreen> {
             const SizedBox(height: 16),
           ],
           if (!approved) ...[
-            if (v.phone != null)
+            if (v.phone != null && v.textsLive)
               FilledButton(onPressed: busy || v.resendAt != null ? null : _resend, child: const Text('Send again')),
             const SizedBox(height: 6),
             OutlinedButton(onPressed: _changeNumber, child: Text(v.phone == null ? 'Add their number' : 'Change number')),
             const SizedBox(height: 16),
-            const InfoNote('Is your guardian with you? They can reply to the text, or open the link on their phone.'),
+            if (v.textsLive) const InfoNote('Is your guardian with you? They can reply to the text, or open the link on their phone.'),
             if (v.selfConfirm) ...[
               const SizedBox(height: 10),
               Panel(
@@ -242,7 +263,8 @@ class _GuardianScreenState extends State<GuardianScreen> {
 /// Add or change the guardian's number. Creating sends a text, so it has a button.
 Future<GuardianState?> showGuardianNumberSheet(BuildContext context, GuardianState? g) {
   var phone = '';
-  var relation = g?.relation ?? 'parent';
+  // Only a parent or legal guardian can consent; an old "coach" contact starts as parent.
+  var relation = g?.relation == 'guardian' ? 'guardian' : 'parent';
   var name = g?.name ?? '';
   return showEditSheet<GuardianState>(
     context,
@@ -250,11 +272,13 @@ Future<GuardianState?> showGuardianNumberSheet(BuildContext context, GuardianSta
     child: StatefulBuilder(
       builder: (ctx, setState) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         SingleChips<String>(
-          options: const {'parent': 'Parent', 'guardian': 'Guardian', 'coach': 'Coach'},
+          options: const {'parent': 'Parent', 'guardian': 'Legal guardian'},
           value: relation,
           onChanged: (v) => setState(() => relation = v),
           scroll: false,
         ),
+        const SizedBox(height: 6),
+        const Text("Only a parent or legal guardian can approve your account, not a coach.", style: TextStyle(fontSize: 13, color: Tk.muted)),
         const SizedBox(height: 12),
         TextFormField(
           initialValue: name,
@@ -300,7 +324,10 @@ Future<bool> showAskGuardian(BuildContext context, String kind) async {
     title: 'Ask your guardian first',
     child: Builder(
       builder: (ctx) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('$what needs a yes from your guardian. $sub We\'ll text them, and let you know when they answer.',
+        Text(
+            s.guardianTextsLive
+                ? '$what needs a yes from your guardian. $sub We\'ll text them, and let you know when they answer.'
+                : "$what needs a yes from your guardian. $sub Texts to guardians aren't switched on yet, so your request is saved and they'll be asked once they are.",
             style: const TextStyle(fontSize: 14.5, height: 1.45, color: Tk.inkSoft)),
         const SizedBox(height: 18),
         SizedBox(width: double.infinity, child: FilledButton(onPressed: () => Navigator.of(ctx).pop(true), child: const Text('Send request'))),
@@ -311,7 +338,10 @@ Future<bool> showAskGuardian(BuildContext context, String kind) async {
   if (ok != true || !context.mounted) return false;
   try {
     await s.api.askGuardian(kind);
-    if (context.mounted) showToast(context, 'Request sent', detail: "We'll let you know when they answer.", ok: true);
+    if (context.mounted) {
+      showToast(context, s.guardianTextsLive ? 'Request sent' : 'Request saved',
+          detail: s.guardianTextsLive ? "We'll let you know when they answer." : "Nothing is sent until guardian texts are switched on.", ok: true);
+    }
     return true;
   } catch (e) {
     if (context.mounted) showToast(context, "Couldn't send it", detail: '$e', ok: false);

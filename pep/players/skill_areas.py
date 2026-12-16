@@ -143,6 +143,32 @@ def _item(spec: dict, videos: list[dict], age: int | None, sex: str | None, posi
     return out
 
 
+# Bands (Low / Average / Good / Standout) and "Compared with … players" come
+# from starter norms that aren't validated yet. UX spec v1.1, decision D3: hide
+# them everywhere the player or anyone else can see. The norms and the band
+# maths stay here, switched off, for when Tracka has validated data. Inside
+# the server they're still used to order things (which skill to train first),
+# never shown. One switch for every place: the API, Pep, Me, challenges and
+# the shared card all read it.
+SHOW_BANDS = False
+
+
+def public_bands(areas: dict) -> dict:
+    """The skill areas as the app may show them: no bands, no comparison group.
+
+    Concept: a BOUNDARY filter. The computation keeps its full detail; what
+    leaves the server is trimmed in one place, so a new screen can't leak a
+    band by accident (handbook chapter 09, exercise 25).
+    """
+    if SHOW_BANDS:
+        return areas
+    return {
+        **areas,
+        "comparedWith": "",
+        "groups": [{**g, "items": [{**i, "band": None} for i in g["items"]]} for g in areas["groups"]],
+    }
+
+
 def skill_areas(
     videos: list[dict], positions: Sequence[str] | None, age: int | None, sex: str | None
 ) -> dict:

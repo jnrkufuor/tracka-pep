@@ -33,9 +33,14 @@ from sqlalchemy import (
 from .. import db
 
 LEVELS = ("fun", "amateur", "school", "club", "academy", "pro")
-GOALS = ("fun", "school", "academy", "standout", "better", "looking")
+# Stage 7 added three launch goals (discover, improve, play). The first six stay
+# valid forever: accounts keep them, and any of them can be offered again.
+GOALS = ("fun", "school", "academy", "standout", "better", "looking", "discover", "improve", "play")
 # Goals where the player isn't building a scouting profile: no positions needed, casual setup.
-CASUAL_GOALS = ("fun", "looking")
+CASUAL_GOALS = ("fun", "looking", "play")
+# Goals where Pep can score a video without a position: the casual ones, plus
+# the launch goals where position and foot are recommended but skippable.
+POSITION_OPTIONAL_GOALS = (*CASUAL_GOALS, "discover", "improve")
 
 player_details = Table(
     "player_details",

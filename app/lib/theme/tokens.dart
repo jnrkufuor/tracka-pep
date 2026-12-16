@@ -327,3 +327,27 @@ enum Trend {
   const Trend(this.label);
   final String label;
 }
+
+/// The circle behind an icon on a dark surface: subtle frosted glass (visual
+/// pass, Dec 2026). A whisper of white (about 4%, 6% at the top edge where
+/// light would catch it), a 5% hairline rim and no shadow. The icon keeps its
+/// job colour (IconJobs). Real blurred Glass stays for things over photos and
+/// coloured cards; on flat black there's nothing to blur, so this only lifts
+/// the circle off the card.
+///
+/// Concept: ONE DESIGN TOKEN. Every icon circle points here, so a change of
+/// mind is one edit, not twenty-four (handbook chapter 09, exercise 35).
+class GlassCircle {
+  GlassCircle._();
+
+  static const decoration = BoxDecoration(
+    shape: BoxShape.circle,
+    gradient: LinearGradient(
+      begin: Alignment.topCenter,
+      end: Alignment.bottomCenter,
+      colors: [Color(0x10FFFFFF), Color(0x09FFFFFF), Color(0x03FFFFFF)],
+      stops: [0, .3, 1],
+    ),
+    border: Border.fromBorderSide(BorderSide(color: Color(0x0DFFFFFF))),
+  );
+}

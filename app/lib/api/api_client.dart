@@ -93,7 +93,7 @@ class ApiClient {
   /// ask the server: they change on their own.
   final Map<String, (DateTime, dynamic)> _memo = {};
   static const _fresh = Duration(seconds: 45);
-  static const _alwaysLive = ['/v1/videos', '/v1/notifications'];
+  static const _alwaysLive = ['/v1/videos', '/v1/notifications', '/v1/saved'];
 
   /// Fetch the main pages' data ahead, after login, so tapping into them is instant.
   Future<void> warmUp() async {
@@ -329,6 +329,13 @@ class ApiClient {
   Future<({List<FeedPost> posts, bool canPost})> feed({String tab = 'for_you'}) async {
     final j = await _send('GET', '/v1/feed?tab=$tab') as Map<String, dynamic>;
     return (posts: [for (final p in j['posts'] as List) FeedPost.fromJson(p as Map<String, dynamic>)], canPost: j['canPost'] as bool? ?? false);
+  }
+
+  /// Posts you saved, newest first, checked against the feed's rules now
+  /// (GET /v1/saved, Stage 1). Used by Home and Me › Activity from Stage 2.
+  Future<List<FeedPost>> saved() async {
+    final j = await _send('GET', '/v1/saved') as Map<String, dynamic>;
+    return [for (final p in j['posts'] as List) FeedPost.fromJson(p as Map<String, dynamic>)];
   }
 
   Future<FeedPost> post(String videoId, {String caption = ''}) async =>

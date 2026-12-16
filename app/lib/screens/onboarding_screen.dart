@@ -1,7 +1,9 @@
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../state/app_state.dart';
+import '../state/goal_config.dart';
 import '../theme/theme.dart';
 import '../widgets/board.dart';
 import '../widgets/brand.dart';
@@ -12,36 +14,41 @@ import '../widgets/pitch_picker.dart';
 import '../widgets/profile_fields.dart';
 import 'auth_screen.dart' show PitchPainter;
 
-/// Onboarding v2 (canvas page 1): Meet Pep, then five steps, then "All set".
+/// Onboarding, goal first (UX spec v1.1 §4, Stage 2).
 ///
-///   1 Personal details   name, shirt name and number, date of birth, who you
-///                        play with; under 18: your guardian's phone
-///   2 Location           region (shown), town (private), how Pep talks to you
-///   3 Your journey       your level now and your goal; picks the path below
-///   4 Player profile     positions on a pitch, stronger and weaker foot, height, style
-///   5 Schedule           team training, match day, time for extra training, kit
-///                        (casual path: how often you play, what would help)
+///   You            name, shirt, date of birth; under 18: the guardian (and,
+///                  while under-18 sign-up is paused, a stop: decision D1)
+///   Where          region and town, both optional; how Pep talks to you
+///   Your goal      the six goals, with how Pep will work with you for each
+///   then only the questions that goal needs (spec §4 matrix):
+///     Play more, have fun     How you play (all optional)
+///     the four development    Your journey (level; club optional),
+///     goals                   Player profile (all optional), Your week
+///     Just looking around     nothing more
+///   Meet Pep       for the development goals only; Casual and Explore meet
+///                  Pep later, in the Pep tab
+///   All set        one button in; Explorers land on Pitchside
 ///
-/// "Just looking around" skips 4 and 5. Nothing pushes a first clip: the last
-/// page is the player's road, then Pep shows them around (or they explore).
+/// Nothing pushes a first clip, a test or a height.
 /// Everything is saved with one PATCH /v1/me, plus their football as events
 /// (POST /v1/events) so Pep can plan the week around it.
 class OnboardingScreen extends StatefulWidget {
-  const OnboardingScreen({super.key, this.startPage = 0});
+  const OnboardingScreen({super.key, this.start, this.goal});
 
-  /// Which step to open on (0 = Meet Pep). Only the screen pictures in
-  /// test/shots_test.dart use another value.
-  final int startPage;
+  /// Which page to open on, by name ("goal", "casual", "ready"…), and a goal
+  /// already picked. Only the screen pictures and tests use these.
+  final String? start;
+  final String? goal;
 
   @override
   State<OnboardingScreen> createState() => _OnboardingScreenState();
 }
 
-enum _Page { meet, personal, location, journey, profile, schedule, casual, ready }
+enum _Page { meet, personal, location, goal, journey, plays, profile, schedule, casual, ready }
 
 class _OnboardingScreenState extends State<OnboardingScreen> {
   final d = ProfileDraft();
-  late _Page page = _Page.values[widget.startPage.clamp(0, _Page.values.length - 1)];
+  late _Page page = _Page.values.firstWhere((p) => p.name == widget.start, orElse: () => _Page.personal);
   bool busy = false;
 
   // Location
@@ -49,19 +56,28 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   // Schedule (team players)
   final Set<int> teamDays = {};
   bool noTeam = false;
-  String matchDay = 'sat';
+  String matchDay = ''; // none assumed: a match day is only saved when the player picks one
   String extra = '2-3h';
   final Set<String> kit = {'ball'};
   // Casual setup
-  String often = 'weekly';
-  final Set<int> playDays = {5, 6};
-  final Set<String> games = {'5-a-side'};
-  final Set<String> help = {'pitches', 'games'};
+  // Casual setup starts empty: nothing is assumed about a new player
+  // (Stage 2 refinement 7). Every answer is optional.
+  String often = '';
+  final Set<int> playDays = {};
+  final Set<String> games = {};
+  final Set<String> help = {};
   bool _eventsSaved = false;
+  // Improve my game (Stage 7): how they usually play, and an optional date.
+  // Nothing is saved for a question they skip.
+  String? playsWith;
+  String? dateKind; // trial | match
+  DateTime? dateAhead;
+  bool noDate = false;
 
   @override
   void initState() {
     super.initState();
+    if (widget.goal != null) d.goal = widget.goal;
     final p = context.read<AppState>().me?.profile;
     if (p != null && p.displayName.isNotEmpty) {
       final parts = p.displayName.split(' ');
@@ -74,35 +90,57 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         ..positionOrder = [...p.positions]
         ..foot = p.foot
         ..heightM = p.heightM;
+      // An unfinished setup picks up where it stopped: only what's missing is asked.
+      d
+        ..goal = widget.goal ?? p.goal
+        ..level = p.level;
     }
   }
 
+  /// Development goals: a plan by default (state/goal_config.dart).
+  bool get _develops => goalConfig(d.goal)?.plan == PlanActivation.byDefault;
+
+  /// Find my game and the older Play more, have fun: the light Casual setup.
+  bool get _casualPlay => d.goal == 'fun' || d.goal == 'play';
+
+  /// Each goal asks only what it needs (Stage 7 for the launch goals):
+  ///   Get discovered   position and foot (recommended, skippable)
+  ///   Improve my game  how you play + an optional date, position, your week, Pep
+  ///   Find my game     the Casual setup
   List<_Page> get flow => [
-        _Page.meet,
         _Page.personal,
         _Page.location,
-        _Page.journey,
-        if (d.goal == 'fun') _Page.casual,
-        if (d.goal != 'fun' && d.goal != 'looking') ...[_Page.profile, _Page.schedule],
+        _Page.goal,
+        ...switch (d.goal) {
+          'discover' => [_Page.profile],
+          'improve' => [_Page.plays, _Page.profile, _Page.schedule, _Page.meet],
+          'fun' || 'play' => [_Page.casual],
+          _ when _develops => [_Page.journey, _Page.profile, _Page.schedule, _Page.meet],
+          _ => const <_Page>[],
+        },
         _Page.ready,
       ];
 
-  /// "Step 2 of 5" (Meet Pep and All set aren't counted).
+  /// Under 18 while under-18 sign-up is closed for this account (D1).
+  bool get _minorBlocked => d.minor && d.birthDate != null && !(context.read<AppState>().me?.under18Signup ?? true);
+
+  /// "Step 2 of 5": the real count for this goal (Meet Pep and All set aren't steps).
   (int, int) get stepOf {
     final steps = flow.where((p) => p != _Page.meet && p != _Page.ready).toList();
     return (steps.indexOf(page) + 1, steps.length);
   }
 
+  // Only the account essentials block the way: a name, a date of birth and,
+  // under 18, the guardian (spec §4). Everything else can be skipped.
   bool get canContinue => switch (page) {
-        _Page.meet || _Page.ready || _Page.schedule || _Page.casual => true,
+        _Page.meet || _Page.ready || _Page.schedule || _Page.casual || _Page.location || _Page.profile || _Page.plays => true,
         _Page.personal => d.firstName.trim().isNotEmpty &&
             d.lastName.trim().isNotEmpty &&
             d.birthDate != null &&
-            d.sex != null &&
+            !_minorBlocked &&
             (!d.minor || RegExp(r'\d').allMatches(d.guardianPhone).length >= 7),
-        _Page.location => d.region != null,
-        _Page.journey => d.level != null && d.goal != null,
-        _Page.profile => d.positionOrder.isNotEmpty && d.foot != null,
+        _Page.goal => d.goal != null,
+        _Page.journey => d.level != null,
       };
 
   void _go(int delta) {
@@ -111,6 +149,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     setState(() => page = flow[i]);
   }
 
+  /// The pictures in test/shots_test.dart open a page directly; a page the
+  /// goal doesn't use falls back to the first one.
+  int get _index => flow.indexOf(page) < 0 ? 0 : flow.indexOf(page);
+
   int get _sessionsPerWeek => switch (extra) { 'none' => 0, '1h' => 2, 'more' => 4, _ => 3 };
 
   /// Save everything, then show "All set". Events are created once.
@@ -118,15 +160,41 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     final s = context.read<AppState>();
     setState(() => busy = true);
     try {
-      final casual = d.goal == 'fun' || d.goal == 'looking';
+      final casual = _casualPlay || d.goal == 'looking';
+      // Fun and Explorer don't ask about level, club or how you play, so
+      // nothing chosen on a page they left (or a guess) is saved for them;
+      // what the profile already had is kept (spec §4: ask only what's needed).
+      final p = s.me?.profile;
+      final body = d.toJsonV2();
+      if (casual) {
+        if (p?.level == null) body.remove('level');
+        if ((p?.club ?? '').isEmpty) body.remove('club');
+        if (p?.positions.isEmpty ?? true) body.remove('positions');
+        for (final k in ['style', 'foot', 'weakFoot', 'heightM']) {
+          if (d.goal == 'looking') body.remove(k);
+        }
+      }
       await s.saveProfile({
-        ...d.toJsonV2(),
-        if (d.goal == 'fun') 'casual': {'often': often, 'games': games.toList(), 'help': help.toList()},
+        ...body,
+        if (_casualPlay) 'casual': {if (often.isNotEmpty) 'often': often, 'games': games.toList(), 'help': help.toList()},
         'settings': {
           'pepVoice': voice,
-          if (!casual) 'sessionsPerWeek': _sessionsPerWeek,
-          if (!casual) 'kit': kit.toList(),
-          if (d.goal == 'fun') 'sessionsPerWeek': help.contains('fit') ? 1 : 0,
+          // Only goals that plan by default set a number of sessions: for Get
+          // discovered a number would switch a plan on they never asked for.
+          if (_develops) 'sessionsPerWeek': _sessionsPerWeek,
+          if (_develops) 'kit': kit.toList(),
+          // Casual: a plan only if they asked for help staying fit (opt-in, spec §5).
+          // The stored number is left alone otherwise, for a later goal.
+          if (_casualPlay) 'planOptIn': help.contains('fit'),
+          if (_casualPlay && help.contains('fit')) 'sessionsPerWeek': 1,
+          // Improve my game: only what they answered.
+          if (d.goal == 'improve' && playsWith != null) 'playsWith': playsWith,
+          if (d.goal == 'improve' && dateKind != null && dateAhead != null)
+            'countdown': {
+              'title': dateKind == 'trial' ? 'Trial' : 'Big match',
+              'date': DateFormat('yyyy-MM-dd').format(dateAhead!),
+              'kind': dateKind,
+            },
         },
       }, finish: false);
       if (d.minor && d.guardianPhone.trim().isNotEmpty && s.me?.guardianStatus == 'none') {
@@ -138,9 +206,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         }
       }
       if (!_eventsSaved) {
-        if (d.goal == 'fun' && playDays.isNotEmpty) {
+        if (_casualPlay && playDays.isNotEmpty) {
           await s.api.addEvent({'kind': 'game', 'weekdays': playDays.toList()..sort()});
-        } else if (!casual) {
+        } else if (_develops) {
           if (!noTeam && teamDays.isNotEmpty) await s.api.addEvent({'kind': 'team', 'weekdays': teamDays.toList()..sort()});
           final m = switch (matchDay) { 'sat' => [5], 'sun' => [6], _ => <int>[] };
           if (!noTeam && m.isNotEmpty) await s.api.addEvent({'kind': 'match', 'weekdays': m});
@@ -156,7 +224,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   }
 
   void _continue() {
-    final next = flow.indexOf(page) + 1;
+    final next = _index + 1;
     if (flow[next] == _Page.ready) {
       _save();
     } else {
@@ -263,7 +331,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         _Page.meet => _meet(),
         _Page.personal => _personal(),
         _Page.location => _location(),
+        _Page.goal => _goal(),
         _Page.journey => _journey(),
+        _Page.plays => _plays(),
         _Page.profile => _profile(),
         _Page.schedule => _schedule(),
         _Page.casual => _casual(),
@@ -288,19 +358,19 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   String? get _eyebrow => switch (page) {
         _Page.personal => 'Personal details',
         _Page.location => 'Location',
+        _Page.goal => 'Your goal',
         _Page.journey => 'Your journey',
+        _Page.plays => 'How you play',
         _Page.profile => 'Player profile',
         _Page.schedule => 'Schedule',
         _Page.casual => 'How you play',
         _ => null,
       };
 
+  // One text, so a long label wraps instead of running off the screen.
   Widget _label(String t, {String? hint}) => Padding(
         padding: const EdgeInsets.only(top: 4, bottom: 8),
-        child: Row(children: [
-          Text(t, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Tk.lab)),
-          if (hint != null) Flexible(child: Text(' · $hint', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Tk.lab))),
-        ]),
+        child: Text(hint == null ? t : '$t · $hint', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Tk.lab)),
       );
 
   // ───────────────────────────── Meet Pep
@@ -411,33 +481,46 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         const SizedBox(height: 8),
         Text("You're $age · $group age group", style: TextStyle(fontSize: 13, color: context.accent.main, fontWeight: FontWeight.w600)),
       ],
+      // Under-18 sign-up is closed until guardians can approve by text (D1).
+      // The stop sits right under the date so it's seen without scrolling.
+      if (_minorBlocked) ...[
+        const SizedBox(height: 12),
+        const SafetyNote(
+          "Tracka isn't open to players under 18 yet. We'll open it once a parent or guardian can approve accounts by text. Nothing you typed has been saved.",
+          icon: 'shield',
+        ),
+      ],
       const SizedBox(height: 10),
       const PepNote(
         mood: PepMood.listening,
         title: 'Why your real age matters',
-        child: Text('I compare you with players your age, not adults. Scouts need it to be accurate, so use your real date of birth.'),
+        child: Text("Your age decides which safety rules apply and what training is right for your body, so use your real date of birth."),
       ),
       const SizedBox(height: 18),
-      _label('You play in'),
+      _label('You play in', hint: 'optional'),
       SingleChips<String>(
         options: const {'male': "Boys' or men's football", 'female': "Girls' or women's football"},
         value: d.sex ?? '',
         onChanged: (v) => setState(() => d.sex = v),
         scroll: false,
       ),
-      if (d.minor && d.birthDate != null) ...[
+      if (!_minorBlocked && d.minor && d.birthDate != null) ...[
         const SizedBox(height: 22),
         Panel(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             const Text('Under 18? A parent or guardian OKs your account',
                 style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Tk.ink)),
             const SizedBox(height: 4),
-            const Text("We'll text them a link to say yes. They decide who can see you, and your account stays private until then.",
+            Text(
+                context.read<AppState>().guardianTextsLive
+                    ? "We'll text them a link to say yes. They decide who can see you, and your account stays private until then."
+                    : "Tracka will ask them to say yes once guardian texts are switched on. They decide who can see you, and your account stays private until then.",
                 style: TextStyle(fontSize: 13, color: Tk.muted)),
             const SizedBox(height: 14),
             SingleChips<String>(
-              options: const {'parent': 'Parent', 'guardian': 'Guardian', 'coach': 'Coach'},
-              value: d.guardianRelation,
+              options: const {'parent': 'Parent', 'guardian': 'Legal guardian'},
+              // Only a parent or legal guardian can consent (a coach can't).
+              value: d.guardianRelation == 'guardian' ? 'guardian' : 'parent',
               onChanged: (v) => setState(() => d.guardianRelation = v),
               scroll: false,
             ),
@@ -449,7 +532,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               onChanged: (v) => setState(() => d.guardianPhone = v),
             ),
             const SizedBox(height: 6),
-            if (context.read<AppState>().meta?.guardianSelfConfirm ?? true) CheckboxListTile(
+            // The tick counts only in controlled testing while texts are off (D1).
+            if (context.read<AppState>().me?.selfConfirm ?? false) CheckboxListTile(
               contentPadding: EdgeInsets.zero,
               value: d.guardianConsent,
               controlAffinity: ListTileControlAffinity.leading,
@@ -468,7 +552,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   Widget _location() {
     final regions = context.watch<AppState>().meta?.regions ?? const <String>[];
-    return _scroll('Where are you based?', null, [
+    return _scroll('Where are you based?', 'Optional. It helps Pep find games and players near you.', [
       _label('Region', hint: 'others see this'),
       RegionPicker(regions: regions, value: d.region, onChanged: (v) => setState(() => d.region = v)),
       const SizedBox(height: 14),
@@ -550,53 +634,127 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     'pro': 'Semi-pro or pro',
   };
 
-  static const _goals = [
-    ('fun', 'users', 'Play more, have fun', 'Find games, stay fit, enjoy it'),
-    ('school', 'flag', 'Make my school team', 'Get picked when trials come round'),
-    ('academy', 'trophy', 'Get into an academy', 'Build a profile academies trust'),
-    ('standout', 'up', 'Stand out where I play', 'More minutes, move up a level'),
-    ('better', 'target', 'Just get better', 'No big target, steady progress'),
-    ('looking', 'eye2', 'Just looking around', 'See what players are posting'),
-  ];
+  // The six goals from the shared goal configuration (state/goal_config.dart).
+  static final _goals = [for (final g in goalConfigs.values) (g.id, g.icon, g.label, g.line)];
 
   // The same words as the goal dropdown and the switch question (widgets/goal_switch.dart).
   (String, String) get _mode => Goals.mode(d.goal, level: d.level);
 
-  Widget _journey() {
+  Widget _goal() {
     final a = context.accent;
-    return _scroll("Where are you, and what's your goal?", null, [
-      _label('Your level now'),
-      SingleChips<String>(options: _levels, value: d.level ?? '', onChanged: (v) => setState(() => d.level = v), scroll: false),
-      const SizedBox(height: 22),
-      _label('Your goal', hint: 'you can change it anytime'),
-      for (final g in _goals)
-        Padding(
+    // The goals this server offers (GET /v1/meta), in its order. Explore is a
+    // smaller link underneath; Get discovered, when offered, leads (Stage 7).
+    final offered = context.watch<AppState>().offered;
+    final main = [for (final g in _goals) if (offered.contains(g.$1) && g.$1 != 'looking') g]
+      ..sort((x, y) => offered.indexOf(x.$1).compareTo(offered.indexOf(y.$1)));
+    Widget option((String, String, String, String) g, {bool lead = false}) => Padding(
           padding: const EdgeInsets.only(bottom: 8),
           child: Panel(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            padding: EdgeInsets.symmetric(horizontal: 14, vertical: lead ? 18 : 12),
             border: d.goal == g.$1 ? a.main : null,
             onTap: () => setState(() => d.goal = g.$1),
             child: Semantics(
               selected: d.goal == g.$1,
               child: Row(children: [
-                IconTile(icon: g.$2, color: d.goal == g.$1 ? a.main : Tk.stone, size: 38),
+                IconTile(icon: g.$2, color: d.goal == g.$1 || lead ? a.main : Tk.stone, size: lead ? 46 : 38),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(g.$3, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Tk.ink)),
+                    Text(g.$3, style: TextStyle(fontFamily: lead ? TType.display : null, fontSize: lead ? 18 : 15, fontWeight: FontWeight.w600, color: Tk.ink)),
+                    const SizedBox(height: 2),
                     Text(g.$4, style: const TextStyle(fontSize: 12.5, color: Tk.muted)),
                   ]),
                 ),
               ]),
             ),
           ),
+        );
+    return _scroll("What's your goal?", 'You can change it any time.', [
+      for (final g in main) option(g, lead: g.$1 == 'discover'),
+      if (offered.contains('looking'))
+        Center(
+          child: TextButton(
+            onPressed: () => setState(() => d.goal = 'looking'),
+            child: Text(
+              d.goal == 'looking' ? 'Just looking around ✓' : 'Just looking around? Have a look first',
+              style: TextStyle(color: d.goal == 'looking' ? a.main : Tk.inkSoft, fontWeight: FontWeight.w600),
+            ),
+          ),
         ),
       if (d.goal != null) ...[
         const SizedBox(height: 10),
-        PepNote(mood: PepMood.excited, title: 'How Pep will guide you · ${_mode.$1}', child: Text(_mode.$2)),
+        PepNote(mood: PepMood.excited, title: 'How Pep will work with you · ${_mode.$1}', child: Text(_mode.$2)),
       ],
     ]);
   }
+
+  // ───────────────────────────── Improve my game · how you play
+
+  Widget _plays() {
+    final mode = goalConfig('improve', playsWith: playsWith, hasDate: dateKind != null && dateAhead != null)!;
+    return _scroll('How do you usually play?', "Optional. Pep fits your plan around it, and changes it when things change.", [
+      SingleChips<String>(
+        options: const {'friends': 'With friends', 'team': 'With a team', 'alone': 'On my own', 'starting': 'Just getting started'},
+        value: playsWith ?? '',
+        onChanged: (v) => setState(() {
+          playsWith = v;
+          // Only a team brings team days to the week; nothing else is assumed.
+          noTeam = v != 'team';
+        }),
+        scroll: false,
+      ),
+      const SizedBox(height: 22),
+      _label('Anything coming up?', hint: 'optional'),
+      SingleChips<String>(
+        options: const {'trial': 'A trial', 'match': 'A big match', 'none': 'Nothing yet'},
+        value: dateKind ?? (noDate ? 'none' : ''),
+        onChanged: (v) => setState(() {
+          noDate = v == 'none';
+          dateKind = noDate ? null : v;
+          if (noDate) dateAhead = null;
+        }),
+        scroll: false,
+      ),
+      if (dateKind != null) ...[
+        const SizedBox(height: 12),
+        OutlinedButton.icon(
+          onPressed: () async {
+            final now = DateTime.now();
+            final picked = await showDatePicker(
+              context: context,
+              initialDate: dateAhead ?? now.add(const Duration(days: 14)),
+              firstDate: now,
+              lastDate: now.add(const Duration(days: 365)),
+            );
+            if (picked != null) setState(() => dateAhead = picked);
+          },
+          icon: const TIcon('calendar', size: 16),
+          label: Text(dateAhead == null ? 'Pick the date' : DateFormat('EEE d MMM').format(dateAhead!)),
+        ),
+      ],
+      const SizedBox(height: 18),
+      PepNote(mood: PepMood.listening, child: Text('${mode.modeText} You can turn the plan off any time in Pep.')),
+    ]);
+  }
+
+  Widget _journey() => _scroll('Where are you now?', null, [
+        _label('Your level now'),
+        SingleChips<String>(options: _levels, value: d.level ?? '', onChanged: (v) => setState(() => d.level = v), scroll: false),
+        if (d.goal != 'better') ...[
+          const SizedBox(height: 18),
+          _label('Your club, academy or school', hint: 'optional'),
+          TextFormField(
+            initialValue: d.club,
+            textCapitalization: TextCapitalization.words,
+            decoration: const InputDecoration(labelText: 'Team name'),
+            onChanged: (v) => d.club = v,
+          ),
+        ],
+        if (d.level != null) ...[
+          const SizedBox(height: 18),
+          PepNote(mood: PepMood.listening, child: Text(_mode.$2)),
+        ],
+      ]);
 
   // ───────────────────────────── 4 · Player profile
 
@@ -627,7 +785,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   Widget _profile() {
     final main = d.positionOrder.isEmpty ? null : d.positionOrder.first;
     final styles = main == null ? const <String>[] : [..._styles[_family(main)]!, 'Not sure'];
-    return _scroll('Positions and playing style', null, [
+    return _scroll('Positions and playing style', 'All optional. Skip anything you\'re not sure about.', [
       _label('Your positions', hint: 'up to 4'),
       PitchPicker(
         positions: d.positionOrder,
@@ -752,7 +910,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   // ───────────────────────────── 5 · Casual setup
 
   Widget _casual() {
-    return _scroll('When and where do you play?', null, [
+    return _scroll('When and where do you play?', 'All optional. Pick what fits, or skip.', [
       _label('How often'),
       SingleChips<String>(
         options: const {'most': 'Most days', 'weekly': 'Every week', 'monthly': 'A few times a month', 'whenever': 'Whenever I can'},
@@ -816,8 +974,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     final a = context.accent;
     final age = s.me?.profile.age;
     final goal = _goals.where((g) => g.$1 == d.goal).firstOrNull;
+    final explorer = d.goal == 'looking';
     final here = [
-      if (d.level != null) _levels[d.level],
+      if (d.level != null) _levels[d.level] else 'Starting out',
       if (d.positionOrder.isNotEmpty) d.positionOrder.first,
       if (age != null) (age < 13 ? 'U13' : age < 15 ? 'U15' : age < 17 ? 'U17' : age < 20 ? 'U20' : 'Adult'),
     ].join(' · ');
@@ -857,7 +1016,15 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text('All set, ${d.firstName.trim()}', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: a.main)),
               const SizedBox(height: 6),
-              Text(d.goal == 'fun' || d.goal == 'looking' ? 'Your game\nstarts today.' : 'Your road\nstarts today.',
+              // Explorers may not play at all: no "your game" for them.
+              Text(
+                  explorer
+                      ? 'Have a look\naround.'
+                      : _casualPlay
+                          ? 'Your game\nstarts today.'
+                          : d.goal == 'discover'
+                              ? 'Your profile\nstarts today.'
+                              : 'Your road\nstarts today.',
                   style: Theme.of(context).textTheme.displayMedium?.copyWith(fontSize: 40, height: 1)),
             ]),
           ),
@@ -893,7 +1060,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 child: TIcon('pin', size: 14, color: a.on),
               ),
               "You're here",
-              here.isEmpty ? 'Starting out' : here,
+              // No club, position or level is ever assumed for an Explorer.
+              explorer ? 'Just looking, no football needed' : here.isEmpty ? 'Starting out' : here,
               a.main,
             ),
             const SizedBox(height: 24),
@@ -905,8 +1073,20 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 decoration: BoxDecoration(shape: BoxShape.circle, color: Tk.bg, border: Border.all(color: a.main, width: 2)),
                 child: Text('1', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: a.main)),
               ),
-              d.goal == 'fun' ? 'Keep playing' : d.goal == 'looking' ? 'Look around' : 'Put in the work',
-              'Grow, work, have fun',
+              _casualPlay
+                  ? 'Keep playing'
+                  : explorer
+                      ? 'Watch, save, follow'
+                      : d.goal == 'discover'
+                          ? 'Show how you play'
+                          : 'Put in the work',
+              _casualPlay
+                  ? 'Games, pitches, staying fit'
+                  : explorer
+                      ? 'Videos and challenges on Pitchside'
+                      : d.goal == 'discover'
+                          ? 'A video your way, then share your card'
+                          : 'Small steps, every week',
               Tk.ink,
             ),
             const SizedBox(height: 24),
@@ -918,8 +1098,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 decoration: BoxDecoration(color: Tk.gold, borderRadius: BorderRadius.circular(9)),
                 child: const TIcon('flag', size: 14, color: Colors.black),
               ),
-              goal?.$3 ?? 'Find your goal',
-              'Your goal',
+              explorer ? 'A goal, if you want one' : goal?.$3 ?? 'Find your goal',
+              explorer ? 'Tell Pep any time' : 'Your goal',
               Tk.gold,
             ),
           ]),
@@ -928,12 +1108,21 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       Padding(
         padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
         child: Column(children: [
-          BCta('Show me around', onTap: () async {
-            await showHowPepWorks(context);
-            s.startTour();
-            await s.finishOnboarding();
-          }),
-          TextButton(onPressed: s.finishOnboarding, child: const Text("I'll explore myself")),
+          // One way in (spec §4). Explorers land on Pitchside (the shell reads
+          // the goal's landing tab); Pep's Home tour is offered to everyone else.
+          if (d.goal == 'looking')
+            BCta('Start exploring', onTap: s.finishOnboarding)
+          else ...[
+            BCta("Let's go", onTap: s.finishOnboarding),
+            TextButton(
+              onPressed: () async {
+                await showHowPepWorks(context);
+                s.startTour();
+                await s.finishOnboarding();
+              },
+              child: const Text('Show me around first'),
+            ),
+          ],
         ]),
       ),
     ]);

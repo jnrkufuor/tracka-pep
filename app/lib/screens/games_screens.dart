@@ -604,6 +604,8 @@ class _PitchGamesScreenState extends State<PitchGamesScreen> {
     final p = place;
     if (failed) return BPage(children: [StateView.error(onRetry: _load)]);
     if (p == null) return const BPage(children: [Skeleton(height: 90), Skeleton(height: 120)]);
+    final me = context.watch<AppState>().me;
+    final minor = me?.profile.age != null && me!.profile.age! < 18;
     return BPage(
       eyebrow: 'Where you play',
       title: p.name,
@@ -619,7 +621,8 @@ class _PitchGamesScreenState extends State<PitchGamesScreen> {
         else
           for (final g in games!) GameCard(game: g, onChanged: (_) => _load()),
       ],
-      bottom: Row(children: [
+      // Under-18s can join games here but not put them on (Stage 6).
+      bottom: minor ? null : Row(children: [
         Expanded(
           child: Pressable(
             onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => CreateGameScreen(pitchId: p.id))).then((_) => _load()),
@@ -669,7 +672,14 @@ class _GamesNearYouState extends State<GamesNearYou> {
   Widget build(BuildContext context) {
     final x = v;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      BLab('Games near you', link: 'Plan a game', onLink: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CreateGameScreen())).then((_) => _load())),
+      // Under-18s can join but not put games on (Stage 6): no "Plan a game" link.
+      BLab('Games near you',
+          link: x?.canHost ?? true ? 'Plan a game' : null,
+          onLink: x?.canHost ?? true ? () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CreateGameScreen())).then((_) => _load()) : null),
+      if (x != null && !x.canHost) ...[
+        const SizedBox(height: 4),
+        Text('Under 18: you can join games, not put them on.', style: TType.detail.copyWith(color: Tk.muted)),
+      ],
       const SizedBox(height: 10),
       if (x == null)
         const Skeleton(height: 110)

@@ -4,39 +4,43 @@ import 'dart:ui' as ui;
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-import '../screens/home_screen.dart' show defaultHomeCards, homeCardInfo;
+import '../screens/home_screen.dart' show homeCardName;
+import '../screens/profile_screen.dart' show EditProfileScreen;
 import '../state/app_state.dart';
+import '../state/goal_config.dart';
+import '../state/relevance.dart';
 import '../theme/theme.dart';
 import 'ds.dart';
 import 'pep.dart';
 
 /// Goals: what each one is, and how Pep works with you for it. The same words
 /// in onboarding, the goal dropdown and the "switch goal?" question, so the
-/// player always knows what changing it does (feedback 8).
+/// player always knows what changing it does (feedback 8). Since Stage 1
+/// the words live in one place, the goal configuration
+/// (state/goal_config.dart); this class just reads them.
 class Goals {
   Goals._();
 
   /// id -> (name, one line, icon, colour)
-  static const all = <String, (String, String, String, Color)>{
-    'fun': ('Play more, have fun', 'Find games, stay fit, enjoy it', 'users', Tk.green),
-    'school': ('Make my school team', 'Get picked when trials come round', 'flag', Tk.blue),
-    'academy': ('Get into an academy', 'Build a profile academies trust', 'trophy', Tk.red),
-    'standout': ('Stand out where I play', 'More minutes, move up a level', 'up', Tk.gold),
-    'better': ('Just get better', 'No big target, steady progress', 'target', Tk.green),
-    'looking': ('Just looking around', 'See what players are posting', 'eye2', Tk.pep),
+  static final all = <String, (String, String, String, Color)>{
+    for (final g in goalConfigs.values) g.id: (g.label, g.line, g.icon, g.colour),
   };
 
+  /// The goals the switch lists: the player's own goal first when it isn't
+  /// offered any more (it keeps working, and stays theirs), then the offered
+  /// ones (GET /v1/meta). Stage 7: a hidden goal never disappears from under
+  /// the player who has it.
+  static List<String> forPicker(AppState s) {
+    final current = s.me?.profile.goal;
+    final offered = s.offered;
+    return [if (current != null && !offered.contains(current) && goalConfigs.containsKey(current)) current, ...offered];
+  }
+
   /// How Pep works with you for this goal: (mode name, what Pep does).
-  static (String, String) mode(String? goal, {String? level}) => switch (goal) {
-        'fun' => ('Casual mode', "I'll find pitches and games near you and keep you fit for your next match. No filming needed unless you want to."),
-        'school' => ('Trial-ready', 'I learn what school coaches pick for in your position and build a plan around it.'),
-        'academy' when level == 'academy' => ('Academy mode', "You're already in. I go deep on your position and compare you with your age group, honestly."),
-        'academy' => ('Pathway mode', 'I help you build a profile academies can trust: timed tests and full-match videos.'),
-        'standout' => ('Push mode', 'I compare you with players at your level and tell you straight what will get you more minutes.'),
-        'better' => ('Steady mode', 'Small goals each week that fit around your football.'),
-        'looking' => ('Explore mode', 'Look around Pitchside. Whenever you want a plan, tell me your goal.'),
-        _ => ('', ''),
-      };
+  static (String, String) mode(String? goal, {String? level}) {
+    final c = goalConfig(goal, level: level);
+    return c == null ? ('', '') : (c.mode, c.modeText);
+  }
 }
 
 /// Tap your goal on Home: a dropdown opens under it with every goal. Pick
@@ -76,7 +80,7 @@ Future<void> pickGoal(BuildContext context, {required GlobalKey anchor}) async {
               boxShadow: const [BoxShadow(color: Color(0x99000000), blurRadius: 30, offset: Offset(0, 12))],
             ),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
-              for (final MapEntry(key: id, value: g) in Goals.all.entries)
+              for (final (id, g) in [for (final id in Goals.forPicker(s)) (id, Goals.all[id]!)])
                 Pressable(
                   onTap: () => Navigator.of(ctx).pop(id),
                   semanticLabel: g.$1,
@@ -110,50 +114,39 @@ Future<void> pickGoal(BuildContext context, {required GlobalKey anchor}) async {
 Future<bool> changeGoal(BuildContext context, String goal) async {
   final s = context.read<AppState>();
   final g = Goals.all[goal]!;
-  final (mode, how) = Goals.mode(goal, level: s.me?.profile.level);
-  final ok = await showGeneralDialog<bool>(
-    context: context,
-    barrierDismissible: true,
-    barrierLabel: 'Keep my goal',
-    barrierColor: const Color(0xB3000000),
-    transitionDuration: Motion.of(context, const Duration(milliseconds: 240)),
-    transitionBuilder: (_, a, __, child) => FadeTransition(
-      opacity: a,
-      child: ScaleTransition(scale: Tween(begin: .94, end: 1.0).animate(CurvedAnimation(parent: a, curve: Curves.easeOutBack)), child: child),
-    ),
-    pageBuilder: (ctx, _, __) => Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Material(
-          type: MaterialType.transparency,
-          child: Container(
-            padding: const EdgeInsets.fromLTRB(22, 24, 22, 16),
-            decoration: BoxDecoration(color: const Color(0xFF141414), borderRadius: BorderRadius.circular(28)),
-            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              const Center(child: PepFace(PepMood.asking, size: 56)),
-              const SizedBox(height: 14),
-              Text('Switch to "${g.$1}"?', textAlign: TextAlign.center, style: const TextStyle(fontFamily: TType.display, fontSize: 21, fontWeight: FontWeight.w600, color: Tk.ink)),
-              const SizedBox(height: 8),
-              const Text('This changes what you see on Home and how I work with you.', textAlign: TextAlign.center, style: TextStyle(fontSize: 14, height: 1.45, color: Tk.inkSoft)),
-              const SizedBox(height: 16),
-              Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(color: Tk.pepTile, borderRadius: BorderRadius.circular(18)),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(mode.toUpperCase(), style: TType.eyebrow.copyWith(color: Tk.pep)),
-                  const SizedBox(height: 4),
-                  Text(how, style: const TextStyle(fontSize: 14, height: 1.45, color: Tk.ink)),
-                ]),
-              ),
-              const SizedBox(height: 18),
-              FilledButton(onPressed: () => Navigator.of(ctx).pop(true), child: const Text('Switch goal')),
+  final cfg = s.goalFor(goal);
+  final (mode, how) = cfg == null ? ('', '') : (cfg.mode, cfg.modeText);
+  // Checked twice, on a full screen (Stage 7b). Nothing is lost: each goal
+  // keeps its own Home, and you can switch back any time.
+  final ok = await confirmTwice(
+    context,
+    eyebrow: 'Change goal',
+    title: 'Switch to "${g.$1}"?',
+    body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      const Text('This changes what you see on Home and how Pep works with you. Your videos, results and card stay as they are.',
+          style: TextStyle(fontSize: 15, height: 1.5, color: Tk.inkSoft)),
+      const SizedBox(height: 16),
+      Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(color: Tk.pepTile, borderRadius: BorderRadius.circular(Tk.rCard)),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const PepFace(PepMood.asking, size: 40),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(mode.toUpperCase(), style: TType.eyebrow.copyWith(color: Tk.pep)),
               const SizedBox(height: 4),
-              TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Keep my goal')),
+              Text(how, style: const TextStyle(fontSize: 14, height: 1.45, color: Tk.ink)),
             ]),
           ),
-        ),
+        ]),
       ),
-    ),
+    ]),
+    tick: 'I want Pep to work with me in a new way',
+    action: 'Switch goal',
+    lastTitle: 'Switch now?',
+    lastText: 'Home and Pep change to "${g.$1}". You can switch back any time.',
+    keep: 'Keep my goal',
   );
   if (ok != true || !context.mounted) return false;
   await _apply(context, goal);
@@ -165,9 +158,19 @@ Future<bool> changeGoal(BuildContext context, String goal) async {
 Future<void> _apply(BuildContext context, String goal) async {
   final s = context.read<AppState>();
   final nav = Navigator.of(context, rootNavigator: true);
+  // Only the goal changes. Each goal keeps its own Home layout
+  // (settings.homeLayouts), so nothing the player set up is overwritten. The
+  // one-time move: a layout saved before Stage 2 becomes the old goal's own.
+  final old = s.me?.profile.goal;
+  final legacy = s.settings.homeCards;
   final work = Future.wait([
     s.saveProfile({'goal': goal}),
-    s.saveSettings({'homeCards': defaultHomeCards(goal)}),
+    if (old != null && legacy != null && s.homeLayouts.isEmpty)
+      s.saveSettings({
+        // What was taken off carries over; nothing extra is switched on
+        // (old lists were often set automatically: relevance decides).
+        'homeLayouts': {old: HomeLayout(hidden: HomeLayout.fromLegacy(legacy).hidden).toJson()},
+      }),
   ]).catchError((_) => <void>[]);
   await showGeneralDialog<void>(
     context: context,
@@ -182,7 +185,7 @@ Future<void> _apply(BuildContext context, String goal) async {
   s.openTab(0);
   await Future<void>.delayed(const Duration(milliseconds: 450));
   if (!nav.mounted) return;
-  await _whatChanged(nav.context, goal, s.me?.profile.level);
+  await _whatChanged(nav.context, goal, s.goalFor(goal), missingLevel: s.me?.profile.level == null);
 }
 
 class _Rearranging extends StatefulWidget {
@@ -262,9 +265,21 @@ class _RearrangingState extends State<_Rearranging> {
 }
 
 /// Pep, over the new Home: what changed and what he'll do now.
-Future<void> _whatChanged(BuildContext context, String goal, String? level) {
-  final (mode, how) = Goals.mode(goal, level: level);
-  final cards = [for (final c in defaultHomeCards(goal).take(3)) homeCardInfo[c]?.$1].whereType<String>().toList();
+///
+/// Only true things: the Home cards come from the goal configuration, and the
+/// plan line says what the goal does with Pep's plan. If the new goal needs
+/// something the player never told Pep (their level), Pep asks for just that.
+Future<void> _whatChanged(BuildContext context, String goal, GoalConfig? found, {bool missingLevel = false}) {
+  final cfg = found ?? goalConfig(goal)!;
+  final (mode, how) = (cfg.mode, cfg.modeText);
+  final cards = [for (final c in cfg.primaryOrder.take(3)) homeCardName(c, cfg)?.$1].whereType<String>().toList();
+  final plan = switch (cfg.plan) {
+    PlanActivation.byDefault => 'Pep plans sessions around your own football each week. Your results and videos are all kept.',
+    PlanActivation.optIn => "There's no plan unless you want one: turn it on any time in Pep. Your results and videos are all kept.",
+    PlanActivation.off => 'No plan, just look around. Your results and videos are all kept.',
+  };
+  // The launch goals never ask for a level (Improve asks how you play instead).
+  final askLevel = missingLevel && cfg.plan == PlanActivation.byDefault && legacyGoals.contains(cfg.id);
   Widget line(String icon, String text) => Padding(
         padding: const EdgeInsets.only(top: 10),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -311,10 +326,26 @@ Future<void> _whatChanged(BuildContext context, String goal, String? level) {
                   ),
                 ]),
                 const SizedBox(height: 6),
-                if (cards.isNotEmpty) line('home', 'Your Home now starts with ${cards.join(', ')}. Hold a card to move it.'),
+                if (cards.isNotEmpty) line('home', 'Home now puts first: ${cards.join(', ')}. Change it any time in Customise.'),
                 line('pep', how),
-                line('calendar', 'Your week is tuned to the new goal. You can still move anything.'),
+                line('calendar', plan),
                 const SizedBox(height: 14),
+                if (askLevel) ...[
+                  Pressable(
+                    onTap: () {
+                      Navigator.of(ctx).pop();
+                      Navigator.of(context).push(MaterialPageRoute(builder: (_) => const EditProfileScreen(tab: 'where')));
+                    },
+                    semanticLabel: 'Tell Pep your level',
+                    child: Container(
+                      height: 48,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(color: const Color(0x33FFFFFF), borderRadius: BorderRadius.circular(999)),
+                      child: const Text('One thing: tell Pep your level', style: TextStyle(fontFamily: TType.display, fontSize: 15, fontWeight: FontWeight.w600, color: Colors.white)),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                ],
                 FilledButton(
                   style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: Tk.bg),
                   onPressed: () => Navigator.of(ctx).pop(),

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:image_picker/image_picker.dart';
@@ -7,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../api/api_client.dart';
 import '../api/models.dart';
 import '../config.dart';
+import 'goal_config.dart';
 import 'net.dart';
 import 'push.dart';
 import 'google_login.dart';
@@ -108,6 +110,22 @@ class AppState extends ChangeNotifier {
     try {
       final prefs = await SharedPreferences.getInstance();
       dismissedDone = {...?prefs.getStringList('dismissedDone')};
+      seenVideos = {...?prefs.getStringList('seenVideos')};
+    } catch (_) {}
+  }
+
+  /// Videos whose review the player has opened (Stage 7b). A review is "new"
+  /// (the dot, Pep excited) only until it's opened; kept on the phone.
+  Set<String> seenVideos = {};
+
+  /// Is there a review the player hasn't opened yet?
+  bool isNewReview(Video v) => v.status == 'READY' && v.reviewNote != null && !seenVideos.contains(v.id);
+
+  Future<void> markVideoSeen(String id) async {
+    if (!seenVideos.add(id)) return;
+    notifyListeners();
+    try {
+      await (await SharedPreferences.getInstance()).setStringList('seenVideos', seenVideos.toList());
     } catch (_) {}
   }
   CoachSummary? coach;
@@ -115,6 +133,10 @@ class AppState extends ChangeNotifier {
   /// This week's plan (football + Pep sessions + tests) and how the body feels.
   Week? week;
   HealthState? health;
+
+  /// Can Tracka text guardians yet (an SMS provider is on)? While not, the
+  /// app never says a text was sent (Stage 5: no simulated verification).
+  bool get guardianTextsLive => meta?.textsLive ?? false;
   bool loadingVideos = false;
 
   /// Pep's tour ("Show me around") is showing over Home.
@@ -146,6 +168,59 @@ class AppState extends ChangeNotifier {
   Timer? _poll;
 
   AppSettings get settings => me?.settings ?? AppSettings();
+
+  /// Home layouts per goal (Customise). The server's copy wins; until a
+  /// server knows this setting (it was added in Stage 2), the live API drops
+  /// it silently, so the app keeps the player's choice on the phone too and
+  /// uses it for any goal the server has nothing for. Concept: GRACEFUL
+  /// DEGRADATION across versions (handbook chapter 09, exercise 36).
+  Map<String, Map<String, dynamic>> localHomeLayouts = {};
+
+  /// The player's goal configuration as it works right now: the goal, plus
+  /// what its variant looks at (Academy mode's level; Improve my game's
+  /// "how you play" and any date ahead). Screens use this, so a launch goal
+  /// behaves like the goal it reuses ([GoalConfig.behaviour]).
+  GoalConfig? get goalCfg => goalFor(me?.profile.goal);
+
+  /// [goalCfg] for another goal (the goal switch's preview).
+  GoalConfig? goalFor(String? goal) => goalConfig(goal, level: me?.profile.level, playsWith: settings.playsWith, hasDate: dateAhead);
+
+  /// The player set a trial or match date that's still to come.
+  bool get dateAhead {
+    final d = settings.countdownDate;
+    final now = DateTime.now();
+    return d != null && !DateTime(d.year, d.month, d.day).isBefore(DateTime(now.year, now.month, now.day));
+  }
+
+  /// The goals a new player is offered (GET /v1/meta; the six from before
+  /// Stage 7 when the server doesn't say).
+  List<String> get offered => offeredGoals(meta?.offeredGoals);
+
+  Map<String, Map<String, dynamic>> get homeLayouts => {...localHomeLayouts, ...settings.homeLayouts};
+
+  Future<void> _loadLocalLayouts() async {
+    try {
+      final raw = (await SharedPreferences.getInstance()).getString('homeLayouts');
+      if (raw != null) {
+        localHomeLayouts = {for (final e in (jsonDecode(raw) as Map<String, dynamic>).entries) e.key: (e.value as Map).cast<String, dynamic>()};
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _keepLayoutsLocally(Map<String, dynamic> layouts) async {
+    // Only what the server didn't keep; what it kept is its to own.
+    final kept = settings.homeLayouts;
+    for (final e in layouts.entries) {
+      if (kept.containsKey(e.key)) {
+        localHomeLayouts.remove(e.key);
+      } else {
+        localHomeLayouts[e.key] = (e.value as Map).cast<String, dynamic>();
+      }
+    }
+    try {
+      await (await SharedPreferences.getInstance()).setString('homeLayouts', jsonEncode(localHomeLayouts));
+    } catch (_) {}
+  }
 
   Future<void> start() async {
     try {
@@ -179,6 +254,7 @@ class AppState extends ChangeNotifier {
     notifyListeners();
     await queue.load();
     await _loadDismissed();
+    await _loadLocalLayouts();
     if (stage == Stage.ready) await refresh();
     unawaited(api.warmUp());
     unawaited(Push.start(api, onOpen: (data) => onPushOpened?.call(data), onMessage: loadUnread));
@@ -243,9 +319,21 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Stage 7b: the choice shows at once (an optimistic update), the week is
+  /// reloaded in the background, and a failed save puts the old one back.
   Future<void> setHealth(String status, {String? area}) async {
-    health = await api.setHealth(status, area: area);
-    await loadWeek();
+    final before = health;
+    health = HealthState(status: status, area: area, advice: before?.advice ?? '');
+    notifyListeners();
+    try {
+      health = await api.setHealth(status, area: area);
+      notifyListeners();
+    } catch (_) {
+      health = before;
+      notifyListeners();
+      rethrow;
+    }
+    unawaited(loadWeek());
   }
 
   void _signedOut() {
@@ -281,6 +369,8 @@ class AppState extends ChangeNotifier {
 
   Future<void> saveSettings(Map<String, dynamic> changes) async {
     me = await api.updateMe({'settings': changes});
+    final layouts = changes['homeLayouts'];
+    if (layouts is Map<String, dynamic>) await _keepLayoutsLocally(layouts);
     notifyListeners();
   }
 

@@ -141,7 +141,9 @@ def test_upload_analyse_library_and_coach_summary(blank_video, fake_perceiver):
         areas = coach["skillAreas"]
         assert areas["ageGroup"] and areas["groups"]
         top = next(i for g in areas["groups"] for i in g["items"] if i["id"] == "top_speed")
-        assert top["state"] == "measured" and top["band"] and "km/h" in top["average"]
+        # D3: the measurement shows, the unvalidated band and comparison don't.
+        assert top["state"] == "measured" and top["band"] is None and "km/h" in top["average"]
+        assert areas["comparedWith"] == ""
         assert client.get("/v1/opportunities", headers=headers(h)).json() == {"comingSoon": True, "items": []}
 
 
@@ -277,3 +279,19 @@ def test_a_failed_read_can_be_tried_again(blank_video):
         r = client.post(f"/v1/videos/{vid}/review", headers=headers(h))
         assert r.json()["status"] == "QUEUED"
         assert client.get(f"/v1/videos/{vid}", headers=headers(h)).json()["status"] == "QUEUED"
+
+
+def test_each_goal_keeps_its_own_home_layout():
+    """Stage 2: saving one goal's Home never touches another goal's."""
+    with TestClient(app) as client:
+        h = signup(client)
+        complete_profile(client, h)
+        fun = {"order": ["nearby", "challenge"], "hidden": ["community"]}
+        client.patch("/v1/me", json={"settings": {"homeLayouts": {"fun": fun}}}, headers=headers(h))
+        school = {"order": ["session"], "hidden": []}
+        me = client.patch(
+            "/v1/me", json={"settings": {"homeLayouts": {"school": school}}}, headers=headers(h)
+        ).json()
+        assert me["settings"]["homeLayouts"] == {"fun": fun, "school": school}
+        r = client.patch("/v1/me", json={"settings": {"homeLayouts": {"nope": fun}}}, headers=headers(h))
+        assert r.status_code == 422

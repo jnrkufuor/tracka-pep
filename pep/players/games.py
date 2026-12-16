@@ -242,7 +242,14 @@ def _need_guardian(uid: str) -> None:
 
 @router.get("/games")
 def list_games(user: dict = Depends(auth.current_user)) -> dict:
-    return {"games": near_you(user["id"]), "canJoin": may_join(user["id"]), "places": my_places(user["id"])}
+    age = store.age_on(store.get_profile(user["id"])["birth_date"])
+    return {
+        "games": near_you(user["id"]),
+        "canJoin": may_join(user["id"]),
+        # Added field (Stage 6): may this player put a game on? Never under 18.
+        "canHost": may_join(user["id"]) and not (age is not None and age < 18),
+        "places": my_places(user["id"]),
+    }
 
 
 @router.get("/pitches/{pid}/games")
@@ -257,6 +264,13 @@ def pitch_games(pid: str, user: dict = Depends(auth.current_user)) -> dict:
 def create_game(body: GameIn, user: dict = Depends(auth.current_user)) -> dict:
     uid = user["id"]
     _need_guardian(uid)
+    # Joining and organising are different (Stage 6 review): a public game
+    # tells strangers where and when to meet. No safe policy for under-18
+    # hosts exists yet, so they can join games (with the guardian's games
+    # yes) but not put them on. Never inferred from any sharing approval.
+    age = store.age_on(store.get_profile(uid)["birth_date"])
+    if age is not None and age < 18:
+        raise HTTPException(403, "Players under 18 can join games but can't put them on yet.")
     if has_contact_details(body.title):
         raise HTTPException(422, "Keep phone numbers and emails out of the name.")
     if body.pitch_id not in {p["id"] for p in pitches_view(uid)["pitches"]}:

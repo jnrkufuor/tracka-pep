@@ -1,0 +1,309 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../theme/theme.dart';
+import 'ds.dart';
+import 'pep.dart';
+
+/// Tracka's three card types (visual-regression pass, Phase 1).
+///
+///   1. Immersive feature card   a photo across the whole card, big title,
+///                               frosted action. The one or two things that
+///                               are an EXPERIENCE: today's session, your next
+///                               game, the challenge of the week, Watch.
+///                               (TodayHero, _NextGameHero, ChallengeAura big,
+///                               the Pitchside Watch hero.)
+///   2. Compact visual activity  the same language, smaller: a photo card
+///      card                     ([PhotoActivityCard]) for a supporting
+///                               activity, or a [VisualTile]: a plain dark
+///                               card, a glass icon in the job colour, a
+///                               label, a name, one line (and a tag when wide).
+///   3. Functional navigation    an icon, a name, one line, a chevron (BRow in a
+///      row                      Panel). For utility places: health, settings,
+///                               adding a date.
+///
+/// Concept: A VISUAL HIERARCHY THAT MATCHES THE CONTENT HIERARCHY. The UX
+/// refactor decided WHAT appears and in which order (state/relevance.dart).
+/// This file only decides how loud each thing looks. A photo earns its place
+/// on an activity you will do; elsewhere colour and an icon say what a card
+/// is, and words say how it's going (charts in tiles were tried and read as
+/// clutter). Handbook chapter 09, exercises 34 and 35.
+
+/// A compact photo card for a supporting activity: the immersive card's
+/// photo, gradient and frosted button, at about half the height.
+class PhotoActivityCard extends StatelessWidget {
+  const PhotoActivityCard({
+    super.key,
+    required this.eyebrow,
+    required this.title,
+    required this.onTap,
+    this.photo,
+    this.url,
+    this.details = const [],
+    this.icon = 'chevron',
+    this.actionLabel = 'Open',
+    this.height = 156,
+  });
+
+  /// A bundled photo (assets/photos), used when there's no [url] or it fails.
+  final String? photo;
+
+  /// A network picture (a video's own thumbnail).
+  final String? url;
+  final String eyebrow;
+  final String title;
+
+  /// (icon, text) pairs, white on the photo.
+  final List<(String, String)> details;
+  final String icon;
+  final String actionLabel;
+  final VoidCallback onTap;
+  final double height;
+
+  /// A soft shadow under white words on a photo.
+  static const _shadow = [Shadow(color: Color(0x8C000000), blurRadius: 2, offset: Offset(0, 1)), Shadow(color: Color(0x59000000), blurRadius: 12)];
+
+  @override
+  Widget build(BuildContext context) {
+    const dark = ColoredBox(color: Color(0xFF1A1D16));
+    final fallback = photo == null ? dark : Image.asset(photo!, fit: BoxFit.cover);
+    return Semantics(
+      button: true,
+      label: '$eyebrow: $title',
+      excludeSemantics: true,
+      child: Pressable(
+        onTap: onTap,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(Tk.rCard),
+          child: SizedBox(
+            height: height,
+            child: Stack(fit: StackFit.expand, children: [
+              if (url != null) Image.network(url!, fit: BoxFit.cover, errorBuilder: (_, __, ___) => fallback) else fallback,
+              // A 25% veil (Stage 7b) so the photo still brings the life, and a soft
+              // shade rising from the bottom behind the words only, so white
+              // type stays readable on bright grass, kits and sky.
+              const ColoredBox(color: Color(0x40000000)),
+              const Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                height: 100,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x00000000), Color(0x73000000)]),
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(18, 16, 76, 16),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(eyebrow.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: TType.eyebrow.copyWith(color: Colors.white, shadows: _shadow)),
+                  // Title and details sit at the bottom and give way (ellipsis)
+                  // rather than overflow when a short card meets long words.
+                  Expanded(
+                    child: Column(mainAxisAlignment: MainAxisAlignment.end, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Flexible(
+                        child: Text(title,
+                            maxLines: height < 140 ? 1 : 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontFamily: TType.display, fontSize: 21, height: 1.08, fontWeight: FontWeight.w600, color: Colors.white, shadows: _shadow)),
+                      ),
+                      if (details.isNotEmpty) ...[
+                        const SizedBox(height: 6),
+                        Text.rich(
+                          TextSpan(children: [
+                            for (final (i, d) in details.indexed) ...[
+                              if (i > 0) const TextSpan(text: '    '),
+                              WidgetSpan(alignment: PlaceholderAlignment.middle, child: Padding(padding: const EdgeInsets.only(right: 5), child: TIcon(d.$1, size: 13, color: Colors.white))),
+                              TextSpan(text: d.$2),
+                            ],
+                          ]),
+                          maxLines: height < 170 ? 1 : 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 12.5, height: 1.4, color: Colors.white, shadows: _shadow),
+                        ),
+                      ],
+                    ]),
+                  ),
+                ]),
+              ),
+              Positioned(right: 14, bottom: 14, child: GlassButton(icon: icon, label: actionLabel, size: 46, onTap: onTap)),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A card for one of the player's own places (Pep's doors, the tiles on
+/// Home): a plain dark card, a subtle glass icon in the card's job colour, a
+/// small coloured label, the name and one line. Colour lives only in the
+/// icon, the label and (on wide cards) the tag; the card itself stays calm.
+///
+/// [wide] lays it out in a row for a card that is alone on its row, with an
+/// optional [tag]: one short, real status in a soft pill of the job colour
+/// (Growing, 0.5 s faster, 0 / 1, 12 days). No tag: an arrow. [compact] is
+/// the shorter tile used two to a row on Home (Pep's doors stay full size).
+/// [pep] puts Pep himself in the glass (feedback with no video yet).
+/// [fresh] puts the main-colour dot on the card's corner edge, like the
+/// bell's badge, with no number.
+///
+/// Copy is written short so it fits; two lines are allowed rather than
+/// cutting a word off.
+class VisualTile extends StatelessWidget {
+  const VisualTile({
+    super.key,
+    required this.title,
+    required this.sub,
+    required this.icon,
+    required this.colour,
+    this.eyebrow,
+    this.pep,
+    this.fresh = false,
+    this.wide = false,
+    this.compact = false,
+    this.tag,
+    this.tagColour,
+    this.pepTint = false,
+    this.onTap,
+  });
+
+  /// Pep's own cards (his feedback): the card itself in Pep's violet
+  /// (Stage 7b), so what Pep made reads as his at a glance.
+  final bool pepTint;
+
+  final String title;
+  final String sub;
+  final String icon;
+
+  /// The card's job colour: the icon, the label and the tag.
+  final Color colour;
+  final String? eyebrow;
+  final PepMood? pep;
+  final bool fresh;
+  final bool wide;
+  final bool compact;
+  final String? tag;
+
+  /// The tag's colour when it isn't the job colour (green for "faster").
+  final Color? tagColour;
+  final VoidCallback? onTap;
+
+  /// Job colours for the cards, the same everywhere (spec: one colour per job).
+  static const focus = Color(0xFF5AB0F5);
+  static const progress = Color(0xFFFFB547);
+  static const feedback = Color(0xFF9468FF);
+  static const plan = Color(0xFF3FD58A);
+  static const dates = Tk.gold;
+  static const videos = Tk.stone;
+
+  /// Pep's violet is too dark for small text on black: labels use his light tint.
+  Color get _label => colour == feedback ? Tk.pep : colour;
+
+  @override
+  Widget build(BuildContext context) {
+    final size = compact ? 40.0 : 48.0;
+    final glass = Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: GlassCircle.decoration,
+      child: pep != null ? PepFace(pep!, size: size * .62, color: Tk.pep, breathe: false) : TIcon(icon, size: size * .42, color: _label),
+    );
+    final words = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+      if (eyebrow != null) ...[
+        Text(eyebrow!.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: TType.eyebrow.copyWith(color: _label, fontSize: 10.5)),
+        const SizedBox(height: 4),
+      ],
+      Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: TType.display, fontSize: wide ? 17 : 18, height: 1.12, fontWeight: FontWeight.w600, color: Colors.white)),
+      const SizedBox(height: 4),
+      Text(sub, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5, height: 1.4, color: Color(0xFFA3A89C))),
+    ]);
+    final t = tag;
+    final tc = tagColour ?? _label;
+    final Widget body = wide
+        ? Row(children: [
+            glass,
+            const SizedBox(width: 14),
+            Expanded(child: words),
+            const SizedBox(width: 10),
+            if (t != null)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(color: tc.withValues(alpha: .14), borderRadius: BorderRadius.circular(999)),
+                child: Text(t, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: tc)),
+              )
+            else
+              const TIcon('chevron', size: 12, color: Tk.muted),
+          ])
+        : Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            glass,
+            SizedBox(height: compact ? 14 : 22),
+            words,
+          ]);
+    return Semantics(
+      button: onTap != null,
+      label: [title, if (fresh) 'something new', sub, if (t != null) t].join('. '),
+      excludeSemantics: true,
+      child: Pressable(
+        // Remember where the card is, so the page can grow out of it.
+        onTap: onTap == null
+            ? null
+            : () {
+                ExpandRoute.remember(context);
+                onTap!();
+              },
+        child: Stack(clipBehavior: Clip.none, fit: StackFit.passthrough, children: [
+          Container(
+            constraints: BoxConstraints(minHeight: wide ? 0 : (compact ? 132 : 168)),
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: pepTint ? null : Tk.card,
+              gradient: pepTint
+                  ? const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF4A2A9C), Color(0xFF2A1A5E)])
+                  : null,
+              borderRadius: BorderRadius.circular(Tk.rCard),
+            ),
+            child: body,
+          ),
+          if (fresh)
+            Positioned(
+              top: 2,
+              right: 2,
+              child: Container(
+                width: 18,
+                height: 18,
+                decoration: BoxDecoration(color: context.accent.main, shape: BoxShape.circle, border: Border.all(color: Tk.bg, width: 3)),
+              ),
+            ),
+        ]),
+      ),
+    );
+  }
+}
+
+/// Lay out tiles two to a row; a tile on its own goes full width, wide.
+class TileGrid extends StatelessWidget {
+  const TileGrid({super.key, required this.tiles, this.gap = 10});
+
+  /// Each tile built for its slot: `wide` when it's alone on its row.
+  final List<Widget Function(bool wide)> tiles;
+  final double gap;
+
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        for (var r = 0; r < tiles.length; r += 2)
+          Padding(
+            padding: EdgeInsets.only(top: r == 0 ? 0 : gap),
+            child: r + 1 < tiles.length
+                ? IntrinsicHeight(
+                    child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      Expanded(child: tiles[r](false)),
+                      SizedBox(width: gap),
+                      Expanded(child: tiles[r + 1](false)),
+                    ]),
+                  )
+                : tiles[r](true),
+          ),
+      ]);
+}

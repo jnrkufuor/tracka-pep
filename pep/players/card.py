@@ -15,7 +15,9 @@ small (data minimisation, handbook chapter 12):
                    a 0-100 score), timed bests, the clips the player picked,
                    and the profile photo: adults only, and only while the
                    "photo" switch is on (a face is personal data, so under
-                   18 it never leaves the app)
+                   18 it never leaves the app); the few words the player
+                   wrote about their game: adults only too (Stage 7), since
+                   free text can carry a school or a phone number
     never shown    full name, date of birth, town, school, email, phone,
                    anything Pep wrote about a clip, any way to message them
 
@@ -31,9 +33,10 @@ from __future__ import annotations
 
 import secrets
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, ConfigDict, Field
 from pydantic.alias_generators import to_camel
 from sqlalchemy import (
@@ -54,9 +57,9 @@ from sqlalchemy import (
 from .. import db
 from ..config import settings
 from ..scoring.norms import age_band
-from ..storage import storage
+from ..storage import SHARED_LINK_SECONDS, storage
 from . import auth, details, guardian, photos, store
-from .skill_areas import AGE_LABEL, skill_areas
+from .skill_areas import AGE_LABEL, SHOW_BANDS, skill_areas
 
 share_links = Table(
     "share_links",
@@ -76,8 +79,14 @@ portfolio = Table(
     Column("position", Integer, nullable=False, default=0),
 )
 
+# Skill bands and comparisons on the shared card follow skill_areas.SHOW_BANDS:
+# off until the norms are validated with Tracka's own data (UX spec v1.1, D3).
+# Clip states a portfolio may hold: watched by Pep, or saved without Pep.
+PORTFOLIO_OK = ("READY", "SAVED")
 MAX_CLIPS = 6
-DEFAULT_SHOW = {"bests": True, "skills": True, "clips": True, "photo": True}
+# The photo is off until the player (an adult) switches it on: UX spec v1.1
+# §13, "adult photo only if explicitly selected" (Stage 5; it was on before).
+DEFAULT_SHOW = {"bests": True, "skills": True, "clips": True, "photo": False}
 
 POSITION_NAMES = {
     "GK": "Goalkeeper",
@@ -182,8 +191,16 @@ def clips(uid: str) -> list[str]:
 
 
 def set_clips(uid: str, video_ids: list[str]) -> None:
+    """
+    Save the portfolio: the player's own clips, in their order, at most six.
+    Any clip they saved counts, whether or not Pep watched it (READY or
+    SAVED), the same rule the card uses when it shows them. Before Stage 1
+    this kept READY only, so a saved clip was silently dropped.
+    """
     mine = {v["id"]: v for v in store.list_videos(uid)}
-    keep = [v for v in dict.fromkeys(video_ids) if v in mine and mine[v].get("status") == "READY"][:MAX_CLIPS]
+    keep = [v for v in dict.fromkeys(video_ids) if v in mine and store.video_status(mine[v]) in PORTFOLIO_OK][
+        :MAX_CLIPS
+    ]
     with db.engine().begin() as c:
         c.execute(delete(portfolio).where(portfolio.c.user_id == uid))
         for i, vid in enumerate(keep):
@@ -239,7 +256,7 @@ def _absolute(u: str | None, base: str) -> str | None:
     return base.rstrip("/") + u if u.startswith("/") else u
 
 
-def card_data(uid: str, base: str = "") -> dict:
+def card_data(uid: str, base: str = "", token: str | None = None) -> dict:
     """The public card: only what's listed in the module docstring, nothing else."""
     p = store.get_profile(uid)
     d = details.get(uid)
@@ -251,8 +268,14 @@ def card_data(uid: str, base: str = "") -> dict:
     shirt = shirt_name(p, d)
 
     def link_for(key: str) -> str:
-        u = storage().url(key)
+        u = storage().url(key, expires_s=SHARED_LINK_SECONDS)
         return base.rstrip("/") + u if u.startswith("/") else u
+
+    def media(vid: str, what: str) -> str:
+        # Seen through a share link: a Tracka route that re-checks the link and
+        # the guardian's yes on every request (see card_media), never a raw
+        # storage link that keeps working after the permission is gone.
+        return f"{base.rstrip('/')}/v1/c/{token}/media/{vid}/{what}"
 
     areas = skill_areas(videos, positions, age, p["sex"])
     measured = [i for g in areas["groups"] for i in g["items"] if i["state"] == "measured"]
@@ -265,7 +288,7 @@ def card_data(uid: str, base: str = "") -> dict:
     portfolio_clips = []
     for vid in clips(uid):
         v = by_id.get(vid)
-        if v is None or v.get("status") not in ("READY", "SAVED"):
+        if v is None or store.video_status(v) not in PORTFOLIO_OK:
             continue
         portfolio_clips.append(
             {
@@ -273,8 +296,10 @@ def card_data(uid: str, base: str = "") -> dict:
                 "title": v.get("title") or "",
                 "clipType": v["clip_type"],
                 "date": v["created_at"].date().isoformat(),
-                "videoUrl": link_for(v["video_key"]),
-                "thumbnailUrl": link_for(v["thumb_key"]) if v.get("thumb_key") else None,
+                "videoUrl": media(vid, "video") if token else link_for(v["video_key"]),
+                "thumbnailUrl": (media(vid, "thumb") if token else link_for(v["thumb_key"]))
+                if v.get("thumb_key")
+                else None,
             }
         )
 
@@ -289,12 +314,16 @@ def card_data(uid: str, base: str = "") -> dict:
         "level": LEVEL_WORDS.get(d["level"] or ""),
         "ageGroup": AGE_LABEL[age_band(age)] if age is not None else None,
         "style": d["style"],
-        "pepSees": best_areas,
+        # Bands (Low … Standout), the strengths picked from them and "compared
+        # with" come from starter norms that aren't validated (UX spec v1.1, D3),
+        # so the shared card leaves them out. The keys stay, empty, so installed
+        # apps keep working; SHOW_BANDS turns them back on once norms are real.
+        "pepSees": best_areas if SHOW_BANDS else [],
         "bests": bests if show["bests"] else [],
         "skills": [
             {
                 "name": i["name"],
-                "band": BAND_WORDS.get(i["band"] or "", ""),
+                "band": BAND_WORDS.get(i["band"] or "", "") if SHOW_BANDS else "",
                 "average": i["average"],
                 "confidence": i["confidence"],
                 "trend": i["trend"],
@@ -304,13 +333,20 @@ def card_data(uid: str, base: str = "") -> dict:
         ]
         if show["skills"]
         else [],
-        "comparedWith": areas["comparedWith"],
+        "comparedWith": areas["comparedWith"] if SHOW_BANDS else "",
         "clips": portfolio_clips if show["clips"] else [],
         "under18": age is not None and age < 18,
         # Added in feedback 7 (an added field, so older apps just ignore it).
-        "photoUrl": _absolute(photos.photo_url(uid), base)
+        "photoUrl": (
+            (f"{base.rstrip('/')}/v1/c/{token}/photo" if photos.photo_key(uid) else None)
+            if token
+            else _absolute(photos.photo_url(uid, expires_s=SHARED_LINK_SECONDS), base)
+        )
         if show["photo"] and age is not None and age >= 18
         else None,
+        # Stage 7, Get discovered: the player's own words. Adults only (see the
+        # docstring); an added field, so older apps ignore it.
+        "bio": (p.get("bio") or "").strip() or None if age is not None and age >= 18 else None,
     }
 
 
@@ -379,11 +415,80 @@ def patch_card(body: CardIn, req: Request, user: dict = Depends(auth.current_use
 def public(token: str, base: str) -> dict:
     """The card behind a share link, or 404 if the link is off, unknown, or no longer allowed."""
     link = by_token(token)
-    if link is None or not link["on"] or not can_share(link["user_id"]):
-        raise HTTPException(404, "This card isn't shared any more.")
-    return card_data(link["user_id"], base)
+    if link is None or not link["on"] or not can_share(link["user_id"]) or card_hidden(link["user_id"]):
+        # One neutral answer for unknown, off, rotated, revoked and hidden
+        # links: nothing says whether the player exists (UX spec v1.1 §13).
+        raise HTTPException(404, UNAVAILABLE)
+    return card_data(link["user_id"], base, token=token)
+
+
+UNAVAILABLE = "This profile is unavailable."
+
+
+def card_hidden(uid: str) -> bool:
+    """An Explorer hid their optional player card (settings.playerCard false)."""
+    return (
+        details.get(uid).get("goal") == "looking"
+        and store.get_profile(uid)["settings"].get("playerCard") is False
+    )
 
 
 @router.get("/c/{token}")
 def public_card(token: str, req: Request) -> dict:
     return public(token, str(req.base_url))
+
+
+def _shared_owner(token: str) -> str:
+    """The player behind a share link that may be viewed right now, or a neutral 404."""
+    link = by_token(token)
+    if link is None or not link["on"] or not can_share(link["user_id"]) or card_hidden(link["user_id"]):
+        raise HTTPException(404, UNAVAILABLE)
+    return link["user_id"]
+
+
+@router.get("/c/{token}/media/{video_id}/{what}")
+def card_media(token: str, video_id: str, what: Literal["video", "thumb"], req: Request) -> RedirectResponse:
+    """
+    A portfolio video (or its thumbnail) seen through a share link. Checked on
+    EVERY request: the link is on, the guardian's yes still stands, the card
+    isn't hidden, clips are switched on, and the video is still in the
+    portfolio. Only then a five-minute storage link (D2). So taking a
+    permission back closes the media at once for anyone opening it after that;
+    a player that already loaded the video keeps that one link for up to five
+    minutes (documented in docs/SHARING.md).
+    """
+    uid = _shared_owner(token)
+    link = get_link(uid) or {}
+    show = {**DEFAULT_SHOW, **(link.get("show") or {})}
+    v = next((x for x in store.list_videos(uid) if x["id"] == video_id), None)
+    if (
+        not show["clips"]
+        or v is None
+        or video_id not in clips(uid)
+        or store.video_status(v) not in PORTFOLIO_OK
+    ):
+        raise HTTPException(404, UNAVAILABLE)
+    key = v["video_key"] if what == "video" else v.get("thumb_key")
+    if not key:
+        raise HTTPException(404, UNAVAILABLE)
+    u = storage().url(key, expires_s=SHARED_LINK_SECONDS)
+    return RedirectResponse(
+        _absolute(u, str(req.base_url)) or u,
+        headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"},
+    )
+
+
+@router.get("/c/{token}/photo")
+def card_photo(token: str, req: Request) -> RedirectResponse:
+    """The photo on a shared card: adults only, only while the photo switch is on."""
+    uid = _shared_owner(token)
+    p = store.get_profile(uid)
+    age = store.age_on(p["birth_date"])
+    show = {**DEFAULT_SHOW, **((get_link(uid) or {}).get("show") or {})}
+    u = photos.photo_url(uid, expires_s=SHARED_LINK_SECONDS)
+    if not show["photo"] or age is None or age < 18 or u is None:
+        raise HTTPException(404, UNAVAILABLE)
+    return RedirectResponse(
+        _absolute(u, str(req.base_url)) or u,
+        headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"},
+    )

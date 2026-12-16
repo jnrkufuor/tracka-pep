@@ -7,6 +7,8 @@
 @Tags(['shots'])
 library;
 
+import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -20,8 +22,10 @@ import 'package:tracka/screens/settings_screen.dart';
 import 'package:tracka/api/models.dart';
 import 'package:tracka/screens/games_screens.dart';
 import 'package:tracka/screens/feed_screens.dart' show PlayerScreen, PostLiveScreen, PostScreen, SearchScreen;
+import 'package:tracka/screens/pep_destinations.dart' show MyPlanScreen;
 import 'package:tracka/screens/pep_screen.dart' show FocusScreen, NumberScreen, NumbersScreen, TestScreen;
-import 'package:tracka/screens/profile_screen.dart' show EditProfileScreen;
+import 'package:tracka/screens/profile_screen.dart' show EditProfileScreen, ProfileScreen;
+import 'package:tracka/screens/saved_screen.dart';
 import 'package:tracka/screens/card_screens.dart' show PrivacyScreen, ShareCardScreen;
 import 'package:tracka/screens/guardian_screens.dart' show GuardianScreen;
 import 'package:tracka/screens/notifications_screen.dart' show NotificationsScreen;
@@ -37,7 +41,138 @@ import 'package:tracka/state/app_state.dart';
 import 'package:tracka/theme/theme.dart';
 import 'package:tracka/widgets/pep.dart';
 
-import 'screens_test.dart' show readyState;
+import 'screens_test.dart' show fixtures, meWith, readyState, weekFor;
+
+Map<String, Object> _withCountdown(String title, String kind) {
+  final p = jsonDecode(jsonEncode(fixtures['/v1/progress'])) as Map<String, dynamic>;
+  (p['countdown'] as Map<String, dynamic>)
+    ..['title'] = title
+    ..['kind'] = kind;
+  return p.cast<String, Object>();
+}
+
+Map<String, Object> _meWithSettings(String goal, Map<String, Object> settings, {bool positions = true}) {
+  final me = jsonDecode(jsonEncode(meWith(goal: goal, profile: {if (!positions) 'positions': <String>[]}))) as Map<String, dynamic>;
+  (me['settings'] as Map<String, dynamic>).addAll(settings);
+  return me.cast<String, Object>();
+}
+
+/// GET /v1/meta from a Stage 7 server: the launch goals on offer.
+Map<String, Object> _launchMeta() {
+  final m = jsonDecode(jsonEncode(fixtures['/v1/meta'])) as Map<String, dynamic>;
+  m['offeredGoals'] = ['discover', 'improve', 'play', 'looking'];
+  return m.cast<String, Object>();
+}
+
+Map<String, Object> _weekWith({required int sessions}) {
+  final w = jsonDecode(jsonEncode(fixtures['/v1/week'])) as Map<String, dynamic>;
+  w['sessionsPerWeek'] = sessions;
+  return w.cast<String, Object>();
+}
+
+/// Thumbnails for a returning account's videos and posts. In the app they
+/// come from storage; here the fake network below answers every
+/// `https://example.com/thumbs/<name>.jpg` with one of the bundled photos, so
+/// the real Image.network path draws a real picture (fresh accounts have no
+/// videos, so they never get one).
+const _thumbs = {'v1': 'match', 'p1': 'keepy-ups'};
+
+Map<String, Object> _returningMedia() {
+  List<Object> withThumb(Object list) => [
+        for (final x in (jsonDecode(jsonEncode(list)) as List).cast<Map<String, dynamic>>())
+          {...x, if (_thumbs.containsKey(x['id'])) 'thumbnailUrl': 'https://example.com/thumbs/${x['id']}.jpg'},
+      ];
+  final feed = jsonDecode(jsonEncode(fixtures['/v1/feed'])) as Map<String, dynamic>;
+  final saved = jsonDecode(jsonEncode(fixtures['/v1/saved'])) as Map<String, dynamic>;
+  return {
+    '/v1/videos': withThumb(fixtures['/v1/videos']!),
+    '/v1/feed': {...feed, 'posts': withThumb(feed['posts'] as Object)},
+    '/v1/saved': {...saved, 'posts': withThumb(saved['posts'] as Object)},
+  };
+}
+
+/// Every image request gets the bundled photo named in [_thumbs].
+class _ThumbNet extends HttpOverrides {
+  _ThumbNet(this.photos);
+
+  final Map<String, List<int>> photos;
+
+  @override
+  HttpClient createHttpClient(SecurityContext? context) => _ThumbClient(photos);
+}
+
+class _ThumbClient implements HttpClient {
+  _ThumbClient(this.photos);
+
+  final Map<String, List<int>> photos;
+
+  @override
+  bool autoUncompress = true;
+
+  Future<HttpClientRequest> _open(Uri url) async {
+    final id = url.pathSegments.last.split('.').first;
+    return _ThumbRequest(photos[_thumbs[id]] ?? const []);
+  }
+
+  @override
+  Future<HttpClientRequest> getUrl(Uri url) => _open(url);
+
+  @override
+  Future<HttpClientRequest> openUrl(String method, Uri url) => _open(url);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _ThumbRequest implements HttpClientRequest {
+  _ThumbRequest(this.bytes);
+
+  final List<int> bytes;
+
+  @override
+  HttpHeaders get headers => _NoHeaders();
+
+  @override
+  Future<HttpClientResponse> close() async => _ThumbResponse(bytes);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _ThumbResponse extends Stream<List<int>> implements HttpClientResponse {
+  _ThumbResponse(this.bytes);
+
+  final List<int> bytes;
+
+  @override
+  int get statusCode => bytes.isEmpty ? 404 : 200;
+
+  @override
+  int get contentLength => bytes.length;
+
+  @override
+  HttpClientResponseCompressionState get compressionState => HttpClientResponseCompressionState.notCompressed;
+
+  @override
+  StreamSubscription<List<int>> listen(void Function(List<int>)? onData, {Function? onError, void Function()? onDone, bool? cancelOnError}) =>
+      Stream<List<int>>.fromIterable([bytes]).listen(onData, onError: onError, onDone: onDone, cancelOnError: cancelOnError);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _NoHeaders implements HttpHeaders {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => null;
+}
+
+Future<void> _loadThumbs() async {
+  final photos = <String, List<int>>{};
+  for (final name in _thumbs.values.toSet()) {
+    photos[name] = (await rootBundle.load('assets/photos/$name.jpg')).buffer.asUint8List();
+  }
+  HttpOverrides.global = _ThumbNet(photos);
+}
 
 Future<void> _loadFonts() async {
   for (final (family, files) in [
@@ -76,20 +211,23 @@ class _Moods extends StatelessWidget {
 }
 
 void main() {
-  setUpAll(_loadFonts);
+  setUpAll(() async {
+    await _loadFonts();
+    await _loadThumbs();
+  });
 
   final shots = <String, Widget Function()>{
     '01-welcome': () => const WelcomeScreen(),
     '02-sign-up-phone': () => const PhoneScreen(),
     '03-sign-up-email': () => const AuthScreen(signUp: true),
     '04-log-in': () => const AuthScreen(signUp: false),
-    '05-meet-pep': () => const OnboardingScreen(),
-    '06-step-1-personal': () => const OnboardingScreen(startPage: 1),
-    '07-step-2-location': () => const OnboardingScreen(startPage: 2),
-    '08-step-3-journey': () => const OnboardingScreen(startPage: 3),
-    '09-step-4-profile': () => const OnboardingScreen(startPage: 4),
-    '10-step-5-schedule': () => const OnboardingScreen(startPage: 5),
-    '10b-all-set': () => const OnboardingScreen(startPage: 7),
+    '05-meet-pep': () => const OnboardingScreen(start: 'meet', goal: 'academy'),
+    '06-step-1-personal': () => const OnboardingScreen(start: 'personal'),
+    '07-step-2-location': () => const OnboardingScreen(start: 'location'),
+    '08-step-3-journey': () => const OnboardingScreen(start: 'journey', goal: 'academy'),
+    '09-step-4-profile': () => const OnboardingScreen(start: 'profile', goal: 'academy'),
+    '10-step-5-schedule': () => const OnboardingScreen(start: 'schedule', goal: 'academy'),
+    '10b-all-set': () => const OnboardingScreen(start: 'ready', goal: 'academy'),
     '11-home': () => const Shell(),
     '12-pitchside': () => const Shell(initialTab: 1),
     '13-pep': () => const Shell(initialTab: 2),
@@ -149,7 +287,7 @@ void main() {
         ),
     '37-four-areas': () => const AreasScreen(),
     '38-by-position': () => const PositionsScreen(),
-    '39-plus-sheet': () => const _SheetOver(sheet: _PlusSheetBody()),
+    '39-plus-sheet': () => const _SheetOver(sheet: EditSheet(title: 'What do you want to do?', child: PlusMenu())),
     '40-post': () => const PostScreen(videoId: 'v1'),
     '41-its-live': () => const PostLiveScreen(),
     '42-focus': () => const FocusScreen(),
@@ -165,17 +303,135 @@ void main() {
     '52-add-a-clip': () => const UploadScreen(),
   };
 
+  // Stage 2: onboarding and Home for each of the six goals (UX spec v1.1).
+  // g-<goal>-… pictures use that goal; Home is shown day one and returning.
+  const goals = ['fun', 'school', 'academy', 'standout', 'better', 'looking'];
+  for (final g in goals) {
+    shots['g-$g-1-goal'] = () => OnboardingScreen(start: 'goal', goal: g);
+    shots['g-$g-2-next'] = () => OnboardingScreen(
+          start: switch (g) { 'fun' => 'casual', 'looking' => 'ready', _ => 'journey' },
+          goal: g,
+        );
+    shots['g-$g-3-all-set'] = () => OnboardingScreen(start: 'ready', goal: g);
+    shots['g-$g-home-day-one'] = () => const Shell(initialTab: 0);
+    shots['g-$g-home-returning'] = () => const Shell(initialTab: 0);
+  }
+  shots['g-looking-landing'] = () => const Shell();
+
+  // Stage 3: Pep for every goal, fresh and returning; the four destinations;
+  // their empty states; and the states that change Pep (pain, a guardian
+  // still to answer, Casual with a plan).
+  for (final g in goals) {
+    shots['g-$g-pep-fresh'] = () => const Shell(initialTab: 2);
+    shots['g-$g-pep-returning'] = () => const Shell(initialTab: 2);
+  }
+  shots['g-standout-pep-plan'] = () => const MyPlanScreen();
+  shots['g-academy-pep-focus'] = () => const FocusScreen();
+  shots['g-academy-pep-feedback'] = () => const ReviewsScreen();
+  shots['g-school-pep-progress'] = () => const NumbersScreen();
+  shots['g-fun-pep-plan-fresh'] = () => const MyPlanScreen();
+  shots['g-school-pep-focus-fresh'] = () => const FocusScreen();
+  shots['g-better-pep-feedback-fresh'] = () => const ReviewsScreen();
+  shots['g-better-pep-progress-fresh'] = () => const NumbersScreen();
+  shots['g-standout-pep-pain'] = () => const Shell(initialTab: 2);
+  shots['g-standout-home-pain'] = () => const Shell(initialTab: 0);
+
+  // Stage 4: Pitchside, Me and the + menu for every goal; saved posts,
+  // Activity, the Explorer community profile, uploads and permission states.
+  for (final g in goals) {
+    shots['g-$g-pitchside'] = () => const Shell(initialTab: 1);
+    shots['g-$g-me-returning'] = () => const Shell(initialTab: 3);
+    shots['g-$g-plus'] = () => const _SheetOver(sheet: EditSheet(title: 'What do you want to do?', child: PlusMenu()));
+  }
+  shots['g-looking-me-fresh'] = () => const Shell(initialTab: 3);
+  shots['g-fun-me-fresh'] = () => const Shell(initialTab: 3);
+  shots['g-looking-me-card'] = () => const Shell(initialTab: 3);
+  shots['g-school-me-activity'] = () => const ProfileScreen(initialTab: 'activity');
+  shots['g-academy-me-videos'] = () => const ProfileScreen(initialTab: 'clips');
+  shots['g-looking-saved'] = () => const SavedScreen();
+  shots['g-looking-saved-fresh'] = () => const SavedScreen();
+  shots['g-school-upload'] = () => const UploadScreen();
+  shots['g-looking-upload-review'] = () => const UploadScreen(review: true);
+  shots['g-fun-plus-minor'] = () => const _SheetOver(sheet: EditSheet(title: 'What do you want to do?', child: PlusMenu()));
+  shots['g-academy-me-minor-pending'] = () => const Shell(initialTab: 3);
+  shots['g-school-home-pain'] = () => const Shell(initialTab: 0);
+  shots['g-standout-plan-pain'] = () => const MyPlanScreen();
+  shots['g-fun-pep-plan-on'] = () => const Shell(initialTab: 2);
+  shots['g-academy-pep-minor-pending'] = () => const Shell(initialTab: 2);
+  shots['g-under18-paused'] = () => const OnboardingScreen(start: 'personal');
+
+  // Stage 7, launch scope: the three launch journeys (a server that offers
+  // them), fresh and returning, plus the states that matter for them. Explore
+  // is the g-looking-… set above. g-fun-1-goal shows what a Stage 6 server
+  // (no offered list) still gets: the six goals.
+  const launch = ['discover', 'improve', 'play'];
+  for (final g in launch) {
+    shots['g-$g-1-goal'] = () => OnboardingScreen(start: 'goal', goal: g);
+    shots['g-$g-2-next'] = () => OnboardingScreen(start: switch (g) { 'discover' => 'profile', 'improve' => 'plays', _ => 'casual' }, goal: g);
+    shots['g-$g-3-all-set'] = () => OnboardingScreen(start: 'ready', goal: g);
+    shots['g-$g-home-day-one'] = () => const Shell(initialTab: 0);
+    shots['g-$g-home-returning'] = () => const Shell(initialTab: 0);
+    shots['g-$g-pep-fresh'] = () => const Shell(initialTab: 2);
+    shots['g-$g-pep-returning'] = () => const Shell(initialTab: 2);
+    shots['g-$g-me-fresh'] = () => const Shell(initialTab: 3);
+    shots['g-$g-me-returning'] = () => const Shell(initialTab: 3);
+  }
+  shots['g-launch-goal-empty'] = () => const OnboardingScreen(start: 'goal');
+  shots['g-improve-home-team'] = () => const Shell(initialTab: 0);
+  shots['g-improve-pep-plan'] = () => const MyPlanScreen();
+  shots['g-improve-pep-plan-off'] = () => const MyPlanScreen();
+  shots['g-discover-me-minor'] = () => const Shell(initialTab: 3);
+
   for (final MapEntry(key: name, value: make) in shots.entries) {
     testWidgets('picture: $name', (tester) async {
       tester.view.physicalSize = const Size(390 * 3, 844 * 3);
       tester.view.devicePixelRatio = 3;
       addTearDown(tester.view.reset);
-      final s = (await tester.runAsync(() => readyState(dayOne: name.contains('day-one'))))!;
+      final goal = name.startsWith('g-') ? [...goals, ...launch].where((g) => name.startsWith('g-$g-')).firstOrNull : null;
+      final launched = launch.contains(goal) || name.startsWith('g-launch');
+      // Onboarding and day one are a genuinely new account (refinement 7).
+      final fresh = goal != null && (name.contains('fresh') || name.contains('day-one') || RegExp(r'-[123]-').hasMatch(name) || name == 'g-under18-paused');
+      final s = (await tester.runAsync(() => readyState(
+            dayOne: name.contains('day-one'),
+            fresh: fresh,
+            goal: goal,
+            extra: {
+              if (!fresh && !name.contains('day-one')) ..._returningMedia(),
+              // A Stage 7 server offers the launch goals.
+              if (launched) '/v1/meta': _launchMeta(),
+              if (name == 'g-improve-home-team') '/v1/me': _meWithSettings('improve', {'playsWith': 'team'}),
+              if (name == 'g-improve-home-team') '/v1/week': weekFor('standout'),
+              if (name == 'g-improve-pep-plan-off') '/v1/week': _weekWith(sessions: 0),
+              // A 16-year-old whose guardian hasn't said yes to sharing yet.
+              if (name == 'g-discover-me-minor')
+                '/v1/me': meWith(goal: 'discover', top: {
+                  'permissions': {'account': true, 'post': true, 'shareCard': false, 'search': false, 'games': false},
+                }),
+              if (name == 'g-under18-paused') '/v1/me': meWith(top: {'under18Signup': false}),
+              // A Trial-ready player who set their trial date.
+              if (name.endsWith('-pain')) '/v1/health': {'status': 'pain'},
+              if (name == 'g-fun-pep-plan-on') '/v1/week': _weekWith(sessions: 1),
+              if (name == 'g-looking-me-card') '/v1/me': _meWithSettings('looking', {'playerCard': true}, positions: false),
+              if (name == 'g-fun-plus-minor')
+                '/v1/me': meWith(goal: 'fun', top: {
+                  'permissions': {'account': true, 'post': false, 'shareCard': false, 'search': false, 'games': false},
+                }),
+              if (name == 'g-academy-me-minor-pending')
+                '/v1/me': meWith(goal: 'academy', top: {
+                  'needsGuardian': true,
+                  'guardianStatus': 'pending',
+                  'permissions': {'account': false, 'post': false, 'shareCard': false, 'search': false, 'games': false},
+                }),
+              if (name == 'g-academy-pep-minor-pending') '/v1/me': meWith(goal: 'academy', top: {'needsGuardian': true, 'guardianStatus': 'pending'}),
+              if (goal == 'school' && !fresh) '/v1/progress': _withCountdown('School team trials', 'school'),
+            },
+          )))!;
       await tester.pumpWidget(ChangeNotifierProvider<AppState>.value(
         value: s,
         child: MaterialApp(debugShowCheckedModeBanner: false, theme: trackaTheme(), home: make()),
       ));
-      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 60)));
+      // Real time for pictures to load and decode (thumbnails, photos).
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 250)));
       for (var i = 0; i < 8; i++) {
         await tester.pump(const Duration(milliseconds: 250));
       }
@@ -208,18 +464,3 @@ class _SheetOver extends StatelessWidget {
       ]);
 }
 
-class _PlusSheetBody extends StatelessWidget {
-  const _PlusSheetBody();
-
-  @override
-  Widget build(BuildContext context) => const EditSheet(
-        title: 'What do you want to do?',
-        child: Column(children: [
-          PillRow(icon: 'camera', title: 'Add a video', onTap: null),
-          PillRow(icon: 'trophy', title: "Try this week's challenge", onTap: null),
-          PillRow(icon: 'calendar', title: 'Create an event', onTap: null),
-          PillRow(icon: 'cone', title: 'Log a session', onTap: null),
-          SheetClose('Close'),
-        ]),
-      );
-}

@@ -34,7 +34,7 @@ from sqlalchemy import (
 )
 
 from .. import db
-from . import details, training  # noqa: F401  (their tables must exist before delete_user walks them)
+from . import details, thumbs, training  # noqa: F401  (their tables must exist before delete_user walks them)
 
 users = Table(
     "users",
@@ -163,6 +163,10 @@ def delete_user(uid: str) -> list[str]:
     with db.engine().begin() as c:
         for v in c.execute(select(videos).where(videos.c.user_id == uid)):
             keys.append(v.video_key)
+            # The cover the API made for a clip Pep didn't watch (thumbs.py).
+            for t in c.execute(select(thumbs.video_thumbs).where(thumbs.video_thumbs.c.video_id == v.id)):
+                keys.append(t.thumb_key)
+            c.execute(delete(thumbs.video_thumbs).where(thumbs.video_thumbs.c.video_id == v.id))
             if v.job_id:
                 job = c.execute(select(db.jobs).where(db.jobs.c.id == v.job_id)).first()
                 if job is not None:
@@ -201,6 +205,35 @@ def update_profile(uid: str, values: dict) -> dict:
         with db.engine().begin() as c:
             c.execute(update(profiles).where(profiles.c.user_id == uid).values(**values, updated_at=db.now()))
     return get_profile(uid)
+
+
+# Goals whose plan is opt-in (Casual) or off (Explorer): UX spec v1.1 §5, §11.
+# Stage 7: Get discovered and Find my game are profile- and community-first, so
+# their plan is opt-in too. Improve my game plans by default (0 sessions turns it off).
+PLAN_OPT_IN_GOALS = ("fun", "discover", "play")
+PLAN_OFF_GOALS = ("looking",)
+
+
+def plan_sessions(settings: dict, goal: str | None) -> int:
+    """How many Pep sessions to plan this week, after the goal's plan rule.
+
+    Concept: an OPT-IN default. Casual players get no scheduled training unless
+    they asked for it (settings.planOptIn, set when they choose sessions);
+    Explorers get none at all. Every other goal plans by default. The stored
+    `sessionsPerWeek` is never changed by this, so switching goals back keeps
+    the number the player picked (handbook chapter 09, exercise 23).
+    """
+    per_week = int(settings.get("sessionsPerWeek", 3))
+    if goal in PLAN_OFF_GOALS:
+        return 0
+    if goal in PLAN_OPT_IN_GOALS and not settings.get("planOptIn"):
+        return 0
+    return per_week
+
+
+def sessions_for(uid: str) -> int:
+    """plan_sessions for a player, reading their settings and goal."""
+    return plan_sessions(get_profile(uid)["settings"], details.get(uid).get("goal"))
 
 
 def age_on(birth: date | None, today: date | None = None) -> int | None:
@@ -262,6 +295,15 @@ def remember_client_id(uid: str, client_id: str, video_id: str) -> None:
         c.execute(insert(upload_keys).values(user_id=uid, client_id=client_id, video_id=video_id))
 
 
+def video_status(v: dict) -> str:
+    """
+    A clip's status as the player sees it. The stored row only has the
+    analysis job's status, so a clip saved without Pep (no job) has none:
+    that's SAVED. A clip with a job that hasn't reported yet is QUEUED.
+    """
+    return v.get("status") or ("QUEUED" if v.get("job_id") else "SAVED")
+
+
 def list_videos(uid: str, limit: int = 200) -> list[dict]:
     """The player's videos, newest first, each joined with its analysis job."""
     q = (
@@ -272,7 +314,19 @@ def list_videos(uid: str, limit: int = 200) -> list[dict]:
         .limit(limit)
     )
     with db.engine().connect() as c:
-        return [_aware(dict(r._mapping)) for r in c.execute(q)]
+        return with_covers([_aware(dict(r._mapping)) for r in c.execute(q)])
+
+
+def with_covers(rows: list[dict]) -> list[dict]:
+    """Fill in the cover the API made for clips Pep didn't watch (thumbs.py)."""
+    from . import thumbs
+
+    missing = [r["id"] for r in rows if not r.get("thumb_key")]
+    made = thumbs.keys(missing)
+    for r in rows:
+        if not r.get("thumb_key") and r["id"] in made:
+            r["thumb_key"] = made[r["id"]]
+    return rows
 
 
 def get_video(uid: str, video_id: str) -> dict | None:
@@ -290,7 +344,7 @@ def get_video(uid: str, video_id: str) -> dict | None:
     )
     with db.engine().connect() as c:
         row = c.execute(q).first()
-        return _aware(dict(row._mapping)) if row else None
+    return with_covers([_aware(dict(row._mapping))])[0] if row else None
 
 
 def rename_video(uid: str, video_id: str, title: str) -> bool:

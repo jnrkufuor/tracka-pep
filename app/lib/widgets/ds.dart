@@ -135,7 +135,7 @@ class _PressableState extends State<Pressable> {
   void _release() {
     if (!_down) return;
     final shown = DateTime.now().difference(_since);
-    const minimum = Duration(milliseconds: 140);
+    const minimum = Duration(milliseconds: 90);
     if (shown >= minimum) {
       if (mounted) setState(() => _down = false);
     } else {
@@ -151,8 +151,9 @@ class _PressableState extends State<Pressable> {
     // clear (93%, a little dimmer, 90 ms). Out: springs back past 100% and
     // settles (easeOutBack, 380 ms), so every tap visibly "lands".
     final reduced = Motion.reduced(context);
-    final dIn = reduced ? Duration.zero : const Duration(milliseconds: 90);
-    final dOut = reduced ? Duration.zero : const Duration(milliseconds: 380);
+    // Stage 7b (felt laggy): a lighter press (97%) and a quicker spring back.
+    final dIn = reduced ? Duration.zero : const Duration(milliseconds: 70);
+    final dOut = reduced ? Duration.zero : const Duration(milliseconds: 220);
     return Semantics(
       button: widget.onTap != null,
       label: widget.semanticLabel,
@@ -164,10 +165,10 @@ class _PressableState extends State<Pressable> {
         onTapUp: (_) => _release(),
         onTapCancel: _release,
         child: AnimatedOpacity(
-          opacity: _down ? 0.8 : 1,
+          opacity: _down ? 0.85 : 1,
           duration: _down ? dIn : dOut,
           child: AnimatedScale(
-            scale: _down ? 0.93 : 1,
+            scale: _down ? 0.97 : 1,
             duration: _down ? dIn : dOut,
             curve: _down ? Curves.easeOut : Curves.easeOutBack,
             child: widget.child,
@@ -183,7 +184,12 @@ class _PressableState extends State<Pressable> {
 /// A dark card: the basic box everything sits in (canvas: #0F0F0F, corners 28,
 /// no edge line).
 class Panel extends StatelessWidget {
-  const Panel({super.key, required this.child, this.padding = const EdgeInsets.all(16), this.onTap, this.color, this.border, this.radius});
+  const Panel({super.key, required this.child, this.padding = const EdgeInsets.all(16), this.onTap, this.color, this.border, this.radius, this.gradient});
+
+  /// A soft glow for the one card that matters most on a screen (the
+  /// pathway, Stage 7b). Drawn over the card colour, so it never goes
+  /// see-through on the black page.
+  final Gradient? gradient;
 
   final Widget child;
   final EdgeInsets padding;
@@ -203,6 +209,7 @@ class Panel extends StatelessWidget {
       padding: padding,
       decoration: BoxDecoration(
         color: color ?? Tk.card,
+        gradient: gradient,
         borderRadius: BorderRadius.circular(radius ?? Tk.rCard),
         border: border == null ? null : Border.all(color: border!, width: 1.5),
       ),
@@ -237,7 +244,7 @@ class IconJobs {
       };
 }
 
-/// An icon in a round black circle, coloured by its job ([IconJobs]).
+/// An icon in a subtle glass circle ([GlassCircle]), coloured by its job ([IconJobs]).
 /// Used at the start of rows, in sheets and on empty states.
 class IconTile extends StatelessWidget {
   const IconTile({super.key, required this.icon, this.color, this.background, this.size = 40});
@@ -255,7 +262,7 @@ class IconTile extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         width: size,
         height: size,
-        decoration: BoxDecoration(color: background ?? Tk.bg, shape: BoxShape.circle),
+        decoration: background == null ? GlassCircle.decoration : BoxDecoration(color: background, shape: BoxShape.circle),
         alignment: Alignment.center,
         child: TIcon(icon, size: size * 0.5, color: color ?? IconJobs.of(context, icon)),
       );
@@ -431,11 +438,17 @@ class AuraCard extends StatelessWidget {
 /// A dark pill row with a coloured icon and a name: the + sheet, a clip's
 /// more menu, the New clip choices. One look for every "pick one" list.
 class PillRow extends StatelessWidget {
-  const PillRow({super.key, required this.icon, required this.title, required this.onTap, this.color, this.titleColor});
+  const PillRow({super.key, required this.icon, required this.title, required this.onTap, this.color, this.titleColor, this.sub, this.trailing});
 
   final String icon;
   final String title;
   final VoidCallback? onTap;
+
+  /// A short second line (why it's suggested, or why it's not available).
+  final String? sub;
+
+  /// Something at the end, e.g. a "Suggested" chip.
+  final Widget? trailing;
 
   /// Overrides the icon's job colour ([IconJobs]).
   final Color? color;
@@ -446,7 +459,7 @@ class PillRow extends StatelessWidget {
         padding: const EdgeInsets.only(bottom: 8),
         child: Semantics(
           button: true,
-          label: title,
+          label: sub == null ? title : '$title. $sub',
           excludeSemantics: true,
           child: Pressable(
             onTap: onTap,
@@ -457,7 +470,13 @@ class PillRow extends StatelessWidget {
               child: Row(children: [
                 IconTile(icon: icon, color: color, size: 42),
                 const SizedBox(width: 12),
-                Expanded(child: Text(title, style: TType.rowTitle.copyWith(color: titleColor ?? Colors.white))),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                    Text(title, style: TType.rowTitle.copyWith(color: titleColor ?? Colors.white)),
+                    if (sub != null) Text(sub!, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5, height: 1.3, color: Tk.muted)),
+                  ]),
+                ),
+                if (trailing != null) ...[const SizedBox(width: 8), trailing!],
               ]),
             ),
           ),
@@ -651,6 +670,16 @@ class SingleChips<V> extends StatelessWidget {
         _Chip(label: e.value, selected: e.key == value, check: false, onTap: () => onChanged(e.key)),
     ];
     if (!scroll) return Wrap(spacing: 8, runSpacing: 8, children: chips);
+    // Stage 7b: a few tabs fill the row, sharing its width equally; more
+    // than three scroll sideways as before.
+    if (options.length <= 3) {
+      return Row(children: [
+        for (final (i, c) in chips.indexed) ...[
+          if (i > 0) const SizedBox(width: 8),
+          Expanded(child: _Chip(label: c.label, selected: c.selected, check: false, onTap: c.onTap, fill: true)),
+        ],
+      ]);
+    }
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       clipBehavior: Clip.none,
@@ -685,7 +714,10 @@ class MultiChips<V> extends StatelessWidget {
 }
 
 class _Chip extends StatelessWidget {
-  const _Chip({required this.label, required this.selected, required this.check, required this.onTap});
+  const _Chip({required this.label, required this.selected, required this.check, required this.onTap, this.fill = false});
+
+  /// Sharing a row's width (a few tabs): the label shrinks to fit.
+  final bool fill;
 
   final String label;
   final bool selected;
@@ -705,23 +737,37 @@ class _Chip extends StatelessWidget {
           curve: Motion.change,
           // Taller pills (feedback): easier to hit, and they grow with big text.
           constraints: const BoxConstraints(minHeight: Tk.btnSmall + 8),
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+          padding: EdgeInsets.symmetric(horizontal: fill ? 10 : 18, vertical: 8),
           decoration: BoxDecoration(
             color: selected ? a.main : Tk.field,
             borderRadius: BorderRadius.circular(999),
             
           ),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
+          child: Row(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
             if (check && selected) ...[TIcon('check', size: 14, color: a.on, stroke: 5), const SizedBox(width: 6)],
             // Long labels wrap instead of running off a small phone (chips also sit in
             // sideways-scrolling rows, where Flexible can't be used).
+            if (fill)
+              Flexible(child: Text(label,
+                textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis,
+                // The header font (Stage 7b), like section titles.
+                style: TextStyle(
+                  fontFamily: TType.display,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: selected ? a.on : Tk.ink,
+                )),
+            )
+            else
             ConstrainedBox(
               constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width - 90),
               child: Text(label,
                 textAlign: TextAlign.center,
+                // The header font (Stage 7b), like section titles.
                 style: TextStyle(
-                  fontSize: 13.5,
-                  fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                  fontFamily: TType.display,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
                   color: selected ? a.on : Tk.ink,
                 )),
             ),
@@ -1075,7 +1121,7 @@ void showToast(BuildContext context, String title,
         Container(
           width: 36,
           height: 36,
-          decoration: const BoxDecoration(color: Tk.bg, shape: BoxShape.circle),
+          decoration: GlassCircle.decoration,
           alignment: Alignment.center,
           child: ok ? TIcon('check', size: 18, color: a.main, stroke: 5) : const TIcon('info', size: 18, color: Tk.gold),
         ),
@@ -1160,7 +1206,7 @@ class StateView extends StatelessWidget {
             Container(
               width: 76,
               height: 76,
-              decoration: BoxDecoration(color: bg, shape: BoxShape.circle),
+              decoration: GlassCircle.decoration,
               alignment: Alignment.center,
               child: TIcon(icon, size: 34, color: fg),
             ),
@@ -1345,9 +1391,11 @@ class _FadeInUpState extends State<FadeInUp> with SingleTickerProviderStateMixin
   // The wait is part of the animation (no timers): it starts at once, and
   // nothing moves until this item's turn.
   // Feedback 9: start a moment later (90 ms), once the page has settled in.
-  late final int _wait = 90 + 35 * widget.index.clamp(0, 10);
-  late final AnimationController _c = AnimationController(vsync: this, duration: Duration(milliseconds: _wait + 380));
-  late final double _from = _wait / (_wait + 380);
+  // Stage 7b (felt laggy): no wait before the first item, a shorter stagger
+  // and a shorter move, so a page is readable almost at once.
+  late final int _wait = 20 * widget.index.clamp(0, 6);
+  late final AnimationController _c = AnimationController(vsync: this, duration: Duration(milliseconds: _wait + 240));
+  late final double _from = _wait / (_wait + 240);
   late final Animation<double> _move = CurvedAnimation(parent: _c, curve: Interval(_from, 1, curve: Curves.easeOutCubic));
   late final Animation<double> _fade = CurvedAnimation(parent: _c, curve: Interval(_from, _from + (1 - _from) * .6));
 
@@ -1446,4 +1494,357 @@ class TabVisit extends InheritedWidget {
 
   @override
   bool updateShouldNotify(TabVisit old) => old.visit != visit;
+}
+
+/// A big change checked twice, on a full screen (Stage 7b: deleting your
+/// account, changing your goal). The page says what will happen; a tick
+/// ("I understand…") switches the button on; the button then asks once more
+/// in a short sheet. Close (×) at the top always backs out.
+///
+/// Why twice: a single tap on the wrong button shouldn't wipe an account or
+/// rebuild Home. Two separate, deliberate actions make an accident unlikely
+/// without making the change hard (handbook 09, exercise 39: CONFIRMATION
+/// FRICTION, matched to how hard a change is to undo).
+Future<bool> confirmTwice(
+  BuildContext context, {
+  required String eyebrow,
+  required String title,
+  required Widget body,
+  required String tick,
+  required String action,
+  required String lastTitle,
+  required String lastText,
+  String keep = 'Keep things as they are',
+  bool danger = false,
+}) async {
+  final ok = await Navigator.of(context).push<bool>(MaterialPageRoute(
+    fullscreenDialog: true,
+    builder: (_) => _ConfirmTwicePage(
+      eyebrow: eyebrow,
+      title: title,
+      body: body,
+      tick: tick,
+      action: action,
+      lastTitle: lastTitle,
+      lastText: lastText,
+      keep: keep,
+      danger: danger,
+    ),
+  ));
+  return ok ?? false;
+}
+
+class _ConfirmTwicePage extends StatefulWidget {
+  const _ConfirmTwicePage({
+    required this.eyebrow,
+    required this.title,
+    required this.body,
+    required this.tick,
+    required this.action,
+    required this.lastTitle,
+    required this.lastText,
+    required this.keep,
+    required this.danger,
+  });
+
+  final String eyebrow;
+  final String title;
+  final Widget body;
+  final String tick;
+  final String action;
+  final String lastTitle;
+  final String lastText;
+  final String keep;
+  final bool danger;
+
+  @override
+  State<_ConfirmTwicePage> createState() => _ConfirmTwicePageState();
+}
+
+class _ConfirmTwicePageState extends State<_ConfirmTwicePage> {
+  bool _ticked = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final w = widget;
+    final colour = w.danger ? Tk.gold : context.accent.main;
+    return Scaffold(
+      appBar: AppBar(
+        leading: IconButton(tooltip: 'Close', onPressed: () => Navigator.of(context).pop(false), icon: const TIcon('close', size: 18)),
+      ),
+      body: SafeArea(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Expanded(
+            child: ListView(padding: const EdgeInsets.fromLTRB(20, 4, 20, 20), children: [
+              Text(w.eyebrow.toUpperCase(), style: TType.eyebrow.copyWith(color: colour)),
+              const SizedBox(height: 6),
+              Text(w.title, style: Theme.of(context).textTheme.headlineLarge),
+              const SizedBox(height: 16),
+              w.body,
+            ]),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Semantics(
+                checked: _ticked,
+                child: Pressable(
+                  onTap: () => setState(() => _ticked = !_ticked),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    child: Row(children: [
+                      AnimatedContainer(
+                        duration: const Duration(milliseconds: 150),
+                        width: 24,
+                        height: 24,
+                        decoration: BoxDecoration(
+                          color: _ticked ? colour : Colors.transparent,
+                          borderRadius: BorderRadius.circular(7),
+                          border: Border.all(color: _ticked ? colour : Tk.muted, width: 1.6),
+                        ),
+                        child: _ticked ? const Center(child: TIcon('check', size: 14, color: Tk.bg, stroke: 5)) : null,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(child: Text(w.tick, style: const TextStyle(fontSize: 14, height: 1.4, color: Tk.ink))),
+                    ]),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              FilledButton(
+                style: w.danger ? FilledButton.styleFrom(backgroundColor: Tk.gold, foregroundColor: Tk.bg) : null,
+                onPressed: !_ticked
+                    ? null
+                    : () async {
+                        final nav = Navigator.of(context);
+                        final sure = await confirmSheet(context, title: w.lastTitle, text: w.lastText, action: w.action, keep: 'Go back');
+                        if (sure) nav.pop(true);
+                      },
+                child: Text(w.action),
+              ),
+              TextButton(onPressed: () => Navigator.of(context).pop(false), child: Text(w.keep)),
+            ]),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+/// Opening a card as if the card itself grows into the page (Stage 7b), and
+/// shrinks back into the card when you go back. Concept: a CONTAINER
+/// TRANSFORM. The page is drawn full size from the start and shown through a
+/// rounded window that grows from the card's place on screen to the whole
+/// screen, so nothing inside the page has to resize while it moves.
+///
+/// Cards record where they were tapped ([remember]); [ExpandRoute.from] uses
+/// that place if it's fresh, and an ordinary page slide otherwise. With
+/// "reduce motion" on, the page just appears.
+class ExpandRoute<T> extends PageRouteBuilder<T> {
+  ExpandRoute({required Widget page, required Rect origin})
+      : super(
+          transitionDuration: const Duration(milliseconds: 320),
+          reverseTransitionDuration: const Duration(milliseconds: 260),
+          pageBuilder: (_, __, ___) => page,
+          transitionsBuilder: (context, anim, _, child) {
+            if (MediaQuery.of(context).disableAnimations) return child;
+            final curve = CurvedAnimation(parent: anim, curve: Curves.easeInOutCubic);
+            return AnimatedBuilder(
+              animation: curve,
+              child: child,
+              builder: (context, page) {
+                final t = curve.value;
+                final full = Offset.zero & MediaQuery.sizeOf(context);
+                return ClipPath(
+                  clipper: _GrowClip(Rect.lerp(origin, full, t)!, Tk.rCard * (1 - t)),
+                  child: Opacity(opacity: (t * 2.5).clamp(0, 1), child: page),
+                );
+              },
+            );
+          },
+        );
+
+  static Rect? _origin;
+  static DateTime? _at;
+
+  /// A card was tapped here (global coordinates).
+  static void remember(BuildContext card) {
+    final box = card.findRenderObject() as RenderBox?;
+    if (box == null || !box.hasSize) return;
+    _origin = box.localToGlobal(Offset.zero) & box.size;
+    _at = DateTime.now();
+  }
+
+  /// The route for [page]: grown from the card just tapped, if any.
+  static Route<T> from<T>(Widget page) {
+    final o = _origin;
+    final fresh = _at != null && DateTime.now().difference(_at!) < const Duration(milliseconds: 600);
+    _origin = null;
+    return o != null && fresh ? ExpandRoute<T>(page: page, origin: o) : MaterialPageRoute<T>(builder: (_) => page);
+  }
+}
+
+class _GrowClip extends CustomClipper<Path> {
+  const _GrowClip(this.rect, this.radius);
+
+  final Rect rect;
+  final double radius;
+
+  @override
+  Path getClip(Size size) => Path()..addRRect(RRect.fromRectAndRadius(rect, Radius.circular(radius)));
+
+  @override
+  bool shouldReclip(_GrowClip old) => old.rect != rect || old.radius != radius;
+}
+
+/// A dropdown for a choice with many options (Stage 7b): one tidy field
+/// that shows what's picked, opening a list in a sheet. Chips stay for two
+/// or three options; long lists (areas, levels, regions) use this, so a
+/// page isn't a wall of pills. Concept: PROGRESSIVE DISCLOSURE (handbook 09,
+/// exercise 40).
+class DropdownField<V> extends StatelessWidget {
+  const DropdownField({super.key, required this.label, required this.options, required this.value, required this.onChanged});
+
+  final String label;
+  final Map<V, String> options;
+  final V value;
+  final ValueChanged<V> onChanged;
+
+  @override
+  Widget build(BuildContext context) => _FieldButton(
+        label: label,
+        shown: options[value] ?? '',
+        onTap: () async {
+          final picked = await showEditSheet<V>(
+            context,
+            title: label,
+            child: Builder(
+              builder: (ctx) => Column(mainAxisSize: MainAxisSize.min, children: [
+                for (final e in options.entries)
+                  _OptionRow(text: e.value, on: e.key == value, onTap: () => Navigator.of(ctx).pop(e.key)),
+              ]),
+            ),
+          );
+          if (picked != null) onChanged(picked);
+        },
+      );
+}
+
+/// A dropdown where several can be picked (positions, age groups). Shows
+/// "Any" when none are picked, the names when one or two are, and a count
+/// beyond that.
+class MultiDropdownField<V> extends StatelessWidget {
+  const MultiDropdownField({super.key, required this.label, required this.options, required this.values, required this.onChanged, this.none = 'Any'});
+
+  final String label;
+  final Map<V, String> options;
+  final Set<V> values;
+  final ValueChanged<Set<V>> onChanged;
+  final String none;
+
+  @override
+  Widget build(BuildContext context) {
+    final names = [for (final e in options.entries) if (values.contains(e.key)) e.value];
+    final shown = names.isEmpty ? none : (names.length <= 2 ? names.join(', ') : '${names.length} picked');
+    return _FieldButton(
+      label: label,
+      shown: shown,
+      onTap: () async {
+        var next = {...values};
+        final done = await showEditSheet<bool>(
+          context,
+          title: label,
+          child: StatefulBuilder(
+            builder: (ctx, set) => Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              for (final e in options.entries)
+                _OptionRow(
+                  text: e.value,
+                  on: next.contains(e.key),
+                  multi: true,
+                  onTap: () => set(() => next.contains(e.key) ? next.remove(e.key) : next.add(e.key)),
+                ),
+              const SizedBox(height: 10),
+              FilledButton(onPressed: () => Navigator.of(ctx).pop(true), child: const Text('Done')),
+              TextButton(onPressed: () => set(() => next = {}), child: const Text('Clear')),
+            ]),
+          ),
+        );
+        if (done == true) onChanged(next);
+      },
+    );
+  }
+}
+
+class _FieldButton extends StatelessWidget {
+  const _FieldButton({required this.label, required this.shown, required this.onTap});
+
+  final String label;
+  final String shown;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        label: '$label: $shown',
+        excludeSemantics: true,
+        child: Pressable(
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(18, 10, 16, 10),
+            constraints: const BoxConstraints(minHeight: 56),
+            decoration: BoxDecoration(color: Tk.field, borderRadius: BorderRadius.circular(999)),
+            child: Row(children: [
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                  Text(label, style: const TextStyle(fontSize: 11.5, color: Tk.muted)),
+                  const SizedBox(height: 2),
+                  Text(shown, maxLines: 1, overflow: TextOverflow.ellipsis, style: TType.rowTitle.copyWith(fontSize: 15, color: Tk.ink)),
+                ]),
+              ),
+              const RotatedBox(quarterTurns: 1, child: TIcon('chevron', size: 12, color: Tk.muted)),
+            ]),
+          ),
+        ),
+      );
+}
+
+class _OptionRow extends StatelessWidget {
+  const _OptionRow({required this.text, required this.on, required this.onTap, this.multi = false});
+
+  final String text;
+  final bool on;
+  final bool multi;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final a = context.accent;
+    return Semantics(
+      selected: on,
+      button: true,
+      child: Pressable(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 14),
+          decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Tk.line))),
+          child: Row(children: [
+            Expanded(child: Text(text, style: TType.rowTitle.copyWith(fontSize: 15.5, color: on ? Tk.ink : Tk.inkSoft))),
+            if (multi)
+              Container(
+                width: 22,
+                height: 22,
+                decoration: BoxDecoration(
+                  color: on ? a.main : Colors.transparent,
+                  borderRadius: BorderRadius.circular(7),
+                  border: Border.all(color: on ? a.main : Tk.muted, width: 1.5),
+                ),
+                child: on ? Center(child: TIcon('check', size: 13, color: a.on, stroke: 5)) : null,
+              )
+            else if (on)
+              TIcon('check', size: 16, color: a.main, stroke: 5),
+          ]),
+        ),
+      ),
+    );
+  }
 }

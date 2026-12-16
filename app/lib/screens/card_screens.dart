@@ -20,13 +20,6 @@ import 'upload_screen.dart';
 /// off or replace. Under 18, sharing needs your guardian's yes. What the card
 /// may show is decided on the server (pep/players/card.py), never here.
 
-Band? _band(String label) {
-  for (final b in Band.values) {
-    if (b.label == label) return b;
-  }
-  return null;
-}
-
 /// The card as people with your link see it (canvas "What people with your
 /// link see"): the same player card as Me, your facts, your portfolio clips,
 /// your skills summary and bests. The photo is there only if the server
@@ -55,6 +48,10 @@ class PlayerCardView extends StatelessWidget {
         style: c.style,
         strengths: c.pepSees,
       ),
+      if (c.bio != null) ...[
+        const SizedBox(height: 14),
+        Text(c.bio!, style: const TextStyle(fontSize: 14.5, height: 1.5, color: Tk.inkSoft)),
+      ],
       const SizedBox(height: 14),
       FactsGrid(facts: [
         ('Age', c.ageGroup ?? '–'),
@@ -124,7 +121,6 @@ class PlayerCardView extends StatelessWidget {
                       if (sk.average != null) ...[const SizedBox(height: 3), Text(sk.average!, style: bNote)],
                     ]),
                   ),
-                  if (_band(sk.band) != null) ...[const SizedBox(width: 10), BandPill(_band(sk.band)!)],
                 ]),
               ),
           ]),
@@ -155,7 +151,7 @@ class PlayerCardView extends StatelessWidget {
       ],
       if (full && c.under18) ...[
         const SizedBox(height: 12),
-        const SafetyNote('Under 18. Contact goes through a guardian. No direct messages.', icon: 'shield'),
+        const SafetyNote('Under 18. No direct messages, and no way to contact them through Tracka.', icon: 'shield'),
       ],
     ]);
   }
@@ -493,8 +489,7 @@ class PublicCardScreen extends StatelessWidget {
         sub: 'This is exactly what someone sees when they open your link.',
         children: [
           PlayerCardView(card: card, full: true),
-          InfoNote('Measured by Tracka from your own videos, compared with ${card.comparedWith.isEmpty ? 'players your age' : card.comparedWith}. '
-              'A guide, not a final judgement.'),
+          const InfoNote('Measured by Tracka from your own videos. A guide, not a final judgement.'),
         ],
       );
 }
@@ -617,7 +612,7 @@ class _PrivacyScreenState extends State<PrivacyScreen> {
           const BSettingRow(title: 'Full name and date of birth', sub: 'People see your shirt name and age group', always: true),
           const BSettingRow(title: 'Exact location', sub: 'Only your region is shown', always: true),
           BSettingRow(title: "Videos you haven't posted", sub: 'Pep watches them for you, nobody else', always: true, divider: minor),
-          if (minor) const BSettingRow(title: 'No direct messages', sub: 'Contact goes through your guardian', always: true, divider: false),
+          if (minor) const BSettingRow(title: 'No direct messages', sub: 'Nobody can contact you through Tracka', always: true, divider: false),
         ]),
         if (minor) ...[
           const SafetyNote("You're under 18, so your guardian has to agree before anyone outside Tracka can see your profile.", icon: 'info'),
@@ -648,7 +643,17 @@ class PlayerCardHero extends StatefulWidget {
     this.growth = const [],
     this.onSkills,
     this.flippable = true,
+    this.age,
+    this.facts = const [],
   });
+
+  /// Shown after the name on the front: just the number ("K. ASANTE, 16").
+  final int? age;
+
+  /// The back of the card (Stage 7b): the player's details as label/value
+  /// pairs (age, foot, height, level, positions). The card is a summary;
+  /// these used to sit in a grid under it.
+  final List<(String, String)> facts;
 
   final int? number;
   final String? first;
@@ -765,7 +770,17 @@ class _PlayerCardHeroState extends State<PlayerCardHero> with SingleTickerProvid
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             if (w.first != null) Text(w.first!, style: const TextStyle(fontSize: 15, color: Colors.white)),
             Row(children: [
-              Expanded(child: Text(w.last, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontFamily: TType.display, fontSize: 32, height: 1, fontWeight: FontWeight.w600, color: Colors.white))),
+              Expanded(
+                child: Text.rich(
+                  TextSpan(children: [
+                    TextSpan(text: w.last),
+                    if (w.age != null) TextSpan(text: ', ${w.age}', style: const TextStyle(color: Color(0xB3FFFFFF))),
+                  ]),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontFamily: TType.display, fontSize: 32, height: 1, fontWeight: FontWeight.w600, color: Colors.white),
+                ),
+              ),
               if (w.position != null)
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
@@ -783,14 +798,6 @@ class _PlayerCardHeroState extends State<PlayerCardHero> with SingleTickerProvid
   Widget _back() {
     final w = widget;
     Widget label(String t) => Text(t.toUpperCase(), style: const TextStyle(fontFamily: TType.display, fontSize: 11, letterSpacing: 1.1, fontWeight: FontWeight.w600, color: Color(0xBFFFFFFF)));
-    Widget pills(List<String> xs) => Wrap(spacing: 6, runSpacing: 6, children: [
-          for (final x in xs)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-              decoration: BoxDecoration(color: const Color(0x29FFFFFF), borderRadius: BorderRadius.circular(999)),
-              child: Text(x, style: const TextStyle(fontSize: 13, color: Colors.white)),
-            ),
-        ]);
     return ClipRRect(
       borderRadius: BorderRadius.circular(Tk.rCard),
       child: Stack(fit: StackFit.expand, children: [
@@ -803,24 +810,24 @@ class _PlayerCardHeroState extends State<PlayerCardHero> with SingleTickerProvid
             const SizedBox(height: 4),
             Text(w.style ?? 'Not picked yet', style: const TextStyle(fontFamily: TType.display, fontSize: 28, height: 1, fontWeight: FontWeight.w600, color: Colors.white)),
             const SizedBox(height: 18),
-            label('Strengths'),
-            const SizedBox(height: 7),
-            if (w.strengths.isEmpty) const Text('Pep fills this in from your videos.', style: TextStyle(fontSize: 13, color: Color(0xCCFFFFFF))) else pills(w.strengths),
-            const SizedBox(height: 18),
-            label('Growth areas'),
-            const SizedBox(height: 7),
-            if (w.growth.isEmpty) const Text('Nothing yet.', style: TextStyle(fontSize: 13, color: Color(0xCCFFFFFF))) else pills(w.growth),
-            const Spacer(),
-            if (w.onSkills != null)
-              Pressable(
-                onTap: w.onSkills,
-                semanticLabel: 'Skill profile',
-                child: const Row(mainAxisSize: MainAxisSize.min, children: [
-                  Text('Skill profile', style: TextStyle(fontFamily: TType.display, fontSize: 14, fontWeight: FontWeight.w600, color: Colors.white)),
-                  SizedBox(width: 6),
-                  TIcon('chevron', size: 12, color: Colors.white),
-                ]),
+            // The player's details, two to a row (Stage 7b: moved here from
+            // the grid under the card).
+            Expanded(
+              child: GridView.count(
+                crossAxisCount: 2,
+                childAspectRatio: 2.6,
+                physics: const NeverScrollableScrollPhysics(),
+                padding: EdgeInsets.zero,
+                children: [
+                  for (final (k, v) in w.facts)
+                    Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                      label(k),
+                      const SizedBox(height: 3),
+                      Text(v, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Colors.white)),
+                    ]),
+                ],
               ),
+            ),
           ]),
         ),
       ]),
@@ -939,7 +946,7 @@ class _ShareAction extends StatelessWidget {
             width: 56,
             height: 56,
             alignment: Alignment.center,
-            decoration: const BoxDecoration(color: Tk.field, shape: BoxShape.circle),
+            decoration: GlassCircle.decoration,
             child: TIcon(icon, size: 20, color: Tk.ink),
           ),
           const SizedBox(height: 8),

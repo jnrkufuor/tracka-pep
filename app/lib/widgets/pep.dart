@@ -477,7 +477,7 @@ class PepTile extends StatelessWidget {
         width: size,
         height: size,
         alignment: Alignment.center,
-        decoration: const BoxDecoration(color: Tk.bg, shape: BoxShape.circle),
+        decoration: GlassCircle.decoration,
         child: PepFace(mood, size: size * 0.6),
       );
 }

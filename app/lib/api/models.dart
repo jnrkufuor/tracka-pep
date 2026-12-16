@@ -58,7 +58,8 @@ class Profile {
   /// fun | amateur | school | club | academy | pro
   final String? level;
 
-  /// fun | school | academy | standout | better | looking
+  /// fun | school | academy | standout | better | looking, and since Stage 7
+  /// discover | improve | play.
   final String? goal;
   final String? style;
 
@@ -68,7 +69,7 @@ class Profile {
   final String? guardianRelation;
 
   /// Players having fun or looking around get a lighter app (no scouting profile).
-  bool get casual => goal == 'fun' || goal == 'looking';
+  bool get casual => goal == 'fun' || goal == 'looking' || goal == 'play';
 
   factory Profile.fromJson(Map<String, dynamic> j) => Profile(
         displayName: j['displayName'] as String? ?? '',
@@ -112,11 +113,19 @@ class AppSettings {
     this.notifications = const {},
     this.quietHours = true,
     this.homeCards,
+    this.homeLayouts = const {},
     this.countdown,
+    this.playsWith,
     this.textSize = 'm',
     this.pepVoice = 'coach',
     this.highContrast = false,
+    this.playerCard,
   });
+
+  /// Explore: the optional player card (UX spec v1.1 D6). true = shown,
+  /// false = hidden by the player (data kept), null = never chosen (an
+  /// Explorer who was a player before keeps theirs).
+  final bool? playerCard;
 
   final String units;
   final bool coachNotes;
@@ -147,8 +156,24 @@ class AppSettings {
   /// Home: the cards shown, in order. Null = Pep's suggestion (Customise home).
   final List<String>? homeCards;
 
+  /// Each goal's own Home (Stage 2): goal id → {order, hidden}. Read with
+  /// relevance.dart's HomeLayout.
+  final Map<String, Map<String, dynamic>> homeLayouts;
+
   /// Home's countdown card: {title, date, kind}. Empty title = none.
   final Map<String, dynamic>? countdown;
+
+  /// Improve my game: how the player usually plays (friends | team | alone |
+  /// starting). Null when they skipped the question: nothing is guessed.
+  final String? playsWith;
+
+  /// The countdown's date, when there is one.
+  DateTime? get countdownDate {
+    final c = countdown;
+    final d = c?['date'];
+    if (c == null || (c['title'] as String? ?? '').isEmpty || d is! String) return null;
+    return DateTime.tryParse(d);
+  }
 
   /// Settings › Accessibility: s | m | l | xl.
   final String textSize;
@@ -176,10 +201,16 @@ class AppSettings {
         notifications: (j['notifications'] as Map<String, dynamic>? ?? const {}).map((k, v) => MapEntry(k, v as bool)),
         quietHours: j['quietHours'] as bool? ?? true,
         homeCards: (j['homeCards'] as List?)?.cast<String>(),
+        homeLayouts: {
+          for (final e in ((j['homeLayouts'] as Map<String, dynamic>?) ?? const {}).entries)
+            if (e.value is Map) e.key: (e.value as Map).cast<String, dynamic>(),
+        },
         countdown: j['countdown'] as Map<String, dynamic>?,
+        playsWith: j['playsWith'] as String?,
         textSize: j['textSize'] as String? ?? 'm',
         pepVoice: j['pepVoice'] as String? ?? 'coach',
         highContrast: j['highContrast'] as bool? ?? false,
+        playerCard: j['playerCard'] as bool?,
       );
 
   /// Speed in the player's chosen unit.
@@ -200,8 +231,25 @@ class Me {
     required this.profileComplete,
     required this.needsGuardian,
     this.guardianStatus,
+    this.under18Signup = true,
+    this.selfConfirm = false,
+    this.permissions,
   });
 
+  /// What this player may do now (Stage 4): account, post, shareCard, search,
+  /// games. Null from an older server: then everything is offered and the
+  /// server answers as before.
+  final Map<String, bool>? permissions;
+
+  /// May they do [kind]? Unknown (older server) counts as yes; the server
+  /// still checks.
+  bool can(String kind) => permissions?[kind] ?? true;
+
+  /// May this account be under 18 (UX spec v1.1 D1: paused in public until
+  /// guardians can be reached; open to listed testers)? And does the
+  /// "they've already said yes" tick count for it?
+  final bool under18Signup;
+  final bool selfConfirm;
   final String id;
   final String email;
   final Profile profile;
@@ -220,6 +268,9 @@ class Me {
         profileComplete: j['profileComplete'] as bool? ?? false,
         needsGuardian: j['needsGuardian'] as bool? ?? false,
         guardianStatus: j['guardianStatus'] as String?,
+        under18Signup: j['under18Signup'] as bool? ?? true,
+        selfConfirm: j['selfConfirm'] as bool? ?? false,
+        permissions: (j['permissions'] as Map<String, dynamic>?)?.map((k, v) => MapEntry(k, v as bool)),
       );
 }
 
@@ -236,6 +287,7 @@ class GuardianState {
     this.permissions = const {},
     this.pendingKinds = const [],
     this.textsLive = false,
+    this.statuses = const {},
     this.selfConfirm = false,
   });
 
@@ -249,6 +301,10 @@ class GuardianState {
   final Map<String, bool> permissions; // account, post, shareCard, search
   final List<String> pendingKinds;
   final bool textsLive;
+
+  /// Each permission's own state (Stage 5): not_asked | pending | expired |
+  /// granted | declined | revoked. Keys: post, shareCard, search, games.
+  final Map<String, String> statuses;
   final bool selfConfirm;
 
   String get who => (name ?? '').isNotEmpty ? name! : 'your guardian';
@@ -263,6 +319,7 @@ class GuardianState {
         sendStatus: j['sendStatus'] as String?,
         resendAt: j['resendAt'] == null ? null : DateTime.parse(j['resendAt'] as String).toLocal(),
         permissions: (j['permissions'] as Map<String, dynamic>? ?? const {}).map((k, v) => MapEntry(k, v as bool)),
+        statuses: (j['statuses'] as Map<String, dynamic>? ?? const {}).map((k, v) => MapEntry(k, v as String)),
         pendingKinds: [
           for (final r in (j['requests'] as List? ?? const []))
             if ((r as Map)['status'] == 'pending') r['kind'] as String,
@@ -293,7 +350,7 @@ class Drill {
 }
 
 class Meta {
-  Meta({required this.positions, required this.regions, required this.drills, this.textsLive = false, this.guardianSelfConfirm = true});
+  Meta({required this.positions, required this.regions, required this.drills, this.textsLive = false, this.guardianSelfConfirm = true, this.offeredGoals});
 
   final List<String> positions;
   final List<String> regions;
@@ -305,6 +362,11 @@ class Meta {
   /// Show the interim "they've already said yes" tick for under-18s.
   final bool guardianSelfConfirm;
 
+  /// The goals new players are offered (Stage 7), in order. Null from a
+  /// server older than Stage 7: the app then offers the six it always did,
+  /// since that server can't save the launch goals.
+  final List<String>? offeredGoals;
+
   factory Meta.fromJson(Map<String, dynamic> j) => Meta(
         positions: (j['positions'] as List).cast<String>(),
         regions: (j['regions'] as List).cast<String>(),
@@ -312,6 +374,7 @@ class Meta {
             .map((k, v) => MapEntry(k, Drill.fromJson(k, v as Map<String, dynamic>))),
         textsLive: j['textsLive'] as bool? ?? false,
         guardianSelfConfirm: j['guardianSelfConfirm'] as bool? ?? true,
+        offeredGoals: (j['offeredGoals'] as List?)?.cast<String>(),
       );
 }
 
@@ -765,6 +828,24 @@ class SkillItem {
 
   bool get measured => state == 'measured';
 
+  /// The measured value cut to the number and its unit, for the narrow
+  /// right-hand column of a skill row (Stage 7b): "10 m in 1.92 s" → "1.92 s",
+  /// "4.0 head checks a minute" → "4.0/MIN", "set for 60% of shots" → "60%".
+  /// The number itself is the server's, unchanged. Not measured: a dash.
+  String get short {
+    final a = average;
+    if (!measured || a == null || a.isEmpty) return '–';
+    final perMin = RegExp(r'^([\d.]+) .* a minute$').firstMatch(a);
+    if (perMin != null) return '${perMin[1]}/MIN';
+    final per30 = RegExp(r'^([\d.]+) .* in 30 s$').firstMatch(a);
+    if (per30 != null) return '${per30[1]}/30S';
+    final time = RegExp(r' in ([\d.]+ s)$').firstMatch(a);
+    if (time != null) return time[1]!;
+    final unit = RegExp(r'([\d.]+\s?(?:m/s²|m/s|km/h|m|°|%))').firstMatch(a);
+    if (unit != null) return unit[1]!;
+    return RegExp(r'[\d.]+').firstMatch(a)?[0] ?? a;
+  }
+
   /// The words shown instead of a band when it isn't measured.
   String get stateLabel => switch (state) {
         'coming_later' => 'Coming later',
@@ -1015,10 +1096,14 @@ class PlayerCard {
     this.clips = const [],
     this.under18 = false,
     this.photoUrl,
+    this.bio,
   });
 
   /// Adults only, and only while "Your photo" is on (pep/players/card.py).
   final String? photoUrl;
+
+  /// The player's own words about their game (Stage 7). Adults only.
+  final String? bio;
   final String shirtName;
   final String initials;
   final int? shirtNumber;
@@ -1082,6 +1167,7 @@ class PlayerCard {
         ],
         under18: j['under18'] as bool? ?? false,
         photoUrl: j['photoUrl'] as String?,
+        bio: j['bio'] as String?,
       );
 }
 
@@ -1343,10 +1429,16 @@ class AppNotification {
 
 /// A skill area as the Pep tab shows it: name, band, trend. Never a 0-100 score.
 class AreaLine {
-  AreaLine({required this.id, required this.name, required this.group, this.band, this.trend = 'new', this.average, this.state = 'not_seen', this.what});
+  AreaLine({required this.id, required this.name, required this.group, this.band, this.trend = 'new', this.average, this.state = 'not_seen', this.what, this.why, this.reason});
 
-  /// What the skill is, in plain words (skill_areas.json).
+  /// Why it's a focus now: "review" (Pep's latest review), "position" (key for
+  /// your position), "video" (seen in your videos) or "starter" (a good first
+  /// skill for anyone). From onboarding alone, there's always one.
+  final String? reason;
+
+  /// What the skill is, and why it matters, in plain words (skill_areas.json).
   final String? what;
+  final String? why;
 
   final String id;
   final String name;
@@ -1372,6 +1464,8 @@ class AreaLine {
         average: j['average'] as String?,
         state: j['state'] as String? ?? 'not_seen',
         what: j['what'] as String?,
+        why: j['why'] as String?,
+        reason: j['reason'] as String?,
       );
 }
 
@@ -1381,7 +1475,8 @@ class FocusState {
 
   final List<AreaLine> focus;
   final List<AreaLine> growing;
-  final ({String drill, String name, DateTime? date})? nextTest;
+  /// The next test and why it's suggested (it measures a focus, or it's a baseline).
+  final ({String drill, String name, DateTime? date, String? purpose})? nextTest;
   final List<({String metric, String label, String value, String unit})> bests;
   final String comparedWith;
 
@@ -1392,7 +1487,12 @@ class FocusState {
       growing: _list(j['growing'], AreaLine.fromJson),
       nextTest: t == null
           ? null
-          : (drill: t['drill'] as String, name: t['name'] as String, date: t['date'] == null ? null : DateTime.parse(t['date'] as String)),
+          : (
+              drill: t['drill'] as String,
+              name: t['name'] as String,
+              date: t['date'] == null ? null : DateTime.parse(t['date'] as String),
+              purpose: t['purpose'] as String?,
+            ),
       bests: [
         for (final b in (j['bests'] as List? ?? const []))
           (metric: (b as Map)['metric'] as String, label: b['label'] as String, value: b['value'] as String, unit: b['unit'] as String? ?? ''),
@@ -1571,7 +1671,7 @@ class Place {
 }
 
 class GamesState {
-  GamesState({this.games = const [], this.places = const [], this.canJoin = true});
+  GamesState({this.games = const [], this.places = const [], this.canJoin = true, this.canHost = true});
 
   final List<Game> games;
   final List<Place> places;
@@ -1579,10 +1679,14 @@ class GamesState {
   /// Under 18 without the guardian's `games` yes: false.
   final bool canJoin;
 
+  /// Putting a game on: adults only for now (Stage 6). Joining is separate.
+  final bool canHost;
+
   factory GamesState.fromJson(Map<String, dynamic> j) => GamesState(
         games: [for (final g in (j['games'] as List? ?? const [])) Game.fromJson(g as Map<String, dynamic>)],
         places: [for (final p in (j['places'] as List? ?? const [])) Place.fromJson(p as Map<String, dynamic>)],
         canJoin: j['canJoin'] as bool? ?? true,
+        canHost: j['canHost'] as bool? ?? true,
       );
 }
 
@@ -1644,7 +1748,18 @@ class TryResult {
 
 /// One measurement over time (Pep › Your numbers): every result, oldest first.
 class NumberSeries {
-  NumberSeries({required this.metric, required this.label, required this.unit, required this.lower, required this.area, required this.latest, required this.best, required this.first, this.results = const []});
+  NumberSeries({required this.metric, required this.label, required this.unit, required this.lower, required this.area, required this.latest, required this.best, required this.first, this.results = const [], this.conditions = 'test', this.conditionsNote = '', this.conditionsLabelFromServer});
+
+  /// How the results were taken: "test" (a standard Pep test, same set-up each
+  /// time) or "video" (match and training videos). A series only ever holds
+  /// one kind, so its change compares like with like.
+  final String conditions;
+  final String conditionsNote;
+
+  final String? conditionsLabelFromServer;
+
+  /// "Pep test", "From matches", "From training"… (the server names it).
+  String get conditionsLabel => conditionsLabelFromServer ?? (conditions.startsWith('video') ? 'From videos' : 'Pep test');
 
   final String metric;
   final String label;
@@ -1679,6 +1794,9 @@ class NumberSeries {
         latest: (j['latest'] as num).toDouble(),
         best: (j['best'] as num).toDouble(),
         first: (j['first'] as num).toDouble(),
+        conditions: j['conditions'] as String? ?? 'test',
+        conditionsNote: j['conditionsNote'] as String? ?? '',
+        conditionsLabelFromServer: j['conditionsLabel'] as String?,
         results: [
           for (final r in (j['results'] as List? ?? const []))
             (date: DateTime.parse((r as Map)['date'] as String), value: (r['value'] as num).toDouble(), source: r['source'] as String? ?? 'clip'),

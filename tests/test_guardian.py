@@ -86,7 +86,7 @@ def test_reply_by_text_from_the_guardians_number_only(monkeypatch):
     monkeypatch.setattr(settings(), "sms_webhook_secret", "s3cret")
     with TestClient(app) as client:
         h = _minor(client)
-        client.put("/v1/guardian", json={"phone": PHONE}, headers=headers(h))
+        client.put("/v1/guardian", json={"phone": PHONE, "relation": "parent"}, headers=headers(h))
         link, _ = _code_from_text()
         hook = {"X-SMS-Secret": "s3cret"}
         assert (
@@ -112,7 +112,7 @@ def test_reply_by_text_from_the_guardians_number_only(monkeypatch):
 def test_codes_run_out_and_resends_wait():
     with TestClient(app) as client:
         h = _minor(client)
-        client.put("/v1/guardian", json={"phone": PHONE}, headers=headers(h))
+        client.put("/v1/guardian", json={"phone": PHONE, "relation": "parent"}, headers=headers(h))
         assert client.post("/v1/guardian/resend", headers=headers(h)).status_code == 429  # just sent
         link, _ = _code_from_text()
         assert client.post(f"/v1/g/{link}/code").status_code == 429
@@ -129,7 +129,12 @@ def test_adults_dont_need_a_guardian_and_interim_tick_still_works():
     with TestClient(app) as client:
         h = signup(client)
         complete_profile(client, h)  # adult
-        assert client.put("/v1/guardian", json={"phone": PHONE}, headers=headers(h)).status_code == 409
+        assert (
+            client.put(
+                "/v1/guardian", json={"phone": PHONE, "relation": "parent"}, headers=headers(h)
+            ).status_code
+            == 409
+        )
         h2 = signup(client, "young@example.com")
         me = complete_profile(client, h2, birth="2011-05-05", consent=True)
         assert not me["needsGuardian"]  # texts are a placeholder, so the tick counts
@@ -152,7 +157,9 @@ def test_deleting_an_under_18_account_goes_through_the_guardian(monkeypatch):
     monkeypatch.setattr(guardian, "RESEND_SECONDS", 0)
     with TestClient(app) as client:
         h = _minor(client)
-        client.put("/v1/guardian", json={"phone": PHONE, "name": "Ama"}, headers=headers(h))
+        client.put(
+            "/v1/guardian", json={"phone": PHONE, "name": "Ama", "relation": "parent"}, headers=headers(h)
+        )
         link, _ = _code_from_text()
         g = _verified(client, link)
         client.post(f"/v1/g/{link}/decide", json={"kind": "account", "yes": True, "agree": True}, headers=g)
@@ -189,7 +196,7 @@ def test_guardian_can_answer_a_delete_request_by_text(monkeypatch):
     monkeypatch.setattr(guardian, "RESEND_SECONDS", 0)
     with TestClient(app) as client:
         h = _minor(client)
-        client.put("/v1/guardian", json={"phone": PHONE}, headers=headers(h))
+        client.put("/v1/guardian", json={"phone": PHONE, "relation": "parent"}, headers=headers(h))
         link, _ = _code_from_text()
         hook = {"X-SMS-Secret": "s3cret"}
         client.post("/v1/sms/inbound", json={"from": PHONE, "text": f"YES {link}"}, headers=hook)

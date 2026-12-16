@@ -40,7 +40,7 @@ void main() {
     expect(c.card.line, 'Right foot · Ashanti · U17');
   });
 
-  testWidgets('the full card shows bands and the under-18 note, never a score', (tester) async {
+  testWidgets('the full card shows measurements and the under-18 note, never a band or a score', (tester) async {
     tester.view.physicalSize = const Size(390 * 3, 1400 * 3);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
@@ -50,7 +50,8 @@ void main() {
     ));
     expect(find.text('Asante'), findsOneWidget);
     expect(find.text('My skills summary'), findsOneWidget);
-    expect(find.text('Good'), findsOneWidget);
+    // Even if an old server sends a band, the card doesn't draw it (D3).
+    expect(find.text('Good'), findsNothing);
     expect(find.textContaining('Under 18'), findsOneWidget);
   });
 }

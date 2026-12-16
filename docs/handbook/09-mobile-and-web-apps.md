@@ -169,3 +169,275 @@ Exercises added as features were built. Each one points at real code.
    what changed. One source of words (`Goals.mode`) means onboarding, the
    question and the result always agree, so the player is never told two
    different things.
+20. **One table, six goals.** Open `lib/state/goal_config.dart` and
+   `lib/state/relevance.dart`. A Casual player has a game on Saturday,
+   no plan, and took "Worth a watch" off Home last month. Walk through
+   `resolveHome` for them: which card is primary, and why can't
+   "Pitchside" come back on its own? Then: why does the resolver take
+   `today` as an argument instead of reading the clock?
+
+   *Answer:* `allowed` passes everything (an adult), `available` keeps
+   `game` (they have one) but drops `session`, `focus` and `week` (no
+   plan). Casual's `primaryOrder` starts with `game`, so it's primary.
+   Their saved layout still holds the old ids; `canonicalLayout` maps them
+   and `pitchside` → `community` isn't in it, so `hidden` is true and it
+   stays off: a choice the player made beats the goal's default. `today`
+   is passed in so the function is PURE: the tests can check "the day of
+   the trial" or "a day after" without waiting for a real date.
+21. **Ask only what the goal needs.** In `lib/screens/onboarding_screen.dart`,
+   read `flow`. Write down the pages a "Just get better" player sees, and
+   the pages an Explorer sees. Why is the player profile page allowed to
+   continue with nothing filled in, but the personal page isn't?
+
+   *Answer:* Just get better: You, Where, Your goal, Your journey, Player
+   profile, Your week, Meet Pep, All set. Explorer: You, Where, Your goal,
+   All set. Only account essentials can block the way (a name, a date of
+   birth, and for under-18s the guardian), because those decide which
+   safety rules apply. Positions, foot and height make Pep's advice better
+   but aren't needed to start, so they never stop anyone (UX spec v1.1 §4).
+22. **A switch you can't see in the app.** Under-18 sign-up is paused until
+   guardians can be reached by text. Find `under18_signup` in
+   `pep/config.py` and `under18_signup_allowed` in `pep/players/guardian.py`.
+   Where is the rule enforced, and why there and not only in the app?
+
+   *Answer:* In `PATCH /v1/me` (`routes.py`): setting a date of birth that
+   makes the player under 18 is refused with 403 unless the mode is "open",
+   or "testing" and the account is on the testers list. The app shows a
+   clear stop too, but an app can be old, modified or bypassed with a
+   direct request; the server is the only place a rule can't be skipped
+   (handbook chapter 10, "defence in depth").
+23. **An opt-in default.** A new Casual player and a new School-team player
+   both have `sessionsPerWeek: 3` stored. Read `plan_sessions` in
+   `pep/players/store.py`. How many Pep sessions does each get this week,
+   and what has to happen for the Casual player to get some? Why does the
+   rule change the number *read*, instead of writing 0 into the setting?
+
+   *Answer:* School: 3 (planning is the default). Casual: 0, until they ask
+   for a plan: choosing "Stay fit between games" in onboarding, or picking a
+   number of sessions in Pep, sets `planOptIn`. Explorer: always 0. The
+   stored number isn't touched, so if the Casual player later switches to a
+   planning goal they get back the number they chose. This is an OPT-IN
+   DEFAULT: the safe answer (no unrequested training, no reminders) needs
+   no action, and the exception is something the player actively chose.
+   Because the week, the progress rings and the reminder sweep all call the
+   same helper, they can't disagree (one source of truth).
+24. **Fewer cards, not hidden ones.** In `lib/state/relevance.dart`, read
+   `cardOn`. A School-team player's old layout (from before Stage 2) listed
+   challenges, your videos and Pitchside. Which of those show on Home now,
+   and how would the player bring one back?
+
+   *Answer:* None of them. School promotes the countdown, today's session
+   and the focus; challenges, videos and Pitchside are only *available*, so
+   they show only once switched on in this goal's own layout. An old layout
+   keeps what the player took off and the order, but switches nothing extra
+   on: those lists were often written automatically, and replaying them
+   brought back the crowded Home. In Customise, switching "Your videos" on
+   saves it in `homeLayouts.school.order`, and it appears under "More".
+   Relevance first, then the player's explicit choice: that's how Home stays
+   short without hiding anything for good.
+25. **One switch, at the boundary.** Bands ("Good", "Standout") and "Compared
+   with U17 players" come from starter norms nobody has validated. Find
+   `SHOW_BANDS` and `public_bands` in `pep/players/skill_areas.py`. Which
+   endpoints call `public_bands`, and why filter there instead of deleting
+   the band maths?
+
+   *Answer:* `GET /v1/coach` (Me's skills) and `GET /v1/focus` (Pep's
+   focus); the challenges view and the shared card read `SHOW_BANDS`
+   directly. Filtering at the BOUNDARY means the computation stays whole
+   (Pep still uses it inside, e.g. to pick which weak skill to train first),
+   but nothing that leaves the server can carry a band, so a new screen
+   can't show one by accident. Deleting the maths would throw away work
+   that becomes useful once Tracka has validated data: then one constant
+   turns it back on. The app also stopped drawing bands, so an old cached
+   answer can't show one either (defence in depth).
+26. **Doors, not copies.** Pep's overview has four doors: My plan, My focus,
+   Video feedback and Progress. Open `lib/screens/pep_destinations.dart`
+   and `lib/screens/pep_screen.dart`. Which existing screen is behind each
+   door, and what did the overview *stop* showing, and why?
+
+   *Answer:* My plan → `MyPlanScreen` (which links to the existing
+   `WeekScreen` and `SessionsScreen`); My focus → `FocusScreen`; Video
+   feedback → `ReviewsScreen` (then `TipsScreen`); Progress →
+   `NumbersScreen` (then `NumberScreen`). The overview stopped repeating
+   today's big session card, the numbers list and the skills list: Home
+   already shows the next action, Me shows the skills as evidence, and
+   Progress holds the history. One place per thing means the numbers can't
+   disagree and the player isn't shown the same card three times. Which
+   doors appear depends on the goal's plan rule (`PlanActivation`):
+   Casual without a plan and Explore get a lighter page instead of empty
+   grids.
+27. **Like with like.** Read `numbers` in `pep/players/progress.py`. A
+   player ran a 30 m sprint test in October (5.1 s) and Pep measured a
+   4.6 s sprint in a match video in November. What does Progress show, and
+   why not "0.5 s faster"?
+
+   *Answer:* Two series: "Pep test" with one result (a baseline) and "From
+   match and training videos" with one result (another baseline). A
+   standard test is the same drill and set-up every time; a match is
+   whatever happened (a run-up, a slope, a different camera angle). A
+   change worked out across the two would mix the player's progress with
+   the change in conditions, so it isn't a real comparison. Each series
+   gets its own first, best and trend; the app labels which one it is.
+28. **A focus on day one.** Read `focus_for` and `focus_areas` in
+   `pep/players/training.py`. A new striker has no videos. What is their
+   focus, why, and which test does Pep suggest?
+
+   *Answer:* The key skills for a striker that Pep can train (here: ball
+   mastery and short speed), with `reason: "position"`; with no position at
+   all, the first trainable skills with `reason: "starter"`. No video is
+   needed: the catalogue already knows which skills matter for which
+   position. `tests_due` puts tests that measure a focus first, so the
+   striker is offered the sprint test, and `test_purpose` says why
+   ("Measures short speed, one of the skills you're working on"). A test
+   that measures none of the focus is still allowed, but its purpose says
+   it's a baseline.
+29. **One menu, one order.** Open `PlusMenu` in `lib/screens/shell.dart`.
+   A Trial-ready player with a session today, an Explorer, and an under-18
+   Casual player whose guardian hasn't said yes to games each open +. What
+   does each see, and why are the four main rows always in the same order?
+
+   *Answer:* All three see Add a video, Try a challenge, Plan a game, then
+   (not the Explorer) Log an activity, in that order. The Trial-ready player
+   also gets one "Suggested for you" row on top: today's session. The
+   Explorer's "Try a challenge" carries a Suggested chip instead of a second
+   copy of the row. The under-18 player's "Plan a game" says it needs their
+   guardian's OK and opens the guardian page instead of failing later.
+   A fixed order is MUSCLE MEMORY: people find things by where they are, so
+   moving rows around by goal makes the menu slower for everyone; the one
+   contextual suggestion carries the personalisation instead. The server
+   still checks every action itself.
+30. **A link you can take back.** Read `card_media` in `pep/players/card.py`
+   and the "Media links" part of `docs/SHARING.md`. A guardian takes back
+   card sharing while a coach has the card open with a video playing. What
+   happens to the page, to a new tap on another video, and to the video
+   already playing? Why does the card hold `/v1/c/{token}/media/...`
+   addresses instead of storage links?
+
+   *Answer:* A reload shows "This profile is unavailable". A tap on another
+   video asks Tracka, which re-checks the permission and answers 404. The
+   video already playing has a storage link that storage checks on its own,
+   so it can keep playing until that link expires: five minutes at most.
+   A presigned link is a BEARER TOKEN: whoever holds it gets in, and only
+   its expiry can stop it. Putting Tracka's own address in the card means
+   every new request passes the permission check first (a GATE), and only
+   then gets a short-lived storage link. Closing the last few minutes needs
+   streaming through Tracka or a CDN that can refuse to renew tokens; that's
+   the open launch item in SHARING.md.
+31. **Who may say yes.** Read `CONSENTING` and `decide` in
+   `pep/players/guardian.py`. A 15-year-old enters her coach's number as her
+   guardian. The coach opens the guardian page and taps approve. What
+   happens, and why doesn't Tracka just trust the chip the player picked?
+
+   *Answer:* The server answers 422 and the account stays private: only a
+   `parent` or `guardian` relation can give account consent, and the page
+   only offers those two. A coach may be a trusted adult, but CONSENT has to
+   come from someone with legal responsibility for the child. The player's
+   choice is a claim, not proof, so the rule sits on the server (where it
+   can't be skipped) and the page asks the person approving to confirm who
+   they are. Old approvals stored with "coach" now read as pending: when a
+   rule tightens, existing data has to meet it too (a BACKFILL decision).
+32. **Two kinds of "stop".** On the guardian page, compare "Turn off all
+   sharing" with "Withdraw consent for the account". For each, what can the
+   player still do the next morning?
+
+   *Answer:* After *sharing off* the account is still approved: the player
+   uploads privately, trains and gets Pep's feedback; posts, card, search
+   and games are off, and each can be asked for again. After *withdrawing
+   consent* the account itself is back in private mode: no uploads or
+   sharing until a parent or guardian approves again. Nothing is deleted in
+   either case. Separating them is GRANULAR CONSENT: one big switch makes
+   people choose between "everything" and "nothing", and a worried parent
+   who only wanted the card gone shouldn't have to close the whole account.
+33. **Joining versus organising.** Why can an under-18 with the games yes
+   join a game but get 403 when putting one on?
+
+   *Answer:* Joining means turning up to a game an adult arranged. Putting
+   one on means choosing a pitch and a time and inviting strangers, a bigger
+   safeguarding risk, so it's a separate CAPABILITY that the server keeps
+   for adults for now (`canHost`). The app hides "Plan a game" and says why,
+   but the server check is what actually enforces it.
+34. **How loud should a card look?** Open `app/lib/widgets/visual_cards.dart`
+   and Home's `summaries` in `home_screen.dart`. A returning Pathway player
+   sees the pathway card, then today's session, their focus and their
+   progress. Which card type does each get, and why do the focus and
+   progress cards carry no chart?
+
+   *Answer:* The pathway is the primary card (immersive). Today's session is
+   an activity you'll do, so it's a compact PHOTO card. Focus and progress
+   are TILES, side by side: a plain dark card with a glass icon in the job
+   colour (blue focus, amber progress), a label, the name and one line.
+   (A colour glow behind the card was tried too, and dropped: the colour in
+   the icon and label is enough, and a calm card lets photos stand out.)
+   Small charts were
+   tried in these cards and read as clutter at that size, so the card says
+   what it is with colour and icon and how it's going in words; the charts
+   live one tap away in My focus and Progress. This is VISUAL HIERARCHY:
+   relevance decides what's on the screen and in what order; the card type
+   only decides how loud it looks.
+35. **One token, every icon.** Open `GlassCircle` in `app/lib/theme/tokens.dart`
+   and search the app for `GlassCircle.decoration`. Why does the icon circle
+   live in one constant instead of being written out in `IconTile`, the
+   rows, the toast and the numbered steps, and why isn't it the real `Glass`
+   widget with a blur?
+
+   *Answer:* It's a DESIGN TOKEN: one decision, used everywhere, so changing
+   the look (black circles to subtle glass) is one edit and no screen can
+   drift. It isn't `Glass` because a backdrop blur only shows something when
+   there's a photo or colour behind it; on a flat dark card it would cost
+   GPU time and look the same. The token fakes just the part you can see:
+   a faint fill, a lighter top edge and a hairline rim.
+36. **When the server forgets.** Open `homeLayouts` in
+   `app/lib/state/app_state.dart`. The app was updated before the server, and
+   the live server drops a setting it doesn't know yet. What did players see
+   in Customise before this code, what do they see now, and why does the
+   server's copy still win when it has one?
+
+   *Answer:* Before: they hid a card, the save "worked", the reply came back
+   without `homeLayouts`, and the card came straight back. Now the app keeps
+   any layout the server didn't keep on the phone (`SharedPreferences`) and
+   merges it under the server's copy. This is GRACEFUL DEGRADATION across
+   VERSION SKEW: an old server and a new app still behave sensibly. The
+   server wins because it's the one copy every phone shares; once it's
+   updated it keeps the layout and the phone's copy for that goal is dropped.
+37. **A row, not a hero.** Open `ReelsRow` in `app/lib/widgets/reels_row.dart`
+   and Pitchside's build. Why did one big "Watch" picture become a row of tall
+   cards, and why does each card's "…" open `showPostMenu`?
+
+   *Answer:* A single hero shows one video; a HORIZONTAL CAROUSEL shows at a
+   glance that there's plenty to watch, and each card opens the feed at that
+   video, so videos come first. The "…" reuses the feed's own menu (save,
+   report, take your post down) because a control that does nothing teaches
+   players to stop tapping; reusing the menu also keeps reporting in one
+   place.
+38. **Offer, don't delete.** Read `offeredGoals()` and `GoalConfig.behaviour`
+   in `app/lib/state/goal_config.dart`, and `docs/LAUNCH_SCOPE.md`. At launch
+   Tracka offers three experiences instead of six goals. Why is the list a
+   server setting instead of deleting the old goals, and what does the app do
+   when the server doesn't send a list?
+
+   *Answer:* Deleting the goals would break every account that already has
+   one and make them impossible to bring back. A FEATURE FLAG (here a list,
+   not an on/off switch) changes only what new players are *offered*: every
+   goal keeps working, and a pathway comes back by adding its id. When an
+   older server sends no list, the app offers the six it always did, because
+   that server would refuse the new ids. That's BACKWARD COMPATIBILITY across
+   the app/server boundary. `behaviour` lets a new goal REUSE existing logic
+   (Improve runs as Trial-ready, Push or Steady) instead of copying it.
+39. **Check twice, but only for big things.** Open `confirmTwice` in
+   `app/lib/widgets/ds.dart`. Why do deleting an account and changing goal get
+   a full-screen page with a tick and a last check, while renaming a video
+   doesn't?
+
+   *Answer:* CONFIRMATION FRICTION should match how hard a change is to undo.
+   Deleting an account can't be undone and a goal change rebuilds Home, so two
+   deliberate actions make an accident unlikely. A rename is one tap to fix, so
+   extra checks there would just slow people down.
+40. **Pills or a dropdown?** Compare `SingleChips` and `DropdownField` /
+   `MultiDropdownField` in `ds.dart`, and the player-search filters in
+   `feed_screens.dart`. When is each the right choice?
+
+   *Answer:* Two or three options read best as pills: everything is visible and
+   one tap picks. Long lists (ten positions, five age groups, many skill areas)
+   turn a page into a wall of pills, so they go behind one field that shows what's
+   picked and opens a list: PROGRESSIVE DISCLOSURE. A multi-select dropdown lets
+   you pick several (LW and RW), which the server now accepts as "LW,RW".

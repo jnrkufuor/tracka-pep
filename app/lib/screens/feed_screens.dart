@@ -20,7 +20,10 @@ import '../widgets/board.dart' show BCta, BLab, BPage, BRow, bNote;
 
 /// The vertical feed: For you / Following, one clip per screen.
 class FeedScreen extends StatefulWidget {
-  const FeedScreen({super.key, this.posts, this.startAt = 0});
+  const FeedScreen({super.key, this.posts, this.startAt = 0, this.initialTab = 'for_you'});
+
+  /// "for_you" or "following" (Me › Activity › Following opens Following).
+  final String initialTab;
 
   /// Show these posts (a player's page) instead of loading the feed.
   final List<FeedPost>? posts;
@@ -40,6 +43,7 @@ class _FeedScreenState extends State<FeedScreen> {
   void initState() {
     super.initState();
     page = widget.startAt;
+    tab = widget.initialTab;
     if (widget.posts != null) {
       posts = widget.posts;
     } else {
@@ -226,7 +230,7 @@ class _FeedPageState extends State<FeedPage> {
         child: Column(children: [
           // On a photo: white, or the icon's job colour when on. Never lime.
           _Side(icon: 'heart', label: '${p.respect}', on: p.respected, colour: Tk.red, onTap: p.mine ? null : _respect, semantic: 'Respect'),
-          _Side(icon: 'download', label: 'Save', on: p.saved, colour: Tk.gold, onTap: _save, semantic: 'Save'),
+          _Side(icon: 'bookmark', label: 'Save', on: p.saved, colour: Tk.gold, onTap: _save, semantic: 'Save'),
           _Side(icon: 'settings', label: 'More', onTap: () => showPostMenu(context, p), semantic: 'More'),
         ]),
       ),
@@ -559,7 +563,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
               ),
           ],
         ),
-        if (pl.under18) const SafetyNote('Under 18. No messages. Contact goes through their guardian.', icon: 'shield'),
+        if (pl.under18) const SafetyNote('Under 18. No messages, and no way to contact them through Tracka.', icon: 'shield'),
       ],
     );
   }
@@ -620,20 +624,32 @@ class _SearchScreenState extends State<SearchScreen> {
       title: 'Filters',
       child: StatefulBuilder(
         builder: (ctx, set) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          // Stage 7b: dropdowns instead of rows of pills. Positions and age
+          // groups take several at once (sent comma separated).
           for (final e in _filterNames.entries) ...[
-            Text(e.value.$1, style: TType.rowTitle.copyWith(fontSize: 15, color: Tk.ink)),
-            const SizedBox(height: 8),
-            SingleChips<String>(
-              options: {'': 'Any', ...e.value.$2},
-              value: next[e.key] ?? '',
-              onChanged: (v) => set(() => v.isEmpty ? next.remove(e.key) : (next[e.key] = v)),
-            ),
-            const SizedBox(height: 16),
+            if (e.key == 'foot')
+              DropdownField<String>(
+                label: e.value.$1,
+                options: {'': 'Any', ...e.value.$2},
+                value: next[e.key] ?? '',
+                onChanged: (v) => set(() => v.isEmpty ? next.remove(e.key) : (next[e.key] = v)),
+              )
+            else
+              MultiDropdownField<String>(
+                label: e.value.$1,
+                options: e.value.$2,
+                values: {...?next[e.key]?.split(',').where((x) => x.isNotEmpty)},
+                onChanged: (v) => set(() => v.isEmpty ? next.remove(e.key) : (next[e.key] = v.join(','))),
+              ),
+            const SizedBox(height: 10),
           ],
           if (region != null) ...[
-            Text('Region', style: TType.rowTitle.copyWith(fontSize: 15, color: Tk.ink)),
-            const SizedBox(height: 8),
-            SingleChips<String>(options: {'': 'Anywhere', region: region}, value: next['region'] ?? '', onChanged: (v) => set(() => v.isEmpty ? next.remove('region') : (next['region'] = v))),
+            DropdownField<String>(
+              label: 'Region',
+              options: {'': 'Anywhere', region: region},
+              value: next['region'] ?? '',
+              onChanged: (v) => set(() => v.isEmpty ? next.remove('region') : (next['region'] = v)),
+            ),
             const SizedBox(height: 18),
           ],
           BCta('Show players', onTap: () {

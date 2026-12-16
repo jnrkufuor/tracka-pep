@@ -64,6 +64,9 @@ def player_view(uid: str) -> dict:
         "sendStatus": g["send_status"] if g else None,
         "resendAt": nxt.isoformat() if nxt else None,
         "permissions": guardian.permissions(uid, age, p["guardian_consent"]),
+        # Each permission's own state: not_asked, pending, expired, granted,
+        # declined, revoked (Stage 5). Added field.
+        "statuses": guardian.statuses(uid),
         "requests": [
             {"id": r["id"], "kind": r["kind"], "status": r["status"], "askedAt": _iso(r["asked_at"])}
             for r in guardian.requests(uid)
@@ -71,7 +74,7 @@ def player_view(uid: str) -> dict:
         # Texts are a placeholder (sms.py) until a provider is chosen. The app shows
         # the interim tick while this is false.
         "textsLive": sms.live(),
-        "selfConfirm": settings().guardian_self_confirm and not sms.live(),
+        "selfConfirm": guardian.self_confirm_counts(uid),
     }
 
 
@@ -171,19 +174,20 @@ def guardian_page(uid: str) -> dict:
     p, age = _child(uid)
     g = guardian.get(uid)
     assert g is not None
-    d = details.get(uid)
     reqs = guardian.requests(uid)
     return {
+        # Only what the guardian needs to recognise the request (spec §12):
+        # no town, no school, no training, health, reviews or videos.
         "child": {
             "firstName": _first(p["display_name"]),
             "fullName": p["display_name"],
             "ageGroup": AGE_LABEL[age_band(age)] if age is not None else None,
-            "town": d["town"],
             "region": p["region"],
         },
         "guardian": {"name": g["name"], "relation": g["relation"]},
         "status": guardian.status(uid),
         "permissions": guardian.permissions(uid, age),
+        "statuses": guardian.statuses(uid),
         "pending": [
             {"id": r["id"], "kind": r["kind"], "askedAt": _iso(r["asked_at"])}
             for r in reqs
@@ -200,9 +204,10 @@ def guardian_page(uid: str) -> dict:
         ],
         "prefs": g["prefs"] or {},
         "alwaysOn": [
-            "No messages from anyone",
-            "Contact comes to you first",
-            "Only the region is shown, never the town",
+            "No direct messages from anyone",
+            "No photo on the shared player card",
+            "No way for anyone to contact them through Tracka",
+            "Only the region is shown, never the town or school",
         ],
     }
 
@@ -227,6 +232,8 @@ def send_page_code(code: str) -> dict:
         raise HTTPException(404, "This link doesn't work.")
     if guardian.can_resend(g) is not None:
         raise HTTPException(429, "We just sent a code. Give it a minute.")
+    if guardian.codes_today(g["user_id"]) >= guardian.CODES_PER_DAY:
+        raise HTTPException(429, "Too many codes today. Try again tomorrow.")
     guardian.send_code(g["user_id"])
     return {"sentTo": sms.mask(g["phone"])}
 
@@ -260,7 +267,10 @@ def decide(code: str, body: DecideIn, x_guardian_session: str | None = Header(No
         raise HTTPException(422, "Please agree to the terms and privacy policy first.")
     if body.kind != "account" and body.yes and guardian.status(uid) != "approved":
         raise HTTPException(409, "Approve the account first.")
-    guardian.decide(uid, body.kind, body.yes, via="page", relation=body.relation)
+    try:
+        guardian.decide(uid, body.kind, body.yes, via="page", relation=body.relation)
+    except guardian.NotAGuardian as exc:
+        raise HTTPException(422, str(exc)) from None
     log.info("guardian.decided", user_id=uid, kind=body.kind, yes=body.yes, via="page")
     if body.kind == "delete" and body.yes:
         return _delete_by_guardian(uid)
@@ -291,6 +301,40 @@ class PrefsIn(Body):
 def prefs(code: str, body: PrefsIn, x_guardian_session: str | None = Header(None)) -> dict:
     uid = _session(code, x_guardian_session)
     guardian.set_prefs(uid, {to_camel(k): v for k, v in body.model_dump(exclude_none=True).items()})
+    return guardian_page(uid)
+
+
+class PermissionsIn(Body):
+    """The guardian's changes, confirmed together (spec §12: Confirm changes)."""
+
+    post: bool | None = None
+    share_card: bool | None = None
+    search: bool | None = None
+    games: bool | None = None
+
+
+@router.patch("/g/{code}/permissions")
+def set_permissions(code: str, body: PermissionsIn, x_guardian_session: str | None = Header(None)) -> dict:
+    """Change several permissions at once. Each one stays independent: a yes to
+    sharing the card says nothing about posting or search."""
+    uid = _session(code, x_guardian_session)
+    if guardian.status(uid) != "approved":
+        raise HTTPException(409, "Approve the account first.")
+    _, age = _child(uid)
+    now_ = guardian.permissions(uid, age)
+    for kind, yes in body.model_dump(exclude_none=True).items():
+        if now_.get(to_camel(kind)) != yes:
+            guardian.decide(uid, kind, yes, via="page")
+            log.info("guardian.decided", user_id=uid, kind=kind, yes=yes, via="page")
+    return guardian_page(uid)
+
+
+@router.post("/g/{code}/sharing-off")
+def sharing_off(code: str, x_guardian_session: str | None = Header(None)) -> dict:
+    """Turn off posting, the card, search and games. The account stays approved."""
+    uid = _session(code, x_guardian_session)
+    guardian.sharing_off(uid)
+    log.info("guardian.sharing_off", user_id=uid)
     return guardian_page(uid)
 
 
@@ -331,7 +375,14 @@ def sms_inbound(body: InboundIn, x_sms_secret: str | None = Header(None)) -> dic
         (r for r in guardian.requests(g["user_id"]) if r["status"] in ("pending", "expired")), None
     )
     kind = pending["kind"] if pending else "account"
-    guardian.decide(g["user_id"], kind, yes, via="text")
+    try:
+        guardian.decide(g["user_id"], kind, yes, via="text")
+    except guardian.NotAGuardian:
+        sms.sender().send(
+            g["phone"],
+            f"Only a parent or legal guardian can approve this account. Open {guardian.link(code)} to confirm who you are.",
+        )
+        return {"ok": False}
     if kind == "delete" and yes:
         _delete_by_guardian(g["user_id"])
         return {"ok": True, "kind": kind, "yes": yes}

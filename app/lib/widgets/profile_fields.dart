@@ -66,6 +66,7 @@ class ProfileDraft {
         if (region != null) 'region': region,
         if (town.trim().isNotEmpty) 'town': town.trim(),
         if (level != null) 'level': level,
+        if (club.trim().isNotEmpty) 'club': club.trim(),
         if (goal != null) 'goal': goal,
         if (positionOrder.isNotEmpty) 'positions': positionOrder,
         if (style != null) 'style': style,

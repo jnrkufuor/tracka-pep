@@ -24,6 +24,11 @@ os.environ["PEP_ENV"] = "test"
 os.environ["COACH_API_KEY"] = "test-key"
 os.environ["COACH_WEBHOOK_SECRET"] = "test-secret"
 os.environ["PEP_LEARNED_SCORER_PATH"] = str(_tmp / "no-scorer.joblib")
+# Under-18 sign-up is paused by default (UX spec v1.1, D1). Tests run as
+# controlled testing with everyone on the list; test_under18_signup.py checks
+# the other modes.
+os.environ["PEP_UNDER18_SIGNUP"] = "testing"
+os.environ["PEP_UNDER18_TESTERS"] = '["*"]'
 
 
 @pytest.fixture(autouse=True)

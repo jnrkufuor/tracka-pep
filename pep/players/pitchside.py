@@ -54,9 +54,9 @@ from sqlalchemy import (
 from .. import db
 from ..errors import EMAIL, PHONE
 from ..scoring.norms import age_band, standing
-from ..storage import storage
+from ..storage import SHARED_LINK_SECONDS, storage
 from . import auth, card, details, guardian, store
-from .skill_areas import AGE_LABEL, band_for
+from .skill_areas import AGE_LABEL, SHOW_BANDS, band_for
 
 DATA = Path(__file__).resolve().parent.parent / "data" / "challenges.json"
 REPORTS_TO_HIDE = 3
@@ -226,7 +226,7 @@ def author(uid: str) -> dict:
 
 
 def _link(key: str, base: str) -> str:
-    u = storage().url(key)
+    u = storage().url(key, expires_s=SHARED_LINK_SECONDS)  # D2: five minutes
     return base.rstrip("/") + u if u.startswith("/") else u
 
 
@@ -257,10 +257,12 @@ def _post_views(rows: list[dict], viewer: str, base: str) -> list[dict]:
     }
     vids = {
         r["id"]: r
-        for r in _rows(
-            select(store.videos.c.id, store.videos.c.video_key, db.jobs.c.thumb_key)
-            .select_from(store.videos.outerjoin(db.jobs, store.videos.c.job_id == db.jobs.c.id))
-            .where(store.videos.c.id.in_([r["video_id"] for r in rows]))
+        for r in store.with_covers(
+            _rows(
+                select(store.videos.c.id, store.videos.c.video_key, db.jobs.c.thumb_key)
+                .select_from(store.videos.outerjoin(db.jobs, store.videos.c.job_id == db.jobs.c.id))
+                .where(store.videos.c.id.in_([r["video_id"] for r in rows]))
+            )
         )
     }
     authors: dict[str, dict] = {}
@@ -319,6 +321,30 @@ def feed(viewer: str, tab: str, base: str, before: str | None = None) -> list[di
     return _post_views(rows[:PAGE], viewer, base)
 
 
+def saved_posts(viewer: str, base: str) -> list[dict]:
+    """
+    The posts this player saved (Me › Activity, Home's saved card; UX spec
+    v1.1 Stage 1). The same rules as the feed, checked now, not when they
+    saved it: a post that was hidden or taken down, whose author they
+    blocked or reported, or whose guardian has since said no to posting, is
+    left out. The save itself stays, so it comes back if the post does.
+    Newest post first (saves don't record when they were made).
+    """
+    q = (
+        select(posts)
+        .select_from(posts.join(saves, saves.c.post_id == posts.c.id))
+        .where(saves.c.user_id == viewer, posts.c.hidden.is_(False))
+        .order_by(posts.c.created_at.desc())
+        .limit(PAGE)
+    )
+    rows = _rows(q)
+    hide = blocked_between(viewer)
+    reported = {r["post_id"] for r in _rows(select(reports.c.post_id).where(reports.c.user_id == viewer))}
+    rows = [r for r in rows if r["user_id"] not in hide and r["id"] not in reported]
+    allowed = {u: can_post(u) for u in {r["user_id"] for r in rows}}
+    return _post_views([r for r in rows if allowed[r["user_id"]]], viewer, base)
+
+
 # ---------------------------------------------------------------- challenges
 
 
@@ -344,6 +370,8 @@ def challenges_view(uid: str) -> dict:
         return out
 
     def band(metric: str, x: float | None) -> str | None:
+        if not SHOW_BANDS:  # unvalidated norms stay hidden (UX spec v1.1, D3)
+            return None
         st = standing(metric, x, age, sex) if x is not None else None
         return card.BAND_WORDS[band_for(st.percentile)] if st else None
 
@@ -396,7 +424,7 @@ def challenges_view(uid: str) -> dict:
         },
         "fun": [c | {"playersIn": fun_counts.get(c["id"], 0)} for c in catalogue()["fun"]],
         "past": past,
-        "comparedWith": f"{AGE_LABEL[age_band(age)]} players",
+        "comparedWith": f"{AGE_LABEL[age_band(age)]} players" if SHOW_BANDS else "",
     }
 
 
@@ -486,10 +514,17 @@ def attempt_result(uid: str, video_id: str) -> dict | None:
         "thisTry": this,
         "lastBest": last_best,
         "newBest": new_best,
-        "average": round(sum(everyone) / len(everyone), 1) if everyone else None,
-        "best": _best(everyone, lower),
+        # Other players' average and best are unvalidated comparisons: kept here
+        # (the maths stays) but not sent while SHOW_BANDS is off (D3, Stage 5).
+        # The keys stay, empty, so installed apps keep working.
+        "average": (round(sum(everyone) / len(everyone), 1) if everyone else None) if SHOW_BANDS else None,
+        "best": _best(everyone, lower) if SHOW_BANDS else None,
         "players": len(everyone),
-        "shown": {"thisTry": show(this), "lastBest": show(last_best), "best": show(_best(everyone, lower))},
+        "shown": {
+            "thisTry": show(this),
+            "lastBest": show(last_best),
+            "best": show(_best(everyone, lower)) if SHOW_BANDS else None,
+        },
     }
 
 
@@ -605,27 +640,38 @@ def create_post(body: PostIn, req: Request, user: dict = Depends(auth.current_us
     v = store.get_video(user["id"], body.video_id)
     if v is None:
         raise HTTPException(404, "Video not found.")
-    if v.get("status") != "READY":
-        raise HTTPException(409, "Wait until Pep has watched this clip.")
+    if store.video_status(v) == "FAILED":
+        raise HTTPException(409, "This clip couldn't be opened, so it can't be posted.")
     if _rows(select(posts.c.id).where(posts.c.video_id == body.video_id)):
         raise HTTPException(409, "You've already posted this clip.")
-    att = _rows(
-        select(challenge_attempts.c.challenge_id).where(challenge_attempts.c.video_id == body.video_id)
-    )
+    pid = add_post(user["id"], body.video_id, body.caption)
+    return _post_views(_rows(select(posts).where(posts.c.id == pid)), user["id"], str(req.base_url))[0]
+
+
+def add_post(uid: str, video_id: str, caption: str = "") -> str:
+    """
+    Put one of the player's clips on Pitchside and return the post's id.
+
+    Any clip that opened can be posted: Pep's review is optional (Stage 7b).
+    Before, only clips Pep had watched could go on Pitchside, so a clip saved
+    without Pep could never be posted. The caller checks permission (the
+    guardian's yes) and contact details first.
+    """
+    att = _rows(select(challenge_attempts.c.challenge_id).where(challenge_attempts.c.video_id == video_id))
     pid = str(uuid.uuid4())
     with db.engine().begin() as c:
         c.execute(
             insert(posts).values(
                 id=pid,
-                user_id=user["id"],
-                video_id=body.video_id,
-                caption=body.caption.strip(),
+                user_id=uid,
+                video_id=video_id,
+                caption=caption.strip(),
                 challenge_id=att[0]["challenge_id"] if att else None,
                 hidden=False,
                 created_at=now(),
             )
         )
-    return _post_views(_rows(select(posts).where(posts.c.id == pid)), user["id"], str(req.base_url))[0]
+    return pid
 
 
 def _post(pid: str) -> dict:
@@ -668,6 +714,11 @@ def give_respect(pid: str, user: dict = Depends(auth.current_user)) -> None:
 @router.delete("/posts/{pid}/respect", status_code=204)
 def take_respect(pid: str, user: dict = Depends(auth.current_user)) -> None:
     _toggle(respect, pid, user["id"], False)
+
+
+@router.get("/saved")
+def get_saved(req: Request, user: dict = Depends(auth.current_user)) -> dict:
+    return {"posts": saved_posts(user["id"], str(req.base_url))}
 
 
 @router.put("/posts/{pid}/save", status_code=204)
@@ -730,8 +781,10 @@ def search(
         a = author(uid) | {"following": uid in following}
         p = store.get_profile(uid)
         if (
-            (position and position not in (p["positions"] or []))
-            or (age_group and a.get("ageGroup") != age_group)
+            # Stage 7b: position and age group take several values, comma
+            # separated ("LW,RW"); one value works as before.
+            (position and not set(position.split(",")) & set(p["positions"] or []))
+            or (age_group and a.get("ageGroup") not in age_group.split(","))
             or (region and p["region"] != region)
             or (foot and p["foot"] != foot)
         ):

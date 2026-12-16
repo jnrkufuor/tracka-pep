@@ -48,7 +48,7 @@ def test_bad_values_are_rejected():
             assert client.patch("/v1/me", json=bad, headers=headers(h)).status_code == 422, bad
 
 
-def test_casual_and_looking_around_finish_without_positions_but_cant_upload(blank_video):
+def test_casual_and_looking_around_finish_without_positions_and_can_ask_about_a_video(blank_video):
     with TestClient(app) as client:
         h = signup(client)
         me = client.patch(
@@ -68,7 +68,13 @@ def test_casual_and_looking_around_finish_without_positions_but_cant_upload(blan
         )
         with blank_video.open("rb") as f:
             r = client.post("/v1/videos", files={"video": ("c.mp4", f, "video/mp4")}, headers=headers(h))
-        assert r.status_code == 409  # Pep needs positions to score a clip
+        # Stage 3 refinement: one-off feedback needs no position for Casual and
+        # Explore (the pipeline scores without a role). Planning goals still ask.
+        assert r.status_code == 202, r.text
+        client.patch("/v1/me", json={"goal": "school"}, headers=headers(h))
+        with blank_video.open("rb") as f:
+            r = client.post("/v1/videos", files={"video": ("c.mp4", f, "video/mp4")}, headers=headers(h))
+        assert r.status_code == 409
 
 
 def test_kit_and_voice_settings():

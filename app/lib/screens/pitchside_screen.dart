@@ -10,12 +10,17 @@ import '../theme/theme.dart';
 import '../widgets/board.dart';
 import '../widgets/ds.dart';
 import '../widgets/pep.dart';
+import '../widgets/reels_row.dart';
 import 'feed_screens.dart';
 import 'games_screens.dart' show GameScreen, GamesNearYou, PitchGamesScreen;
 import 'home_screen.dart' show openUpload;
+import 'saved_screen.dart';
 
-/// Pitchside: the Feed, weekly challenges, places to play near you, and
-/// opportunities (later). Canvas: Pitchside and "Feed button".
+/// Pitchside: the Feed, weekly challenges and places to play near you: one
+/// shared place for every goal (UX spec v1.1 §8). Saved posts sit by search.
+/// No comments, and nothing that isn't real yet: the old "Opportunities"
+/// placeholder is gone until checked opportunities exist (Stage 4).
+/// Canvas: Pitchside and "Feed button".
 ///
 /// At the top, the Feed is a big picture card. As soon as you scroll, a small
 /// Feed button waits bottom-right: a little phone (white frame, a blurred
@@ -29,14 +34,13 @@ class PitchsideScreen extends StatefulWidget {
   State<PitchsideScreen> createState() => _PitchsideScreenState();
 }
 
-enum _Section { challenges, near, opportunities }
+enum _Section { challenges, near }
 
 class _PitchsideScreenState extends State<PitchsideScreen> {
   _Section section = _Section.challenges;
   ChallengesState? challenges;
   List<Pitch>? pitches;
-  String? feedThumb;
-  int feedCount = 0;
+  List<FeedPost> feed = const [];
   bool failed = false;
   bool scrolled = false;
 
@@ -62,10 +66,7 @@ class _PitchsideScreenState extends State<PitchsideScreen> {
     try {
       final f = await api.feed();
       if (mounted) {
-        setState(() {
-          feedThumb = f.posts.firstOrNull?.thumbnailUrl;
-          feedCount = f.posts.length;
-        });
+        setState(() => feed = f.posts);
       }
     } catch (_) {}
   }
@@ -91,60 +92,26 @@ class _PitchsideScreenState extends State<PitchsideScreen> {
               child: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 170), children: [
                 Row(children: [
                   Expanded(child: EnterFade(child: Text('Pitchside', style: Theme.of(context).textTheme.headlineLarge?.copyWith(fontSize: 30)))),
+                  BRoundButton(icon: 'bookmark', label: 'Saved posts', onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SavedScreen()))),
+                  const SizedBox(width: 8),
                   BRoundButton(icon: 'search', label: 'Search players', onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SearchScreen()))),
                 ]),
-                const SizedBox(height: 18),
-                Semantics(
-                  button: true,
-                  label: 'Feed: videos from players your age and the ones you follow',
-                  excludeSemantics: true,
-                  child: Pressable(
-                    onTap: _feed,
-                    // Canvas "Watch card": same layout as Today on Home, a frosted play.
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(Tk.rCard),
-                      child: SizedBox(
-                        height: 300,
-                        child: Stack(fit: StackFit.expand, children: [
-                          // The photo drifts slowly behind the words.
-                          DriftingPhoto(
-                            child: feedThumb != null
-                                ? Image.network(feedThumb!, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Image.asset(Modules.photos['wall']!, fit: BoxFit.cover))
-                                : Image.asset(Modules.photos['wall']!, fit: BoxFit.cover),
-                          ),
-                          const DecoratedBox(
-                            decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x33000000), Color(0xDD000000)])),
-                          ),
-                          Positioned(left: 20, top: 18, child: Text('WATCH', style: TType.eyebrow.copyWith(color: Colors.white))),
-                          Positioned(
-                            left: 20,
-                            right: 20,
-                            bottom: 20,
-                            child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                              Expanded(
-                                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                                  const Text('Watch others play', style: TextStyle(fontFamily: TType.display, fontSize: 30, height: 1.02, fontWeight: FontWeight.w600, color: Colors.white)),
-                                  const SizedBox(height: 8),
-                                  const Text('The best videos on Tracka, and from players you follow', style: TextStyle(fontSize: 14, height: 1.4, color: Color(0xCCFFFFFF))),
-                                  const SizedBox(height: 12),
-                                  IconDetail('clip', feedCount == 1 ? '1 new video' : '$feedCount new videos', color: Colors.white, size: 13),
-                                ]),
-                              ),
-                              const SizedBox(width: 12),
-                              GlassButton(icon: 'play', label: 'Open the feed', size: 58, onTap: _feed),
-                            ]),
-                          ),
-                        ]),
-                      ),
-                    ),
+                const SizedBox(height: 14),
+                // Videos first (Reels-style): the real feed, swiped sideways.
+                // Nothing yet: one quiet row into the feed instead of a big
+                // empty picture.
+                if (feed.isNotEmpty)
+                  ReelsRow(title: 'Trending', posts: feed, onSeeAll: _feed)
+                else
+                  Panel(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                    child: BRow(icon: 'play', title: 'Watch others play', sub: 'The best videos on Tracka', chevron: true, onTap: _feed),
                   ),
-                ),
                 const SizedBox(height: 18),
                 SingleChips<_Section>(
                   options: const {
                     _Section.challenges: 'Challenges',
                     _Section.near: 'Near you',
-                    _Section.opportunities: 'Opportunities',
                   },
                   value: section,
                   onChanged: (s) => setState(() => section = s),
@@ -166,14 +133,13 @@ class _PitchsideScreenState extends State<PitchsideScreen> {
                           key: const ValueKey('n'),
                           child: _Near(pitches: pitches, onChanged: (p) => setState(() => pitches = p)),
                         ),
-                      _Section.opportunities => const KeyedSubtree(key: ValueKey('o'), child: _Opportunities()),
                     },
                   ),
               ]),
             ),
           ),
           // Above the frosted tab bar, which the screen scrolls under.
-          Positioned(right: 16, bottom: 16 + MediaQuery.paddingOf(context).bottom, child: _FeedButton(folded: scrolled, thumb: feedThumb, onTap: _feed)),
+          Positioned(right: 16, bottom: 16 + MediaQuery.paddingOf(context).bottom, child: _FeedButton(folded: scrolled, thumb: feed.firstOrNull?.thumbnailUrl, onTap: _feed)),
         ]),
       ),
     );
@@ -366,7 +332,7 @@ class ChallengeList extends StatelessWidget {
             label: 'Just for fun',
             title: f.name,
             details: [('users', count(f.playersIn)), ('clock', 'Any time')],
-            onTap: () => openUpload(context, challenge: f.id, title: f.name).then((_) => reload()),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ChallengeRecordScreen.forFun(f))).then((_) => reload()),
           ),
         ]
       else if (c.fun.isNotEmpty) ...[
@@ -395,7 +361,7 @@ class ChallengeList extends StatelessWidget {
                       label: 'Just for fun',
                       title: f.name,
                       details: [('users', count(f.playersIn)), ('clock', 'Any time')],
-                      onTap: () => openUpload(context, challenge: f.id, title: f.name).then((_) => reload()),
+                      onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ChallengeRecordScreen.forFun(f))).then((_) => reload()),
                     ),
                   ),
                 ),
@@ -416,7 +382,6 @@ class PastChallenges extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Band? band(String? label) => Band.values.where((b) => b.label == label).firstOrNull;
     return Panel(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
       child: Column(children: [
@@ -434,7 +399,6 @@ class PastChallenges extends StatelessWidget {
               ),
               Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
                 if (p.best != null) Text(p.best!, style: TType.stat.copyWith(fontSize: 18, color: Tk.ink)),
-                if (band(p.band) != null) ...[const SizedBox(height: 6), BandPill(band(p.band)!)],
               ]),
             ]),
           ),
@@ -559,7 +523,7 @@ class _AllChallengesScreenState extends State<AllChallengesScreen> {
           ChallengeList(state: x, reload: _load, funTitle: 'Just for fun', list: true),
           const BLab('Your past challenges'),
           if (x.past.isEmpty) const EmptyNote('None yet.') else PastChallenges(past: x.past),
-          InfoNote('Compared with ${x.comparedWith.isEmpty ? 'players your age' : x.comparedWith} who tried it. Your attempts stay private unless you post them.'),
+          const InfoNote('Your best from your own attempts. Your attempts stay private unless you post them.'),
         ],
       ],
     );
@@ -570,14 +534,29 @@ class _AllChallengesScreenState extends State<AllChallengesScreen> {
 /// do in numbered steps, a safety note, then Start. Pep counts your try from
 /// the video; it stays private unless you post it.
 class ChallengeRecordScreen extends StatelessWidget {
-  const ChallengeRecordScreen({super.key, required this.challenge});
+  const ChallengeRecordScreen({super.key, required this.challenge, this.fun = false});
 
   final WeeklyChallenge challenge;
 
+  /// A "just for fun" challenge (Stage 7b): the same page as the challenge of
+  /// the week, so every challenge opens the same way. It has no Tracka drill,
+  /// so Pep doesn't count it.
+  final bool fun;
+
+  /// The same page for a fun challenge.
+  static Widget forFun(({String id, String name, String how, int playersIn}) f) => ChallengeRecordScreen(
+        fun: true,
+        challenge: WeeklyChallenge(id: f.id, name: f.name, group: 'Just for fun', how: f.how, drill: '', endsOn: DateTime(2100), steps: [f.how], playersIn: f.playersIn),
+      );
+
   @override
   Widget build(BuildContext context) => BPage(
+        // The inner-page template (Round 3).
+        eyebrow: fun ? 'Just for fun' : 'Challenge of the week',
+        title: challenge.name,
+        sub: fun ? 'Any time' : 'Ends ${DateFormat('EEEE d MMMM').format(challenge.endsOn)}',
         children: [
-          ChallengeAura(challenge: challenge, big: true, label: 'Challenge of the week'),
+          ChallengeAura(challenge: challenge, big: true, label: fun ? 'Just for fun' : 'Challenge of the week'),
           if (challenge.best != null || challenge.tries > 0)
             Panel(
               child: Row(children: [
@@ -598,7 +577,7 @@ class ChallengeRecordScreen extends StatelessWidget {
                       width: 30,
                       height: 30,
                       alignment: Alignment.center,
-                      decoration: const BoxDecoration(shape: BoxShape.circle, color: Tk.bg),
+                      decoration: GlassCircle.decoration,
                       child: Text('${i + 1}', style: TType.rowTitle.copyWith(fontSize: 13, color: context.accent.main)),
                     ),
                     const SizedBox(width: 12),
@@ -608,9 +587,12 @@ class ChallengeRecordScreen extends StatelessWidget {
             ]),
           ),
           const SafetyNote(SafetyNote.drill),
-          const InfoNote('Pep counts your try from your video. It stays private unless you post it.'),
+          InfoNote(fun ? 'Film your try. It stays private unless you post it.' : 'Pep counts your try from your video. It stays private unless you post it.'),
         ],
-        bottom: BCta('Start', onTap: () => openUpload(context, drill: challenge.drill, challenge: challenge.id, title: challenge.name)),
+        bottom: BCta('Start',
+            onTap: () => fun
+                ? openUpload(context, challenge: challenge.id, title: challenge.name)
+                : openUpload(context, drill: challenge.drill, challenge: challenge.id, title: challenge.name)),
       );
 }
 
@@ -757,32 +739,6 @@ class _Near extends StatelessWidget {
 
 }
 
-// ---------------------------------------------------------------- opportunities
-
-class _Opportunities extends StatelessWidget {
-  const _Opportunities();
-
-  @override
-  Widget build(BuildContext context) {
-    final s = context.watch<AppState>();
-    return Panel(
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('Trials, academy open days and school trials', style: TType.rowTitle.copyWith(color: Tk.ink)),
-        const SizedBox(height: 6),
-        const Text("Coming later. They'll show here when they're near you. Only real, checked opportunities.",
-            style: TextStyle(fontSize: 13.5, height: 1.45, color: Tk.muted)),
-        const SizedBox(height: 8),
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          title: const Text("Tell me when there's one near me"),
-          value: s.settings.notifyOpportunities,
-          onChanged: (v) => s.saveSettings({'notifyOpportunities': v}),
-        ),
-      ]),
-    );
-  }
-}
-
 // ---------------------------------------------------------------- one try
 
 /// Pep counted it (canvas: "10 · Pep counted it"): the challenge card with
@@ -839,7 +795,7 @@ class _ChallengeResultScreenState extends State<ChallengeResultScreen> {
     final week = ch?.thisWeek;
     final isThisWeek = week != null && week.id == x.challengeId;
     // Bars are scaled so the best number is the longest (for a time, the shortest time).
-    final values = [x.thisTry, x.lastBest, x.average].whereType<double>().toList();
+    final values = [x.thisTry, x.lastBest].whereType<double>().toList();
     double frac(double? v) {
       if (v == null || values.isEmpty) return 0;
       final top = values.reduce((a, b) => a > b ? a : b);
@@ -878,7 +834,10 @@ class _ChallengeResultScreenState extends State<ChallengeResultScreen> {
             child: SizedBox(
               width: 64,
               height: 64,
-              child: isThisWeek && week.image != null ? Image.network(week.image!, fit: BoxFit.cover) : Image.asset(Modules.photoFor(x.name), fit: BoxFit.cover),
+              child: isThisWeek && week.image != null
+                  // A missing picture falls back to the challenge's own photo (Stage 6).
+                  ? Image.network(week.image!, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Image.asset(Modules.photoFor(x.name), fit: BoxFit.cover))
+                  : Image.asset(Modules.photoFor(x.name), fit: BoxFit.cover),
             ),
           ),
           const SizedBox(width: 14),
@@ -936,16 +895,14 @@ class _ChallengeResultScreenState extends State<ChallengeResultScreen> {
         if (x.counting)
           const BPepNote(mood: PepMood.watching, text: "I'm watching your video. Your number and how it compares show here in a few minutes.")
         else ...[
-          const BLab('How it compares'),
+          // Your own results only (UX spec v1.1 §8: personal best and your
+          // previous comparable result; no averages of other players).
+          const BLab('Against your own best'),
           Panel(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               bar('This try', x.thisTry, mine: true),
               bar('Your last best', x.lastBest),
-              bar('Challenge average', x.average),
-              if (x.best != null) ...[
-                const SizedBox(height: 6),
-                IconDetail('trophy', 'Challenge best: ${x.show(x.best)} · ${x.players} player${x.players == 1 ? '' : 's'} this week', size: 12.5),
-              ],
+
             ]),
           ),
           BPepNote(

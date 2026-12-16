@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 
 import '../api/models.dart';
 import '../state/app_state.dart';
+import '../state/goal_config.dart';
 import '../theme/theme.dart';
 import '../widgets/board.dart';
 import '../widgets/clip_card.dart';
@@ -18,7 +19,12 @@ import '../widgets/profile_fields.dart';
 import '../widgets/skill_areas_view.dart';
 import 'card_screens.dart';
 import 'games_screens.dart' show WhereYouPlay;
-import 'pep_screen.dart' show FocusScreen, TestScreen;
+import 'feed_screens.dart' show FeedScreen;
+import 'pep_destinations.dart' show planIsOn;
+import 'pep_screen.dart' show NumbersScreen;
+import 'pitchside_screen.dart' show AllChallengesScreen;
+import 'saved_screen.dart';
+import 'training_screens.dart' show SessionsScreen;
 import 'settings_screen.dart';
 import 'videos_screen.dart';
 
@@ -27,7 +33,10 @@ import 'videos_screen.dart';
 /// what you're working towards, your details, and who can see your profile.
 /// Private by default; bands, never a 0-100 score.
 class ProfileScreen extends StatefulWidget {
-  const ProfileScreen({super.key});
+  const ProfileScreen({super.key, this.initialTab});
+
+  /// Open on this destination: growth (Skills), clips, activity or about.
+  final String? initialTab;
 
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
@@ -40,8 +49,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
   /// Where you play: the pitches of your games (canvas: Me for casual players).
   List<Place> places = const [];
 
-  /// Skills · Videos · About (canvas Me: "tap Growth, Clips, About").
-  String tab = 'growth';
+  /// Skills · Videos · Activity · About (UX spec v1.1 §9). Null: the default
+  /// for this player (Skills when there's evidence, else Videos).
+  String? tab;
+
+  /// Activity counts (existing records only: no new history system, D7).
+  int? savedCount;
+  int? triedCount;
 
   /// Videos tab: all | feed | portfolio (one list with a dropdown).
   String videoView = 'all';
@@ -54,7 +68,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     super.didChangeDependencies();
     final v = TabVisit.of(context);
     if (v != null && _visit != null && v != _visit) {
-      tab = 'growth';
+      tab = null;
       videoView = 'all';
     }
     _visit = v;
@@ -63,6 +77,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   void initState() {
     super.initState();
+    tab = widget.initialTab;
     _load();
   }
 
@@ -80,19 +95,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
       final g = await api.games();
       if (mounted) setState(() => places = g.places);
     } catch (_) {}
+    try {
+      final sv = await api.saved();
+      if (mounted) setState(() => savedCount = sv.length);
+    } catch (_) {}
+    try {
+      final ch = await api.challenges();
+      if (mounted) setState(() => triedCount = ch.past.length);
+    } catch (_) {}
   }
 
   void _go(Widget page) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => page)).then((_) => _load());
   void _portfolio() => _go(const PortfolioScreen());
 
-  static const _goals = {
-    'fun': 'Play more, have fun',
-    'school': 'Make my school team',
-    'academy': 'Get into an academy',
-    'standout': 'Stand out where I play',
-    'better': 'Just get better',
-    'looking': 'Just looking around',
-  };
+  // Goal names come from the shared goal configuration (state/goal_config.dart).
+  static final _goals = {for (final g in goalConfigs.values) g.id: g.label};
   static const _levelWords = {'fun': 'Just for fun', 'amateur': 'Amateur league', 'school': 'School team', 'club': 'Local club', 'academy': 'Academy', 'pro': 'Semi-pro or pro'};
   static const _weak = ['Hard to use', 'Simple passes', 'OK for short passes', 'Good for most things', 'Strong as my best'];
 
@@ -104,10 +121,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final c = card;
     final areas = s.coach?.skillAreas;
     final seen = (areas?.measured ?? 0) > 0 || (focus?.bests.isNotEmpty ?? false);
-    // Goal "just looking around" (canvas: Me for players just looking around):
-    // no player card yet, just you, your clips, and the door to a goal.
-    if (me.profile.goal == 'looking') return _explorer(s, me.profile);
     final p = me.profile;
+    final explorer = p.goal == 'looking';
+    // Explore (D6): a community profile, with the player card only if they
+    // turned it on, or already had one before switching (it's kept, private).
+    final hasCard = !explorer || (s.settings.playerCard ?? p.positions.isNotEmpty);
+    // Skills only where development is on and relevant, never an empty grid
+    // for a Casual or Explore player (spec §9).
+    // Find my game and Get discovered too: Pep's measurements are optional
+    // there (Stage 7), so Skills appears once there's something measured.
+    final skills = !explorer && (!const ['fun', 'play', 'discover'].contains(p.goal) || seen);
+    final discover = p.goal == 'discover';
+    final shown = tab ?? (skills && seen ? 'growth' : 'clips');
+    final tabs = {if (skills) 'growth': 'Skills', 'clips': 'Videos', 'activity': 'Activity', 'about': 'About'};
+    final current = tabs.containsKey(shown) ? shown : 'clips';
+    if (!hasCard) return _explorer(s, p, tabs, current);
     final cc = c?.card;
     final shirt = cc?.shirtName ?? p.shirtName ?? p.displayName;
     // The card shows the first name small and the last name big, from the
@@ -120,8 +148,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final children = <Widget>[
       Row(children: [
         Expanded(child: Text('Me', style: Theme.of(context).textTheme.headlineLarge?.copyWith(fontSize: 30))),
-        BRoundButton(icon: 'share', label: 'Share your card', onTap: () => _go(const ShareCardScreen())),
-        const SizedBox(width: 8),
+        // Share only when it's allowed (spec §9: "share when eligible"; under 18
+        // that means the guardian said yes to card sharing).
+        if (me.can('shareCard')) ...[
+          BRoundButton(icon: 'share', label: 'Share your card', onTap: () => _go(const ShareCardScreen())),
+          const SizedBox(width: 8),
+        ],
         BRoundButton(icon: 'gear', label: 'Settings', onTap: () => _go(const SettingsScreen())),
       ]),
       PlayerCardHero(
@@ -136,47 +168,52 @@ class _ProfileScreenState extends State<ProfileScreen> {
           if (p.town?.isNotEmpty ?? false) p.town! else if ((cc?.region ?? p.region) != null) cc?.region ?? p.region!,
         ].join(', '),
         photo: p.photoUrl,
-        // The back of the card (tap to turn it): style, strengths, growth areas.
+        // Stage 7b: the card is a summary. Front: name and age. Back (tap
+        // to turn it): style and the details that used to sit under it.
+        age: p.age,
         style: cc?.style ?? p.style,
-        strengths: [
-          for (final g in areas?.groups ?? const <SkillGroup>[])
-            for (final i in g.items)
-              if (i.measured && const ['standout', 'strong', 'above'].contains(i.band)) i.name,
-        ].take(3).toList(),
-        growth: [
-          for (final g in areas?.groups ?? const <SkillGroup>[])
-            for (final i in g.items)
-              if (i.measured && i.key && const ['below', 'average'].contains(i.band)) i.name,
-        ].take(2).toList(),
-        onSkills: () => setState(() => tab = 'growth'),
+        facts: [
+          // The group from the same age, always (server: scoring/norms.age_band).
+          ('Age', p.age == null ? '–' : '${p.age} (${ageGroupFor(p.age!)})'),
+          ('Foot', p.foot == null ? '–' : cap(p.foot!)),
+          ('Height', p.heightM == null ? '–' : '${p.heightM!.toStringAsFixed(2)} m'),
+          ('Level', cc?.level ?? '–'),
+          ('Positions', p.positions.isEmpty ? '–' : p.positions.join(', ')),
+        ],
       ),
-      FactsGrid(facts: [
-        ('Age', p.age == null ? '–' : '${p.age}${cc?.ageGroup == null ? '' : ' (${cc!.ageGroup})'}'),
-        ('Foot', p.foot == null ? '–' : cap(p.foot!)),
-        ('Height', p.heightM == null ? '–' : '${p.heightM!.toStringAsFixed(2)} m'),
-        ('Level', cc?.level ?? '–'),
-        ('Positions', p.positions.isEmpty ? '–' : p.positions.join(', ')),
-        ('Style', cc?.style ?? p.style ?? '–'),
-      ]),
-      BSeg<String>(
-        options: const {'growth': 'Skills', 'clips': 'Videos', 'about': 'About'},
-        value: tab,
-        onChanged: (v) => setState(() => tab = v),
-      ),
-      ...switch (tab) {
-        'clips' => _clips(s),
-        'about' => _about(me.profile),
-        _ => [
-            if (!seen) ...[
-              const BPepNote(mood: PepMood.watching, title: "I haven't seen you play yet", text: "Do your first tests and I'll start filling this in."),
-              BCta('Start your first test', onTap: () {
-                final t = focus?.nextTest;
-                _go(t == null ? const FocusScreen() : TestScreen(drill: t.drill, name: t.name));
-              }),
-            ],
-            ..._growth(areas),
-          ],
-      },
+      // Get discovered: the profile is the point, so its tools sit right
+      // under the card. Sharing never waits for anything else (under 18 the
+      // guardian's yes is still needed: ShareCardScreen says so).
+      if (discover)
+        Panel(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+          child: Column(children: [
+            BRow(
+              icon: 'eye2',
+              title: 'Preview your card',
+              sub: 'Exactly what people see when you share it',
+              chevron: true,
+              onTap: cc == null ? null : () => _go(PublicCardScreen(card: cc)),
+            ),
+            BRow(
+              icon: 'star',
+              title: 'Your portfolio',
+              sub: 'Pick the videos that show how you play',
+              chevron: true,
+              onTap: () => _go(const PortfolioScreen()),
+            ),
+            BRow(
+              icon: 'share',
+              title: 'Share your card',
+              sub: me.can('shareCard') ? 'With a coach, a club or anyone you choose' : 'Under 18: your guardian says yes first',
+              chevron: true,
+              divider: false,
+              onTap: () => _go(const ShareCardScreen()),
+            ),
+          ]),
+        ),
+      BSeg<String>(options: tabs, value: current, onChanged: (v) => setState(() => tab = v)),
+      ..._tab(s, current, areas, seen),
     ];
     return Scaffold(
       body: SafeArea(
@@ -193,15 +230,57 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  Widget _explorer(AppState s, Profile p) {
+  /// One of Me's four destinations (spec §9): Skills (evidence, not the plan:
+  /// that's Pep), Videos (one library: All, On your feed, Portfolio),
+  /// Activity (links to existing records) and About.
+  List<Widget> _tab(AppState s, String t, SkillAreas? areas, bool seen) => switch (t) {
+        'clips' => _clips(s),
+        'activity' => _activity(s),
+        'about' => _about(s.me!.profile),
+        _ => [
+            if (!seen)
+              BPepNote(
+                mood: PepMood.watching,
+                title: "I haven't seen you play yet",
+                text: 'Your skills fill in from your videos and tests. What to work on next is in Pep.',
+                onTap: () => s.openTab(2),
+              ),
+            ..._growth(areas),
+          ],
+      };
+
+  /// Activity (D7): a few doors to records that already exist. No new history.
+  List<Widget> _activity(AppState s) {
+    final posted = s.videos.where((v) => v.postId != null).length;
+    final w = s.week;
+    final sessionsDone = [for (final d in w?.days ?? const <WeekDay>[]) ...d.items.where((i) => i.isPep && i.status == 'done')].length;
+    final rows = <(String, Color, String, String, VoidCallback)>[
+      ('bookmark', Tk.gold, 'Saved posts', savedCount == null ? 'Videos you saved on Pitchside' : '$savedCount saved', () => _go(const SavedScreen())),
+      ('users', Tk.blue, 'Following feed', 'Videos from players you follow', () => _go(const FeedScreen(initialTab: 'following'))),
+      ('clip', Tk.green, 'Your posts on Pitchside', posted == 1 ? '1 video posted' : '$posted videos posted', () => setState(() {
+            tab = 'clips';
+            videoView = 'feed';
+          })),
+      ('trophy', Tk.gold, 'Challenges you tried', triedCount == null ? 'Your results, private unless posted' : '$triedCount tried', () => _go(const AllChallengesScreen())),
+      if (planIsOn(s)) ('cone', Tk.green, 'Sessions done this week', sessionsDone == 1 ? '1 session' : '$sessionsDone sessions', () => _go(const SessionsScreen())),
+    ];
+    return [
+      Panel(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+        child: Column(children: [
+          for (final (k, (icon, colour, title, sub, go)) in rows.indexed)
+            BRow(icon: icon, iconColor: colour, title: title, sub: sub, chevron: true, divider: k < rows.length - 1, onTap: go),
+        ]),
+      ),
+      const InfoNote('Only you see your activity.'),
+    ];
+  }
+
+  /// Explore without a player card (D6): a minimal community profile, the same
+  /// destinations minus Skills, and the card as an option, never a must.
+  Widget _explorer(AppState s, Profile p, Map<String, String> tabs, String current) {
     final a = context.accent;
     final initials = p.displayName.split(' ').where((x) => x.isNotEmpty).take(2).map((x) => x[0]).join().toUpperCase();
-    Widget stat(String n, String label) => Expanded(
-          child: Column(children: [
-            Text(n, style: const TextStyle(fontFamily: TType.display, fontSize: 22, fontWeight: FontWeight.w600, color: Tk.ink)),
-            Text(label, textAlign: TextAlign.center, style: bNote),
-          ]),
-        );
     final children = <Widget>[
       Row(children: [
         Expanded(child: Text('Me', style: Theme.of(context).textTheme.headlineLarge?.copyWith(fontSize: 30))),
@@ -218,28 +297,39 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ),
       ]),
       Panel(
-        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
-        child: Row(children: [
-          stat('${s.videos.length}', 'Your videos'),
-          stat('${s.videos.where((v) => v.status == 'READY').length}', 'Seen by Pep'),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(p.positions.isNotEmpty ? 'Your player card is hidden' : 'Want a player card?', style: TType.rowTitle.copyWith(fontSize: 15.5, color: Tk.ink)),
+          const SizedBox(height: 4),
+          Text(
+            p.positions.isNotEmpty
+                ? 'Your football details and videos are all kept. Show it again whenever you like.'
+                : "It's optional and private until you choose to share it. You can keep just looking around.",
+            style: bNote,
+          ),
+          const SizedBox(height: 12),
+          BCta(p.positions.isNotEmpty ? 'Show my player card' : 'Create my player card', ghost: true, onTap: () async {
+            try {
+              await s.saveSettings({'playerCard': true});
+            } catch (e) {
+              if (mounted) showToast(context, "Couldn't do that", detail: '$e', ok: false);
+            }
+          }),
         ]),
       ),
-      BLab('Your videos', link: 'See all', onLink: () => _go(const VideosScreen())),
-      if (s.videos.isEmpty) const EmptyNote('No videos yet.') else ClipCarousel(videos: s.videos.take(8).toList(), onChanged: _load),
-      WhereYouPlay(places: places),
-      BPepNote(
-        mood: PepMood.asking,
-        title: 'Want your own player card?',
-        text: "Pick a goal and I'll start guiding you. Your card, skills and portfolio show up here.",
-        onTap: () => _go(const EditProfileScreen()),
-      ),
-      BCta('Pick a goal', ghost: true, onTap: () => _go(const EditProfileScreen())),
+      BSeg<String>(options: tabs, value: current, onChanged: (v) => setState(() => tab = v)),
+      ..._tab(s, current, null, false),
     ];
     return Scaffold(
       body: SafeArea(
-        child: ListView(padding: const EdgeInsets.fromLTRB(20, 14, 20, 32), children: [
-          for (final (i, w) in children.indexed) ...[if (i > 0) const SizedBox(height: 18), FadeInUp(index: i, child: w)],
-        ]),
+        child: RefreshIndicator(
+          onRefresh: () async {
+            await s.refresh();
+            await _load();
+          },
+          child: ListView(padding: EdgeInsets.fromLTRB(20, 14, 20, 110 + MediaQuery.paddingOf(context).bottom), children: [
+            for (final (i, w) in children.indexed) ...[if (i > 0) const SizedBox(height: 16), FadeInUp(index: i, child: w)],
+          ]),
+        ),
       ),
     );
   }
@@ -254,29 +344,47 @@ class _ProfileScreenState extends State<ProfileScreen> {
     return [
       if (areas != null) ...[
         BLab('Your skill profile', link: 'About the areas', onLink: () => _go(const AreasScreen())),
-        // One small grey line (canvas Me): your position decides which skills count most.
-        // Main position, then Change (it decides which skills Pep rates).
-        Panel(
-          padding: const EdgeInsets.fromLTRB(16, 12, 10, 12),
-          child: Row(children: [
-            const Text('Main:', style: TextStyle(fontSize: 14, color: Tk.muted)),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(_posName(context.read<AppState>().me?.profile.positions.firstOrNull),
-                  style: TType.rowTitle.copyWith(fontSize: 15, color: Tk.ink)),
+        // Round 3, option C: the main position as a row, like the goal pill
+        // and other rows: a glass circle with the short code, the name, a
+        // chevron. It decides which skills Pep rates.
+        Builder(builder: (context) {
+          final code = context.read<AppState>().me?.profile.positions.firstOrNull;
+          return Panel(
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+            onTap: () => _go(const EditProfileScreen(tab: 'football')),
+            child: Semantics(
+              button: true,
+              label: 'Main position, ${_posName(code)}. Change',
+              excludeSemantics: true,
+              child: Row(children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  alignment: Alignment.center,
+                  decoration: GlassCircle.decoration,
+                  child: Text(code ?? '–', style: TType.rowTitle.copyWith(fontSize: 13, color: context.accent.main)),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('MAIN POSITION', style: TType.eyebrow.copyWith(fontSize: 10.5, color: Tk.muted)),
+                    const SizedBox(height: 2),
+                    Text(_posName(code), style: TType.rowTitle.copyWith(fontSize: 16, color: Tk.ink)),
+                  ]),
+                ),
+                const TIcon('chevron', size: 12, color: Tk.muted),
+              ]),
             ),
-            SeeAll('Change', onTap: () => _go(const EditProfileScreen(tab: 'football'))),
-            const SizedBox(width: 6),
-          ]),
-        ),
+          );
+        }),
         SkillAreasView(areas: areas, onOpen: (i) => _openSkill(areas, i)),
       ],
       if (bests.isNotEmpty) ...[
-        BLab('Your bests', link: 'See all', onLink: () => _go(const FocusScreen())),
+        BLab('Your bests', link: 'Progress', onLink: () => _go(const NumbersScreen())),
         // One list card (canvas: Bests), opening Focus and tests.
         Panel(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-          onTap: () => _go(const FocusScreen()),
+          onTap: () => _go(const NumbersScreen()),
           child: Column(children: [
             for (final (i, b) in bests.indexed)
               Container(
@@ -359,26 +467,68 @@ class _ProfileScreenState extends State<ProfileScreen> {
       if (p.shirtName != null) ('Shirt', [p.shirtName!, if (p.shirtNumber != null) '${p.shirtNumber}'].join(' · ')),
       ('Born', p.birthDate == null ? '–' : DateFormat.yMMMd().format(p.birthDate!)),
     ];
+    final st = context.read<AppState>();
+    final explorerCard = p.goal == 'looking' && (st.settings.playerCard ?? p.positions.isNotEmpty);
     return [
+      // Explore: the card is optional, so it can be hidden again. Nothing is
+      // deleted, and a shared link stops working while it's hidden.
+      if (explorerCard)
+        Panel(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+          child: BRow(
+            icon: 'eye2',
+            title: 'Hide my player card',
+            sub: 'Your details and videos stay. Show it again any time.',
+            divider: false,
+            onTap: () async {
+              final sure = await confirmSheet(context,
+                  title: 'Hide your player card?',
+                  text: "Me shows your community profile instead, and a shared card link stops working. Nothing is deleted.",
+                  action: 'Hide it',
+                  keep: 'Keep it');
+              if (sure) {
+                await st.saveSettings({'playerCard': false});
+                if (mounted) setState(() => tab = null);
+              }
+            },
+          ),
+        ),
       const BLab('Working towards'),
       Panel(
         onTap: () => _go(const EditProfileScreen()),
         child: Row(children: [
-          const IconTile(icon: 'flag', size: 38),
+          // The goal's own icon and colour, as on Home's goal pill.
+          IconTile(icon: goalConfigs[p.goal]?.icon ?? 'flag', color: goalConfigs[p.goal]?.colour ?? Tk.stone, size: 38),
           const SizedBox(width: 12),
           Expanded(child: Text(_goals[p.goal] ?? 'Pick a goal', style: TType.rowTitle.copyWith(fontSize: 15.5, color: Tk.ink))),
           const Text('Change', style: TextStyle(fontSize: 13, color: Tk.muted)),
         ]),
       ),
+      if (p.goal == 'looking' && !(context.read<AppState>().settings.playerCard ?? p.positions.isNotEmpty)) ...[
+        if (p.region != null || (p.town?.isNotEmpty ?? false))
+          Panel(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+            child: Column(children: [
+              if (p.town?.isNotEmpty ?? false) detail('Town or city', p.town!, last: p.region == null),
+              if (p.region != null) detail('Region', p.region!, last: true),
+            ]),
+          ),
+        BCta('Edit profile', ghost: true, onTap: () => _go(const EditProfileScreen())),
+        WhereYouPlay(places: places),
+      ] else ...[
       const BLab('Player details'),
       Panel(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
         child: Column(children: [for (final (i, (k, v)) in rows.indexed) detail(k, v, last: i == rows.length - 1)]),
       ),
-      const InfoNote('Compared with players your age, from your videos and tests. Video measurements can be off. Use them as a guide.'),
+      ],
     ];
   }
 }
+
+/// Age group from age, the same bands as the server (pep/scoring/norms.py
+/// age_band + skill_areas.AGE_LABEL): U13, U15, U17, U20, Adult.
+String ageGroupFor(int age) => age < 13 ? 'U13' : age < 15 ? 'U15' : age < 17 ? 'U17' : age < 20 ? 'U20' : 'Adult';
 
 /// The see-through round button on Me (canvas: "Share").
 class _GlassButton extends StatelessWidget {
@@ -542,7 +692,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   DateTime? birth;
 
   static const _levels = {'fun': 'Just for fun', 'amateur': 'Amateur league', 'school': 'School team', 'club': 'Local club', 'academy': 'Academy', 'pro': 'Semi-pro or pro'};
-  static const _goals = {'fun': 'Play more, have fun', 'school': 'Make my school team', 'academy': 'Get into an academy', 'standout': 'Stand out where I play', 'better': 'Just get better', 'looking': 'Just looking around'};
+  static final _goals = {for (final g in goalConfigs.values) g.id: g.label};
 
   @override
   void initState() {
@@ -663,6 +813,24 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             _set('sex', v, now: true);
           },
         ),
+        gap(),
+        // Stage 7, Get discovered: optional words for the player profile.
+        // Adults' show on the shared card; under 18 they stay in the app.
+        const FieldLabel('A few words about your game (optional)'),
+        TextFormField(
+          initialValue: _t('bio', p.bio),
+          maxLength: 400,
+          maxLines: 3,
+          minLines: 2,
+          decoration: const InputDecoration(hintText: 'How you play, where you play, what you are working on'),
+          onChanged: (v) => _set('bio', v.trim()),
+        ),
+        Text(
+          (p.age ?? 99) < 18
+              ? "Stays in the app: it isn't on your shared card while you're under 18. Don't add your phone, school or address."
+              : "Shows on your card when you share it. Don't add your phone, school or address.",
+          style: bNote,
+        ),
         ] else if (_tab == 'football') ...[
         const FieldLabel('Your positions'),
         PitchPicker(positions: positions, onChanged: (v) {
@@ -720,14 +888,18 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         const SizedBox(height: 12),
         TextFormField(initialValue: _t('club', p.club), decoration: const InputDecoration(labelText: 'Club, academy or school'), onChanged: (v) => _set('club', v.trim())),
         gap(),
-        const FieldLabel('Your level now'),
-        SingleChips<String>(options: _levels, value: level ?? '', scroll: false, onChanged: (v) {
+        DropdownField<String>(label: 'Your level now', options: {'': 'Not set', ..._levels}, value: level ?? '', onChanged: (v) {
+          if (v.isEmpty) return;
           setState(() => level = v);
           _set('level', v, now: true);
         }),
         gap(),
-        const FieldLabel('Your goal'),
-        SingleChips<String>(options: _goals, value: goal ?? '', scroll: false, onChanged: (v) async {
+        DropdownField<String>(
+          label: 'Your goal',
+          // The offered goals, plus your own if it isn't offered any more.
+          options: {'': 'Pick a goal', for (final id in Goals.forPicker(context.read<AppState>())) id: _goals[id] ?? id},
+          value: goal ?? '', onChanged: (v) async {
+          if (v.isEmpty) return;
           if (v == goal) return;
           // A new goal means a new Home: Pep asks first, then rearranges it,
           // takes you Home and says what changed (widgets/goal_switch.dart).

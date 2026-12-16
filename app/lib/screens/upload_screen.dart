@@ -15,7 +15,11 @@ import '../widgets/profile_fields.dart' show FieldLabel;
 
 /// Upload a clip: pick it, say what it is, tap yourself (and the cones, for a drill), send it to Pep.
 class UploadScreen extends StatefulWidget {
-  const UploadScreen({super.key, this.drill, this.challenge, this.title});
+  const UploadScreen({super.key, this.drill, this.challenge, this.title, this.review = false});
+
+  /// Came from "Ask Pep about a video": Pep's review starts switched on
+  /// (still the player's choice).
+  final bool review;
 
   final String? drill;
 
@@ -36,6 +40,10 @@ class _UploadScreenState extends State<UploadScreen> {
   /// Let Pep watch it (a review). Off by default for a clip you're adding to
   /// your profile; tests and challenges always go to Pep, because Pep counts them.
   bool _pep = false;
+  // Stage 7b: what happens once it's uploaded, chosen here, not hidden
+  // behind press-and-hold afterwards. Both off: private by default.
+  bool _post = false;
+  bool _portfolio = false;
   bool get _pepAlways => _clipType == 'drill' || widget.challenge != null;
   String? _drill;
   Offset? _target; // where you are, as a share of the frame (0..1)
@@ -48,6 +56,7 @@ class _UploadScreenState extends State<UploadScreen> {
   void initState() {
     super.initState();
     if (widget.title != null) _title.text = widget.title!;
+    _pep = widget.review;
     if (widget.challenge != null && widget.drill == null) _clipType = 'highlight';
     if (widget.drill != null) {
       _clipType = 'drill';
@@ -125,6 +134,8 @@ class _UploadScreenState extends State<UploadScreen> {
       'title': _title.text.trim(),
       'clipType': _clipType,
       'review': _pep || _pepAlways,
+      if (_post) 'post': true,
+      if (_portfolio) 'portfolio': true,
       if (_clipType == 'drill') 'drill': _drill,
       if (widget.challenge != null) 'challenge': widget.challenge,
       if (_target != null) 'target': {'x': _target!.dx, 'y': _target!.dy},
@@ -245,12 +256,36 @@ class _UploadScreenState extends State<UploadScreen> {
             BGroup([
               BSettingRow(
                 title: 'Let Pep watch it',
-                sub: 'Get tips on what went well and what to work on',
                 toggle: _pep,
                 onToggle: (v) => setState(() => _pep = v),
                 divider: false,
               ),
             ]),
+          const SizedBox(height: 10),
+          // One video, private by default (UX spec v1.1 §10). Reviews, the
+          // portfolio and Pitchside are separate choices on the same video.
+          BGroup([
+            BSettingRow(
+              title: 'Add to your portfolio',
+              toggle: _portfolio,
+              onToggle: (v) => setState(() => _portfolio = v),
+            ),
+            if (context.watch<AppState>().me?.can('post') ?? false)
+              BSettingRow(
+                title: 'Post on Pitchside',
+                toggle: _post,
+                onToggle: (v) => setState(() => _post = v),
+                divider: false,
+              )
+            else
+              const BSettingRow(
+                title: 'Post on Pitchside',
+                sub: 'Under 18: your guardian says yes first',
+                divider: false,
+              ),
+          ]),
+          const SizedBox(height: 10),
+          InfoNote(_post ? 'It goes on Pitchside once it has uploaded.' : 'Only you can see it unless you post it.'),
           const SizedBox(height: 12),
           if (_progress != null) ...[
             const Text('Saving your video…', style: TextStyle(fontWeight: FontWeight.w600)),

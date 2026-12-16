@@ -7,6 +7,7 @@ const Map<String, String> linePaths = {
   'back': r'<path d="M30 12 L18 24 L30 36"/>',
   'ball': r'<circle cx="24" cy="24" r="16"/><polygon points="24,17 30.7,21.8 28.1,29.7 19.9,29.7 17.3,21.8" fill="C" stroke="none"/>',
   'bell': r'<path d="M12 34 V22 A12 12 0 0 1 36 22 V34 L40 38 H8 Z"/><path d="M20 42 H28"/>',
+  'bookmark': r'<path d="M13 6 H35 V42 L24 33 L13 42 Z"/>',
   'burst': r'<polygon points="24.0,4.0 27.9,15.9 39.6,11.4 32.6,21.8 43.4,28.3 31.0,29.4 32.6,41.9 24.0,32.7 15.4,41.9 17.0,29.4 4.6,28.3 15.4,21.8 8.4,11.4 20.1,15.9" fill="C" stroke="none"/>',
   'calendar': r'<rect x="8" y="11" width="32" height="29"/><path d="M8 19 H40 M16 6 V14 M32 6 V14"/>',
   'camera': r'<rect x="6" y="14" width="36" height="26"/><path d="M17 14 L20 8 H28 L31 14"/><circle cx="24" cy="27" r="7"/>',

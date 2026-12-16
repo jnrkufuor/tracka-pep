@@ -135,7 +135,7 @@ def _try(client, h, blank_video, cid: str) -> str:
     return r.json()["id"]
 
 
-def test_a_try_compares_with_your_last_best_and_everyone(blank_video):
+def test_a_try_compares_with_your_last_best_never_with_everyone(blank_video):
     with TestClient(app) as client:
         cur = pitchside.this_week()
         a = _player(client, "t1@example.com")
@@ -157,8 +157,10 @@ def test_a_try_compares_with_your_last_best_and_everyone(blank_video):
         assert nums[cur["metric"]]["best"] == better and nums[cur["metric"]]["results"][0]["source"] == "test"
         r = client.get(f"/v1/challenges/tries/{second}", headers=headers(a)).json()
         assert r["thisTry"] == better and r["lastBest"] == worse and r["newBest"] is True
-        assert r["players"] == 2 and r["best"] == better
-        assert r["average"] == round((better + worse) / 2, 1)
+        # D3 / Stage 5: other players' best and average aren't sent (unvalidated
+        # comparisons); how many tried is participation, not a comparison.
+        assert r["players"] == 2 and r["best"] is None and r["average"] is None
+        assert r["shown"]["best"] is None
         # Someone else's try is theirs alone.
         assert client.get(f"/v1/challenges/tries/{other}", headers=headers(a)).status_code == 404
 

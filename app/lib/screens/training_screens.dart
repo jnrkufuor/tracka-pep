@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -105,6 +106,7 @@ class _WeekScreenState extends State<WeekScreen> {
   Week? _other; // a week other than this one, when browsing
   bool _loading = false;
   String? _error;
+  bool _month = false; // Stage 7b: the month at a glance
 
   Future<void> _load(DateTime? start) async {
     final s = context.read<AppState>();
@@ -153,6 +155,18 @@ class _WeekScreenState extends State<WeekScreen> {
       sub: 'Your week of training, matches and tests in one place. Tap a day to change it, or hold a Pep session and drag it to another day.',
       topNote: '${w.start.day} – ${_dayLabel(w.start.add(const Duration(days: 6)))}',
       children: [
+        SingleChips<bool>(options: const {false: 'Week', true: 'Month'}, value: _month, onChanged: (v) => setState(() => _month = v)),
+        if (_month)
+          MonthView(
+            around: w.start,
+            onPick: (day) {
+              setState(() => _month = false);
+              final monday = DateTime(day.year, day.month, day.day - (day.weekday - 1));
+              final thisMonday = DateTime(w.today.year, w.today.month, w.today.day - (w.today.weekday - 1));
+              _load(DateUtils.isSameDay(monday, thisMonday) ? null : monday);
+            },
+          )
+        else ...[
         Wrap(spacing: 14, runSpacing: 8, children: [
           legend(Tk.pep, 'Pep'),
           legend(a.main, 'Team'),
@@ -169,6 +183,7 @@ class _WeekScreenState extends State<WeekScreen> {
         ]),
         for (final (i, d) in w.days.indexed)
           _DayBlock(day: d, past: d.date.isBefore(w.today) && !d.isToday, last: i == w.days.length - 1, onChanged: () => _load(_start), onAdd: () => add('team')),
+        ],
         const BLab('Add to your schedule'),
         Wrap(spacing: 8, runSpacing: 8, children: [
           BGhostChip(icon: 'calendar', label: 'School', onTap: () => add('school')),
@@ -208,6 +223,7 @@ class _DayBlock extends StatelessWidget {
       onAcceptWithDetails: (d) async {
         final s = context.read<AppState>();
         try {
+          if (!await okToMoveOnto(context, day)) return;
           s.setWeek(await s.api.moveSession(d.data.$1.id, day.date));
           if (context.mounted) showToast(context, 'Moved to ${day.weekday}');
         } catch (e) {
@@ -322,6 +338,24 @@ class _ItemRow extends StatelessWidget {
   }
 }
 
+/// Moving a Pep session onto a day with the player's team training or a match:
+/// ask first (Pep keeps those days clear), but let them decide. On the server
+/// a session moved onto a team day becomes light.
+Future<bool> okToMoveOnto(BuildContext context, WeekDay day) async {
+  final team = day.items.where((i) => i.kind == 'team' || i.kind == 'match').firstOrNull;
+  if (team == null) return true;
+  final match = team.kind == 'match';
+  return confirmSheet(
+    context,
+    title: match ? "That's match day" : "That's a team training day",
+    text: match
+        ? "${day.weekday} is your match. Pep keeps match days clear so you're fresh for the game. Move it there anyway?"
+        : "${day.weekday} already has ${team.title.toLowerCase()}. Pep keeps team days clear so you don't do too much in one day. If you move it there, Pep makes it a light session.",
+    action: 'Move it anyway',
+    keep: 'Pick another day',
+  );
+}
+
 /// Tap a planned Pep session: start it, move it to another day, or skip it.
 /// Pep keeps the rest of the week as it is; moving to the day before a match
 /// makes it a light session (the server decides, the app just shows it).
@@ -363,7 +397,11 @@ Future<void> showSessionActions(BuildContext context, WeekItem item, WeekDay day
           Wrap(spacing: 8, runSpacing: 8, children: [
             for (final d in options)
               OutlinedButton(
-                onPressed: () => run(() => s.api.moveSession(item.id, d), 'Moved to ${_weekdayName(d)}'),
+                onPressed: () async {
+                  final target = week?.days.where((x) => DateUtils.isSameDay(x.date, d)).firstOrNull;
+                  if (target != null && !await okToMoveOnto(ctx, target)) return;
+                  await run(() => s.api.moveSession(item.id, d), 'Moved to ${_weekdayName(d)}');
+                },
                 child: Text(_weekdayName(d)),
               ),
           ]),
@@ -477,17 +515,24 @@ class _SessionScreenState extends State<SessionScreen> {
           body: SafeArea(
             child: EnterFade(
               child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 32), children: [
+                // The inner-page template (Round 3): back, then the date as the
+                // eyebrow, the title big, the length as one line.
                 Row(children: [
                   BRoundButton(icon: 'back', label: 'Back', onTap: () => Navigator.of(context).maybePop()),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(["Today's training", if (p.minutes > 0) '${p.minutes} min'].join(' · '), style: bNote),
-                      Text(p.title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Tk.ink)),
-                    ]),
-                  ),
-                  PepFace(_running ? PepMood.counting : PepMood.focused, size: 26),
+                  const Spacer(),
+                  PepFace(_running ? PepMood.counting : PepMood.focused, size: 30),
                 ]),
+                const SizedBox(height: 14),
+                Text(
+                  (DateUtils.isSameDay(p.date, DateTime.now()) ? 'Today, ${DateFormat('EEEE d MMMM').format(p.date)}' : DateFormat('EEEE d MMMM').format(p.date)).toUpperCase(),
+                  style: TType.eyebrow.copyWith(color: a.main),
+                ),
+                const SizedBox(height: 6),
+                Text(p.title, style: Theme.of(context).textTheme.headlineLarge),
+                if (p.minutes > 0) ...[
+                  const SizedBox(height: 6),
+                  Text('${p.minutes} min · ${p.steps.length} ${p.steps.length == 1 ? 'drill' : 'drills'}', style: bNote.copyWith(fontSize: 13.5)),
+                ],
                 const SizedBox(height: 18),
                 if (step != null && live)
                   Container(
@@ -691,7 +736,6 @@ class _SessionDoneScreenState extends State<SessionDoneScreen> {
                   child: BRow(
                     icon: 'camera',
                     iconColor: Tk.pep,
-                    tileColor: Tk.pepTile,
                     tile: 40,
                     title: 'Filmed it?',
                     sub: "Send it and I'll review it with you.",
@@ -783,7 +827,7 @@ class HealthScreen extends StatelessWidget {
         const BLab('Your plan while you recover'),
         Panel(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            BSeg<String>(options: const {'keep': 'Keep my plan', 'easier': 'Make it easier', 'pause': 'Pause it'}, value: plan, onChanged: set),
+            BSeg<String>(options: const {'keep': 'Keep', 'easier': 'Simplify', 'pause': 'Pause'}, value: plan, onChanged: set),
             const SizedBox(height: 12),
             Text(
               switch (plan) {
@@ -799,9 +843,9 @@ class HealthScreen extends StatelessWidget {
         const Panel(
           padding: EdgeInsets.symmetric(horizontal: 16, vertical: 2),
           child: Column(children: [
-            BRow(icon: 'streak', title: 'Drink water through the day', sub: 'More on hot days and match days', iconColor: Tk.muted),
-            BRow(icon: 'spot', title: 'Eat a proper meal before you play', sub: 'A few hours before, not right before', iconColor: Tk.muted),
-            BRow(icon: 'you', title: 'Want a food plan?', sub: "Ask a doctor or nutritionist. I don't make food plans.", iconColor: Tk.muted, divider: false),
+            BRow(icon: 'streak', title: 'Drink water through the day', sub: 'More on hot days and match days', iconColor: Tk.blue),
+            BRow(icon: 'spot', title: 'Eat a proper meal before you play', sub: 'A few hours before, not right before', iconColor: Tk.green),
+            BRow(icon: 'you', title: 'Want a food plan?', sub: "Ask a doctor or nutritionist. I don't make food plans.", iconColor: Tk.gold, divider: false),
           ]),
         ),
       ],
@@ -1036,4 +1080,132 @@ Future<void> showEventSheet(BuildContext context, {String? eventId, String? init
   );
   // Leaving the sheet with a new time typed but not submitted still saves it.
   await saveExisting();
+}
+
+
+/// The month at a glance (Stage 7b): a calendar grid with a coloured dot for
+/// each kind of thing on a day (Pep, team, match or event, school). Tap a day
+/// to open its week. Built from the same weeks the week view shows, one
+/// request per week, so it never disagrees with them.
+class MonthView extends StatefulWidget {
+  const MonthView({super.key, required this.around, required this.onPick});
+
+  /// Any day in the month to show first.
+  final DateTime around;
+  final ValueChanged<DateTime> onPick;
+
+  @override
+  State<MonthView> createState() => _MonthViewState();
+}
+
+class _MonthViewState extends State<MonthView> {
+  late DateTime _first = DateTime(widget.around.year, widget.around.month);
+  final Map<DateTime, WeekDay> _days = {};
+  bool _loading = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  DateTime get _gridStart => _first.subtract(Duration(days: _first.weekday - 1));
+
+  Future<void> _load() async {
+    final s = context.read<AppState>();
+    setState(() => _loading = true);
+    try {
+      for (var m = _gridStart; m.isBefore(DateTime(_first.year, _first.month + 1)); m = m.add(const Duration(days: 7))) {
+        final week = await s.api.week(start: m);
+        for (final d in week.days) {
+          _days[DateUtils.dateOnly(d.date)] = d;
+        }
+        if (!mounted) return;
+        setState(() {});
+      }
+    } catch (_) {
+      // Days that couldn't load simply show no dots.
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  void _shift(int months) {
+    setState(() => _first = DateTime(_first.year, _first.month + months));
+    _load();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final a = context.accent;
+    final today = DateUtils.dateOnly(DateTime.now());
+    Color? colour(String kind) => switch (kind) {
+          'pep' || 'test' => Tk.pep,
+          'team' => a.main,
+          'match' || 'game' || 'other' => Tk.gold,
+          'school' => Tk.stone,
+          _ => null,
+        };
+    // Whole weeks from the Monday on or before the 1st to the Sunday on or
+    // after the month's last day.
+    final weeks = ((_first.weekday - 1) + DateUtils.getDaysInMonth(_first.year, _first.month) + 6) ~/ 7;
+    final cells = [for (var i = 0; i < weeks * 7; i++) DateUtils.dateOnly(DateTime(_gridStart.year, _gridStart.month, _gridStart.day + i))];
+    return Panel(
+      child: Column(children: [
+        Row(children: [
+          BRoundButton(icon: 'back', label: 'Month before', onTap: () => _shift(-1)),
+          Expanded(
+            child: Text(DateFormat('MMMM y').format(_first), textAlign: TextAlign.center, style: TType.rowTitle.copyWith(fontSize: 16, color: Tk.ink)),
+          ),
+          BRoundButton(icon: 'chevron', label: 'Month after', onTap: () => _shift(1)),
+        ]),
+        const SizedBox(height: 12),
+        Row(children: [
+          for (final d in const ['M', 'T', 'W', 'T', 'F', 'S', 'S'])
+            Expanded(child: Text(d, textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Tk.muted))),
+        ]),
+        const SizedBox(height: 6),
+        GridView.count(
+          crossAxisCount: 7,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          childAspectRatio: .9,
+          children: [
+            for (final d in cells)
+              Builder(builder: (_) {
+                final inMonth = d.month == _first.month;
+                final kinds = {
+                  for (final i in _days[d]?.items ?? const <WeekItem>[])
+                    if (i.mode != 'rest') colour(i.kind),
+                }.whereType<Color>().toList();
+                final isToday = d == today;
+                return Pressable(
+                  onTap: inMonth ? () => widget.onPick(d) : null,
+                  semanticLabel: DateFormat('EEEE d MMMM').format(d),
+                  child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                    Container(
+                      width: 32,
+                      height: 32,
+                      alignment: Alignment.center,
+                      decoration: isToday ? BoxDecoration(color: a.main, shape: BoxShape.circle) : null,
+                      child: Text('${d.day}',
+                          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: isToday ? a.on : (inMonth ? Tk.ink : Tk.faint))),
+                    ),
+                    const SizedBox(height: 3),
+                    SizedBox(
+                      height: 6,
+                      child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                        for (final c in kinds.take(3))
+                          Container(width: 5, height: 5, margin: const EdgeInsets.symmetric(horizontal: 1.5), decoration: BoxDecoration(color: c, shape: BoxShape.circle)),
+                      ]),
+                    ),
+                  ]),
+                );
+              }),
+          ],
+        ),
+        if (_loading) const Padding(padding: EdgeInsets.only(top: 8), child: LinearProgressIndicator(minHeight: 2)),
+      ]),
+    );
+  }
 }
