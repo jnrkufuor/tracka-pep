@@ -82,7 +82,8 @@ class _PepScreenState extends State<PepScreen> {
     return name.isEmpty ? '$part!' : '$part, $name!';
   }
 
-  void _go(Widget page) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => page)).then((_) => _load());
+  // Pep's cards grow into their page and shrink back (Stage 7b).
+  void _go(Widget page) => Navigator.of(context).push(ExpandRoute.from<void>(page)).then((_) => _load());
 
   @override
   Widget build(BuildContext context) {
@@ -333,7 +334,7 @@ class _PepScreenState extends State<PepScreen> {
       // Pathway and Get discovered: profile preparation, kept apart from how
       // well you play.
       if (preparing) ...[
-        BLab('Profile preparation', link: _roadOpen ? 'Show less' : 'See every step', onLink: () => setState(() => _roadOpen = !_roadOpen)),
+        BLab('Profile preparation', link: _roadOpen ? 'Collapse' : 'Expand', onLink: () => setState(() => _roadOpen = !_roadOpen)),
         ScoutRoad(compact: !_roadOpen, go: {
           'profile': () => _go(const EditProfileScreen(tab: 'football')),
           'about': () => _go(const EditProfileScreen()),

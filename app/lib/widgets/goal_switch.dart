@@ -116,49 +116,37 @@ Future<bool> changeGoal(BuildContext context, String goal) async {
   final g = Goals.all[goal]!;
   final cfg = s.goalFor(goal);
   final (mode, how) = cfg == null ? ('', '') : (cfg.mode, cfg.modeText);
-  final ok = await showGeneralDialog<bool>(
-    context: context,
-    barrierDismissible: true,
-    barrierLabel: 'Keep my goal',
-    barrierColor: const Color(0xB3000000),
-    transitionDuration: Motion.of(context, const Duration(milliseconds: 240)),
-    transitionBuilder: (_, a, __, child) => FadeTransition(
-      opacity: a,
-      child: ScaleTransition(scale: Tween(begin: .94, end: 1.0).animate(CurvedAnimation(parent: a, curve: Curves.easeOutBack)), child: child),
-    ),
-    pageBuilder: (ctx, _, __) => Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Material(
-          type: MaterialType.transparency,
-          child: Container(
-            padding: const EdgeInsets.fromLTRB(22, 24, 22, 16),
-            decoration: BoxDecoration(color: const Color(0xFF141414), borderRadius: BorderRadius.circular(28)),
-            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              const Center(child: PepFace(PepMood.asking, size: 56)),
-              const SizedBox(height: 14),
-              Text('Switch to "${g.$1}"?', textAlign: TextAlign.center, style: const TextStyle(fontFamily: TType.display, fontSize: 21, fontWeight: FontWeight.w600, color: Tk.ink)),
-              const SizedBox(height: 8),
-              const Text('This changes what you see on Home and how I work with you.', textAlign: TextAlign.center, style: TextStyle(fontSize: 14, height: 1.45, color: Tk.inkSoft)),
-              const SizedBox(height: 16),
-              Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(color: Tk.pepTile, borderRadius: BorderRadius.circular(18)),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(mode.toUpperCase(), style: TType.eyebrow.copyWith(color: Tk.pep)),
-                  const SizedBox(height: 4),
-                  Text(how, style: const TextStyle(fontSize: 14, height: 1.45, color: Tk.ink)),
-                ]),
-              ),
-              const SizedBox(height: 18),
-              FilledButton(onPressed: () => Navigator.of(ctx).pop(true), child: const Text('Switch goal')),
+  // Checked twice, on a full screen (Stage 7b). Nothing is lost: each goal
+  // keeps its own Home, and you can switch back any time.
+  final ok = await confirmTwice(
+    context,
+    eyebrow: 'Change goal',
+    title: 'Switch to "${g.$1}"?',
+    body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      const Text('This changes what you see on Home and how Pep works with you. Your videos, results and card stay as they are.',
+          style: TextStyle(fontSize: 15, height: 1.5, color: Tk.inkSoft)),
+      const SizedBox(height: 16),
+      Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(color: Tk.pepTile, borderRadius: BorderRadius.circular(Tk.rCard)),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const PepFace(PepMood.asking, size: 40),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(mode.toUpperCase(), style: TType.eyebrow.copyWith(color: Tk.pep)),
               const SizedBox(height: 4),
-              TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Keep my goal')),
+              Text(how, style: const TextStyle(fontSize: 14, height: 1.45, color: Tk.ink)),
             ]),
           ),
-        ),
+        ]),
       ),
-    ),
+    ]),
+    tick: 'I want Pep to work with me in a new way',
+    action: 'Switch goal',
+    lastTitle: 'Switch now?',
+    lastText: 'Home and Pep change to "${g.$1}". You can switch back any time.',
+    keep: 'Keep my goal',
   );
   if (ok != true || !context.mounted) return false;
   await _apply(context, goal);

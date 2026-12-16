@@ -43,7 +43,9 @@ def test_a_clip_saved_without_pep_can_be_posted(blank_video):
 def test_upload_choices_post_and_add_to_portfolio(blank_video):
     with TestClient(app) as client:
         h = _adult(client, "both@example.com")
-        v = _send(client, h, blank_video, review=False, post=True, portfolio=True, caption="Sunday on the street")
+        v = _send(
+            client, h, blank_video, review=False, post=True, portfolio=True, caption="Sunday on the street"
+        )
         mine = client.get("/v1/videos", headers=headers(h)).json()
         assert mine[0]["postId"]
         assert v["id"] in client.get("/v1/card", headers=headers(h)).json()["portfolio"]

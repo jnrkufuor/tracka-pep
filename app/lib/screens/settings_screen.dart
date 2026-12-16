@@ -286,22 +286,23 @@ class DataScreen extends StatelessWidget {
     final me = s.me;
     final minor = me?.profile.age != null && me!.profile.age! < 18;
     if (minor && me.guardianStatus == 'approved') return _askGuardianToDelete(context);
-    final ok = await showEditSheet<bool>(
+    // Checked twice, on a full screen (Stage 7b).
+    final ok = await confirmTwice(
       context,
+      eyebrow: 'Delete account',
       title: 'Delete your account?',
-      child: Builder(
-        builder: (ctx) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          const Text("Your profile, every video and all of Pep's notes are deleted for good. You can't undo this.",
-              style: TextStyle(fontSize: 14.5, height: 1.45, color: Tk.inkSoft)),
-          const SizedBox(height: 16),
-          OutlinedButton(
-            style: OutlinedButton.styleFrom(foregroundColor: Tk.gold, side: const BorderSide(color: Tk.gold)),
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Delete everything'),
-          ),
-          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Keep my account')),
-        ]),
-      ),
+      danger: true,
+      body: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text("Your profile, every video and all of Pep's notes are deleted for good. Posts on Pitchside and your share link stop working.",
+            style: TextStyle(fontSize: 15, height: 1.5, color: Tk.inkSoft)),
+        SizedBox(height: 14),
+        InfoNote('Want a copy first? Settings › Your data lets you download everything.'),
+      ]),
+      tick: "I understand this can't be undone",
+      action: 'Delete everything',
+      lastTitle: 'Last check',
+      lastText: 'Delete your Tracka account and everything in it now?',
+      keep: 'Keep my account',
     );
     if (ok == true) {
       try {

@@ -10,6 +10,7 @@ import '../widgets/board.dart';
 import '../widgets/ds.dart';
 import '../widgets/pep.dart';
 import '../widgets/visual_cards.dart';
+import 'home_screen.dart' show WeekCard;
 import 'training_screens.dart';
 
 /// Pep's four destinations (UX spec v1.1 §7): My plan, My focus, Video
@@ -103,6 +104,11 @@ class MyPlanScreen extends StatelessWidget {
           ),
           if (cfg?.plan == PlanActivation.optIn || cfg?.id == 'improve') BCta('Turn on a plan', onTap: () => setPlan(context, on: true)),
         ] else ...[
+          // The week at a glance (Stage 7b: the widget Home used to have).
+          if (w != null) ...[
+            const BLab('This week'),
+            const _PlanWeek(),
+          ],
           if (team.isNotEmpty) ...[
             const BLab('Your team this week'),
             Panel(
@@ -243,4 +249,25 @@ class PepDoor extends StatelessWidget {
         pepTint: pepTint,
         onTap: onTap,
       );
+}
+
+
+/// The seven days of the plan with the picked day's session (WeekCard),
+/// keeping which day is picked while you look.
+class _PlanWeek extends StatefulWidget {
+  const _PlanWeek();
+
+  @override
+  State<_PlanWeek> createState() => _PlanWeekState();
+}
+
+class _PlanWeekState extends State<_PlanWeek> {
+  DateTime? _picked;
+
+  @override
+  Widget build(BuildContext context) {
+    final w = context.watch<AppState>().week;
+    if (w == null) return const SizedBox();
+    return WeekCard(week: w, picked: _picked, onPick: (d) => setState(() => _picked = d));
+  }
 }

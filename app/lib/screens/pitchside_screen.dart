@@ -332,7 +332,7 @@ class ChallengeList extends StatelessWidget {
             label: 'Just for fun',
             title: f.name,
             details: [('users', count(f.playersIn)), ('clock', 'Any time')],
-            onTap: () => openUpload(context, challenge: f.id, title: f.name).then((_) => reload()),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ChallengeRecordScreen.forFun(f))).then((_) => reload()),
           ),
         ]
       else if (c.fun.isNotEmpty) ...[
@@ -361,7 +361,7 @@ class ChallengeList extends StatelessWidget {
                       label: 'Just for fun',
                       title: f.name,
                       details: [('users', count(f.playersIn)), ('clock', 'Any time')],
-                      onTap: () => openUpload(context, challenge: f.id, title: f.name).then((_) => reload()),
+                      onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ChallengeRecordScreen.forFun(f))).then((_) => reload()),
                     ),
                   ),
                 ),
@@ -534,14 +534,25 @@ class _AllChallengesScreenState extends State<AllChallengesScreen> {
 /// do in numbered steps, a safety note, then Start. Pep counts your try from
 /// the video; it stays private unless you post it.
 class ChallengeRecordScreen extends StatelessWidget {
-  const ChallengeRecordScreen({super.key, required this.challenge});
+  const ChallengeRecordScreen({super.key, required this.challenge, this.fun = false});
 
   final WeeklyChallenge challenge;
+
+  /// A "just for fun" challenge (Stage 7b): the same page as the challenge of
+  /// the week, so every challenge opens the same way. It has no Tracka drill,
+  /// so Pep doesn't count it.
+  final bool fun;
+
+  /// The same page for a fun challenge.
+  static Widget forFun(({String id, String name, String how, int playersIn}) f) => ChallengeRecordScreen(
+        fun: true,
+        challenge: WeeklyChallenge(id: f.id, name: f.name, group: 'Just for fun', how: f.how, drill: '', endsOn: DateTime(2100), steps: [f.how], playersIn: f.playersIn),
+      );
 
   @override
   Widget build(BuildContext context) => BPage(
         children: [
-          ChallengeAura(challenge: challenge, big: true, label: 'Challenge of the week'),
+          ChallengeAura(challenge: challenge, big: true, label: fun ? 'Just for fun' : 'Challenge of the week'),
           if (challenge.best != null || challenge.tries > 0)
             Panel(
               child: Row(children: [
@@ -572,9 +583,12 @@ class ChallengeRecordScreen extends StatelessWidget {
             ]),
           ),
           const SafetyNote(SafetyNote.drill),
-          const InfoNote('Pep counts your try from your video. It stays private unless you post it.'),
+          InfoNote(fun ? 'Film your try. It stays private unless you post it.' : 'Pep counts your try from your video. It stays private unless you post it.'),
         ],
-        bottom: BCta('Start', onTap: () => openUpload(context, drill: challenge.drill, challenge: challenge.id, title: challenge.name)),
+        bottom: BCta('Start',
+            onTap: () => fun
+                ? openUpload(context, challenge: challenge.id, title: challenge.name)
+                : openUpload(context, drill: challenge.drill, challenge: challenge.id, title: challenge.name)),
       );
 }
 

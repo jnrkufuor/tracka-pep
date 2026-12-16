@@ -158,10 +158,18 @@ class ScoutRoad extends StatelessWidget {
           ),
         ]),
         const SizedBox(height: 14),
-        if (compact && next != null)
-          _StepRow(step: next, next: true)
-        else
-          for (final x in steps) _StepRow(step: x, next: identical(x, next)),
+        // Expands in place (Stage 7b), no new page.
+        AnimatedSize(
+          duration: Motion.of(context, const Duration(milliseconds: 260)),
+          curve: Curves.easeInOutCubic,
+          alignment: Alignment.topCenter,
+          child: Column(children: [
+            if (compact && next != null)
+              _StepRow(step: next, next: true)
+            else
+              for (final x in steps) _StepRow(step: x, next: identical(x, next)),
+          ]),
+        ),
         // Get discovered: preview and share are always there, whatever is
         // done (sharing never waits for the steps).
         if (profile && (go['preview'] != null || go['share'] != null)) ...[

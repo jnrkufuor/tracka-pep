@@ -1477,3 +1477,204 @@ class TabVisit extends InheritedWidget {
   @override
   bool updateShouldNotify(TabVisit old) => old.visit != visit;
 }
+
+/// A big change checked twice, on a full screen (Stage 7b: deleting your
+/// account, changing your goal). The page says what will happen; a tick
+/// ("I understand…") switches the button on; the button then asks once more
+/// in a short sheet. Close (×) at the top always backs out.
+///
+/// Why twice: a single tap on the wrong button shouldn't wipe an account or
+/// rebuild Home. Two separate, deliberate actions make an accident unlikely
+/// without making the change hard (handbook 09, exercise 39: CONFIRMATION
+/// FRICTION, matched to how hard a change is to undo).
+Future<bool> confirmTwice(
+  BuildContext context, {
+  required String eyebrow,
+  required String title,
+  required Widget body,
+  required String tick,
+  required String action,
+  required String lastTitle,
+  required String lastText,
+  String keep = 'Keep things as they are',
+  bool danger = false,
+}) async {
+  final ok = await Navigator.of(context).push<bool>(MaterialPageRoute(
+    fullscreenDialog: true,
+    builder: (_) => _ConfirmTwicePage(
+      eyebrow: eyebrow,
+      title: title,
+      body: body,
+      tick: tick,
+      action: action,
+      lastTitle: lastTitle,
+      lastText: lastText,
+      keep: keep,
+      danger: danger,
+    ),
+  ));
+  return ok ?? false;
+}
+
+class _ConfirmTwicePage extends StatefulWidget {
+  const _ConfirmTwicePage({
+    required this.eyebrow,
+    required this.title,
+    required this.body,
+    required this.tick,
+    required this.action,
+    required this.lastTitle,
+    required this.lastText,
+    required this.keep,
+    required this.danger,
+  });
+
+  final String eyebrow;
+  final String title;
+  final Widget body;
+  final String tick;
+  final String action;
+  final String lastTitle;
+  final String lastText;
+  final String keep;
+  final bool danger;
+
+  @override
+  State<_ConfirmTwicePage> createState() => _ConfirmTwicePageState();
+}
+
+class _ConfirmTwicePageState extends State<_ConfirmTwicePage> {
+  bool _ticked = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final w = widget;
+    final colour = w.danger ? Tk.gold : context.accent.main;
+    return Scaffold(
+      appBar: AppBar(
+        leading: IconButton(tooltip: 'Close', onPressed: () => Navigator.of(context).pop(false), icon: const TIcon('close', size: 18)),
+      ),
+      body: SafeArea(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Expanded(
+            child: ListView(padding: const EdgeInsets.fromLTRB(20, 4, 20, 20), children: [
+              Text(w.eyebrow.toUpperCase(), style: TType.eyebrow.copyWith(color: colour)),
+              const SizedBox(height: 6),
+              Text(w.title, style: Theme.of(context).textTheme.headlineLarge),
+              const SizedBox(height: 16),
+              w.body,
+            ]),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Semantics(
+                checked: _ticked,
+                child: Pressable(
+                  onTap: () => setState(() => _ticked = !_ticked),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    child: Row(children: [
+                      AnimatedContainer(
+                        duration: const Duration(milliseconds: 150),
+                        width: 24,
+                        height: 24,
+                        decoration: BoxDecoration(
+                          color: _ticked ? colour : Colors.transparent,
+                          borderRadius: BorderRadius.circular(7),
+                          border: Border.all(color: _ticked ? colour : Tk.muted, width: 1.6),
+                        ),
+                        child: _ticked ? const Center(child: TIcon('check', size: 14, color: Tk.bg, stroke: 5)) : null,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(child: Text(w.tick, style: const TextStyle(fontSize: 14, height: 1.4, color: Tk.ink))),
+                    ]),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              FilledButton(
+                style: w.danger ? FilledButton.styleFrom(backgroundColor: Tk.gold, foregroundColor: Tk.bg) : null,
+                onPressed: !_ticked
+                    ? null
+                    : () async {
+                        final nav = Navigator.of(context);
+                        final sure = await confirmSheet(context, title: w.lastTitle, text: w.lastText, action: w.action, keep: 'Go back');
+                        if (sure) nav.pop(true);
+                      },
+                child: Text(w.action),
+              ),
+              TextButton(onPressed: () => Navigator.of(context).pop(false), child: Text(w.keep)),
+            ]),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+/// Opening a card as if the card itself grows into the page (Stage 7b), and
+/// shrinks back into the card when you go back. Concept: a CONTAINER
+/// TRANSFORM. The page is drawn full size from the start and shown through a
+/// rounded window that grows from the card's place on screen to the whole
+/// screen, so nothing inside the page has to resize while it moves.
+///
+/// Cards record where they were tapped ([remember]); [ExpandRoute.from] uses
+/// that place if it's fresh, and an ordinary page slide otherwise. With
+/// "reduce motion" on, the page just appears.
+class ExpandRoute<T> extends PageRouteBuilder<T> {
+  ExpandRoute({required Widget page, required Rect origin})
+      : super(
+          transitionDuration: const Duration(milliseconds: 420),
+          reverseTransitionDuration: const Duration(milliseconds: 340),
+          pageBuilder: (_, __, ___) => page,
+          transitionsBuilder: (context, anim, _, child) {
+            if (MediaQuery.of(context).disableAnimations) return child;
+            final curve = CurvedAnimation(parent: anim, curve: Curves.easeInOutCubic);
+            return AnimatedBuilder(
+              animation: curve,
+              child: child,
+              builder: (context, page) {
+                final t = curve.value;
+                final full = Offset.zero & MediaQuery.sizeOf(context);
+                return ClipPath(
+                  clipper: _GrowClip(Rect.lerp(origin, full, t)!, Tk.rCard * (1 - t)),
+                  child: Opacity(opacity: (t * 2.5).clamp(0, 1), child: page),
+                );
+              },
+            );
+          },
+        );
+
+  static Rect? _origin;
+  static DateTime? _at;
+
+  /// A card was tapped here (global coordinates).
+  static void remember(BuildContext card) {
+    final box = card.findRenderObject() as RenderBox?;
+    if (box == null || !box.hasSize) return;
+    _origin = box.localToGlobal(Offset.zero) & box.size;
+    _at = DateTime.now();
+  }
+
+  /// The route for [page]: grown from the card just tapped, if any.
+  static Route<T> from<T>(Widget page) {
+    final o = _origin;
+    final fresh = _at != null && DateTime.now().difference(_at!) < const Duration(milliseconds: 600);
+    _origin = null;
+    return o != null && fresh ? ExpandRoute<T>(page: page, origin: o) : MaterialPageRoute<T>(builder: (_) => page);
+  }
+}
+
+class _GrowClip extends CustomClipper<Path> {
+  const _GrowClip(this.rect, this.radius);
+
+  final Rect rect;
+  final double radius;
+
+  @override
+  Path getClip(Size size) => Path()..addRRect(RRect.fromRectAndRadius(rect, Radius.circular(radius)));
+
+  @override
+  bool shouldReclip(_GrowClip old) => old.rect != rect || old.radius != radius;
+}

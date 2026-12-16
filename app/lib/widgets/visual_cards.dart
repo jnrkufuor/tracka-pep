@@ -246,7 +246,13 @@ class VisualTile extends StatelessWidget {
       label: [title, if (fresh) 'something new', sub, if (t != null) t].join('. '),
       excludeSemantics: true,
       child: Pressable(
-        onTap: onTap,
+        // Remember where the card is, so the page can grow out of it.
+        onTap: onTap == null
+            ? null
+            : () {
+                ExpandRoute.remember(context);
+                onTap!();
+              },
         child: Stack(clipBehavior: Clip.none, fit: StackFit.passthrough, children: [
           Container(
             constraints: BoxConstraints(minHeight: wide ? 0 : (compact ? 132 : 168)),
