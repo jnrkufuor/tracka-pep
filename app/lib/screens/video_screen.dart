@@ -11,7 +11,7 @@ import '../theme/theme.dart';
 import '../widgets/ds.dart';
 import '../widgets/player.dart';
 import '../widgets/pep.dart';
-import '../widgets/board.dart' show BCta, BPepNote, bNote;
+import '../widgets/board.dart' show BCta, BPepNote, bNote, GlassAppBar, BRoundButton;
 import 'feed_screens.dart' show showPostSheet;
 import 'pitchside_screen.dart' show ChallengeResultScreen;
 import 'home_screen.dart' show openUpload;
@@ -198,10 +198,10 @@ class _VideoScreenState extends State<VideoScreen> {
     final v = _v;
     final settings = context.watch<AppState>().settings;
     return Scaffold(
-      appBar: AppBar(
+      appBar: GlassAppBar(
         title: Text(v?.displayTitle ?? ''),
         actions: [
-          if (v != null) IconButton(tooltip: 'More', onPressed: () => _more(v), icon: const TIcon('settings', size: 21, color: Tk.ink)),
+          if (v != null) BRoundButton(icon: 'settings', label: 'More', onTap: () => _more(v)),
         ],
       ),
       body: v == null

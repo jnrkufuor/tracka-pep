@@ -507,6 +507,7 @@ async def upload(
         tmp.flush()
         if size == 0:
             raise HTTPException(422, "The file is empty.")
+        _check_length(Path(tmp.name))
         try:
             save(key, Path(tmp.name), video.content_type or "video/mp4")
         except StorageDown:
@@ -554,6 +555,54 @@ async def upload(
     background.add_task(kick_workers)
     log.info("player.upload", user_id=user["id"], video_id=video_id, bytes=size)
     return {"id": video_id, "status": "QUEUED"}
+
+
+def _seconds(path: Path) -> float | None:
+    """A clip's length in seconds: ffprobe (in the API image), else OpenCV, else None."""
+    import shutil
+    import subprocess
+
+    if shutil.which("ffprobe"):
+        r = subprocess.run(
+            ["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(path)],
+            capture_output=True,
+            text=True,
+            timeout=20,
+            check=False,
+        )
+        try:
+            return float(r.stdout.strip())
+        except ValueError:
+            return None
+    try:
+        from ..video.frames import probe
+
+        return probe(path).duration
+    except Exception:  # noqa: BLE001 - unreadable here is the pipeline's to report
+        return None
+
+
+def _check_length(path: Path) -> None:
+    """Refuse a clip longer than settings.max_clip_seconds (Stage 6 safety item).
+
+    Concept: SERVER-SIDE VALIDATION. The app's picker limits clips to three
+    minutes, but any client can be changed or bypassed, so the API checks the
+    real file too. A small grace (2 s) allows for rounding in phone headers.
+    A file OpenCV can't read is left to the pipeline, which already reports
+    "can't be read as a video" on the clip itself.
+    """
+    seconds = _seconds(path)
+    if seconds is None:
+        return
+    from ..config import settings
+
+    limit = settings().max_clip_seconds
+    if seconds > limit + 2:
+        minutes = int(limit // 60)
+        raise HTTPException(
+            413,
+            f"This clip is {int(seconds // 60)}:{int(seconds % 60):02d} long. Trim it to {minutes} minutes or less.",
+        )
 
 
 def _queue_review(me_: dict, video_id: str, key: str, m: UploadMeta) -> str:

@@ -12,6 +12,8 @@ import 'package:tracka/state/app_state.dart';
 import 'package:tracka/theme/theme.dart';
 import 'package:tracka/widgets/pep.dart';
 import 'package:tracka/widgets/reels_row.dart';
+import 'package:tracka/widgets/home_parts.dart' show MiniTile;
+import 'package:tracka/widgets/tour.dart' show TourKeys;
 import 'package:tracka/widgets/visual_cards.dart';
 
 import 'screens_test.dart' show fixtures, readyState;
@@ -102,9 +104,11 @@ void main() {
     testWidgets('academy, returning: session as a photo card, focus and progress as Glow cards', (tester) async {
       final s = await _pump(tester, const Shell(initialTab: 0), goal: 'academy');
       expect(find.byType(PhotoActivityCard), findsWidgets);
-      expect(find.text('Your focus'), findsOneWidget);
-      expect(find.text('Your progress'), findsOneWidget);
-      expect(find.byType(VisualTile), findsNWidgets(2));
+      // Round 7: Your game's small tiles (further down: scroll to them).
+      await tester.scrollUntilVisible(find.byKey(TourKeys.progress), 300, scrollable: find.byType(Scrollable).first);
+      expect(find.bySemanticsLabel(RegExp(r'^Focus\.')), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp(r'^Progress\.')), findsOneWidget);
+      expect(find.byType(MiniTile), findsAtLeastNWidgets(2));
       // The old one-line "Focus: …" row is now a card.
       expect(find.textContaining('Focus: '), findsNothing);
       await _done(tester, s);
@@ -121,11 +125,9 @@ void main() {
   group('Round 2: plain cards, short tiles, videos first', () {
     testWidgets('Home tiles are the short kind, plain dark cards', (tester) async {
       final s = await _pump(tester, const Shell(initialTab: 0), goal: 'academy');
-      final tiles = tester.widgetList<VisualTile>(find.byType(VisualTile)).toList();
-      expect(tiles, isNotEmpty);
-      for (final t in tiles) {
-        expect(t.compact || t.wide, isTrue);
-      }
+      // Round 7: Your game is small tiles.
+      await tester.scrollUntilVisible(find.byKey(TourKeys.progress), 300, scrollable: find.byType(Scrollable).first);
+      expect(find.byType(MiniTile), findsWidgets);
       await _done(tester, s);
     });
 
@@ -146,7 +148,7 @@ void main() {
       expect(find.byType(ReelCard), findsWidgets);
       expect(find.text('Watch others play'), findsNothing); // the old hero
       final row = tester.getTopLeft(find.byType(ReelsRow)).dy;
-      expect(row, lessThan(tester.getTopLeft(find.text('Near you')).dy));
+      expect(row, lessThan(tester.getTopLeft(find.text('Games near you')).dy));
       await _done(tester, s);
     });
 

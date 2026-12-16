@@ -8,7 +8,7 @@ import '../api/models.dart';
 import '../state/app_state.dart';
 import '../theme/theme.dart';
 import '../util/local_video.dart';
-import '../widgets/board.dart' show BCta, BGroup, BSettingRow;
+import '../widgets/board.dart' show BCta, BGroup, BSettingRow, GlassAppBar;
 import '../widgets/ds.dart';
 import '../widgets/pep.dart';
 import '../widgets/profile_fields.dart' show FieldLabel;
@@ -168,7 +168,7 @@ class _UploadScreenState extends State<UploadScreen> {
     final meta = context.watch<AppState>().meta;
     final t = Theme.of(context).textTheme;
     return Scaffold(
-      appBar: AppBar(),
+      appBar: GlassAppBar(),
       body: SafeArea(
         child: ListView(padding: const EdgeInsets.fromLTRB(20, 4, 20, 28), children: [
           if (_video == null) ...[

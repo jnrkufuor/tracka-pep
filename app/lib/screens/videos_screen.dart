@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../state/app_state.dart';
 import '../theme/theme.dart';
+import '../widgets/board.dart' show GlassAppBar, BRoundButton;
 import '../widgets/clip_card.dart';
 import '../widgets/ds.dart';
 import 'home_screen.dart' show openUpload;
@@ -25,8 +26,8 @@ class _VideosScreenState extends State<VideosScreen> {
     final s = context.watch<AppState>();
     final shown = s.videos.where((v) => kind == 'all' || v.clipType == kind).toList();
     return Scaffold(
-      appBar: AppBar(actions: [
-        IconButton(tooltip: 'Add a video', onPressed: () => openUpload(context), icon: const TIcon('plus', size: 22, color: Tk.ink)),
+      appBar: GlassAppBar(actions: [
+        BRoundButton(icon: 'plus', label: 'Add a video', onTap: () => openUpload(context)),
       ]),
       body: RefreshIndicator(
         onRefresh: s.refresh,

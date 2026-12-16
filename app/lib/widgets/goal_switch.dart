@@ -163,8 +163,17 @@ Future<void> _apply(BuildContext context, String goal) async {
   // one-time move: a layout saved before Stage 2 becomes the old goal's own.
   final old = s.me?.profile.goal;
   final legacy = s.settings.homeCards;
+  // Stage 7d fix: after the goal is saved, load the week and library again.
+  // Before, the old goal's week stayed (an opt-in goal's 0 sessions), so
+  // Improve my game thought its plan was off and Home lost Focus and Today.
+  Future<void> save() async {
+    await s.saveProfile({'goal': goal});
+    await s.refresh();
+    await s.loadWeek();
+  }
+
   final work = Future.wait([
-    s.saveProfile({'goal': goal}),
+    save(),
     if (old != null && legacy != null && s.homeLayouts.isEmpty)
       s.saveSettings({
         // What was taken off carries over; nothing extra is switched on

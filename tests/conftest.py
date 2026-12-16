@@ -40,6 +40,9 @@ def clean_db():
     with db.engine().begin() as c:
         for table in reversed(db.metadata.sorted_tables):
             c.execute(table.delete())
+    from pep.players import guardian_routes
+
+    guardian_routes._misses.clear()  # link-code guess counts are per test too
     yield
 
 

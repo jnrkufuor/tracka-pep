@@ -168,18 +168,43 @@ HomeLayout? layoutFor(String? goal, {Map<String, HomeLayout> layouts = const {},
 }
 
 /// Home's answer: one primary card, up to three supporting, then the rest.
+/// Home in three layers (Stage 7d, "simple but full"):
+///
+/// 1. [primary]: YOUR PRIORITY, the one goal-specific next action.
+/// 2. [football]: YOUR FOOTBALL, the player's own tools, development and
+///    identity (plan, focus, feedback, progress, videos, profile...).
+/// 3. [explore]: EXPLORE TRACKA, ways to take part (challenges, Pitchside,
+///    football near you).
+///
+/// The goal changes ORDER and PROMINENCE, not access: a Get discovered player
+/// still sees Pep's feedback and challenges, an Improve player still sees
+/// Pitchside. [starters] are cards shown in their starter state (no history
+/// yet): an action that begins it, never made-up content.
 class HomePlan {
-  const HomePlan({this.primary, this.supporting = const [], this.more = const []});
+  const HomePlan({this.primary, this.football = const [], this.explore = const [], this.starters = const {}});
 
   final String? primary;
-  final List<String> supporting;
-  final List<String> more;
+  final List<String> football;
+  final List<String> explore;
+  final Set<String> starters;
 
-  List<String> get all => [if (primary != null) primary!, ...supporting, ...more];
+  /// Old name (before Stage 7d) for the cards under the lead.
+  List<String> get supporting => [...football, ...explore];
+
+  List<String> get all => [if (primary != null) primary!, ...football, ...explore];
 
   @override
-  String toString() => 'HomePlan(primary: $primary, supporting: $supporting, more: $more)';
+  String toString() => 'HomePlan(primary: $primary, football: $football, explore: $explore, starters: $starters)';
 }
+
+/// Which layer a card belongs to. Everything not listed as Explore is the
+/// player's own football.
+const exploreCards = [HomeCard.challenge, HomeCard.community, HomeCard.nearby];
+
+/// How many cards each layer shows at most: enough to be full, few enough to
+/// scan (two-up tiles, so six is three short rows).
+const footballMax = 6;
+const exploreMax = 3;
 
 /// Old Home card ids (saved layouts, before Stage 1) → the canonical card
 /// they now belong to. Several old cards can merge into one (spec §6:
@@ -257,74 +282,99 @@ bool available(String card, HomeFacts f) {
   };
 }
 
+/// Stage 7d: a card with no history yet can still show, as a STARTER: one
+/// clear action that begins it ("Send Pep a video", "Do a timed test"). It
+/// never invents a result, a session or a game. Cards whose content can only
+/// be real (this week's challenge, a team, a trial date) have no starter.
+bool starter(String card, HomeFacts f) {
+  final c = f.config;
+  return switch (card) {
+    HomeCard.feedback => true, // send Pep a video
+    HomeCard.videos => true, // add your first video
+    HomeCard.progress => true, // do a timed test
+    HomeCard.portfolio => f.videos > 0 && c?.card(HomeCard.portfolio) == Prominence.prominent, // pick your best
+    HomeCard.focus => f.planActive, // Pep picks one after your first video
+    // The plan offer, for goals where it's opt-in (never forced; Explore has
+    // no plan at all).
+    HomeCard.week => f.planActive || c?.plan == PlanActivation.optIn,
+    HomeCard.community => true, // open Pitchside
+    HomeCard.nearby => true, // find football near you (permissions still apply)
+    _ => false,
+  };
+}
+
 bool _trialAhead(HomeFacts f) => f.trialDate != null && f.today != null && !_day(f.trialDate!).isBefore(_day(f.today!));
 
 DateTime _day(DateTime d) => DateTime(d.year, d.month, d.day);
 
 bool eligible(String card, HomeFacts f) => allowed(card, f) && available(card, f);
 
-/// Steps 3 to 5: the Home plan.
+/// Steps 3 to 5: the Home plan, in three layers.
+///
+/// Concept: RELEVANCE RANKING, not filtering. Every card the player is
+/// allowed to see and hasn't taken off is a candidate; real content outranks
+/// a starter; the goal decides the order (its prominent cards first) and
+/// which one leads; the player's own order (Customise) wins over both.
+/// Health and privacy still remove cards outright.
 HomePlan resolveHome(HomeFacts f) {
   final c = f.config;
   if (c == null) return const HomePlan();
   final lay = f.layout ?? (f.savedLayout == null ? null : HomeLayout.fromLegacy(f.savedLayout!));
-
-  // The player's choices: a card they took off Home stays off (spec §3.4).
   bool hidden(String card) => lay?.hidden.contains(card) ?? false;
-  // A card is ON when the goal promotes it, or when the player switched it on
-  // in THIS goal's own layout (Customise). An old pre-Stage-2 layout keeps
-  // what was taken off and the order, but switches nothing extra on: those
-  // lists were often set automatically, and they brought back the overload.
-  // Turning the plan on (Casual) is asking for its cards, so they're on too.
-  bool isOn(String card) =>
-      cardOn(card, c, f.layout) ||
-      (f.planOn == true && planCards.contains(card) && c.card(card) != Prominence.off && !hidden(card));
 
-  // Hurt: nothing that asks them to train or play, anywhere on Home. Their
-  // team's commitments stay visible (as a row, never the lead).
-  final candidates = HomeCard.all.where((k) => eligible(k, f) && !hidden(k) && !(f.hurt && _active.contains(k) && k != HomeCard.team)).toList();
+  // What may show at all: allowed (age, permissions), not taken off, not
+  // asking a hurt player to train or play (their team's days stay), and
+  // either real or a fair starter. Profile preparation stays with the goals
+  // that have it, and the plan cards with a plan.
+  bool shows(String k) {
+    if (!allowed(k, f) || hidden(k)) return false;
+    if (f.hurt && _active.contains(k) && k != HomeCard.team) return false;
+    if (f.hurt && (k == HomeCard.progress || k == HomeCard.session)) return false;
+    if (k == HomeCard.pathway && c.card(k) == Prominence.off) return false;
+    if (planCards.contains(k) && !f.planActive && !(k == HomeCard.week && c.plan == PlanActivation.optIn)) return false;
+    return available(k, f) || starter(k, f);
+  }
 
-  // 3. One primary: the goal's preference order, first eligible. The trial
-  // card only leads with a real date; without one it's a short row.
+  final candidates = HomeCard.all.where(shows).toList();
+  final starters = {for (final k in candidates) if (!available(k, f)) k};
+
+  // 1. Your priority: the goal's preference order, first with REAL content.
+  // The trial card only leads with a real date.
   String? primary;
   for (final k in c.primaryOrder) {
     if (f.hurt && _active.contains(k)) continue;
-    if (candidates.contains(k) && (k != HomeCard.trial || _trialAhead(f))) {
+    if (candidates.contains(k) && !starters.contains(k) && (k != HomeCard.trial || _trialAhead(f))) {
       primary = k;
       break;
     }
   }
 
-  // 4. Supporting: cards that are on. When the player ordered this goal's
-  // Home in Customise, their order wins (Stage 7b: before, the goal's own
-  // cards always came first, so dragging a card changed nothing). Otherwise
-  // the goal's own first, then the fixed card order. Deterministic.
   final ordered = f.layout?.order.isNotEmpty ?? false;
-  int rank(String k) => c.card(k) == Prominence.prominent ? 0 : 1;
+  int rank(String k) => switch (c.card(k)) { Prominence.prominent => 0, Prominence.available => 1, Prominence.off => 2 };
   int position(String k) {
     final i = lay?.order.indexOf(k) ?? -1;
     return i < 0 ? 1 << 20 : i;
   }
 
-  final rest = candidates.where((k) => k != primary && isOn(k)).toList()
-    ..sort((a, b) {
-      if (ordered) {
-        final p = position(a).compareTo(position(b));
-        if (p != 0) return p;
-      }
-      final r = rank(a).compareTo(rank(b));
-      if (r != 0) return r;
+  int compare(String a, String b) {
+    if (ordered) {
       final p = position(a).compareTo(position(b));
       if (p != 0) return p;
-      return HomeCard.all.indexOf(a).compareTo(HomeCard.all.indexOf(b));
-    });
-  final supporting = rest.take(3).toList();
-  // 5. "More": only cards the player switched on themselves in this goal's
-  // layout, and still relevant and allowed. Pep's own picks beyond the top
-  // three wait their turn instead of piling up (spec §6: fewer, more
-  // meaningful actions).
-  final more = rest.skip(3).where((k) => f.layout?.order.contains(k) ?? false).toList();
-  return HomePlan(primary: primary, supporting: supporting, more: more);
+    }
+    final r = rank(a).compareTo(rank(b));
+    if (r != 0) return r;
+    // Something real before a starter.
+    final st = (starters.contains(a) ? 1 : 0).compareTo(starters.contains(b) ? 1 : 0);
+    if (st != 0) return st;
+    final p = position(a).compareTo(position(b));
+    if (p != 0) return p;
+    return HomeCard.all.indexOf(a).compareTo(HomeCard.all.indexOf(b));
+  }
+
+  final rest = candidates.where((k) => k != primary).toList()..sort(compare);
+  final football = rest.where((k) => !exploreCards.contains(k)).take(footballMax).toList();
+  final explore = rest.where(exploreCards.contains).take(exploreMax).toList();
+  return HomePlan(primary: primary, football: football, explore: explore, starters: starters);
 }
 
 /// Cards that ask the player to train or play: never the lead card when hurt.
@@ -338,9 +388,7 @@ const planCards = [HomeCard.session, HomeCard.focus, HomeCard.week];
 /// in this goal's own layout; cards the goal leaves out never are.
 bool cardOn(String card, GoalConfig c, HomeLayout? own) {
   if (own?.hidden.contains(card) ?? false) return false;
-  return switch (c.card(card)) {
-    Prominence.prominent => true,
-    Prominence.available => own?.order.contains(card) ?? false,
-    Prominence.off => false,
-  };
+  // Stage 7d: the goal sets order, not access. Every card is on unless the
+  // player took it off; profile preparation belongs to the goals that have it.
+  return !(card == HomeCard.pathway && c.card(card) == Prominence.off);
 }

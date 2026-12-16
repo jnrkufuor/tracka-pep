@@ -54,7 +54,7 @@ void main() {
       testWidgets(g, (tester) async {
         final s = await _pump(tester, const PitchsideScreen(), goal: g);
         expect(find.text('Challenges'), findsWidgets);
-        expect(find.text('Near you'), findsOneWidget);
+        expect(find.text('Games near you'), findsOneWidget);
         expect(find.text('Opportunities'), findsNothing); // nothing that isn't real yet
         expect(find.bySemanticsLabel('Saved posts'), findsOneWidget);
         expect(find.bySemanticsLabel('Search players'), findsOneWidget);

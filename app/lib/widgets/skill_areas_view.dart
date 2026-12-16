@@ -52,8 +52,8 @@ class _SkillAreasViewState extends State<SkillAreasView> {
             flat: true,
             padding: EdgeInsets.zero,
             child: Column(children: [
-              for (final (k, it) in g.items.where((i) => i.state != 'cant_see' && i.state != 'coming_later').indexed) ...[
-                if (k > 0) const Padding(padding: EdgeInsets.only(left: 38), child: Divider(height: 1)),
+              for (final it in g.items.where((i) => i.state != 'cant_see' && i.state != 'coming_later')) ...[
+                // Round 6: no lines between skills; space does the work.
                 _SkillRow(item: it, onTap: widget.onOpen == null ? null : () => widget.onOpen!(it)),
               ],
             ]),

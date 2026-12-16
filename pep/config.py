@@ -88,6 +88,10 @@ class Settings(BaseSettings):
     kick_url: str = ""
     kick_token: str = ""
     job_lease_seconds: int = 300
+    # Longest clip the API accepts (seconds). The app's picker already stops at
+    # three minutes, but a client is never trusted on its own: the server
+    # checks too (handbook chapter 09, exercise 45).
+    max_clip_seconds: float = 180.0
     job_max_attempts: int = 3
     job_timeout_seconds: int = 900
     callback_max_attempts: int = 6

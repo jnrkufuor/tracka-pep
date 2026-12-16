@@ -300,7 +300,7 @@ class Glass extends StatelessWidget {
         // behind still shows through, a bright top edge, a hairline rim and
         // a soft bottom shade, like the glass mock-up (Round 3, option B).
         child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
+          filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
           child: Container(
             padding: padding,
             decoration: BoxDecoration(
@@ -309,8 +309,10 @@ class Glass extends StatelessWidget {
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
                 colors: strong
-                    ? const [Color(0x3DFFFFFF), Color(0x0FFFFFFF), Color(0x1FFFFFFF)]
-                    : const [Color(0x2EFFFFFF), Color(0x0AFFFFFF), Color(0x17FFFFFF)],
+                    // Stage 7d: on photos the glass BLURS what's behind and
+                    // barely tints it, so it reads as glass, not frost.
+                    ? const [Color(0x1FFFFFFF), Color(0x05FFFFFF), Color(0x0DFFFFFF)]
+                    : const [Color(0x14FFFFFF), Color(0x03FFFFFF), Color(0x0AFFFFFF)],
                 stops: const [0, .5, 1],
               ),
               border: Border.all(color: const Color(0x40FFFFFF), width: .8),

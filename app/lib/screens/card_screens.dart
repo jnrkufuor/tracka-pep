@@ -110,10 +110,10 @@ class PlayerCardView extends StatelessWidget {
         Panel(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
           child: Column(children: [
-            for (final (i, sk) in c.skills.indexed)
+            for (final sk in c.skills)
               Container(
                 padding: const EdgeInsets.symmetric(vertical: 12),
-                decoration: i == c.skills.length - 1 ? null : const BoxDecoration(border: Border(bottom: BorderSide(color: Tk.line))),
+                decoration: null, // Round 6: no lines in lists
                 child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -132,10 +132,10 @@ class PlayerCardView extends StatelessWidget {
         Panel(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
           child: Column(children: [
-            for (final (i, b) in c.bests.indexed)
+            for (final b in c.bests)
               Container(
                 padding: const EdgeInsets.symmetric(vertical: 12),
-                decoration: i == c.bests.length - 1 ? null : const BoxDecoration(border: Border(bottom: BorderSide(color: Tk.line))),
+                decoration: null, // Round 6: no lines in lists
                 child: Row(children: [
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -218,9 +218,9 @@ class _ShareCardScreenState extends State<ShareCardScreen> {
   Widget build(BuildContext context) {
     final s = context.read<AppState>();
     final v = c;
-    if (failed) return Scaffold(appBar: AppBar(), body: StateView.error(onRetry: _load));
+    if (failed) return Scaffold(appBar: GlassAppBar(), body: StateView.error(onRetry: _load));
     if (v == null) {
-      return Scaffold(appBar: AppBar(), body: ListView(padding: const EdgeInsets.all(20), children: const [Skeleton(height: 180)]));
+      return Scaffold(appBar: GlassAppBar(), body: ListView(padding: const EdgeInsets.all(20), children: const [Skeleton(height: 180)]));
     }
     final minor = s.me?.profile.age != null && s.me!.profile.age! < 18;
     return Scaffold(
@@ -731,15 +731,18 @@ class _PlayerCardHeroState extends State<PlayerCardHero> with SingleTickerProvid
           builder: (_, c) => Align(
             alignment: Alignment.bottomCenter,
             child: SizedBox(
-              height: c.maxHeight * (hasPhoto ? .55 : .7),
+              height: c.maxHeight * (hasPhoto ? .45 : .7),
               width: c.maxWidth,
               child: ShaderMask(
                 blendMode: BlendMode.dstIn,
-                shaderCallback: (r) => const LinearGradient(
+                shaderCallback: (r) => LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  colors: [Color(0x00000000), Color(0xFF000000)],
-                  stops: [0, .6],
+                  // Round 6: over a photo the mesh is lighter (70% at most,
+                  // lower down) so the photo shows through; with no photo it
+                  // stays solid, as the card's colour.
+                  colors: [const Color(0x00000000), hasPhoto ? const Color(0xB3000000) : const Color(0xFF000000)],
+                  stops: hasPhoto ? const [0, .75] : const [0, .6],
                 ).createShader(r),
                 child: const WarmMesh(),
               ),
@@ -829,7 +832,12 @@ class _PlayerCardHeroState extends State<PlayerCardHero> with SingleTickerProvid
                               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                                 label(k),
                                 const SizedBox(height: 3),
-                                Text(v, maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15.5, height: 1.25, fontWeight: FontWeight.w600, color: Colors.white)),
+                                // Round 6: the weaker foot as five dots, filled up to
+                                // the player's level ("5 of 5" read oddly).
+                                if (k == 'Weaker foot' && int.tryParse(v) != null)
+                                  FootDots(level: int.parse(v))
+                                else
+                                  Text(v, maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15.5, height: 1.25, fontWeight: FontWeight.w600, color: Colors.white)),
                               ]),
                             ),
                           ),
@@ -964,4 +972,31 @@ class _ShareAction extends StatelessWidget {
           Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5, color: Tk.inkSoft)),
         ]),
       ));
+}
+
+
+/// The weaker foot, 1 to 5, as five dots: filled up to the level, the rest
+/// grey (Round 6).
+class FootDots extends StatelessWidget {
+  const FootDots({super.key, required this.level});
+
+  final int level;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        label: 'Weaker foot $level of 5',
+        excludeSemantics: true,
+        child: Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            for (var i = 1; i <= 5; i++)
+              Container(
+                width: 10,
+                height: 10,
+                margin: const EdgeInsets.only(right: 5),
+                decoration: BoxDecoration(shape: BoxShape.circle, color: i <= level ? Colors.white : Colors.white.withValues(alpha: .25)),
+              ),
+          ]),
+        ),
+      );
 }

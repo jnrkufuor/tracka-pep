@@ -37,6 +37,9 @@ class PitchsideScreen extends StatefulWidget {
 class _PitchsideScreenState extends State<PitchsideScreen> {
   ChallengesState? challenges;
   List<Pitch>? pitches;
+
+  /// Games coming up near the player (Stage 7d: the row counts games, not pitches).
+  int? gamesNear;
   List<FeedPost> feed = const [];
   bool failed = false;
   bool scrolled = false;
@@ -65,6 +68,10 @@ class _PitchsideScreenState extends State<PitchsideScreen> {
       if (mounted) {
         setState(() => feed = f.posts);
       }
+    } catch (_) {}
+    try {
+      final g = await api.games();
+      if (mounted) setState(() => gamesNear = g.games.length);
     } catch (_) {}
   }
 
@@ -129,8 +136,15 @@ class _PitchsideScreenState extends State<PitchsideScreen> {
                       ),
                       BRow(
                         icon: 'pin',
-                        title: 'Near you',
-                        sub: pitches == null ? 'Games, pitches and events' : (pitches!.isEmpty ? 'Games, pitches and events' : '${pitches!.length} ${pitches!.length == 1 ? 'place' : 'places'} near you'),
+                        // Stage 7d: games and events, not "places" (a pitch on
+                        // its own isn't something to do).
+                        title: 'Games near you',
+                        sub: switch (gamesNear) {
+                          null => 'Games and events around you',
+                          0 => 'None coming up yet',
+                          1 => '1 game coming up',
+                          final n => '$n games coming up',
+                        },
                         chevron: true,
                         divider: false,
                         onTap: () => Navigator.of(context)
@@ -244,10 +258,10 @@ class PastChallenges extends StatelessWidget {
     return Panel(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
       child: Column(children: [
-        for (final (i, p) in past.indexed)
+        for (final p in past)
           Container(
             padding: const EdgeInsets.symmetric(vertical: 14),
-            decoration: i == past.length - 1 ? null : const BoxDecoration(border: Border(bottom: BorderSide(color: Tk.line))),
+            decoration: null, // Round 6: no lines in lists
             child: Row(children: [
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -804,8 +818,8 @@ class _NearYouScreenState extends State<_NearYouScreen> {
   @override
   Widget build(BuildContext context) => BPage(
         eyebrow: 'Pitchside',
-        title: 'Near you',
-        sub: 'Games, pitches and events around you.',
+        title: 'Games near you',
+        sub: 'Games and events around you, and where to play.',
         children: [
           _Near(
             pitches: pitches,

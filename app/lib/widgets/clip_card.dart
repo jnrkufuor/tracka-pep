@@ -81,8 +81,8 @@ class ClipCard extends StatelessWidget {
                 left: 8,
                 bottom: 8,
                 child: Row(children: [
-                  if (portfolio?.contains(v.id) ?? false) const _Mark('star', 'Portfolio'),
-                  if (v.postId != null) ...[const SizedBox(width: 4), const _Mark('globe', 'On Pitchside')],
+                  if (portfolio?.contains(v.id) ?? false) const _Mark('portfolio', 'Portfolio'),
+                  if (v.postId != null) ...[const SizedBox(width: 4), const _Mark('clip', 'On Pitchside')],
                 ]),
               ),
           ]),
@@ -184,7 +184,7 @@ Future<void> showClipMenu(BuildContext context, Video v, {List<String>? portfoli
         ),
         if (canPortfolio && picked != null)
           PillRow(
-            icon: 'star',
+            icon: 'portfolio',
             color: context.accent.main,
             title: inPortfolio ? 'Take out of your portfolio' : 'Add to your portfolio',
             onTap: () {
@@ -210,7 +210,7 @@ Future<void> showClipMenu(BuildContext context, Video v, {List<String>? portfoli
           ),
         if (v.postId != null)
           PillRow(
-            icon: 'globe',
+            icon: 'clip',
             color: Tk.blue,
             title: 'Take it off Pitchside',
             onTap: () => act(ctx, () => s.api.deletePost(v.postId!), 'Taken off Pitchside'),

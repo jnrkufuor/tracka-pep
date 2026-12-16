@@ -75,7 +75,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   Widget build(BuildContext context) {
     final all = items;
     return Scaffold(
-      appBar: AppBar(actions: [
+      appBar: GlassAppBar(actions: [
         if (all != null && all.any((n) => !n.read)) TextButton(onPressed: _readAll, child: const Text('Mark all read')),
       ]),
       body: failed
@@ -173,7 +173,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       onTap: () => _open(n),
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 12),
-        decoration: BoxDecoration(border: last ? null : const Border(bottom: BorderSide(color: Tk.line))),
+        decoration: null, // Round 6: no lines in lists
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           IconTile(
             icon: pep ? 'pep' : (n.kind == 'respect' ? 'heart' : n.kind == 'guardian' ? 'shield' : n.kind == 'pitch' ? 'pin' : 'bell'),
