@@ -29,6 +29,7 @@ import 'goal_config.dart';
 class HomeFacts {
   const HomeFacts({
     required this.goal,
+    this.roadFinished = false,
     this.level,
     this.playsWith,
     this.hasDate,
@@ -56,6 +57,11 @@ class HomeFacts {
   });
 
   final String? goal;
+
+  /// Round 5: every preparation step is done and the player pressed
+  /// Finish, so the pathway card leaves Home. It comes back on its own if a
+  /// step stops being done (a photo removed, say).
+  final bool roadFinished;
   final String? level;
 
   /// Improve my game: how the player usually plays (null if skipped).
@@ -236,7 +242,7 @@ bool available(String card, HomeFacts f) {
     HomeCard.week => f.planActive,
     // Profile preparation: the goals that list it (Pathway, and Get
     // discovered since Stage 7; spec §7, §11).
-    HomeCard.pathway => c != null && c.card(HomeCard.pathway) != Prominence.off,
+    HomeCard.pathway => c != null && c.card(HomeCard.pathway) != Prominence.off && !f.roadFinished,
     HomeCard.feedback => f.hasFeedback,
     // One result is a baseline, still worth showing; nothing measured: no card.
     HomeCard.progress => f.measurements > 0,

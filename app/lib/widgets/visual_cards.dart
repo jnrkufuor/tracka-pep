@@ -276,18 +276,21 @@ class VisualTile extends StatelessWidget {
             ),
             child: body,
           ),
+          // Round 5: the dot floats on the card's top-right corner, like a
+          // badge, with a black ring so it reads against the card's edge.
           if (status != null)
             Positioned(
-              top: 16,
-              right: 16,
+              top: -2,
+              right: -2,
               child: Semantics(
                 label: switch (status!) { TileStatus.empty => 'nothing yet', TileStatus.some => 'something here', TileStatus.fresh => 'something new' },
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 250),
-                  width: 9,
-                  height: 9,
+                  width: 16,
+                  height: 16,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
+                    border: Border.all(color: Colors.black, width: 3),
                     color: switch (status!) { TileStatus.empty => const Color(0xFF4A4A4A), TileStatus.some => Colors.white, TileStatus.fresh => context.accent.main },
                     boxShadow: status == TileStatus.fresh ? [BoxShadow(color: context.accent.main.withValues(alpha: .5), blurRadius: 8)] : null,
                   ),

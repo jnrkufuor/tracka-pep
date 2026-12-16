@@ -47,7 +47,9 @@ class _SkillAreasViewState extends State<SkillAreasView> {
               Text(g.name.toUpperCase(), style: TType.eyebrow),
             ]),
           ),
+          // Round 5: a list, so no panel (option D).
           Panel(
+            flat: true,
             padding: EdgeInsets.zero,
             child: Column(children: [
               for (final (k, it) in g.items.where((i) => i.state != 'cant_see' && i.state != 'coming_later').indexed) ...[

@@ -457,3 +457,19 @@ Exercises added as features were built. Each one points at real code.
    words below jump down: LAYOUT SHIFT. Reserving the space with a
    SKELETON (the same shapes, shimmering) keeps the page still and shows that
    something is coming.
+
+43. The profile card on Home has a Finish button once every step is done,
+   and Finish takes the card away. Why does the card come back by itself if
+   a step stops being done, instead of staying hidden for good?
+   *Answer:* "Finished" is a STATE OF THE DATA (every step done), not just a
+   button press. The app stores the press, but it only hides the card while
+   the steps are still all done (`roadFinished` in `HomeFacts`). If a photo
+   is removed, the condition is false again and the card returns showing
+   only what's left to do. Hiding forever on one tap would let real gaps go
+   unseen.
+
+44. Why do tabs cross-fade while only "back" slides sideways?
+   *Answer:* MOTION SHOULD MEAN SOMETHING. If every change slides, sliding
+   tells you nothing. Using one movement per job (fade = switch in place,
+   rise = open, slide = go back under your finger) makes the app feel calm
+   and tells you where you are.

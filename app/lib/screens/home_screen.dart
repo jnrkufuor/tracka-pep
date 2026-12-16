@@ -193,6 +193,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final hurt = const ['pain', 'injured'].contains(s.health?.status ?? s.week?.health);
     final facts = HomeFacts(
       goal: goal,
+      roadFinished: s.roadFinishPressed && roadSteps(s, go: const {}).every((x) => x.done),
       level: level,
       playsWith: s.settings.playsWith,
       hasDate: s.dateAhead,
@@ -380,7 +381,7 @@ class _HomeCards {
         return WeekCard(week: s.week!, picked: h.picked, onPick: h._pick);
       }
       case HomeCard.pathway: {
-        return ScoutRoad(compact: true, go: _roadGo);
+        return ScoutRoad(compact: true, go: _roadGo, onFinish: () => context.read<AppState>().finishRoad());
       }
       case HomeCard.feedback: {
         // "Review ready" in Pep's violet, with the video's own thumbnail (or

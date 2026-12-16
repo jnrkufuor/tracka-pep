@@ -131,7 +131,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
     // Find my game and Get discovered too: Pep's measurements are optional
     // there (Stage 7), so Skills appears once there's something measured.
     final skills = !explorer && (!const ['fun', 'play', 'discover'].contains(p.goal) || seen);
-    final discover = p.goal == 'discover';
     final shown = tab ?? (skills && seen ? 'growth' : 'clips');
     // Stage 7c: no About tab with a card: the details live on its back.
     // Explorers without a card keep About (their community profile).
@@ -152,10 +151,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
         Expanded(child: Text('Me', style: Theme.of(context).textTheme.headlineLarge?.copyWith(fontSize: 30))),
         // Share only when it's allowed (spec §9: "share when eligible"; under 18
         // that means the guardian said yes to card sharing).
-        if (me.can('shareCard')) ...[
-          BRoundButton(icon: 'share', label: 'Share your card', onTap: () => _go(const ShareCardScreen())),
-          const SizedBox(width: 8),
-        ],
         BRoundButton(icon: 'gear', label: 'Settings', onTap: () => _go(const SettingsScreen())),
       ]),
       PlayerCardHero(
@@ -187,37 +182,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ('Town', p.town?.isNotEmpty ?? false ? p.town! : (p.region ?? '–')),
         ],
       ),
-      // Get discovered: the profile is the point, so its tools sit right
-      // under the card. Sharing never waits for anything else (under 18 the
-      // guardian's yes is still needed: ShareCardScreen says so).
-      if (discover)
-        Panel(flat: true, 
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
-          child: Column(children: [
-            BRow(
-              icon: 'eye2',
-              title: 'Preview your card',
-              sub: 'Exactly what people see when you share it',
-              chevron: true,
-              onTap: cc == null ? null : () => _go(PublicCardScreen(card: cc)),
-            ),
-            BRow(
-              icon: 'star',
-              title: 'Your portfolio',
-              sub: 'Pick the videos that show how you play',
-              chevron: true,
-              onTap: () => _go(const PortfolioScreen()),
-            ),
-            BRow(
-              icon: 'share',
-              title: 'Share your card',
-              sub: me.can('shareCard') ? 'With a coach, a club or anyone you choose' : 'Under 18: your guardian says yes first',
-              chevron: true,
-              divider: false,
-              onTap: () => _go(const ShareCardScreen()),
-            ),
-          ]),
-        ),
+      // Round 5: two glass buttons under the card, words and icon, instead
+      // of the share icon at the top and the preview/portfolio/share rows.
+      // Preview lives in Share (it shows what people see). Under 18, Share
+      // says the guardian's yes comes first.
+      Row(children: [
+        Expanded(child: _GlassAction(icon: 'widgets', label: 'Portfolio', onTap: () => _go(const PortfolioScreen()))),
+        // Sharing only when it's allowed (under 18: the guardian's yes).
+        if (me.can('shareCard')) ...[
+          const SizedBox(width: 10),
+          Expanded(child: _GlassAction(icon: 'share', label: 'Share card', onTap: () => _go(const ShareCardScreen()))),
+        ],
+      ]),
+      if (!me.can('shareCard')) Text('Under 18: your guardian says yes first', style: bNote),
       UnderlineTabs<String>(options: tabs, value: current, onChanged: (v) => setState(() => tab = v)),
       ..._tab(s, current, areas, seen),
     ];
@@ -983,4 +960,52 @@ class MainColourPicker extends StatelessWidget {
       const InfoNote('Pep always stays purple and warnings always stay gold. People you share your card with see your colour.'),
     ]);
   }
+}
+
+
+/// A wide glass button with an icon and a word (Round 5): the same clear
+/// glass as the round buttons, pressed in while held.
+class _GlassAction extends StatefulWidget {
+  const _GlassAction({required this.icon, required this.label, required this.onTap});
+
+  final String icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  State<_GlassAction> createState() => _GlassActionState();
+}
+
+class _GlassActionState extends State<_GlassAction> {
+  bool _held = false;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        label: widget.label,
+        excludeSemantics: true,
+        child: Listener(
+          onPointerDown: (_) => setState(() => _held = true),
+          onPointerUp: (_) => setState(() => _held = false),
+          onPointerCancel: (_) => setState(() => _held = false),
+          child: Pressable(
+            onTap: widget.onTap,
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 120),
+              height: 52,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(999),
+                gradient: GlassCircle.decoration.gradient,
+                border: GlassCircle.decoration.border,
+                color: _held ? const Color(0x14FFFFFF) : null,
+              ),
+              child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                TIcon(widget.icon, size: 18, color: Tk.ink),
+                const SizedBox(width: 8),
+                Text(widget.label, style: TType.rowTitle.copyWith(fontSize: 15, color: Tk.ink)),
+              ]),
+            ),
+          ),
+        ),
+      );
 }

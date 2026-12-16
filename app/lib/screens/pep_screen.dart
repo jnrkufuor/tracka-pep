@@ -337,7 +337,9 @@ class _PepScreenState extends State<PepScreen> {
         ),
       // Pathway and Get discovered: profile preparation, kept apart from how
       // well you play.
-      if (preparing) ...[
+      // Round 5: the section shows only while something is left to do, and
+      // then only those steps. A finished profile needs no card here.
+      if (preparing && steps.any((x) => !x.done)) ...[
         BLab('Profile preparation', link: _roadOpen ? 'Collapse' : 'Expand', onLink: () => setState(() => _roadOpen = !_roadOpen)),
         ScoutRoad(compact: !_roadOpen, go: {
           'profile': () => _go(const EditProfileScreen(tab: 'football')),
@@ -347,10 +349,6 @@ class _PepScreenState extends State<PepScreen> {
           'skills': () => s.openTab(3),
           'week': () => _go(const MyPlanScreen()),
         }),
-        Text(
-          "${steps.where((x) => x.done).length} of ${steps.length} prepared. This tracks what you've put together, not how good you are.",
-          style: bNote,
-        ),
       ],
       _healthRow(s),
       const InfoNote(InfoNote.pep),

@@ -113,7 +113,11 @@ List<RoadStep> profileSteps(AppState s, {required Map<String, VoidCallback> go})
 }
 
 class ScoutRoad extends StatelessWidget {
-  const ScoutRoad({super.key, required this.go, this.compact = false});
+  const ScoutRoad({super.key, required this.go, this.compact = false, this.onFinish});
+
+  /// Round 5: shown as a Finish button once every step is done; Home uses
+  /// it to take the card away.
+  final VoidCallback? onFinish;
 
   /// Where each step's button goes: profile, test, clip, skills, week.
   final Map<String, VoidCallback> go;
@@ -162,22 +166,19 @@ class ScoutRoad extends StatelessWidget {
           curve: Curves.easeInOutCubic,
           alignment: Alignment.topCenter,
           child: Column(children: [
+            // Round 5: only what's still to do. Done steps drop off the
+            // list; the ring above still counts them.
             if (compact && next != null)
               _StepRow(step: next, next: true)
             else
-              for (final x in steps) _StepRow(step: x, next: identical(x, next)),
+              for (final x in steps.where((x) => !x.done)) _StepRow(step: x, next: identical(x, next)),
           ]),
         ),
-        // Get discovered: preview and share are always there, whatever is
-        // done (sharing never waits for the steps).
-        if (profile && (go['preview'] != null || go['share'] != null)) ...[
-          const SizedBox(height: 12),
-          Row(children: [
-            if (go['preview'] != null)
-              Expanded(child: OutlinedButton(onPressed: go['preview'], child: const Text('Preview my card'))),
-            if (go['preview'] != null && go['share'] != null) const SizedBox(width: 10),
-            if (go['share'] != null) Expanded(child: FilledButton(onPressed: go['share'], child: const Text('Share my card'))),
-          ]),
+        // Round 5: preview and share live under the card on Me, not here.
+        // When everything is done, one Finish button takes the card away.
+        if (next == null && onFinish != null) ...[
+          const SizedBox(height: 4),
+          SizedBox(width: double.infinity, child: FilledButton(onPressed: onFinish, child: const Text('Finish'))),
         ],
       ]),
       ),
