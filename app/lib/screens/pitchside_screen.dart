@@ -1,4 +1,3 @@
-import 'dart:ui' show ImageFilter;
 
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
