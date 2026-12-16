@@ -999,10 +999,11 @@ class _GlassActionState extends State<_GlassAction> {
                 border: GlassCircle.decoration.border,
                 color: _held ? const Color(0x14FFFFFF) : null,
               ),
+              padding: const EdgeInsets.symmetric(horizontal: 12),
               child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                 TIcon(widget.icon, size: 18, color: Tk.ink),
                 const SizedBox(width: 8),
-                Text(widget.label, style: TType.rowTitle.copyWith(fontSize: 15, color: Tk.ink)),
+                Flexible(child: Text(widget.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TType.rowTitle.copyWith(fontSize: 15, color: Tk.ink))),
               ]),
             ),
           ),
