@@ -20,7 +20,7 @@ import 'ds.dart';
 ///
 /// The "…" button opens the same menu as the feed (save, report, take your
 /// own post down), so it is never a dead control.
-class ReelsRow extends StatelessWidget {
+class ReelsRow extends StatefulWidget {
   const ReelsRow({super.key, required this.title, required this.posts, this.onSeeAll, this.link = 'See all'});
 
   /// The link's words ("Feed" on Pitchside, Stage 7c).
@@ -37,7 +37,35 @@ class ReelsRow extends StatelessWidget {
   static double heightOf(BuildContext context) => widthOf(context) * 16 / 9;
 
   @override
+  State<ReelsRow> createState() => _ReelsRowState();
+}
+
+class _ReelsRowState extends State<ReelsRow> {
+  /// Only the card in focus plays its preview (Round 7): the first one until
+  /// you scroll, then whichever card has moved to the front.
+  final _scroll = ScrollController();
+  int _focus = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _scroll.addListener(() {
+      final step = ReelsRow.widthOf(context) + 10;
+      final i = ((_scroll.offset + step * .4) / step).floor().clamp(0, widget.posts.length - 1);
+      if (i != _focus) setState(() => _focus = i);
+    });
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final posts = widget.posts, title = widget.title, link = widget.link, onSeeAll = widget.onSeeAll;
+    final heightOf = ReelsRow.heightOf;
     void open(int i) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => FeedScreen(posts: posts, startAt: i)));
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       BLab(title, link: link, onLink: onSeeAll ?? () => open(0)),
@@ -45,12 +73,13 @@ class ReelsRow extends StatelessWidget {
       SizedBox(
         height: heightOf(context),
         child: ListView.separated(
+          controller: _scroll,
           scrollDirection: Axis.horizontal,
           clipBehavior: Clip.none,
           itemCount: posts.length,
           separatorBuilder: (_, __) => const SizedBox(width: 10),
-          // The first three play a short silent preview; the rest show covers.
-          itemBuilder: (_, i) => ReelCard(post: posts[i], onTap: () => open(i), preview: i < 3),
+          // Only the card in focus plays; the rest show their covers.
+          itemBuilder: (_, i) => ReelCard(post: posts[i], onTap: () => open(i), preview: i == _focus),
         ),
       ),
     ]);
@@ -241,8 +270,26 @@ class _ReelPreviewState extends State<ReelPreview> {
         if (!mounted || _c == null) return;
         await c.seekTo(Duration.zero);
         _resting = false;
-        await c.play();
+        if (_onScreen) await c.play();
       });
+    }
+  }
+
+  /// Paused when its tab is hidden or another page covers it.
+  bool _onScreen = true;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final on = TickerMode.valuesOf(context).enabled && (ModalRoute.of(context)?.isCurrent ?? true);
+    if (on == _onScreen) return;
+    _onScreen = on;
+    final c = _c;
+    if (c == null || !_ready) return;
+    if (on && !_resting) {
+      c.play();
+    } else if (!on) {
+      c.pause();
     }
   }
 
