@@ -798,14 +798,6 @@ class _PlayerCardHeroState extends State<PlayerCardHero> with SingleTickerProvid
   Widget _back() {
     final w = widget;
     Widget label(String t) => Text(t.toUpperCase(), style: const TextStyle(fontFamily: TType.display, fontSize: 11, letterSpacing: 1.1, fontWeight: FontWeight.w600, color: Color(0xBFFFFFFF)));
-    Widget pills(List<String> xs) => Wrap(spacing: 6, runSpacing: 6, children: [
-          for (final x in xs)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-              decoration: BoxDecoration(color: const Color(0x29FFFFFF), borderRadius: BorderRadius.circular(999)),
-              child: Text(x, style: const TextStyle(fontSize: 13, color: Colors.white)),
-            ),
-        ]);
     return ClipRRect(
       borderRadius: BorderRadius.circular(Tk.rCard),
       child: Stack(fit: StackFit.expand, children: [
