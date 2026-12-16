@@ -735,14 +735,14 @@ class _PlayerCardHeroState extends State<PlayerCardHero> with SingleTickerProvid
               width: c.maxWidth,
               child: ShaderMask(
                 blendMode: BlendMode.dstIn,
-                shaderCallback: (r) => const LinearGradient(
+                shaderCallback: (r) => LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  // Round 6: lighter, so the photo shows through. The mesh
-                  // tops out at 70% under the name (was solid) and only
-                  // over the bottom part of the photo.
-                  colors: [Color(0x00000000), Color(0xB3000000)],
-                  stops: [0, .75],
+                  // Round 6: over a photo the mesh is lighter (70% at most,
+                  // lower down) so the photo shows through; with no photo it
+                  // stays solid, as the card's colour.
+                  colors: [const Color(0x00000000), hasPhoto ? const Color(0xB3000000) : const Color(0xFF000000)],
+                  stops: hasPhoto ? const [0, .75] : const [0, .6],
                 ).createShader(r),
                 child: const WarmMesh(),
               ),
