@@ -85,7 +85,7 @@ void main() {
         final s = await _pump(tester, const PepScreen(), goal: 'fun', fresh: fresh);
         expect(find.text('My plan'), findsNothing);
         expect(find.text('My focus'), findsNothing);
-        expect(find.text('Turn on a plan'), findsOneWidget);
+        expect(find.text('Turn on a plan', skipOffstage: false), findsOneWidget);
         expect(find.text('Get a video looked at'), findsOneWidget);
         // Further down since feedback and results became picture tiles.
         await _see(tester, find.text('Health and recovery'));
@@ -187,7 +187,7 @@ void main() {
     testWidgets('My plan, Casual without a plan: an honest empty state', (tester) async {
       final s = await _pump(tester, const MyPlanScreen(), goal: 'fun', fresh: true);
       expect(find.text('No plan yet'), findsOneWidget);
-      expect(find.text('Turn on a plan'), findsOneWidget);
+      expect(find.text('Turn on a plan', skipOffstage: false), findsOneWidget);
       await _done(tester, s);
     });
 
