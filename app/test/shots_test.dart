@@ -567,7 +567,8 @@ void main() {
 
     testWidgets('motion: reel into the feed', (t) async {
       final s = await open(t, const Shell());
-      await t.scrollUntilVisible(find.byType(ReelCard).first, 300, scrollable: find.byType(Scrollable).first);
+      await t.scrollUntilVisible(find.byType(ReelCard), 300, scrollable: find.byType(Scrollable).first);
+      await t.drag(find.byType(Scrollable).first, const Offset(0, -260));
       await t.pump(const Duration(milliseconds: 400));
       await t.tap(find.byType(ReelCard).first, warnIfMissed: false);
       await rec(t, 'reel-to-feed', 15);
