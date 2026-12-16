@@ -220,7 +220,8 @@ class _HomeScreenState extends State<HomeScreen> {
       hasGame: myGame != null,
       hasTeam: s.week != null && nextTeam(s.week!) != null,
       hurt: hurt,
-      hasNearby: (games?.games.isNotEmpty ?? false) || (games?.places.isNotEmpty ?? false),
+      // Stage 7d: games and events count; a pitch alone isn't something to do.
+      hasNearby: games?.games.isNotEmpty ?? false,
       hasSession: s.week != null,
       hasFocus: focus?.focus.isNotEmpty ?? false,
       // Opt-in goals: on when asked for. Improve my game: on unless turned off.
@@ -656,20 +657,20 @@ class _HomeCards {
       case HomeCard.nearby: {
         final g = h.games;
         if (g == null) return null;
+        // Stage 7d: a game to go to, never just a pitch.
         final game = g.games.where((x) => x.id != myGame?.id).firstOrNull;
-        final n = g.games.length, m = g.places.length;
-        final counts = [if (n > 0) '$n ${n == 1 ? 'game' : 'games'}', if (m > 0) '$m ${m == 1 ? 'pitch' : 'pitches'}'].join(' · ');
-        if (game == null && g.places.isEmpty) return null;
+        if (game == null) return null;
+        final n = g.games.length;
         return PhotoActivityCard(
           photo: Modules.photos['pitch'],
-          eyebrow: 'Near you',
-          title: game?.title ?? g.places.first.name,
+          eyebrow: 'Game near you',
+          title: game.title,
           details: [
-            if (game != null) ('calendar', gameWhen(game.startsAt)),
-            if (counts.isNotEmpty) ('pin', counts),
+            ('calendar', gameWhen(game.startsAt)),
+            if (n > 1) ('pin', '$n games near you'),
           ],
-          actionLabel: 'Pitchside',
-          onTap: game != null ? () => _go(GameScreen(game: game)) : () => _tab(1),
+          actionLabel: 'Open the game',
+          onTap: () => _go(GameScreen(game: game)),
         );
       }
       case HomeCard.challenge: {
@@ -832,7 +833,7 @@ class _HomeCards {
 
   ({String icon, Color colour, String title, String sub, VoidCallback go})? _starterRow(String id) => switch (id) {
         HomeCard.community => (icon: 'play', colour: Tk.blue, title: 'Pitchside', sub: 'See what other players are posting', go: () => _tab(1)),
-        HomeCard.nearby => (icon: 'pin', colour: Tk.blue, title: 'Football near you', sub: 'Games and pitches, when there are some', go: () => _tab(1)),
+        HomeCard.nearby => (icon: 'pin', colour: Tk.blue, title: 'Games near you', sub: 'None coming up yet', go: () => _tab(1)),
         _ => null,
       };
 
@@ -861,14 +862,8 @@ class _HomeCards {
       case HomeCard.nearby: {
         final g = h.games;
         if (g == null) return null;
-        final n = g.games.length, m = g.places.length;
-        return (
-          icon: 'pin',
-          colour: Tk.blue,
-          title: 'Near you',
-          sub: [if (n > 0) '$n ${n == 1 ? 'game' : 'games'}', if (m > 0) '$m ${m == 1 ? 'pitch' : 'pitches'}'].join(' · '),
-          go: () => _tab(1),
-        );
+        final n = g.games.length;
+        return (icon: 'pin', colour: Tk.blue, title: 'Games near you', sub: n == 0 ? 'None coming up yet' : '$n coming up', go: () => _tab(1));
       }
       case HomeCard.session: {
         final w = s.week;
@@ -1836,7 +1831,7 @@ const homeCardNames = <String, (String, String)>{
   HomeCard.portfolio: ('Portfolio', 'The videos on your player card'),
   HomeCard.challenge: ('Challenges', 'This week and the fun ones'),
   HomeCard.community: ('Worth a watch', 'New videos on Pitchside'),
-  HomeCard.nearby: ('Near you', 'Games and pitches close by'),
+  HomeCard.nearby: ('Games near you', 'Games and events close by'),
   HomeCard.saved: ('Saved', 'Videos you saved on Pitchside'),
   HomeCard.videos: ('Your videos', 'Your newest videos'),
   HomeCard.pepIntro: ('Meet Pep', 'What Pep can do for you'),

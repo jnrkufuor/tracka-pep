@@ -219,7 +219,20 @@ def author(uid: str) -> dict:
         "ageGroup": AGE_LABEL[age_band(age)] if age is not None else None,
         "region": p["region"],
         "under18": age is not None and age < 18,
+        # Stage 7d: an adult's own profile photo beside their posts (they
+        # already post videos of themselves). Under-18s: never, only
+        # initials, whatever is uploaded. An added field: older apps ignore it.
+        "photoUrl": _photo(uid) if age is not None and age >= 18 else None,
     }
+
+
+def _photo(uid: str) -> str | None:
+    from . import photos
+
+    try:
+        return photos.photo_url(uid)
+    except Exception:  # noqa: BLE001 - no photo, or storage down: initials
+        return None
 
 
 # ---------------------------------------------------------------- posts and the feed

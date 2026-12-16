@@ -79,3 +79,24 @@ def test_covers_and_length_with_real_ffmpeg(tmp_path: Path):
         check=True,
     )
     assert 2.5 < routes._seconds(clip) < 3.5
+
+
+def test_feed_author_photo_only_for_adults(monkeypatch):
+    from pep.players import pitchside
+
+    monkeypatch.setattr(pitchside, "_photo", lambda uid: "/files/p.jpg")
+
+    def fake(age):
+        monkeypatch.setattr(
+            pitchside.store,
+            "get_profile",
+            lambda uid: {"positions": ["LW"], "region": "Central", "display_name": "Jay K"},
+        )
+        monkeypatch.setattr(pitchside.details, "get", lambda uid: {})
+        monkeypatch.setattr(pitchside, "_age", lambda p: age)
+        monkeypatch.setattr(pitchside.card, "shirt_name", lambda p, d: "J. KUFUOR")
+        return pitchside.author("u")
+
+    assert fake(21)["photoUrl"] == "/files/p.jpg"
+    assert fake(16)["photoUrl"] is None
+    assert fake(None)["photoUrl"] is None

@@ -323,6 +323,9 @@ LINE_ICONS: dict[str, str] = {
     "home-on": '<path d="M9 22 L24 9 L39 22 V39 H28 V29 H20 V39 H9 Z" fill="C"/>',
     "clip-on": '<path fill="C" stroke="none" fill-rule="evenodd" d="M9 9 H39 Q43 9 43 13 V35 Q43 39 39 39 H9 Q5 39 5 35 V13 Q5 9 9 9 Z M20 17 V31 L31 24 Z"/>',
     "you-on": '<circle cx="24" cy="17" r="7" fill="C"/><path d="M10 40 A14 13 0 0 1 38 40 Z" fill="C"/>',
+    # Stage 7d: liked and saved, filled in (same outline, solid inside).
+    "heart-on": '<path d="M24 40 C10 30 6 23 6 17 A9 9 0 0 1 24 13 A9 9 0 0 1 42 17 C42 23 38 30 24 40 Z" fill="C"/>',
+    "bookmark-on": '<path d="M13 6 H35 V42 L24 33 L13 42 Z" fill="C"/>',
     # Turn the card over (two arrows chasing each other).
     "turn": '<path d="M9 24 A15 15 0 0 1 36 15"/><path d="M39 24 A15 15 0 0 1 12 33"/><path d="M36 7 V15 H28"/><path d="M12 41 V33 H20"/>',
 }

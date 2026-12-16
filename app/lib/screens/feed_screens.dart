@@ -261,7 +261,7 @@ class _FeedPageState extends State<FeedPage> {
           InkWell(
             onTap: p.mine ? null : () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => PlayerScreen(id: p.author.id))),
             child: Row(children: [
-              _Avatar(p.author.initials),
+              _Avatar(p.author.initials, photo: p.author.photoUrl),
               const SizedBox(width: 10),
               Flexible(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -293,9 +293,12 @@ class _FeedPageState extends State<FeedPage> {
 }
 
 class _Avatar extends StatelessWidget {
-  const _Avatar(this.initials);
+  const _Avatar(this.initials, {this.photo});
 
   final String initials;
+
+  /// An adult's photo (Stage 7d); under 18 it's always initials.
+  final String? photo;
   static const size = 40.0;
 
   @override
@@ -303,9 +306,14 @@ class _Avatar extends StatelessWidget {
         width: size,
         height: size,
         alignment: Alignment.center,
+        clipBehavior: Clip.antiAlias,
         decoration: const BoxDecoration(shape: BoxShape.circle, color: Tk.field),
-        child: Text(initials, style: TextStyle(fontFamily: TType.display, fontSize: size * 0.34, fontWeight: FontWeight.w600, color: Tk.ink)),
+        child: photo != null
+            ? Image.network(photo!, width: size, height: size, fit: BoxFit.cover, errorBuilder: (_, __, ___) => _letters())
+            : _letters(),
       );
+
+  Widget _letters() => Text(initials, style: TextStyle(fontFamily: TType.display, fontSize: size * 0.34, fontWeight: FontWeight.w600, color: Tk.ink));
 }
 
 class _Side extends StatelessWidget {
@@ -346,7 +354,8 @@ class _Side extends StatelessWidget {
                             ? Transform.translate(offset: Offset(0, -5 * bump), child: child)
                             : Transform.scale(scale: 1 + .3 * bump, child: child);
                       },
-                      child: TIcon(icon, size: 20, color: on ? colour : Colors.white),
+                      // Stage 7d: liked and saved fill in, like the open tab.
+                      child: TIcon(on && (icon == 'heart' || icon == 'bookmark') ? '$icon-on' : icon, size: 20, color: on ? colour : Colors.white),
                     ),
                   ),
                 ),

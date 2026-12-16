@@ -1198,7 +1198,10 @@ class CardState {
 
 /// How other players see someone on Pitchside: shirt name, position, age group, region.
 class FeedAuthor {
-  FeedAuthor({required this.id, required this.shirtName, required this.initials, this.position, this.ageGroup, this.region, this.under18 = false, this.following = false});
+  FeedAuthor({required this.id, required this.shirtName, required this.initials, this.position, this.ageGroup, this.region, this.under18 = false, this.following = false, this.photoUrl});
+
+  /// An adult's profile photo (Stage 7d); always null under 18.
+  final String? photoUrl;
 
   final String id;
   final String shirtName;
@@ -1220,6 +1223,7 @@ class FeedAuthor {
         region: j['region'] as String?,
         under18: j['under18'] as bool? ?? false,
         following: j['following'] as bool? ?? false,
+        photoUrl: absUrl(j['photoUrl'] as String?),
       );
 }
 
