@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../api/api_client.dart';
 import '../api/models.dart';
 import '../config.dart';
+import '../theme/motion.dart' show Moments;
 import 'goal_config.dart';
 import 'net.dart';
 import 'push.dart';
@@ -73,9 +74,15 @@ class AppState extends ChangeNotifier {
       try {
         final before = {for (final v in videos) v.id: v.processing};
         videos = await api.videos();
+        var arrived = false;
         for (final v in videos) {
-          if ((before[v.id] ?? false) && !v.processing) justReady.add(v.id);
+          if ((before[v.id] ?? false) && !v.processing) {
+            justReady.add(v.id);
+            arrived = arrived || v.status == 'READY';
+          }
         }
+        // Stage 7f: Pep's feedback just arrived: he hops once.
+        if (arrived) Moments.cheer();
         notifyListeners();
       } catch (_) {}
       _pollWhileWatching();

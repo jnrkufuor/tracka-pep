@@ -77,7 +77,8 @@ class PhotoActivityCard extends StatelessWidget {
           child: SizedBox(
             height: height,
             child: Stack(fit: StackFit.expand, children: [
-              if (url != null) Image.network(url!, fit: BoxFit.cover, errorBuilder: (_, __, ___) => fallback) else fallback,
+              // Stage 7f: the photo drifts a little as the page scrolls.
+              Parallax(child: url != null ? Image.network(url!, fit: BoxFit.cover, errorBuilder: (_, __, ___) => fallback) : fallback),
               // A 25% veil (Stage 7b) so the photo still brings the life, and a soft
               // shade rising from the bottom behind the words only, so white
               // type stays readable on bright grass, kits and sky.

@@ -115,3 +115,19 @@ class Haptic {
     if (_on) HapticFeedback.mediumImpact();
   }
 }
+
+/// Moments worth a small celebration (Stage 7f): Pep listens and hops once.
+/// Lives here, not in the Pep widget, so app state can raise one without
+/// knowing about widgets.
+class Moments {
+  Moments._();
+
+  static final cheers = ValueNotifier<int>(0);
+
+  /// Something real was finished: a session logged, Pep's feedback arrived,
+  /// a new best. Every Pep on screen hops once, with a firm haptic.
+  static void cheer() {
+    cheers.value++;
+    Haptic.success();
+  }
+}

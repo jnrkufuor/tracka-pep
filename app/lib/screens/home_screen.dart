@@ -1326,7 +1326,7 @@ class TodayHero extends StatelessWidget {
           child: SizedBox(
             height: 320,
             child: Stack(fit: StackFit.expand, children: [
-              Image.asset(photo, fit: BoxFit.cover),
+              Parallax(child: Image.asset(photo, fit: BoxFit.cover)),
               const DecoratedBox(
                 decoration: BoxDecoration(
                   gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, stops: [0, .45, 1], colors: [Color(0x55000000), Color(0x22000000), Color(0xDD000000)]),
@@ -1410,7 +1410,7 @@ extension on TodayHero {
           child: SizedBox(
             height: 320,
             child: Stack(fit: StackFit.expand, children: [
-              Image.asset(Modules.photos[match ? 'match' : 'training']!, fit: BoxFit.cover),
+              Parallax(child: Image.asset(Modules.photos[match ? 'match' : 'training']!, fit: BoxFit.cover)),
               const DecoratedBox(
                 decoration: BoxDecoration(
                   gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, stops: [0, .45, 1], colors: [Color(0x55000000), Color(0x22000000), Color(0xDD000000)]),
@@ -1476,7 +1476,7 @@ class _NextGameHero extends StatelessWidget {
         child: SizedBox(
           height: 300,
           child: Stack(fit: StackFit.expand, children: [
-            Image.asset(Modules.photos['pitch']!, fit: BoxFit.cover),
+            Parallax(child: Image.asset(Modules.photos['pitch']!, fit: BoxFit.cover)),
             const DecoratedBox(
               decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x44000000), Color(0xDD000000)])),
             ),
@@ -1787,9 +1787,15 @@ class _BigRing extends StatelessWidget {
       child: Column(children: [
         SizedBox.square(
           dimension: 84,
-          child: CustomPaint(
-            painter: _RingPainter(colour: colour, value: r.planned == 0 ? 0 : r.done / r.planned, width: 9),
-            child: Center(child: Text('${r.done}/${r.planned}', style: TType.rowTitle.copyWith(fontSize: 17, color: Tk.ink))),
+          // Stage 7f: the ring fills from empty the first time, then moves
+          // to each new value (a session done) instead of jumping.
+          child: GrowTo(
+            value: r.planned == 0 ? 0 : r.done / r.planned,
+            fromZero: true,
+            builder: (_, v) => CustomPaint(
+              painter: _RingPainter(colour: colour, value: v, width: 9),
+              child: Center(child: Text('${r.done}/${r.planned}', style: TType.rowTitle.copyWith(fontSize: 17, color: Tk.ink))),
+            ),
           ),
         ),
         const SizedBox(height: 8),
@@ -1951,7 +1957,27 @@ class _CustomiseHomeScreenState extends State<CustomiseHomeScreen> {
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
           buildDefaultDragHandles: false,
-          proxyDecorator: (child, _, __) => Material(color: Colors.transparent, child: child),
+          // Stage 7f: the card you hold lifts a little (bigger, a soft
+          // shadow) and you feel it pick up and drop.
+          onReorderStart: (_) => Haptic.confirm(),
+          onReorderEnd: (_) => Haptic.tick(),
+          proxyDecorator: (child, _, lift) => AnimatedBuilder(
+            animation: lift,
+            child: child,
+            builder: (_, child) {
+              final t = Motion.arrive.transform(lift.value);
+              return Transform.scale(
+                scale: 1 + .03 * t,
+                child: Material(
+                  color: Colors.transparent,
+                  elevation: 10 * t,
+                  shadowColor: Colors.black,
+                  borderRadius: BorderRadius.circular(Tk.rCard),
+                  child: child,
+                ),
+              );
+            },
+          ),
           onReorder: (from, to) {
             final list = [...on];
             final item = list.removeAt(from);

@@ -80,15 +80,16 @@ class ShellState extends State<Shell> with SingleTickerProviderStateMixin {
   /// One key per tab, so a tab's scroll can be found and reset.
   final _tabKeys = List.generate(4, (_) => GlobalKey());
 
-  /// Opening a tab starts it at the top (feedback: don't come back halfway
-  /// down). The tab keeps its data, so it's there at once, just scrolled up.
-  void _toTop(int i) {
+  /// Back to the top of a tab (tapping the tab you're already on).
+  void _toTop(int i, {bool animate = false}) {
     final ctx = _tabKeys[i].currentContext;
     if (ctx == null) return;
     void visit(Element e) {
       if (e is StatefulElement && e.state is ScrollableState) {
         final p = (e.state as ScrollableState).position;
-        if (p.axis == Axis.vertical && p.hasPixels && p.pixels != 0) p.jumpTo(0);
+        if (p.axis == Axis.vertical && p.hasPixels && p.pixels != 0) {
+          animate && !Motion.reduced(context) ? p.animateTo(0, duration: Motion.spatial, curve: Motion.emphasized) : p.jumpTo(0);
+        }
         return; // the first vertical list is the page; leave inner lists alone
       }
       e.visitChildren(visit);
@@ -98,9 +99,14 @@ class ShellState extends State<Shell> with SingleTickerProviderStateMixin {
   }
 
   void go(int i) {
-    if (i == index) return;
+    // Stage 7f (motion brief): each tab keeps its scroll position and state
+    // when you switch away and back. Tapping the tab you're already on
+    // takes it back to the top, as in most apps.
+    if (i == index) {
+      _toTop(i, animate: true);
+      return;
+    }
     Haptic.tick();
-    _toTop(i);
     final reduced = Motion.reduced(context);
     setState(() {
       _prev = reduced ? null : index;
@@ -151,9 +157,12 @@ class ShellState extends State<Shell> with SingleTickerProviderStateMixin {
                       // Round 5 (motion review): bottom tabs cross-fade in
                       // place, like Airbnb. Nothing slides sideways; only
                       // "back" moves sideways, under your finger.
-                      final t = Curves.easeOut.transform(_fade.value);
+                      // Stage 7f: the new tab also settles from 98.5% to full
+                      // size as it fades in (a hint of depth, nothing moves sideways).
+                      final t = Motion.arrive.transform(_fade.value);
                       final o = i == index ? t : (i == _prev ? 1 - t : 0.0);
-                      return Opacity(opacity: o, child: child);
+                      final sc = i == index ? .985 + .015 * t : 1.0;
+                      return Opacity(opacity: o, child: Transform.scale(scale: sc, child: child));
                     },
                     child: RepaintBoundary(child: TabVisit(visit: _visits[i], child: KeyedSubtree(key: _tabKeys[i], child: tabs[i]))),
                   ),

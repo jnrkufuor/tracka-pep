@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'dart:ui' show ImageFilter;
 
-import 'package:flutter/physics.dart' show SpringSimulation;
+import 'package:flutter/physics.dart' show SpringSimulation, Tolerance;
 
 import 'package:flutter_svg/flutter_svg.dart';
 
@@ -1060,113 +1060,163 @@ class _Note extends StatelessWidget {
 /// Concept: a *modal bottom sheet*. It keeps you in place (you can see where
 /// you came from) for quick choices, where a new page would feel like leaving.
 Future<T?> showEditSheet<T>(BuildContext context, {String? title, String? sub, required Widget child}) {
-  return showModalBottomSheet<T>(
-    context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    backgroundColor: Colors.transparent,
-    barrierColor: const Color(0xB8000000),
-    // Stage 7f: the sheet's own drag (below) replaces Flutter's, so it can
-    // also be pulled down from the top of a scrolled list.
-    enableDrag: false,
-    sheetAnimationStyle: sheetMotion(context),
-    builder: (ctx) => DragToClose(child: EditSheet(title: title, sub: sub, child: child)),
-  );
+  return showSheet<T>(context, builder: (ctx) => EditSheet(title: title, sub: sub, child: child));
 }
 
-/// How every sheet arrives and leaves (Stage 7f): up in the "screen" tier
-/// with a fast start and a very soft landing, away a little quicker,
-/// speeding up as it goes. Reduced motion: it's just there.
-AnimationStyle sheetMotion(BuildContext context) => Motion.reduced(context)
-    ? const AnimationStyle(duration: Duration.zero, reverseDuration: Duration.zero)
-    : const AnimationStyle(duration: Motion.screen, curve: Motion.emphasized, reverseDuration: Motion.exit, reverseCurve: Motion.leave);
+/// Open a sheet (Stage 7f): every sheet in the app comes through here.
+Future<T?> showSheet<T>(BuildContext context, {required WidgetBuilder builder, Color barrier = const Color(0xB8000000)}) =>
+    Navigator.of(context).push<T>(SheetRoute<T>(builder: builder, barrier: barrier));
 
-/// Pull a sheet down to close it (Stage 7f). It follows your finger from
-/// anywhere on the sheet, even a list inside it once that list is at its
-/// top. Let go past a third of the way, or with a flick, and it closes from
-/// where it is; otherwise it springs back up, carrying your finger's speed.
+/// A sheet that slides up from the bottom (Stage 7f). Tracka's own route,
+/// so ONE number drives everything: how far up the sheet is (0 gone, 1 up).
+/// The sheet's place and the dimming behind it both follow it, so when you
+/// pull the sheet down with your finger the screen behind brightens with it.
 ///
-/// Concept: GESTURE-DRIVEN motion. The finger is the animation while it's
-/// down; on release a SPRING takes over from the same place at the same
-/// speed, so there's no jump between "dragging" and "animating" (handbook
-/// chapter 09, exercise 53).
-class DragToClose extends StatefulWidget {
-  const DragToClose({super.key, required this.child});
+///   Opening   up on a spring (fast start, soft landing, no bounce)
+///   Dragging  follows your finger exactly, from anywhere on the sheet, and
+///             from a list inside it once that list is at its top
+///   Let go    past a third, or flicked: closes from where it is (ease-in,
+///             quick); otherwise springs back up at your finger's speed
+///   Closing   (tap outside, back, a button) the same quick ease-in
+///
+/// Concept: GESTURE-DRIVEN motion with a single source of truth (handbook
+/// chapter 09, exercise 53). Reduced motion: it appears and goes at once.
+class SheetRoute<T> extends PopupRoute<T> {
+  SheetRoute({required this.builder, this.barrier = const Color(0xB8000000)});
 
+  final WidgetBuilder builder;
+  final Color barrier;
+
+  @override
+  Color? get barrierColor => barrier;
+
+  // The dimming follows the sheet one-to-one (no curve of its own).
+  @override
+  Curve get barrierCurve => Curves.linear;
+
+  @override
+  bool get barrierDismissible => true;
+
+  @override
+  String? get barrierLabel => 'Close';
+
+  @override
+  Duration get transitionDuration => Motion.screen;
+
+  @override
+  Duration get reverseTransitionDuration => Motion.exit;
+
+  bool get _reduced => navigator == null || Motion.reduced(navigator!.context);
+
+  /// The number behind it all (0 gone, 1 up), for the drag.
+  AnimationController get sheet => controller!;
+
+  @override
+  TickerFuture didPush() {
+    final f = super.didPush();
+    if (_reduced) {
+      controller!.value = 1;
+      return f;
+    }
+    // Up on a spring instead of a fixed-time slide.
+    return controller!.animateWith(SpringSimulation(MotionSprings.settle, controller!.value, 1, 3.5, tolerance: const Tolerance(distance: .001, velocity: .01)));
+  }
+
+  @override
+  bool didPop(T? result) {
+    final popped = super.didPop(result);
+    // Away from wherever it is now (mid-drag included), speeding up as it goes.
+    if (_reduced) {
+      controller!.value = 0;
+    } else if (controller!.value > 0) {
+      controller!.animateBack(0, duration: Motion.exit * controller!.value, curve: Motion.leave);
+    }
+    return popped;
+  }
+
+  @override
+  Widget buildPage(BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation) {
+    return SafeArea(
+      bottom: false,
+      child: Align(
+        alignment: Alignment.bottomCenter,
+        child: _SheetDrag(route: this, child: Builder(builder: builder)),
+      ),
+    );
+  }
+
+  @override
+  Widget buildTransitions(BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation, Widget child) =>
+      AnimatedBuilder(
+        animation: animation,
+        child: child,
+        // Slid down by (1 - value) of its own height.
+        builder: (_, child) => FractionalTranslation(translation: Offset(0, 1 - animation.value.clamp(0.0, 1.05)), child: child),
+      );
+}
+
+/// The finger on a sheet: moves the route's one number.
+class _SheetDrag extends StatefulWidget {
+  const _SheetDrag({required this.route, required this.child});
+
+  final SheetRoute<dynamic> route;
   final Widget child;
 
   @override
-  State<DragToClose> createState() => _DragToCloseState();
+  State<_SheetDrag> createState() => _SheetDragState();
 }
 
-class _DragToCloseState extends State<DragToClose> with SingleTickerProviderStateMixin {
-  /// How far down the sheet has been pulled, in pixels (unbounded).
-  late final AnimationController _y = AnimationController.unbounded(vsync: this);
+class _SheetDragState extends State<_SheetDrag> {
+  AnimationController get _c => widget.route.sheet;
+  double get _h => (context.size?.height ?? 400).clamp(1, double.infinity);
   bool _closing = false;
 
-  @override
-  void dispose() {
-    _y.dispose();
-    super.dispose();
-  }
-
-  double get _height => (context.size?.height ?? 400).clamp(1, double.infinity);
-
   void _drag(double dy) {
-    if (_closing) return;
-    _y.stop();
+    if (_closing || !widget.route.isCurrent) return;
+    _c.stop();
+    final next = _c.value - dy / _h;
     // Pulling up past the top resists (a quarter as far), so it feels held.
-    final next = _y.value + dy;
-    _y.value = next < 0 ? _y.value + dy * .25 : next;
+    _c.value = next > 1 ? _c.value - dy / _h * .25 : next.clamp(0.0, 1.05);
   }
 
   void _release(double velocity) {
-    if (_closing) return;
-    if (_y.value > _height / 3 || velocity > 700) {
+    if (_closing || !widget.route.isCurrent) return;
+    if (_c.value < 2 / 3 || velocity > 700) {
       _closing = true;
-      Navigator.of(context).maybePop();
+      Navigator.of(context).pop();
       return;
     }
-    if (_y.value == 0) return;
-    // Back to 0 on a spring, starting at the finger's speed (pixels → units).
+    if (_c.value == 1) return;
     if (Motion.reduced(context)) {
-      _y.value = 0;
+      _c.value = 1;
     } else {
-      _y.animateWith(SpringSimulation(MotionSprings.settle, _y.value, 0, velocity));
+      // Back up on a spring, carrying the finger's speed (pixels → sheet heights).
+      _c.animateWith(SpringSimulation(MotionSprings.settle, _c.value, 1, -velocity / _h));
     }
   }
 
   bool _onScroll(ScrollNotification n) {
     if (n.metrics.axis != Axis.vertical) return false;
-    // At the top of the list and still pulling down: move the sheet instead.
     if (n is OverscrollNotification && n.overscroll < 0 && n.dragDetails != null) {
+      // At the top of the list and still pulling down: move the sheet instead.
       _drag(-n.overscroll);
-    } else if (n is ScrollUpdateNotification && _y.value > 0 && n.dragDetails != null) {
+    } else if (n is ScrollUpdateNotification && _c.value < 1 && n.dragDetails != null) {
       // Pushing back up while the sheet is pulled: the sheet goes up first.
       final d = n.scrollDelta ?? 0;
       if (d > 0) _drag(-d);
-    } else if (n is ScrollEndNotification && _y.value > 0) {
+    } else if (n is ScrollEndNotification && _c.value < 1 && !_c.isAnimating) {
       _release(n.dragDetails?.velocity.pixelsPerSecond.dy ?? 0);
     }
     return false;
   }
 
   @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      behavior: HitTestBehavior.translucent,
-      onVerticalDragUpdate: (d) => _drag(d.delta.dy),
-      onVerticalDragEnd: (d) => _release(d.velocity.pixelsPerSecond.dy),
-      child: NotificationListener<ScrollNotification>(
-        onNotification: _onScroll,
-        child: AnimatedBuilder(
-          animation: _y,
-          builder: (_, child) => Transform.translate(offset: Offset(0, _y.value), child: child),
-          child: widget.child,
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        onVerticalDragUpdate: (d) => _drag(d.delta.dy),
+        onVerticalDragEnd: (d) => _release(d.velocity.pixelsPerSecond.dy),
+        child: NotificationListener<ScrollNotification>(onNotification: _onScroll, child: widget.child),
+      );
 }
 
 class EditSheet extends StatelessWidget {
@@ -2261,3 +2311,97 @@ Widget netImage(String url, {BoxFit? fit, double? width, double? height, int? de
           ? child
           : AnimatedOpacity(opacity: frame == null ? 0 : 1, duration: Motion.of(context, Motion.component), curve: Motion.arrive, child: child),
     );
+
+/// Restrained parallax for a card's photo (Stage 7f): as the page scrolls,
+/// the photo inside the card drifts a little slower than the card, so the
+/// card feels like a window onto a picture. At most 8% of the card's height
+/// either way; none with reduced motion, and none sideways (a carousel
+/// moves the whole card).
+///
+/// Concept: PARALLAX through a [Flow]. The delegate repaints when the page
+/// scrolls but never rebuilds or re-lays-out anything, so it's cheap (only
+/// a transform changes). This is Flutter's own parallax recipe.
+class Parallax extends StatelessWidget {
+  const Parallax({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final page = Scrollable.maybeOf(context, axis: Axis.vertical);
+    if (page == null || Motion.reduced(context)) return child;
+    return Flow(
+      delegate: _ParallaxFlow(page: page.position, item: context),
+      clipBehavior: Clip.hardEdge,
+      children: [child],
+    );
+  }
+}
+
+class _ParallaxFlow extends FlowDelegate {
+  _ParallaxFlow({required this.page, required this.item}) : super(repaint: page);
+
+  final ScrollPosition page;
+  final BuildContext item;
+
+  /// The photo is this much taller than the card, so it has room to drift.
+  static const _extra = 1.16;
+
+  @override
+  BoxConstraints getConstraintsForChild(int i, BoxConstraints c) => BoxConstraints.tightFor(width: c.maxWidth, height: c.maxHeight * _extra);
+
+  @override
+  void paintChildren(FlowPaintingContext context) {
+    final box = item.findRenderObject() as RenderBox?;
+    final view = page.context.notificationContext?.findRenderObject() as RenderBox?;
+    if (box == null || view == null || !box.attached || !view.attached || !box.hasSize) {
+      context.paintChild(0);
+      return;
+    }
+    // Where the card's middle is on screen: -1 top, 0 middle, 1 bottom.
+    final mid = box.localToGlobal(box.size.center(Offset.zero), ancestor: view).dy;
+    final t = ((mid / view.size.height) * 2 - 1).clamp(-1.0, 1.0);
+    final room = context.size.height * (_extra - 1);
+    // Centred photo, shifted up to half the spare room either way.
+    final dy = -room / 2 - t * room / 2;
+    context.paintChild(0, transform: Matrix4.translationValues(0, dy, 0));
+  }
+
+  @override
+  bool shouldRepaint(_ParallaxFlow old) => old.page != page || old.item != item;
+}
+
+/// True when a whole page has been opened on top of this one (Stage 7f).
+/// A sheet, menu or dialog on top doesn't count: video behind it keeps
+/// playing (the brief: don't interrupt playback without need).
+///
+/// How: a page links its animation to the page under it (that page's
+/// "secondary animation"); sheets and dialogs don't. So the page under a
+/// sheet still has the always-dismissed placeholder there.
+bool coveredByPage(BuildContext context) {
+  final route = ModalRoute.of(context);
+  if (route == null || route.isCurrent) return false;
+  final second = route.secondaryAnimation;
+  final parent = second is ProxyAnimation ? second.parent : second;
+  return parent != null && parent != kAlwaysDismissedAnimation;
+}
+
+/// A fraction (0-1) that moves to its new value instead of jumping
+/// (Stage 7f): progress rings and result bars. [fromZero] fills it up from
+/// empty the first time it shows (rings); otherwise it only moves when the
+/// real value changes. Reduced motion: it's just there.
+class GrowTo extends StatelessWidget {
+  const GrowTo({super.key, required this.value, required this.builder, this.fromZero = false});
+
+  final double value;
+  final bool fromZero;
+  final Widget Function(BuildContext context, double value) builder;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+        tween: Tween(begin: fromZero ? 0 : value, end: value),
+        duration: Motion.of(context, Motion.fill),
+        curve: Motion.arrive,
+        builder: (context, v, _) => builder(context, v),
+      );
+}

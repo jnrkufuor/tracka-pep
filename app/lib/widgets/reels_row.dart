@@ -281,7 +281,9 @@ class _ReelPreviewState extends State<ReelPreview> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final on = TickerMode.of(context) && (ModalRoute.of(context)?.isCurrent ?? true);
+    // Stage 7f: a sheet or menu over Home doesn't stop the preview; only a
+    // whole page on top (or another tab) does.
+    final on = TickerMode.of(context) && !coveredByPage(context);
     if (on == _onScreen) return;
     _onScreen = on;
     final c = _c;

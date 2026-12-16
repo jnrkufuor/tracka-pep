@@ -575,6 +575,30 @@ void main() {
       await close(t, s);
     });
 
+    testWidgets('motion: photo parallax while scrolling', (t) async {
+      final s = await open(t, const Shell());
+      final g = await t.startGesture(const Offset(195, 600));
+      for (var i = 0; i < 24; i++) {
+        await g.moveBy(const Offset(0, -12));
+        await rec(t, 'parallax', 1);
+      }
+      await g.up();
+      await rec(t, 'parallax', 6);
+      await close(t, s);
+    });
+
+    testWidgets('motion: tabs keep their place', (t) async {
+      final s = await open(t, const Shell());
+      await t.drag(find.byType(Scrollable).first, const Offset(0, -500));
+      await t.pump(const Duration(milliseconds: 600));
+      await rec(t, 'tabs-keep', 3);
+      await t.tap(find.text('Pitchside').last, warnIfMissed: false);
+      await rec(t, 'tabs-keep', 9);
+      await t.tap(find.text('Home').last, warnIfMissed: false);
+      await rec(t, 'tabs-keep', 10);
+      await close(t, s);
+    });
+
     testWidgets('motion: Pep changes mood, then cheers', (t) async {
       final mood = ValueNotifier(PepMood.reading);
       final s = await open(

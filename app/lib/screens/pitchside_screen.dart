@@ -656,6 +656,8 @@ class _ChallengeResultScreenState extends State<ChallengeResultScreen> {
         c = await api.challenges();
       } catch (_) {}
       if (mounted) {
+        // Stage 7f: a new best, seen for the first time here: Pep hops once.
+        if (r == null && x.newBest) Moments.cheer();
         setState(() {
           r = x;
           ch = c;
@@ -699,7 +701,12 @@ class _ChallengeResultScreenState extends State<ChallengeResultScreen> {
                 height: 10,
                 child: Stack(children: [
                   const Positioned.fill(child: ColoredBox(color: Color(0xFF1E1E1E))),
-                  FractionallySizedBox(widthFactor: frac(v).toDouble(), heightFactor: 1, child: ColoredBox(color: mine ? context.accent.main : const Color(0xFF4A4A4A))),
+                  // Stage 7f: the bars grow out to the measured value.
+                  GrowTo(
+                    value: frac(v).toDouble(),
+                    fromZero: true,
+                    builder: (_, f) => FractionallySizedBox(widthFactor: f, heightFactor: 1, child: ColoredBox(color: mine ? context.accent.main : const Color(0xFF4A4A4A))),
+                  ),
                 ]),
               ),
             ),
@@ -728,14 +735,25 @@ class _ChallengeResultScreenState extends State<ChallengeResultScreen> {
               const SizedBox(height: 4),
               Text(x.name, style: TType.cardTitle.copyWith(color: Colors.white)),
               const SizedBox(height: 6),
-              if (x.counting)
-                Row(children: [
+              // Stage 7f: "Pep is counting" fades into the measured result
+              // (and a changed result into the new one), never a cut.
+              AnimatedSwitcher(
+                duration: Motion.of(context, Motion.component),
+                switchInCurve: Motion.arrive,
+                switchOutCurve: Motion.leave,
+                layoutBuilder: (current, previous) => Stack(alignment: Alignment.centerLeft, children: [...previous, if (current != null) current]),
+                child: x.counting
+                    ? KeyedSubtree(
+                        key: const ValueKey('counting'),
+                        child: Row(children: [
                   const PepFace(PepMood.counting, size: 18, color: Colors.white),
                   const SizedBox(width: 8),
                   Text(x.timed ? 'Pep is timing it…' : 'Pep is counting…', style: TextStyle(fontSize: 14, color: aura.detail)),
-                ])
-              else
-                Text.rich(
+                ]),
+                      )
+                    : KeyedSubtree(
+                        key: ValueKey('result-${x.thisTry}'),
+                        child: Text.rich(
                   TextSpan(children: [
                     TextSpan(
                       text: x.show(x.thisTry),
@@ -749,6 +767,8 @@ class _ChallengeResultScreenState extends State<ChallengeResultScreen> {
                     ],
                   ]),
                 ),
+                      ),
+              ),
             ]),
           ),
         ]),

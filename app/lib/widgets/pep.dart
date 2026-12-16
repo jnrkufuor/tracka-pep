@@ -362,16 +362,8 @@ class PepFace extends StatefulWidget {
   /// and tests that wait for every animation to finish would wait forever.
   static bool breathing = true;
 
-  /// Stage 7f: Pep reacts. Bump this (via [cheer]) when the player finishes
-  /// something real (a session, a test, feedback arriving, a new best) and
-  /// every Pep on screen gives one small hop. Once, never on a loop.
-  static final cheers = ValueNotifier<int>(0);
-
-  /// One small hop from every Pep on screen, with a firm haptic.
-  static void cheer() {
-    cheers.value++;
-    Haptic.success();
-  }
+  /// Stage 7f: one small hop from every Pep on screen (see [Moments]).
+  static void cheer() => Moments.cheer();
 
   @override
   State<PepFace> createState() => _PepFaceState();
@@ -387,7 +379,7 @@ class _PepFaceState extends State<PepFace> with TickerProviderStateMixin {
   @override
   void initState() {
     super.initState();
-    PepFace.cheers.addListener(_cheer);
+    Moments.cheers.addListener(_cheer);
   }
 
   void _cheer() {
@@ -419,7 +411,7 @@ class _PepFaceState extends State<PepFace> with TickerProviderStateMixin {
 
   @override
   void dispose() {
-    PepFace.cheers.removeListener(_cheer);
+    Moments.cheers.removeListener(_cheer);
     _hop.dispose();
     _ticker.dispose();
     _t.dispose();

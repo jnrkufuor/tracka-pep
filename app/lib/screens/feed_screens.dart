@@ -479,11 +479,24 @@ class _PlayerScreenState extends State<PlayerScreen> {
     }
   }
 
+  /// Shown at once (Stage 7f: an OPTIMISTIC update); the server catches up,
+  /// and a failed save puts it back and says so.
+  bool? _followingNow;
+
   Future<void> _follow() async {
-    Haptic.confirm(); // Stage 7f: you feel it land, at once
+    Haptic.confirm();
     final v = p!;
-    await context.read<AppState>().api.follow(v.player.id, !v.player.following);
-    await _load();
+    final want = !(_followingNow ?? v.player.following);
+    setState(() => _followingNow = want);
+    try {
+      await context.read<AppState>().api.follow(v.player.id, want);
+      await _load();
+      if (mounted) setState(() => _followingNow = null);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _followingNow = null);
+      showToast(context, "Couldn't follow", detail: '$e', ok: false, aboveTabs: false);
+    }
   }
 
   @override
@@ -566,20 +579,30 @@ class _PlayerScreenState extends State<PlayerScreen> {
           ]),
         ),
         Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-          Pressable(
-            onTap: _follow,
-            semanticLabel: pl.following ? 'Following' : 'Follow',
-            child: Container(
-              height: 44,
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              decoration: BoxDecoration(color: pl.following ? Tk.pill : a.main, borderRadius: BorderRadius.circular(999)),
-              child: Row(children: [
-                TIcon(pl.following ? 'check' : 'plus', size: 14, color: pl.following ? Tk.ink : a.on, stroke: 5),
-                const SizedBox(width: 6),
-                Text(pl.following ? 'Following' : 'Follow', style: TType.rowTitle.copyWith(fontSize: 15, color: pl.following ? Tk.ink : a.on)),
-              ]),
-            ),
-          ),
+          Builder(builder: (context) {
+            final on = _followingNow ?? pl.following;
+            // The button changes colour and word smoothly (component tier).
+            return Pressable(
+              onTap: _follow,
+              semanticLabel: on ? 'Following' : 'Follow',
+              child: AnimatedContainer(
+                duration: Motion.of(context, Motion.component),
+                curve: Motion.change,
+                height: 44,
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                decoration: BoxDecoration(color: on ? Tk.pill : a.main, borderRadius: BorderRadius.circular(999)),
+                child: AnimatedSize(
+                  duration: Motion.of(context, Motion.component),
+                  curve: Motion.change,
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    TIcon(on ? 'check' : 'plus', size: 14, color: on ? Tk.ink : a.on, stroke: 5),
+                    const SizedBox(width: 6),
+                    Text(on ? 'Following' : 'Follow', style: TType.rowTitle.copyWith(fontSize: 15, color: on ? Tk.ink : a.on)),
+                  ]),
+                ),
+              ),
+            );
+          }),
         ]),
         Panel(
           child: Column(children: [

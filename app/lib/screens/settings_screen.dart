@@ -19,15 +19,14 @@ import 'profile_screen.dart' show EditProfileScreen, MainColourPicker;
 
 /// Opens Settings as a sheet over Me (canvas: Settings: grabber, round close
 /// button, big title). Swipe down or tap the close button to go back.
-Future<void> showSettingsSheet(BuildContext context) => showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      backgroundColor: Tk.bg,
-      barrierColor: Colors.black,
-      enableDrag: false,
-      sheetAnimationStyle: sheetMotion(context),
-      builder: (_) => const DragToClose(child: SettingsScreen()),
+Future<void> showSettingsSheet(BuildContext context) => showSheet<void>(
+      context,
+      barrier: Colors.black,
+      // Settings is a tall sheet on the plain background, rounded at the top.
+      builder: (_) => ClipRRect(
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(Tk.rSheet)),
+        child: ColoredBox(color: Tk.bg, child: SizedBox(height: MediaQuery.sizeOf(context).height * .94, child: const SettingsScreen())),
+      ),
     );
 
 /// Settings (canvas: Settings and its sections). Every switch saves as you go.
