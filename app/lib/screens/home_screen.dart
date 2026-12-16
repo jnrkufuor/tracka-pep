@@ -1101,23 +1101,16 @@ class _FocusHero extends StatelessWidget {
   final AreaLine item;
   final VoidCallback onTap;
 
+  // Round 7: the focus on a photo, like every other top card.
   @override
-  Widget build(BuildContext context) => Panel(
+  Widget build(BuildContext context) => PhotoActivityCard(
+        photo: Modules.photoFor(item.name),
+        eyebrow: "THIS WEEK'S FOCUS",
+        title: item.name,
+        details: [('chart', item.trendWords)],
+        icon: 'play',
+        actionLabel: 'Open my focus',
         onTap: onTap,
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text("THIS WEEK'S FOCUS", style: TType.eyebrow.copyWith(color: context.accent.main)),
-          const SizedBox(height: 8),
-          Text(item.name, style: const TextStyle(fontFamily: TType.display, fontSize: 24, height: 1.1, fontWeight: FontWeight.w600, color: Tk.ink)),
-          if (item.what != null) ...[
-            const SizedBox(height: 8),
-            Text(item.what!, style: const TextStyle(fontSize: 14, height: 1.45, color: Tk.inkSoft)),
-          ],
-          const SizedBox(height: 14),
-          Row(children: [
-            Expanded(child: IconDetail('chart', item.trendWords, color: Tk.muted, size: 13)),
-            GlassButton(icon: 'chevron', label: 'Open my focus', size: 48, onTap: onTap),
-          ]),
-        ]),
       );
 }
 

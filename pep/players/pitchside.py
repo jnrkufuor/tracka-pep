@@ -803,7 +803,7 @@ def search(
         ):
             continue
         filtered = bool(position or age_group or region or foot)
-        if (q.strip() and q.strip().lower() in a["shirtName"].lower()) or (filtered and not q.strip()):
+        if (q.strip() and q.strip().lower() in str(a["shirtName"]).lower()) or (filtered and not q.strip()):
             found.append(a)
         if p["region"] == me["region"] and age_band(_age(p)) == age_band(_age(me)):
             near.append(a)

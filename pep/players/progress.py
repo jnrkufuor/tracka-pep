@@ -17,6 +17,7 @@ log), like the week and the review: nothing new to keep in step.
 from __future__ import annotations
 
 from datetime import date, timedelta
+from typing import Any
 
 from fastapi import APIRouter, Depends
 from sqlalchemy import func, select
@@ -123,7 +124,7 @@ def rings(uid: str, today: date, per_week: int, videos: list[dict]) -> list[dict
         and training.monday_of(v["created_at"].date()) == monday
     ]
     matches = [d for d, it in items if it["kind"] == "match"]
-    out = [
+    out: list[dict[str, Any]] = [
         {
             "kind": "train",
             "label": "Train",
