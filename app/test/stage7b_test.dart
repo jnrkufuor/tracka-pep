@@ -9,6 +9,7 @@ import 'package:tracka/screens/profile_screen.dart';
 import 'package:tracka/screens/training_screens.dart' show HealthScreen, MonthView, WeekScreen;
 import 'package:tracka/screens/upload_screen.dart';
 import 'package:tracka/state/app_state.dart';
+import 'package:tracka/state/goal_config.dart';
 import 'package:tracka/state/relevance.dart';
 import 'package:tracka/theme/theme.dart';
 import 'package:tracka/widgets/ds.dart';
@@ -48,7 +49,7 @@ void main() {
       await _done(tester, s);
     });
 
-    test('your Customise order wins over the goal\\'s own order', () {
+    test('your Customise order wins over the goal order', () {
       final mine = HomeFacts(
         goal: 'better',
         today: DateTime(2026, 12, 15),
