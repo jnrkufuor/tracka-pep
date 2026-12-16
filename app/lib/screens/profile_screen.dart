@@ -241,7 +241,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
   /// Activity (links to existing records) and About.
   List<Widget> _tab(AppState s, String t, SkillAreas? areas, bool seen) => switch (t) {
         'clips' => _clips(s),
-        'activity' => _activity(s),
+        // Stage 7c: About is gone when there's a card (details are on its
+        // back), so an explorer's "Hide my player card" sits under Activity.
+        'activity' => [
+            ..._activity(s),
+            if (s.me!.profile.goal == 'looking' && (s.settings.playerCard ?? s.me!.profile.positions.isNotEmpty)) _about(s.me!.profile).first,
+          ],
         'about' => _about(s.me!.profile),
         _ => [
             if (!seen)
