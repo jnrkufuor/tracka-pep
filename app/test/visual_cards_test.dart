@@ -146,7 +146,7 @@ void main() {
       expect(find.byType(ReelCard), findsWidgets);
       expect(find.text('Watch others play'), findsNothing); // the old hero
       final row = tester.getTopLeft(find.byType(ReelsRow)).dy;
-      expect(row, lessThan(tester.getTopLeft(find.text('Near you')).dy));
+      expect(row, lessThan(tester.getTopLeft(find.text('Games near you')).dy));
       await _done(tester, s);
     });
 

@@ -101,7 +101,7 @@ void main() {
       final noGames = _copy('/v1/games', (m) => m['canJoin'] = false);
       final s = await _pump(tester, const Shell(initialTab: 0), goal: 'fun', extra: {'/v1/games': noGames});
       expect(find.text('GAME NEAR YOU'), findsNothing);
-      expect(find.text('Near you'), findsNothing);
+      expect(find.text('Games near you'), findsNothing);
       expect(find.text('Challenges'), findsWidgets); // the next useful thing instead
       await tester.pumpWidget(const SizedBox());
       s.dispose();
@@ -118,7 +118,7 @@ void main() {
       });
       final s = await _pump(tester, const Shell(initialTab: 0), goal: 'fun', extra: {'/v1/me': me});
       expect(find.text('GAME NEAR YOU'), findsNothing);
-      expect(find.text('Near you'), findsNothing);
+      expect(find.text('Games near you'), findsNothing);
       await tester.pumpWidget(const SizedBox());
       s.dispose();
     });
@@ -126,7 +126,7 @@ void main() {
     testWidgets('Customise lists only the cards this goal can show', (tester) async {
       final s = await _pump(tester, const CustomiseHomeScreen(), goal: 'fun');
       expect(find.text('Your academy pathway'), findsNothing); // Pathway only
-      expect(find.text('Near you'), findsOneWidget);
+      expect(find.text('Games near you'), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
       s.dispose();
     });
