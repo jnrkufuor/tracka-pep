@@ -669,7 +669,7 @@ class NumberScreen extends StatelessWidget {
         Panel(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
           child: Column(children: [
-            for (final (i, r) in list.indexed)
+            for (final r in list)
               Container(
                 padding: const EdgeInsets.symmetric(vertical: 11),
                 decoration: null, // Round 6: no lines in lists

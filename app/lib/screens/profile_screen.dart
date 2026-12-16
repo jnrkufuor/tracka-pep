@@ -374,7 +374,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
           onTap: () => _go(const NumbersScreen()),
           child: Column(children: [
-            for (final (i, b) in bests.indexed)
+            for (final b in bests)
               Container(
                 padding: const EdgeInsets.symmetric(vertical: 12),
                 decoration: null, // Round 6: no lines in lists

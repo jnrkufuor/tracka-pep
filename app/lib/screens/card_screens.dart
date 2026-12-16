@@ -110,7 +110,7 @@ class PlayerCardView extends StatelessWidget {
         Panel(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
           child: Column(children: [
-            for (final (i, sk) in c.skills.indexed)
+            for (final sk in c.skills)
               Container(
                 padding: const EdgeInsets.symmetric(vertical: 12),
                 decoration: null, // Round 6: no lines in lists
@@ -132,7 +132,7 @@ class PlayerCardView extends StatelessWidget {
         Panel(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
           child: Column(children: [
-            for (final (i, b) in c.bests.indexed)
+            for (final b in c.bests)
               Container(
                 padding: const EdgeInsets.symmetric(vertical: 12),
                 decoration: null, // Round 6: no lines in lists

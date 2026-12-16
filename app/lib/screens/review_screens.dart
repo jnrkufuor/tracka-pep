@@ -128,7 +128,7 @@ class _Moments extends StatelessWidget {
   Widget build(BuildContext context) => Panel(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
         child: Column(children: [
-          for (final (i, m) in moments.indexed)
+          for (final m in moments)
             Semantics(
               button: true,
               label: 'Play from ${clipTime(m.atSeconds)}',

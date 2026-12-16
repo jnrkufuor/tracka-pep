@@ -258,7 +258,7 @@ class PastChallenges extends StatelessWidget {
     return Panel(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
       child: Column(children: [
-        for (final (i, p) in past.indexed)
+        for (final p in past)
           Container(
             padding: const EdgeInsets.symmetric(vertical: 14),
             decoration: null, // Round 6: no lines in lists
