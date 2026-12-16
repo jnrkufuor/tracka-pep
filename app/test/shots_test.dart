@@ -382,9 +382,18 @@ void main() {
   shots['g-improve-pep-plan-off'] = () => const MyPlanScreen();
   shots['g-discover-me-minor'] = () => const Shell(initialTab: 3);
 
+  // Stage 7d: the whole Home, tall, for each launch goal and Explore: a new
+  // account (day one), a returning one, and an existing account that just
+  // switched to the goal (its history, but nothing of the new goal's yet).
+  for (final g in [...launch, 'looking']) {
+    shots['g-$g-home-full-day-one'] = () => const Shell(initialTab: 0);
+    shots['g-$g-home-full-returning'] = () => const Shell(initialTab: 0);
+    shots['g-$g-home-full-switched'] = () => const Shell(initialTab: 0);
+  }
+
   for (final MapEntry(key: name, value: make) in shots.entries) {
     testWidgets('picture: $name', (tester) async {
-      tester.view.physicalSize = const Size(390 * 3, 844 * 3);
+      tester.view.physicalSize = Size(390 * 3, (name.contains('home-full') ? 2000 : 844) * 3);
       tester.view.devicePixelRatio = 3;
       addTearDown(tester.view.reset);
       final goal = name.startsWith('g-') ? [...goals, ...launch].where((g) => name.startsWith('g-$g-')).firstOrNull : null;
@@ -400,6 +409,10 @@ void main() {
               // A Stage 7 server offers the launch goals.
               if (launched) '/v1/meta': _launchMeta(),
               if (name == 'g-improve-home-team') '/v1/me': _meWithSettings('improve', {'playsWith': 'team'}),
+              // Just switched: the account's videos and Pitchside, but no focus
+              // or results for this goal yet; Improve's plan freshly on.
+              if (name.endsWith('home-full-switched')) '/v1/focus': {'focus': <Object>[]},
+              if (name == 'g-improve-home-full-switched') '/v1/week': _weekWith(sessions: 3),
               if (name == 'g-improve-home-team') '/v1/week': weekFor('standout'),
               if (name == 'g-improve-pep-plan-off') '/v1/week': _weekWith(sessions: 0),
               // A 16-year-old whose guardian hasn't said yes to sharing yet.
