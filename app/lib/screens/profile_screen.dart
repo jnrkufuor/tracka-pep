@@ -429,6 +429,368 @@ class _ProfileScreenState extends State<ProfileScreen> {
           'feed' => const EmptyState(compact: true, icon: 'clip', title: 'Not on Pitchside yet', message: 'Post one of your videos to Pitchside and other players can see it here.'),
           _ => EmptyState(compact: true, icon: 'clip', title: 'No videos yet', message: 'Film a match, a drill or a challenge. Pep watches it and tells you what went well.', actionLabel: 'Add a video', onAction: () => openUpload(context)),
         }
+      else
+        ClipGrid(videos: shown, portfolio: ids, onChanged: _load),
+    ];
+  }
+
+  List<Widget> _about(Profile p) {
+    Widget detail(String k, String v, {bool last = false}) => Container(
+          padding: const EdgeInsets.symmetric(vertical: 11),
+          decoration: null, // Round 6: no lines in lists
+          child: Row(children: [
+            Expanded(child: Text(k, style: const TextStyle(fontSize: 14, color: Tk.muted))),
+            Flexible(child: Text(v, textAlign: TextAlign.right, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: Tk.ink))),
+          ]),
+        );
+    final rows = <(String, String)>[
+      ('Positions', p.positions.isEmpty ? '–' : p.positions.join(', ')),
+      if (p.style != null) ('Your style', p.style!),
+      ('Stronger foot', p.foot == null ? '–' : '${p.foot![0].toUpperCase()}${p.foot!.substring(1)}'),
+      if (p.weakFoot != null) ('Weaker foot', '${p.weakFoot} · ${_weak[p.weakFoot! - 1]}'),
+      ('Height', p.heightM == null ? '–' : '${(p.heightM! * 100).round()} cm'),
+      ('Club, academy or school', p.club?.isNotEmpty ?? false ? p.club! : '–'),
+      if (p.level != null) ('Level', _levelWords[p.level] ?? p.level!),
+      if (p.town?.isNotEmpty ?? false) ('Town or city', p.town!),
+      if (p.region != null) ('Region', p.region!),
+      if (p.shirtName != null) ('Shirt', [p.shirtName!, if (p.shirtNumber != null) '${p.shirtNumber}'].join(' · ')),
+      ('Born', p.birthDate == null ? '–' : DateFormat.yMMMd().format(p.birthDate!)),
+    ];
+    final st = context.read<AppState>();
+    final explorerCard = p.goal == 'looking' && (st.settings.playerCard ?? p.positions.isNotEmpty);
+    return [
+      // Explore: the card is optional, so it can be hidden again. Nothing is
+      // deleted, and a shared link stops working while it's hidden.
+      if (explorerCard)
+        Panel(flat: true, 
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+          child: BRow(
+            icon: 'eye2',
+            title: 'Hide my player card',
+            sub: 'Your details and videos stay. Show it again any time.',
+            divider: false,
+            onTap: () async {
+              final sure = await confirmSheet(context,
+                  title: 'Hide your player card?',
+                  text: "Me shows your community profile instead, and a shared card link stops working. Nothing is deleted.",
+                  action: 'Hide it',
+                  keep: 'Keep it');
+              if (sure) {
+                await st.saveSettings({'playerCard': false});
+                if (mounted) setState(() => tab = null);
+              }
+            },
+          ),
+        ),
+      const BLab('Working towards'),
+      Panel(
+        onTap: () => _go(const EditProfileScreen()),
+        child: Row(children: [
+          // The goal's own icon and colour, as on Home's goal pill.
+          IconTile(icon: goalConfigs[p.goal]?.icon ?? 'flag', color: goalConfigs[p.goal]?.colour ?? Tk.stone, size: 38),
+          const SizedBox(width: 12),
+          Expanded(child: Text(_goals[p.goal] ?? 'Pick a goal', style: TType.rowTitle.copyWith(fontSize: 15.5, color: Tk.ink))),
+          const Text('Change', style: TextStyle(fontSize: 13, color: Tk.muted)),
+        ]),
+      ),
+      if (p.goal == 'looking' && !(context.read<AppState>().settings.playerCard ?? p.positions.isNotEmpty)) ...[
+        if (p.region != null || (p.town?.isNotEmpty ?? false))
+          Panel(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+            child: Column(children: [
+              if (p.town?.isNotEmpty ?? false) detail('Town or city', p.town!, last: p.region == null),
+              if (p.region != null) detail('Region', p.region!, last: true),
+            ]),
+          ),
+        BCta('Edit profile', ghost: true, onTap: () => _go(const EditProfileScreen())),
+        WhereYouPlay(places: places),
+      ] else ...[
+      const BLab('Player details'),
+      Panel(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+        child: Column(children: [for (final (i, (k, v)) in rows.indexed) detail(k, v, last: i == rows.length - 1)]),
+      ),
+      ],
+    ];
+  }
+}
+
+/// Age group from age, the same bands as the server (pep/scoring/norms.py
+/// age_band + skill_areas.AGE_LABEL): U13, U15, U17, U20, Adult.
+String ageGroupFor(int age) => age < 13 ? 'U13' : age < 15 ? 'U15' : age < 17 ? 'U17' : age < 20 ? 'U20' : 'Adult';
+
+/// The see-through round button on Me (canvas: "Share").
+class _GlassButton extends StatelessWidget {
+  const _GlassButton({required this.icon, required this.label, required this.onTap});
+
+  final String icon;
+  final String? label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        label: label,
+        excludeSemantics: true,
+        child: Pressable(
+          onTap: onTap,
+          child: Container(
+            height: 44,
+            constraints: const BoxConstraints(minWidth: 44),
+            padding: EdgeInsets.symmetric(horizontal: label == null ? 0 : 16),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(color: Tk.field, borderRadius: BorderRadius.circular(999)),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              TIcon(icon, size: 16, color: Tk.ink),
+              if (label != null) ...[const SizedBox(width: 7), Text(label!, style: TType.rowTitle.copyWith(fontSize: 14, color: Tk.ink))],
+            ]),
+          ),
+        ),
+      );
+}
+
+/// Your photo in a main-colour ring, or your initials when there's none.
+String _posName(String? code) => switch (code) {
+      null => 'Not set',
+      'GK' => 'Goalkeeper',
+      'CB' => 'Centre back',
+      'RB' => 'Right back',
+      'LB' => 'Left back',
+      'RWB' => 'Right wing back',
+      'LWB' => 'Left wing back',
+      'CDM' || 'DM' => 'Defensive midfield',
+      'CM' => 'Central midfield',
+      'CAM' || 'AM' => 'Attacking midfield',
+      'RM' => 'Right midfield',
+      'LM' => 'Left midfield',
+      'RW' => 'Right winger',
+      'LW' => 'Left winger',
+      'CF' => 'Centre forward',
+      'ST' => 'Striker',
+      _ => code,
+    };
+
+class _Avatar extends StatelessWidget {
+  const _Avatar({required this.url, required this.initials, required this.size, required this.ring});
+
+  final String? url;
+  final String initials;
+  final double size;
+  final Color ring;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: size,
+        height: size,
+        alignment: Alignment.center,
+        // A photo fills the circle with no coloured ring around it; the ring
+        // only frames initials.
+        decoration: BoxDecoration(shape: BoxShape.circle, color: const Color(0xFF1A1A1A), border: url == null ? Border.all(color: ring, width: 2.5) : null),
+        clipBehavior: Clip.antiAlias,
+        child: url == null
+            ? Text(initials, style: TextStyle(fontFamily: TType.display, fontSize: size * .36, fontWeight: FontWeight.w600, color: Tk.ink))
+            : Image.network(url!, width: size, height: size, fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => Text(initials, style: TextStyle(fontFamily: TType.display, fontSize: size * .36, fontWeight: FontWeight.w600, color: Tk.ink))),
+      );
+}
+
+/// Edit profile › your photo (canvas: Edit profile, "Change photo"). Only you
+/// see it; it isn't shown on Pitchside or your shared card.
+class _PhotoRow extends StatefulWidget {
+  const _PhotoRow();
+
+  @override
+  State<_PhotoRow> createState() => _PhotoRowState();
+}
+
+class _PhotoRowState extends State<_PhotoRow> {
+  bool busy = false;
+
+  Future<void> _pick() async {
+    final s = context.read<AppState>();
+    final file = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 800, maxHeight: 800, imageQuality: 85);
+    if (file == null || !mounted) return;
+    setState(() => busy = true);
+    try {
+      await s.api.setPhoto(file);
+      await s.refresh();
+      if (mounted) showToast(context, 'Photo saved', aboveTabs: false);
+    } catch (e) {
+      if (mounted) showToast(context, "Couldn't save the photo", detail: '$e', ok: false, aboveTabs: false);
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  Future<void> _remove() async {
+    final s = context.read<AppState>();
+    try {
+      await s.api.clearPhoto();
+      await s.refresh();
+    } catch (e) {
+      if (mounted) showToast(context, "Couldn't remove it", detail: '$e', ok: false, aboveTabs: false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.watch<AppState>().me?.profile;
+    final name = p?.shirtName ?? p?.displayName ?? '';
+    final initials = name.split(RegExp(r'[ .]+')).where((x) => x.isNotEmpty).take(2).map((x) => x[0]).join().toUpperCase();
+    return Row(children: [
+      _Avatar(url: p?.photoUrl, initials: initials.isEmpty ? '?' : initials, size: 64, ring: context.accent.main),
+      const SizedBox(width: 14),
+      Expanded(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            BGhostChip(icon: 'camera', label: busy ? 'Saving…' : (p?.photoUrl == null ? 'Add a photo' : 'Change photo'), onTap: busy ? () {} : _pick),
+            if (p?.photoUrl != null) BGhostChip(icon: 'trash', label: 'Remove', onTap: _remove),
+          ]),
+          const SizedBox(height: 6),
+          const Text('Face and shoulders. No team badges. Only you see it.', style: bNote),
+        ]),
+      ),
+    ]);
+  }
+}
+
+/// Edit profile (canvas: Me › Edit). Saves as you go, like every edit
+/// screen in the app: no Save or Cancel. Each change is sent a moment after
+/// you stop typing; the little note at the top says "Saved" once it is.
+/// Three pills split it up so it isn't one long scroll: You, Football, Where.
+class EditProfileScreen extends StatefulWidget {
+  const EditProfileScreen({super.key, this.tab = 'you'});
+
+  /// Which pill opens first: you, football or where.
+  final String tab;
+
+  @override
+  State<EditProfileScreen> createState() => _EditProfileScreenState();
+}
+
+class _EditProfileScreenState extends State<EditProfileScreen> {
+  final Map<String, dynamic> _pending = {};
+  Timer? _timer;
+  String _status = '';
+  late String _tab = widget.tab;
+  late Profile p;
+  late List<String> positions;
+  String? sex, foot, region, level, goal, style;
+  int? weakFoot;
+  double? height;
+  DateTime? birth;
+
+  static const _levels = {'fun': 'Just for fun', 'amateur': 'Amateur league', 'school': 'School team', 'club': 'Local club', 'academy': 'Academy', 'pro': 'Semi-pro or pro'};
+  static final _goals = {for (final g in goalConfigs.values) g.id: g.label};
+
+  @override
+  void initState() {
+    super.initState();
+    p = context.read<AppState>().me!.profile;
+    positions = [...p.positions];
+    sex = p.sex;
+    foot = p.foot;
+    region = p.region;
+    level = p.level;
+    goal = p.goal;
+    style = p.style;
+    weakFoot = p.weakFoot;
+    height = p.heightM;
+    birth = p.birthDate;
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    if (_pending.isNotEmpty) _flush();
+    super.dispose();
+  }
+
+  /// What you've typed this visit, so switching pills doesn't bring back old text.
+  final Map<String, Object?> _typed = {};
+  String? _t(String key, String? saved) => _typed.containsKey(key) ? _typed[key]?.toString() : saved;
+
+  void _set(String key, Object? value, {bool now = false}) {
+    _typed[key] = value;
+    _pending[key] = value;
+    _timer?.cancel();
+    setState(() => _status = '');
+    _timer = Timer(Duration(milliseconds: now ? 0 : 700), _flush);
+  }
+
+  Future<void> _flush() async {
+    if (_pending.isEmpty) return;
+    final changes = {..._pending};
+    _pending.clear();
+    final s = context.read<AppState>();
+    try {
+      await s.saveProfile(changes);
+      if (mounted) setState(() => _status = 'Saved');
+    } catch (e) {
+      if (mounted) {
+        setState(() => _status = "Couldn't save");
+        showToast(context, "Couldn't save that", detail: '$e', ok: false, aboveTabs: false);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final meta = context.watch<AppState>().meta;
+    Widget gap() => const SizedBox(height: 18);
+    return Scaffold(
+      body: SafeArea(child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 32), children: [
+        Row(children: [
+          BRoundButton(icon: 'back', label: 'Back', onTap: () => Navigator.of(context).maybePop()),
+          const Spacer(),
+          Text(_status, style: TextStyle(fontSize: 12.5, color: _status == "Couldn't save" ? Tk.gold : Tk.faint)),
+        ]),
+        const SizedBox(height: 14),
+        Text('Edit profile', style: Theme.of(context).textTheme.headlineLarge),
+        const SizedBox(height: 16),
+        UnderlineTabs<String>(
+          options: const {'you': 'You', 'football': 'Football', 'where': 'Where'},
+          value: _tab,
+          onChanged: (v) => setState(() => _tab = v),
+        ),
+        gap(),
+        if (_tab == 'you') ...[
+        const _PhotoRow(),
+        gap(),
+        const FieldLabel('Your name'),
+        TextFormField(initialValue: _t('displayName', p.displayName), textCapitalization: TextCapitalization.words, onChanged: (v) => _set('displayName', v.trim())),
+        gap(),
+        const FieldLabel('Name and number on your shirt'),
+        Row(children: [
+          Expanded(
+            flex: 3,
+            child: TextFormField(
+              initialValue: _t('shirtName', p.shirtName),
+              maxLength: 20,
+              textCapitalization: TextCapitalization.characters,
+              decoration: const InputDecoration(counterText: '', hintText: 'K. ASANTE'),
+              onChanged: (v) => _set('shirtName', v.trim()),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: TextFormField(
+              initialValue: _t('shirtNumber', p.shirtNumber?.toString()),
+              keyboardType: TextInputType.number,
+              maxLength: 2,
+              decoration: const InputDecoration(counterText: '', hintText: 'No.'),
+              onChanged: (v) {
+                final n = int.tryParse(v);
+                if (n != null && n >= 1 && n <= 99) _set('shirtNumber', n);
+              },
+            ),
+          ),
+        ]),
+        gap(),
+        BirthDateField(value: birth, onChanged: (d) {
+          setState(() => birth = d);
+          _set('birthDate', DateFormat('yyyy-MM-dd').format(d), now: true);
+        }),
         gap(),
         const FieldLabel('You play in'),
         SingleChips<String>(
