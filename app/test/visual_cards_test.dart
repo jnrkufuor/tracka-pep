@@ -160,9 +160,9 @@ void main() {
       await _done(tester, s);
     });
 
-    testWidgets('Explore, day one: Worth a watch is a row on the page', (tester) async {
+    testWidgets('Explore, day one: Pitchside is a row on the page', (tester) async {
       final s = await _pump(tester, const Shell(initialTab: 0), goal: 'looking', fresh: true);
-      expect(find.text('Worth a watch'), findsOneWidget);
+      expect(find.text('On Pitchside'), findsOneWidget);
       expect(find.byType(ReelCard), findsWidgets);
       await _done(tester, s);
     });

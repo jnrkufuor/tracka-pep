@@ -165,7 +165,7 @@ final Map<String, GoalConfig> _legacyConfigs = {
       HomeCard.session: _a, HomeCard.focus: _a, HomeCard.feedback: _a, HomeCard.progress: _a,
       HomeCard.saved: _a, HomeCard.pepIntro: _a, HomeCard.videos: _a,
     },
-    primaryOrder: [HomeCard.game, HomeCard.nearby, HomeCard.challenge, HomeCard.community],
+    primaryOrder: [HomeCard.challenge, HomeCard.game, HomeCard.nearby, HomeCard.community],
     plan: PlanActivation.optIn,
     features: {
       Feature.feed: _h, Feature.games: _h, Feature.challenges: _h, Feature.playerCard: _h, Feature.videoLibrary: _h, //

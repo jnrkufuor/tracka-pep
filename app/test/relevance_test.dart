@@ -192,10 +192,10 @@ void main() {
   });
 
   group('home plan per goal', () {
-    test('Casual: a real game first, then nearby; never the plan by default', () {
-      expect(resolveHome(_full('fun')).primary, HomeCard.game);
-      final noGame = HomeFacts(goal: 'fun', today: _today, hasNearby: true, hasCommunity: true, hasChallenge: true);
-      expect(resolveHome(noGame).primary, HomeCard.nearby);
+    test('Casual: this week\'s challenge first, then a game; never the plan by default', () {
+      expect(resolveHome(_full('fun')).primary, HomeCard.challenge);
+      final noChallenge = HomeFacts(goal: 'fun', today: _today, hasNearby: true, hasCommunity: true, hasGame: true);
+      expect(resolveHome(noChallenge).primary, HomeCard.game);
       // Stage 7d: never a plan by default; only the offer, as a starter.
       final plan = resolveHome(_full('fun'));
       for (final k in _planCards) {
@@ -363,11 +363,11 @@ void main() {
     });
 
     test("with the games yes, games come back", () {
-      expect(resolveHome(_full('fun', minor: true, perms: const {'games': true})).primary, HomeCard.game);
+      expect(resolveHome(_full('fun', minor: true, perms: const {'games': true})).all, contains(HomeCard.game));
     });
 
     test('adults are not affected by the permission map', () {
-      expect(resolveHome(_full('fun', perms: const {'games': false})).primary, HomeCard.game);
+      expect(resolveHome(_full('fun', perms: const {'games': false})).all, contains(HomeCard.game));
     });
   });
 
