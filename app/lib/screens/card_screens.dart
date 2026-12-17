@@ -976,8 +976,19 @@ class CardLook {
   static List<Color> of(String name) {
     if (!names.contains(name) || name == 'warm') return warm;
     final h = HSLColor.fromColor(MainColour.fromName(name).main);
-    Color tone(double turn, double sat, double light) =>
-        h.withHue((h.hue + turn) % 360).withSaturation((h.saturation * sat).clamp(0, 1)).withLightness(light).toColor();
+    // Yellow-greens look much brighter than blues at the same lightness, so
+    // each tone is darkened until its luminance is at most .28: white words
+    // stay readable on every colour.
+    Color tone(double turn, double sat, double light) {
+      var l = light;
+      var c = h.withHue((h.hue + turn) % 360).withSaturation((h.saturation * sat).clamp(0, 1)).withLightness(l).toColor();
+      while (c.computeLuminance() > .28 && l > .05) {
+        l -= .02;
+        c = h.withHue((h.hue + turn) % 360).withSaturation((h.saturation * sat).clamp(0, 1)).withLightness(l).toColor();
+      }
+      return c;
+    }
+
     return [tone(0, .7, .07), tone(-10, .8, .34), tone(12, .75, .4), tone(-22, .85, .2), tone(6, .6, .42)];
   }
 
