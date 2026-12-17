@@ -112,11 +112,12 @@ class _LiquidLayer extends SingleChildRenderObjectWidget {
   @override
   RenderObject createRenderObject(BuildContext context) => _RenderLiquid(program, radius, depth, tint, dpr, watch);
 
+
   @override
   void updateRenderObject(BuildContext context, _RenderLiquid r) {
     r
       ..radius = radius
-      ..depth = depth
+      ..bend = depth
       ..tint = tint
       ..dpr = dpr
       ..watch = watch;
@@ -127,13 +128,15 @@ class _LiquidLayer extends SingleChildRenderObjectWidget {
 /// Draws the child over a backdrop layer whose filter is the lens shader,
 /// told exactly where on screen the glass is (in pixels) on every paint.
 class _RenderLiquid extends RenderProxyBox {
-  _RenderLiquid(ui.FragmentProgram program, this.radius, this.depth, this.tint, this.dpr, List<Listenable> watch)
+  _RenderLiquid(ui.FragmentProgram program, this.radius, this.bend, this.tint, this.dpr, List<Listenable> watch)
       : _shader = program.fragmentShader(),
         _watch = watch;
 
   final ui.FragmentShader _shader;
   double radius;
-  double depth;
+
+  /// How strongly it bends (RenderObject already has a `depth`: its place in the tree).
+  double bend;
   double tint;
   double dpr;
   List<Listenable> _watch;
@@ -185,7 +188,7 @@ class _RenderLiquid extends RenderProxyBox {
       ..setFloat(4, size.width * dpr)
       ..setFloat(5, size.height * dpr)
       ..setFloat(6, radius * dpr)
-      ..setFloat(7, depth)
+      ..setFloat(7, bend)
       ..setFloat(8, tint);
     final l = (layer as BackdropFilterLayer?) ?? BackdropFilterLayer();
     l.filter = ui.ImageFilter.shader(_shader);
