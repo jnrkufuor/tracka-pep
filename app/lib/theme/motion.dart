@@ -17,30 +17,36 @@ class Motion {
 
   // Durations (match the canvas's motion spec).
   static const press = Duration(milliseconds: 120); // button shrinks to 97%
-  static const pop = Duration(milliseconds: 180); // a chip you picked
-  static const toastIn = Duration(milliseconds: 240);
-  static const select = Duration(milliseconds: 280); // chips, tabs
-  static const sheet = Duration(milliseconds: 320);
-  static const enter = Duration(milliseconds: 350); // every screen's content
-  static const toggle = Duration(milliseconds: 360); // switches
-  static const morph = Duration(milliseconds: 450); // the Feed button folding
-  static const fill = Duration(milliseconds: 600); // bars, count-ups
+  static const pop = Duration(milliseconds: 200); // a chip you picked
+  static const toastIn = Duration(milliseconds: 270);
+  static const select = Duration(milliseconds: 310); // chips, tabs
+  static const sheet = Duration(milliseconds: 360);
+  static const enter = Duration(milliseconds: 390); // every screen's content
+  static const toggle = Duration(milliseconds: 400); // switches
+  static const morph = Duration(milliseconds: 500); // the Feed button folding
+  static const fill = Duration(milliseconds: 680); // bars, count-ups
   static const toastStay = Duration(seconds: 4);
   static const pulse = Duration(milliseconds: 1600); // loading shapes
 
+  // Stage 7f pacing pass (owner: "let them breathe, like Airbnb"): every
+  // transition about 12% longer than the first pass; the tap tier is
+  // unchanged, so touching something still answers at once.
   // Stage 7f: the four TIERS every animation picks from (the motion brief:
   // small feedback 100-150 ms, components 180-250, screens 250-350, big
   // spatial moves 300-450). Pick by how far things move and how much of the
   // screen changes, not by taste: bigger change, a little longer.
   static const tap = Duration(milliseconds: 120); // a press, a tick, a heart
-  static const component = Duration(milliseconds: 220); // a chip, a tile, a fade between states
-  static const screen = Duration(milliseconds: 300); // a page or sheet arriving
-  static const spatial = Duration(milliseconds: 400); // a card growing into a page, the card flip
-  static const exit = Duration(milliseconds: 220); // leaving is quicker than arriving
+  static const component = Duration(milliseconds: 250); // a chip, a tile, a fade between states
+  static const screen = Duration(milliseconds: 340); // a page or sheet arriving
+  static const spatial = Duration(milliseconds: 450); // a card growing into a page, the card flip
+  static const exit = Duration(milliseconds: 245); // leaving is quicker than arriving
 
   // Easing: ease-out for things arriving, ease-in-out for things changing.
-  static const arrive = Curves.easeOutCubic;
-  static const change = Curves.easeInOutCubic;
+  // Stage 7f pacing pass: a longer, softer landing than easeOutCubic (the
+  // last tenth of the move takes a little longer), so things settle
+  // instead of stopping. Same start speed, so a tap still answers at once.
+  static const arrive = Cubic(.22, 1, .36, 1);
+  static const change = Cubic(.45, 0, .2, 1); // in-out, with a longer settle
 
   /// Things leaving: they speed up as they go (and go quicker than they came).
   static const leave = Curves.easeInCubic;
@@ -85,10 +91,10 @@ class MotionSprings {
   static const press = SpringDescription(mass: 1, stiffness: 900, damping: 60); // ratio 1.0
 
   /// Most things settling into place (sheets, drags, tiles): soft, no overshoot.
-  static const settle = SpringDescription(mass: 1, stiffness: 420, damping: 41); // ratio 1.0
+  static const settle = SpringDescription(mass: 1, stiffness: 330, damping: 36.3); // ratio 1.0 (pacing pass: a touch slower)
 
   /// The player card turning over: heavier, with the faintest settle.
-  static const card = SpringDescription(mass: 1, stiffness: 180, damping: 24); // ratio 0.89
+  static const card = SpringDescription(mass: 1, stiffness: 150, damping: 22); // ratio 0.9
 }
 
 /// Haptics (Stage 7f): what a tap FEELS like, always paired with something

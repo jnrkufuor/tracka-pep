@@ -225,7 +225,7 @@ class _BRoundButtonState extends State<BRoundButton> with SingleTickerProviderSt
             'share' => Transform.translate(offset: Offset(3 * bump, -4 * bump), child: child),
             'search' => Transform.scale(scale: 1 + .25 * bump, child: child),
             'back' => Transform.translate(offset: Offset(-4 * bump, 0), child: child),
-            'turn' => Transform.rotate(angle: Curves.easeInOutCubic.transform(_c.value) * 2 * math.pi, child: child),
+            'turn' => Transform.rotate(angle: Motion.change.transform(_c.value) * 2 * math.pi, child: child),
             _ => Transform.scale(scale: 1 + .12 * bump, child: child),
           };
         },

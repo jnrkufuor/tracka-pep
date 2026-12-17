@@ -587,3 +587,23 @@ Exercises added as features were built. Each one points at real code.
    automatically on start-up, and deleting a video removes its bookmark too
    (ON DELETE CASCADE). The repo's rule: new tables point at users or
    videos; existing ones aren't changed.
+
+59. The refined liquid glass gets its look from LIGHT, not from a border:
+   a hairline highlight only where the rim faces the light (top left), a
+   faint reflection on the far edge, the bottom edge a touch darker inside.
+   Why does that read as thick glass when an even white outline reads as a
+   flat plastic disc?
+   *Answer:* Real glass is lit from somewhere. A highlight that depends on
+   which way the surface faces (the dot product of the surface's direction
+   and the light's) tells your eye the edge is CURVED, and a darker far edge
+   tells it the piece has THICKNESS. An outline the same all the way round
+   has no direction, so the eye reads it as a printed ring.
+
+60. The pacing pass made every transition about 12% longer and gave the
+   curves a longer tail, but left the tap tier (120 ms) alone. Why keep
+   touch feedback the same speed?
+   *Answer:* Feedback answers "did it hear me?" and has to feel instant
+   (under about 100-150 ms) or the app feels laggy. Transitions answer
+   "where did I go?", and a little more time there reads as calm and
+   deliberate. Slowing the first makes it sluggish; slowing the second
+   makes it breathe.

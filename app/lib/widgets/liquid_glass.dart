@@ -16,7 +16,7 @@ import '../theme/theme.dart';
 /// on Android and iPhone). Where it isn't available (older phones on the old
 /// engine, tests, the web) the glass falls back to the soft blur it had
 /// before, so nothing breaks. Handbook chapter 09, exercise 56.
-class LiquidGlass extends StatelessWidget {
+class LiquidGlass extends StatefulWidget {
   const LiquidGlass({super.key, required this.child, this.radius = 999, this.depth = 1, this.tint = .5, this.fallback});
 
   final Widget child;
@@ -24,13 +24,13 @@ class LiquidGlass extends StatelessWidget {
   /// Corner radius (999: a pill or a circle).
   final double radius;
 
-  /// How strongly it bends (0-1).
+  /// How strongly the bevel bends (0-1).
   final double depth;
 
-  /// How much white it adds (0-1): more on busy photos, less on black.
+  /// How much white it adds (0-1): a touch more on busy photos.
   final double tint;
 
-  /// What to draw without the shader; by default a light blur.
+  /// What to draw without the shader; by default [LiquidGlass.lite].
   final Widget Function(Widget child)? fallback;
 
   static ui.FragmentProgram? _program;
@@ -49,68 +49,136 @@ class LiquidGlass extends StatelessWidget {
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final program = _program;
+  /// The light version, for phones without the shader (Stage 7f refinement):
+  /// a light blur (shared with the other glass on screen), a clear middle,
+  /// and a lit hairline only on the top-left of the rim instead of an even
+  /// white border. It can't bend what's behind; it gets the light right.
+  static Widget lite(Widget child, {double radius = 999}) {
     final shape = BorderRadius.circular(radius);
-    if (program == null) {
-      return fallback?.call(child) ??
-          ClipRRect(
-            borderRadius: shape,
-            child: BackdropFilter.grouped(
-              filter: ui.ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  borderRadius: shape,
-                  gradient: const LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [Color(0x1FFFFFFF), Color(0x05FFFFFF), Color(0x0DFFFFFF)],
-                    stops: [0, .5, 1],
-                  ),
-                  border: Border.all(color: const Color(0x40FFFFFF), width: .8),
-                ),
-                child: child,
+    return ClipRRect(
+      borderRadius: shape,
+      child: BackdropFilter.grouped(
+        filter: ui.ImageFilter.blur(sigmaX: 7, sigmaY: 7),
+        child: CustomPaint(
+          foregroundPainter: GlassRimPainter(radius: radius),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: shape,
+              // Thickness: lighter just inside the top, darker just inside the bottom.
+              gradient: const LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Color(0x14FFFFFF), Color(0x03FFFFFF), Color(0x00FFFFFF), Color(0x14000000)],
+                stops: [0, .28, .7, 1],
               ),
             ),
-          );
-    }
+            child: child,
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  State<LiquidGlass> createState() => _LiquidGlassState();
+}
+
+class _LiquidGlassState extends State<LiquidGlass> with SingleTickerProviderStateMixin {
+  /// 0 at rest, 1 while a finger is on it: the glass bends a little more and
+  /// its highlight brightens and swings (in the tap tier, out more softly).
+  late final AnimationController _press = AnimationController(vsync: this, duration: Motion.tap, reverseDuration: Motion.component);
+
+  @override
+  void dispose() {
+    _press.dispose();
+    super.dispose();
+  }
+
+  void _down() {
+    if (!Motion.reduced(context)) _press.animateTo(1, curve: Motion.arrive);
+  }
+
+  void _up() {
+    if (_press.value > 0) _press.animateBack(0, curve: Motion.arrive);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final w = widget;
+    final program = LiquidGlass._program;
+    if (program == null) return w.fallback?.call(w.child) ?? LiquidGlass.lite(w.child, radius: w.radius);
     // Repaint when anything that moves the glass on screen moves: the page
-    // scrolling (both ways) and page transitions.
+    // scrolling (both ways), page transitions, and the press.
     final route = ModalRoute.of(context);
     final watch = <Listenable>[
+      _press,
       if (Scrollable.maybeOf(context, axis: Axis.vertical)?.position case final p?) p,
       if (Scrollable.maybeOf(context, axis: Axis.horizontal)?.position case final p?) p,
       if (route?.animation case final a?) a,
       if (route?.secondaryAnimation case final a?) a,
     ];
-    return ClipRRect(
-      borderRadius: shape,
-      child: _LiquidLayer(
-        program: program,
-        radius: radius,
-        depth: depth,
-        tint: tint,
-        dpr: MediaQuery.devicePixelRatioOf(context),
-        watch: watch,
-        child: child,
+    // Listener only watches the finger; the tap still goes to the button.
+    return Listener(
+      onPointerDown: (_) => _down(),
+      onPointerUp: (_) => _up(),
+      onPointerCancel: (_) => _up(),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(w.radius),
+        child: _LiquidLayer(
+          program: program,
+          radius: w.radius,
+          depth: w.depth,
+          tint: w.tint,
+          press: _press,
+          dpr: MediaQuery.devicePixelRatioOf(context),
+          watch: watch,
+          child: w.child,
+        ),
       ),
     );
   }
 }
 
+/// The lit hairline of the light version: bright on the top-left of the
+/// rim, fading to nothing by the middle, a faint touch on the far edge.
+class GlassRimPainter extends CustomPainter {
+  const GlassRimPainter({required this.radius});
+
+  final double radius;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final r = Offset.zero & size;
+    final rr = RRect.fromRectAndRadius(r.deflate(.4), Radius.circular(radius.clamp(0, size.shortestSide / 2)));
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = .8
+      ..shader = const LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [Color(0x8CFFFFFF), Color(0x1AFFFFFF), Color(0x00FFFFFF), Color(0x14FFFFFF)],
+        stops: [0, .35, .6, 1],
+      ).createShader(r);
+    canvas.drawRRect(rr, paint);
+  }
+
+  @override
+  bool shouldRepaint(GlassRimPainter old) => old.radius != radius;
+}
+
 class _LiquidLayer extends SingleChildRenderObjectWidget {
-  const _LiquidLayer({required this.program, required this.radius, required this.depth, required this.tint, required this.dpr, required this.watch, super.child});
+  const _LiquidLayer({required this.program, required this.radius, required this.depth, required this.tint, required this.press, required this.dpr, required this.watch, super.child});
 
   final ui.FragmentProgram program;
   final double radius;
   final double depth;
   final double tint;
+  final Animation<double> press;
   final double dpr;
   final List<Listenable> watch;
 
   @override
-  RenderObject createRenderObject(BuildContext context) => _RenderLiquid(program, radius, depth, tint, dpr, watch);
+  RenderObject createRenderObject(BuildContext context) => _RenderLiquid(program, radius, depth, tint, dpr, watch)..press = press;
 
 
   @override
@@ -119,6 +187,7 @@ class _LiquidLayer extends SingleChildRenderObjectWidget {
       ..radius = radius
       ..bend = depth
       ..tint = tint
+      ..press = press
       ..dpr = dpr
       ..watch = watch;
     r.markNeedsPaint();
@@ -139,6 +208,7 @@ class _RenderLiquid extends RenderProxyBox {
   double bend;
   double tint;
   double dpr;
+  Animation<double>? press;
   List<Listenable> _watch;
 
   set watch(List<Listenable> next) {
@@ -189,7 +259,9 @@ class _RenderLiquid extends RenderProxyBox {
       ..setFloat(5, size.height * dpr)
       ..setFloat(6, radius * dpr)
       ..setFloat(7, bend)
-      ..setFloat(8, tint);
+      ..setFloat(8, tint)
+      ..setFloat(9, press?.value ?? 0)
+      ..setFloat(10, dpr);
     final l = (layer as BackdropFilterLayer?) ?? BackdropFilterLayer();
     l.filter = ui.ImageFilter.shader(_shader);
     layer = l;

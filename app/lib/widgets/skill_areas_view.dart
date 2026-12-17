@@ -228,7 +228,7 @@ class SureMeter extends StatelessWidget {
               child: TweenAnimationBuilder<double>(
                 tween: Tween(begin: 0, end: i < confidence.dots ? 1 : 0),
                 duration: Duration(milliseconds: 400 + i * 120),
-                curve: Curves.easeOutCubic,
+                curve: Motion.arrive,
                 builder: (_, t, __) => Container(
                   height: 8,
                   decoration: BoxDecoration(color: const Color(0xFF26281F), borderRadius: BorderRadius.circular(99)),

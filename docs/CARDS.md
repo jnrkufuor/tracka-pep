@@ -9,7 +9,7 @@ with one naming rule so a card's name says what it is. Proposal for review.
 
 | Size | Height | Where | Rule |
 |---|---|---|---|
-| Feature | 320 | The top of a screen | One per screen. The thing that matters most today |
+| Feature | 272 | The top of a screen | One per screen. The thing that matters most today |
 | Card | 156 to 200 | Inside a section | The standard size |
 | Compact | 104 | Sideways carousels | 80% of the screen wide, so the next one peeks in |
 | Tile | 68 | A grid of two | One fact: a label and a short value. Fixed order |

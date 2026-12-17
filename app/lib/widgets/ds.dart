@@ -315,37 +315,9 @@ class Glass extends StatelessWidget {
     return _blurred();
   }
 
-  Widget _blurred() => ClipRRect(
-        borderRadius: BorderRadius.circular(radius),
-        // Stage 7c: clear glass, not milky frost. A light blur so what's
-        // behind still shows through, a bright top edge, a hairline rim and
-        // a soft bottom shade, like the glass mock-up (Round 3, option B).
-        // Stage 7f: GROUPED with every other glass piece on screen (the
-        // BackdropGroup in main.dart), so the phone reads what's behind them
-        // once per frame instead of once per button. Same look, a fraction
-        // of the GPU work on a screen with five glass buttons.
-        child: BackdropFilter.grouped(
-          filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
-          child: Container(
-            padding: padding,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(radius),
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: strong
-                    // Stage 7d: on photos the glass BLURS what's behind and
-                    // barely tints it, so it reads as glass, not frost.
-                    ? const [Color(0x1FFFFFFF), Color(0x05FFFFFF), Color(0x0DFFFFFF)]
-                    : const [Color(0x14FFFFFF), Color(0x03FFFFFF), Color(0x0AFFFFFF)],
-                stops: const [0, .5, 1],
-              ),
-              border: Border.all(color: const Color(0x40FFFFFF), width: .8),
-            ),
-            child: child,
-          ),
-        ),
-      );
+  // Stage 7f refinement: without the shader, the light version of liquid
+  // glass (a lit hairline top-left, not an even white border; less frost).
+  Widget _blurred() => LiquidGlass.lite(Padding(padding: padding, child: child), radius: radius);
 }
 
 /// A round frosted button with only an icon (play, camera, arrow), for photos
@@ -1710,9 +1682,9 @@ class _FadeInUpState extends State<FadeInUp> with SingleTickerProviderStateMixin
   // Stage 7b (felt laggy): no wait before the first item, a shorter stagger
   // and a shorter move, so a page is readable almost at once.
   late final int _wait = 20 * widget.index.clamp(0, 6);
-  late final AnimationController _c = AnimationController(vsync: this, duration: Duration(milliseconds: _wait + 240));
-  late final double _from = _wait / (_wait + 240);
-  late final Animation<double> _move = CurvedAnimation(parent: _c, curve: Interval(_from, 1, curve: Curves.easeOutCubic));
+  late final AnimationController _c = AnimationController(vsync: this, duration: Duration(milliseconds: _wait + 270));
+  late final double _from = _wait / (_wait + 270);
+  late final Animation<double> _move = CurvedAnimation(parent: _c, curve: Interval(_from, 1, curve: Motion.arrive));
   late final Animation<double> _fade = CurvedAnimation(parent: _c, curve: Interval(_from, _from + (1 - _from) * .6));
 
   @override
@@ -1966,7 +1938,7 @@ class ExpandRoute<T> extends PageRouteBuilder<T> {
           pageBuilder: (_, __, ___) => page,
           transitionsBuilder: (context, anim, _, child) {
             if (Motion.reduced(context)) return child;
-            final curve = CurvedAnimation(parent: anim, curve: Motion.emphasized, reverseCurve: Curves.easeInOutCubic);
+            final curve = CurvedAnimation(parent: anim, curve: Motion.emphasized, reverseCurve: Motion.change);
             return AnimatedBuilder(
               animation: curve,
               child: child,

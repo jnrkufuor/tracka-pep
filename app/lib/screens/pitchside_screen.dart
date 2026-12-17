@@ -159,7 +159,8 @@ class _PitchsideScreenState extends State<PitchsideScreen> {
           // where your thumb is (above the tab bar).
           Positioned(
             right: 16,
-            bottom: 96 + MediaQuery.paddingOf(context).bottom,
+            // Just above the tab bar (76 tall plus the phone's own inset), 8 apart.
+            bottom: 84 + MediaQuery.paddingOf(context).bottom,
             child: Pressable(
               onTap: () => openPage<void>(context, const SearchScreen()),
               semanticLabel: 'Search players',
