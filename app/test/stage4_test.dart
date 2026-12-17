@@ -56,6 +56,7 @@ void main() {
         expect(find.text('Challenges'), findsWidgets);
         expect(find.text('Games near you'), findsOneWidget);
         expect(find.text('Opportunities'), findsNothing); // nothing that isn't real yet
+        if (g == 'fun') debugDumpSemanticsTree();
         expect(find.bySemanticsLabel('Saved posts'), findsOneWidget);
         expect(find.bySemanticsLabel('Search players'), findsOneWidget);
         await _done(tester, s);
