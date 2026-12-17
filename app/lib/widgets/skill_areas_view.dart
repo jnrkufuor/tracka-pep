@@ -287,7 +287,6 @@ class _ResultCard extends StatelessWidget {
         // little stronger at each level, fading into the card. No edge line.
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(28),
-          color: Tk.card,
           gradient: RadialGradient(
             center: Alignment.topRight,
             radius: 1.3,
