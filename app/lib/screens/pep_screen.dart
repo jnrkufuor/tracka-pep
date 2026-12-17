@@ -1132,7 +1132,9 @@ class NextTestCard extends StatelessWidget {
             child: const Row(mainAxisSize: MainAxisSize.min, children: [
               TIcon('play', size: 16, color: Colors.white),
               SizedBox(width: 8),
-              Text('Start the test', style: TextStyle(fontFamily: TType.display, fontSize: 16, fontWeight: FontWeight.w600, color: Colors.white)),
+              // Flexible: with very large text the words shrink to fit
+              // instead of spilling past the button.
+              Flexible(child: Text('Start the test', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: TType.display, fontSize: 16, fontWeight: FontWeight.w600, color: Colors.white))),
             ]),
           ),
         ),

@@ -204,8 +204,10 @@ void main() {
 
     testWidgets('My focus, Steady: the test is optional', (tester) async {
       final s = await _pump(tester, const FocusScreen(), goal: 'better');
-      await _see(tester, find.textContaining('Optional'));
-      expect(find.textContaining('Optional'), findsWidgets);
+      // Round 11: the section label is in small caps (OPTIONAL TEST).
+      final optional = find.textContaining(RegExp('optional', caseSensitive: false));
+      await _see(tester, optional);
+      expect(optional, findsWidgets);
       await _done(tester, s);
     });
 
@@ -240,7 +242,8 @@ void main() {
       });
       final s = await _pump(tester, const NumbersScreen(), goal: 'school', extra: {'/v1/progress': one});
       expect(find.text('Progress'), findsOneWidget);
-      expect(find.textContaining('Baseline'), findsWidgets);
+      // Round 11: "Starting point" in the list, "Baseline" on its own page.
+      expect(find.textContaining('Starting point'), findsWidgets);
       await _done(tester, s);
     });
 
