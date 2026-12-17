@@ -952,7 +952,7 @@ class _FocusChipsState extends State<_FocusChips> {
     final x = widget.item;
     final parts = {
       if (x.what != null) 'What it is': x.what!,
-      if (x.why != null) 'Why it matters': x.why!,
+      if (x.why != null) 'Why': x.why!,
       'How Pep checks': x.state == 'measured'
           ? 'Pep checks it in your videos (${x.group.toLowerCase()}). Your own trend, never a comparison.'
           : "Pep hasn't seen this yet. Send a video and he will.",
