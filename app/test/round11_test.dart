@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tracka/api/models.dart';
 import 'package:tracka/screens/card_screens.dart' show CardLook;
+import 'package:tracka/widgets/skill_areas_view.dart' show SkillScreen;
 
 void main() {
   test('the card colour: warm by default, "app" follows the main colour', () {
@@ -22,5 +23,11 @@ void main() {
     }
     expect(CardLook.label('warm'), 'Warm');
     expect(CardLook.label('blue'), 'Electric blue');
+  });
+
+  test('the skill glow gets stronger each level', () {
+    for (var i = 1; i < 5; i++) {
+      expect(SkillScreen.glow(i), greaterThan(SkillScreen.glow(i - 1)));
+    }
   });
 }

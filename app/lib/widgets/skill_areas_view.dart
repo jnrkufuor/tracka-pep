@@ -150,6 +150,10 @@ class SkillScreen extends StatefulWidget {
   /// The five levels, lowest first: Pep's bands (theme/tokens.dart, [Band]).
   static const levels = [Band.below, Band.average, Band.above, Band.strong, Band.standout];
 
+  /// How strong the corner glow is at each level (Low … Standout): one
+  /// colour family, brighter as you go up.
+  static double glow(int level) => const [.16, .24, .32, .40, .48][level.clamp(0, 4)];
+
   /// Neighbouring hues leading to your main colour (owner, round 9: "do
   /// neighbouring hues but to our main colour"). Each level below the top is
   /// 26° further round the colour wheel and a little deeper, so climbing a
@@ -202,7 +206,9 @@ class _SkillScreenState extends State<SkillScreen> {
     final a = context.accent;
     final item = widget.item;
     final band = Band.fromName(item.band);
-    final level = band == null ? -1 : SkillScreen.levels.indexOf(band);
+    // Round 11 (owner): a measured skill always has a level. If Pep has a
+    // number but no level for it yet, it starts on the first step, Low.
+    final level = band == null ? (item.measured ? 0 : -1) : SkillScreen.levels.indexOf(band);
     final colour = level < 0 ? a.main : SkillScreen.levelColour(a.main, level);
     final tabs = {
       if (item.what != null) 'what': 'What it is',
@@ -276,17 +282,21 @@ class _ResultCard extends StatelessWidget {
       excludeSemantics: true,
       child: Container(
         padding: const EdgeInsets.fromLTRB(18, 20, 18, 18),
-        // Round 10 (owner: "the glow didn't work"): a calm diagonal wash of
-        // the level's colour from the top-left, fading to the card colour,
-        // with a thin edge in the same colour.
+        // Round 11 (owner's pick, board "One colour, stronger each level"):
+        // a soft glow in the level's colour from the top-right corner, a
+        // little stronger at each level, fading into the card. No edge line.
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(28),
-          border: Border.all(color: colour.withValues(alpha: .28)),
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [Color.lerp(Tk.card, colour, .22)!, Color.lerp(Tk.card, colour, .06)!, Tk.card],
-            stops: const [0, .45, 1],
+          color: Tk.card,
+          gradient: RadialGradient(
+            center: Alignment.topRight,
+            radius: 1.3,
+            colors: [
+              colour.withValues(alpha: SkillScreen.glow(level)),
+              colour.withValues(alpha: SkillScreen.glow(level) * .25),
+              Tk.card,
+            ],
+            stops: const [0, .45, .8],
           ),
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
