@@ -301,3 +301,16 @@ def test_each_goal_keeps_its_own_home_layout():
         assert me["settings"]["homeLayouts"] == {"fun": fun, "school": school}
         r = client.patch("/v1/me", json={"settings": {"homeLayouts": {"nope": fun}}}, headers=headers(h))
         assert r.status_code == 422
+
+
+def test_birth_date_is_locked_once_set():
+    """Stage 7f: set once; the same date again is fine, a new one is refused."""
+    with TestClient(app) as client:
+        h = signup(client)
+        complete_profile(client, h, birth="2000-01-01")
+        same = client.patch("/v1/me", json={"birthDate": "2000-01-01"}, headers=headers(h))
+        assert same.status_code == 200
+        r = client.patch("/v1/me", json={"birthDate": "1999-01-01"}, headers=headers(h))
+        assert r.status_code == 409
+        assert "can't be changed" in r.json()["detail"]
+        assert client.get("/v1/me", headers=headers(h)).json()["profile"]["birthDate"] == "2000-01-01"

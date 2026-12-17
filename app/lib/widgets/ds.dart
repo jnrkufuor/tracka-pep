@@ -264,7 +264,45 @@ class IconJobs {
       };
 }
 
-/// An icon in a subtle glass circle ([GlassCircle]), coloured by its job ([IconJobs]).
+/// Stage 7f (round 9, owner: "the icon style in C for the plus menu, all the
+/// icons like that"): an icon sits in a SOLID circle of its job colour, a
+/// little lighter at the top-left and deeper at the bottom-right, with the
+/// icon in white (black on a very light colour such as lime, so it stays
+/// readable). Buttons you press (back, saved, the +) keep frosted [Glass]:
+/// a filled circle says "this is about X", glass says "press me".
+///
+/// Concept: *luminance* is how bright a colour looks to the eye (0 black,
+/// 1 white). Picking the icon colour from it keeps the contrast right for
+/// any colour, the player's own main colour included (handbook ch. 9,
+/// workbook 64).
+class JobCircle {
+  JobCircle._();
+
+  /// Light neutrals (settings, data, help) would make a washed-out disc, so
+  /// they get a deep stone grey instead; colours are used as they are.
+  static Color fill(Color c) => c == Tk.grey || c == Tk.stone || c == Tk.inkSoft || c == Tk.muted
+      ? const Color(0xFF4F534B)
+      : c == Tk.pep
+          ? const Color(0xFF8B5CFF) // Pep's light lilac is for text; the disc uses his deep violet
+          : c;
+
+  static BoxDecoration of(Color colour) {
+    final c = fill(colour);
+    return BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color.lerp(c, Colors.white, .12)!, Color.lerp(c, Colors.black, .22)!],
+        ),
+      );
+  }
+
+  /// White on most colours; black on very light ones (lime, light gold).
+  static Color on(Color c) => fill(c).computeLuminance() > .5 ? Colors.black : Colors.white;
+}
+
+/// An icon in a solid circle of its job colour ([JobCircle], [IconJobs]).
 /// Used at the start of rows, in sheets and on empty states.
 class IconTile extends StatelessWidget {
   const IconTile({super.key, required this.icon, this.color, this.background, this.size = 40});
@@ -274,18 +312,21 @@ class IconTile extends StatelessWidget {
   /// Only to override the job colour (a picked option, a confirmed pitch).
   final Color? color;
 
-  /// The circle: black on dark cards, frosted glass on photos ([Glass]).
+  /// Set only for the old look on photos: a plain circle of this colour.
   final Color? background;
   final double size;
 
   @override
-  Widget build(BuildContext context) => Container(
-        width: size,
-        height: size,
-        decoration: background == null ? GlassCircle.decoration : BoxDecoration(color: background, shape: BoxShape.circle),
-        alignment: Alignment.center,
-        child: TIcon(icon, size: size * 0.5, color: color ?? IconJobs.of(context, icon)),
-      );
+  Widget build(BuildContext context) {
+    final c = color ?? IconJobs.of(context, icon);
+    return Container(
+      width: size,
+      height: size,
+      decoration: background == null ? JobCircle.of(c) : BoxDecoration(color: background, shape: BoxShape.circle),
+      alignment: Alignment.center,
+      child: TIcon(icon, size: size * 0.48, color: background == null ? JobCircle.on(c) : c),
+    );
+  }
 }
 
 /// Frosted glass: anything sitting on a photo or a coloured card (labels,
@@ -1511,8 +1552,8 @@ class EmptyState extends StatelessWidget {
                 width: ring,
                 height: ring,
                 alignment: Alignment.center,
-                decoration: GlassCircle.decoration,
-                child: TIcon(icon, size: ring * .42, color: fg),
+                decoration: JobCircle.of(fg),
+                child: TIcon(icon, size: ring * .42, color: JobCircle.on(fg)),
               ),
             ]),
           ),

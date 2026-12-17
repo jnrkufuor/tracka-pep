@@ -31,7 +31,7 @@ import 'package:tracka/screens/guardian_screens.dart' show GuardianScreen;
 import 'package:tracka/screens/notifications_screen.dart' show NotificationsScreen;
 import 'package:tracka/screens/uploads_screen.dart' show UploadsScreen;
 import 'package:tracka/widgets/ds.dart';
-import 'package:tracka/widgets/skill_areas_view.dart' show AreasScreen, PositionsScreen;
+import 'package:tracka/widgets/skill_areas_view.dart' show AreasScreen, PositionsScreen, SkillScreen;
 import 'package:tracka/screens/pitchside_screen.dart' show AllChallengesScreen, ChallengeRecordScreen, ChallengeResultScreen;
 import 'package:tracka/screens/training_screens.dart';
 import 'package:tracka/screens/shell.dart';
@@ -304,6 +304,27 @@ void main() {
     '50-your-data': () => const DataScreen(),
     '51-customise-home': () => const CustomiseHomeScreen(),
     '52-add-a-clip': () => const UploadScreen(),
+    // Round 9: the skill page, measured and not yet (example values).
+    '53-skill': () => SkillScreen(
+          group: 'Reading the game',
+          comparedWith: '',
+          item: SkillItem(
+            id: 'scanning', name: 'Looking around', key: true, state: 'measured', band: 'above',
+            average: '4.2 head checks a minute', confidence: 'medium', trend: 'growing', measurements: 3,
+            what: 'Quick looks over your shoulder before the ball arrives, so you already know where everyone is.',
+            why: 'Players who look more lose the ball less and pick a pass sooner.',
+            howToMeasure: 'Film a match or a rondo from the side.',
+          ),
+        ),
+    '54-skill-not-yet': () => SkillScreen(
+          group: 'Skills',
+          comparedWith: '',
+          onFilm: () {},
+          item: SkillItem(
+            id: 'weak_foot', name: 'Weaker foot passing', key: false, state: 'not_seen',
+            what: 'Passing with your weaker foot.', howToMeasure: 'Film 10 passes against a wall with each foot.',
+          ),
+        ),
   };
 
   // Stage 2: onboarding and Home for each of the six goals (UX spec v1.1).

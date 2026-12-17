@@ -643,3 +643,32 @@ Exercises added as features were built. Each one points at real code.
    and a widget that "expands to fit" only looks right while its parent
    is tight. (We also stopped showing a dead button for a later day: the
    page now says when you can start it.)
+
+64. Icons now sit in a solid circle of their job colour (round 9). How does
+   the app choose white or black for the icon on top, and why not always
+   white?
+   *Answer:* It looks at the circle colour's *luminance* (how bright it
+   looks, 0 to 1). Above 0.5 the icon is black, below it white
+   (`JobCircle.on`). A white icon on a lime or light-gold circle would be
+   hard to see; the player can pick their own main colour, so the rule has
+   to work for any colour, not just the ones we tried.
+
+65. On the skill page the card's colour "walks home" to your main colour as
+   your level rises. How is the colour for each level made, and why use HSL
+   rather than mixing red, green and blue?
+   *Answer:* `SkillScreen.levelColour` turns the main colour into HSL (hue,
+   saturation, lightness), moves the hue 26° round the colour wheel for
+   each level below the top, and makes it a little deeper. HSL matches how
+   people see colour: "the colour next to this one" is just a different
+   hue. Doing the same in RGB would mean changing three numbers at once and
+   often lands on muddy colours.
+
+66. Date of birth is now locked once it's set: the app shows it with a
+   padlock and the server refuses a different date (409). Why enforce it on
+   the server when the app already hides the field?
+   *Answer:* The app is not the only way to talk to the API: an old app, a
+   script or a changed app can still send a PATCH. The date decides the
+   under-18 rules (guardian approval, no games without a yes), so the rule
+   has to live where every request passes: the server. The app's padlock is
+   for people; the server check is for safety. Sending the same date again
+   is still allowed, so older apps that save every field keep working.

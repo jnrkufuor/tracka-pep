@@ -128,6 +128,7 @@ def logout(body: RefreshIn) -> None:
 # ---------------------------------------------------------------- profile
 
 
+BIRTH_DATE_LOCKED = "Your date of birth can't be changed in the app. If it's wrong, ask us to fix it."
 UNDER18_PAUSED = (
     "Tracka isn't open to players under 18 yet. We'll open it once a parent or guardian "
     "can approve accounts by text."
@@ -300,6 +301,14 @@ def update_me(body: ProfileIn, user: dict = Depends(auth.current_user)) -> dict:
     values = body.model_dump(exclude_unset=True, exclude={"settings"})
     # Under-18 sign-up is paused until guardians can really be reached (UX spec
     # v1.1, D1). The rule bites when a date of birth makes the player under 18.
+    # Stage 7f: a date of birth is set once. Changing it later would let a
+    # player step around the under-18 rules (guardian approval, no games
+    # without a yes), so the app shows it locked and the server enforces it.
+    # Sending the same date again is fine (an old app saving every field).
+    if "birth_date" in values:
+        saved = store.get_profile(user["id"])["birth_date"]
+        if saved is not None and values["birth_date"] != saved:
+            raise HTTPException(409, BIRTH_DATE_LOCKED)
     if values.get("birth_date") is not None:
         age = store.age_on(values["birth_date"])
         if age is not None and age < 18 and not guardian.under18_signup_allowed(user["id"]):

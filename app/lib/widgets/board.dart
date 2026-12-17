@@ -424,7 +424,7 @@ class BRow extends StatelessWidget {
                     color: tileColor,
                     border: tileColor == null ? Border.all(color: const Color(0xFF333333), width: 2) : null,
                   )
-                : (tileColor == null ? GlassCircle.decoration : BoxDecoration(color: tileColor, shape: BoxShape.circle)),
+                : (tileColor == null ? JobCircle.of(Tk.grey) : BoxDecoration(color: tileColor, shape: BoxShape.circle)),
             child: leading,
           )
         else
@@ -781,7 +781,11 @@ class BGroup extends StatelessWidget {
 /// option A): quieter than pills, so it reads as parts of one page rather
 /// than buttons. The words share the width; the bar slides to the open tab.
 class UnderlineTabs<V> extends StatelessWidget {
-  const UnderlineTabs({super.key, required this.options, required this.value, required this.onChanged, this.scroll = false});
+  const UnderlineTabs({super.key, required this.options, required this.value, required this.onChanged, this.scroll = false, this.line = true});
+
+  /// The thin line under all the tabs. Off on the skill page (Stage 7f,
+  /// owner: "I don't like that divider line"); only the open tab's bar shows.
+  final bool line;
 
   final Map<V, String> options;
   final V value;
@@ -796,7 +800,7 @@ class UnderlineTabs<V> extends StatelessWidget {
     return SizedBox(
       height: 48,
       child: Stack(children: [
-        const Positioned(left: 0, right: 0, bottom: 0, child: Divider(height: 1, thickness: 1, color: Tk.line)),
+        if (line) const Positioned(left: 0, right: 0, bottom: 0, child: Divider(height: 1, thickness: 1, color: Tk.line)),
         ListView(scrollDirection: Axis.horizontal, children: [
           for (final k in options.keys)
             Semantics(
@@ -846,7 +850,7 @@ class UnderlineTabs<V> extends StatelessWidget {
       return SizedBox(
         height: 48,
         child: Stack(children: [
-          const Positioned(left: 0, right: 0, bottom: 0, child: Divider(height: 1, thickness: 1, color: Tk.line)),
+          if (line) const Positioned(left: 0, right: 0, bottom: 0, child: Divider(height: 1, thickness: 1, color: Tk.line)),
           Row(children: [
             for (final k in keys)
               Expanded(

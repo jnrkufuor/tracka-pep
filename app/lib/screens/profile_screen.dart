@@ -329,7 +329,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   void _openSkill(SkillAreas areas, SkillItem i) {
     final g = areas.groups.where((g) => g.items.contains(i)).firstOrNull;
-    _go(SkillScreen(item: i, group: g?.name ?? '', comparedWith: areas.comparedWith));
+    _go(SkillScreen(item: i, group: g?.name ?? '', comparedWith: areas.comparedWith, onFilm: () => openUpload(context)));
   }
 
   List<Widget> _growth(SkillAreas? areas) {
@@ -598,74 +598,18 @@ class _Avatar extends StatelessWidget {
       );
 }
 
-/// Edit profile › your photo (canvas: Edit profile, "Change photo"). Only you
-/// see it; it isn't shown on Pitchside or your shared card.
-class _PhotoRow extends StatefulWidget {
-  const _PhotoRow();
-
-  @override
-  State<_PhotoRow> createState() => _PhotoRowState();
-}
-
-class _PhotoRowState extends State<_PhotoRow> {
-  bool busy = false;
-
-  Future<void> _pick() async {
-    final s = context.read<AppState>();
-    final file = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 800, maxHeight: 800, imageQuality: 85);
-    if (file == null || !mounted) return;
-    setState(() => busy = true);
-    try {
-      await s.api.setPhoto(file);
-      await s.refresh();
-      if (mounted) showToast(context, 'Photo saved', aboveTabs: false);
-    } catch (e) {
-      if (mounted) showToast(context, "Couldn't save the photo", detail: '$e', ok: false, aboveTabs: false);
-    } finally {
-      if (mounted) setState(() => busy = false);
-    }
-  }
-
-  Future<void> _remove() async {
-    final s = context.read<AppState>();
-    try {
-      await s.api.clearPhoto();
-      await s.refresh();
-    } catch (e) {
-      if (mounted) showToast(context, "Couldn't remove it", detail: '$e', ok: false, aboveTabs: false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.watch<AppState>().me?.profile;
-    final name = p?.shirtName ?? p?.displayName ?? '';
-    final initials = name.split(RegExp(r'[ .]+')).where((x) => x.isNotEmpty).take(2).map((x) => x[0]).join().toUpperCase();
-    return Row(children: [
-      _Avatar(url: p?.photoUrl, initials: initials.isEmpty ? '?' : initials, size: 64, ring: context.accent.main),
-      const SizedBox(width: 14),
-      Expanded(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Wrap(spacing: 8, runSpacing: 8, children: [
-            BGhostChip(icon: 'camera', label: busy ? 'Saving…' : (p?.photoUrl == null ? 'Add a photo' : 'Change photo'), onTap: busy ? () {} : _pick),
-            if (p?.photoUrl != null) BGhostChip(icon: 'trash', label: 'Remove', onTap: _remove),
-          ]),
-          const SizedBox(height: 6),
-          const Text('Face and shoulders. No team badges. Only you see it.', style: bNote),
-        ]),
-      ),
-    ]);
-  }
-}
-
-/// Edit profile (canvas: Me › Edit). Saves as you go, like every edit
-/// screen in the app: no Save or Cancel. Each change is sent a moment after
-/// you stop typing; the little note at the top says "Saved" once it is.
-/// Three pills split it up so it isn't one long scroll: You, Football, Where.
+/// Edit profile (Stage 7f, round 9: option B, "one calm list"). Your photo
+/// and name in the middle, then short groups of rows (You, Football, Your
+/// goal, Locked), each with a colour icon. Tap a row and a small sheet opens
+/// to change just that thing; it saves as you type, and Save closes it.
+///
+/// Date of birth is LOCKED once set: it decides the under-18 rules, so it
+/// can't be changed by hand (the server refuses a new one too; routes.py,
+/// BIRTH_DATE_LOCKED). An account with no date yet can set it once.
 class EditProfileScreen extends StatefulWidget {
   const EditProfileScreen({super.key, this.tab = 'you'});
 
-  /// Which pill opens first: you, football or where.
+  /// Where you came from: 'football' opens Positions, 'where' opens Your goal.
   final String tab;
 
   @override
@@ -675,17 +619,17 @@ class EditProfileScreen extends StatefulWidget {
 class _EditProfileScreenState extends State<EditProfileScreen> {
   final Map<String, dynamic> _pending = {};
   Timer? _timer;
-  String _status = '';
-  late String _tab = widget.tab;
   late Profile p;
   late List<String> positions;
-  String? sex, foot, region, level, goal, style;
+  String? sex, foot, region, level, goal;
   int? weakFoot;
   double? height;
   DateTime? birth;
+  bool _photoBusy = false;
 
   static const _levels = {'fun': 'Just for fun', 'amateur': 'Amateur league', 'school': 'School team', 'club': 'Local club', 'academy': 'Academy', 'pro': 'Semi-pro or pro'};
   static final _goals = {for (final g in goalConfigs.values) g.id: g.label};
+  static const _sexes = {'male': "Boys' or men's", 'female': "Girls' or women's"};
 
   @override
   void initState() {
@@ -697,10 +641,16 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     region = p.region;
     level = p.level;
     goal = p.goal;
-    style = p.style;
     weakFoot = p.weakFoot;
     height = p.heightM;
     birth = p.birthDate;
+    // Opened from "add your position" or "choose a goal": go straight there.
+    if (widget.tab != 'you') {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        widget.tab == 'football' ? _positions() : _goal();
+      });
+    }
   }
 
   @override
@@ -710,7 +660,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     super.dispose();
   }
 
-  /// What you've typed this visit, so switching pills doesn't bring back old text.
+  /// What you've typed this visit, so a sheet opened again shows it.
   final Map<String, Object?> _typed = {};
   String? _t(String key, String? saved) => _typed.containsKey(key) ? _typed[key]?.toString() : saved;
 
@@ -718,190 +668,425 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     _typed[key] = value;
     _pending[key] = value;
     _timer?.cancel();
-    setState(() => _status = '');
+    if (mounted) setState(() {});
     _timer = Timer(Duration(milliseconds: now ? 0 : 700), _flush);
   }
 
   Future<void> _flush() async {
+    _timer?.cancel();
     if (_pending.isEmpty) return;
     final changes = {..._pending};
     _pending.clear();
     final s = context.read<AppState>();
     try {
       await s.saveProfile(changes);
-      if (mounted) setState(() => _status = 'Saved');
     } catch (e) {
-      if (mounted) {
-        setState(() => _status = "Couldn't save");
-        showToast(context, "Couldn't save that", detail: '$e', ok: false, aboveTabs: false);
+      if (mounted) showToast(context, "Couldn't save that", detail: '$e', ok: false, aboveTabs: false);
+    }
+  }
+
+  /// One small sheet per row: the fields, then Save (it saves as you type;
+  /// Save just makes sure and closes).
+  Future<void> _sheet(String title, String icon, Color colour, Widget Function(StateSetter setS) body, {String? sub}) async {
+    await showEditSheet<void>(
+      context,
+      child: StatefulBuilder(
+        builder: (ctx, setS) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+          Row(children: [
+            IconTile(icon: icon, color: colour, size: 40),
+            const SizedBox(width: 12),
+            Expanded(child: Text(title, style: TType.cardTitle.copyWith(fontSize: 20, color: Tk.ink))),
+          ]),
+          if (sub != null) ...[const SizedBox(height: 8), Text(sub, style: bNote)],
+          const SizedBox(height: 16),
+          body(setS),
+          const SizedBox(height: 18),
+          BCta('Save', onTap: () async {
+            await _flush();
+            if (ctx.mounted) Navigator.of(ctx).pop();
+          }),
+        ]),
+      ),
+    );
+    if (mounted) setState(() {});
+  }
+
+  void _positions() => _sheet('Your positions', 'target', Tk.blue, (setS) => PitchPicker(positions: positions, onChanged: (v) {
+        setS(() => positions = v);
+        if (v.isNotEmpty) _set('positions', v, now: true);
+      }));
+
+  void _goal() => _sheet('Your goal', 'flag', Tk.gold, (setS) => DropdownField<String>(
+        label: 'Your goal',
+        // The offered goals, plus your own if it isn't offered any more.
+        options: {'': 'Pick a goal', for (final id in Goals.forPicker(context.read<AppState>())) id: _goals[id] ?? id},
+        value: goal ?? '',
+        onChanged: (v) async {
+          if (v.isEmpty || v == goal) return;
+          // A new goal means a new Home: Pep asks first (widgets/goal_switch.dart).
+          if (await changeGoal(context, v) && mounted) setState(() => goal = v);
+        },
+      ));
+
+  Future<void> _photo() async {
+    final s = context.read<AppState>();
+    final has = s.me?.profile.photoUrl != null;
+    Future<void> pick() async {
+      final file = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 800, maxHeight: 800, imageQuality: 85);
+      if (file == null || !mounted) return;
+      setState(() => _photoBusy = true);
+      try {
+        await s.api.setPhoto(file);
+        await s.refresh();
+        if (mounted) showToast(context, 'Photo saved', aboveTabs: false);
+      } catch (e) {
+        if (mounted) showToast(context, "Couldn't save the photo", detail: '$e', ok: false, aboveTabs: false);
+      } finally {
+        if (mounted) setState(() => _photoBusy = false);
       }
     }
+
+    if (!has) return pick();
+    await showEditSheet<void>(
+      context,
+      title: 'Your photo',
+      sub: 'Face and shoulders, no team badges. Only you see it.',
+      child: Column(children: [
+        BRow(icon: 'camera', title: 'Change photo', chevron: true, onTap: () {
+          Navigator.of(context).pop();
+          pick();
+        }),
+        BRow(icon: 'trash', iconColor: Tk.red, title: 'Remove photo', divider: false, onTap: () async {
+          Navigator.of(context).pop();
+          try {
+            await s.api.clearPhoto();
+            await s.refresh();
+          } catch (e) {
+            if (mounted) showToast(context, "Couldn't remove it", detail: '$e', ok: false, aboveTabs: false);
+          }
+        }),
+      ]),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final meta = context.watch<AppState>().meta;
-    Widget gap() => const SizedBox(height: 18);
+    final s = context.watch<AppState>();
+    final meta = s.meta;
+    final a = context.accent;
+    final me = s.me?.profile ?? p;
+    final name = _t('displayName', me.displayName) ?? '';
+    final shirt = _t('shirtName', me.shirtName);
+    final number = _t('shirtNumber', me.shirtNumber?.toString());
+    final initials = (shirt ?? name).split(RegExp(r'[ .]+')).where((x) => x.isNotEmpty).take(2).map((x) => x[0]).join().toUpperCase();
+    final town = _t('town', me.town);
+    final club = _t('club', me.club);
+    final bio = _t('bio', me.bio);
+    final style = _t('style', me.style);
+    final under18 = (me.age ?? 99) < 18;
+    String posLine() => positions.isEmpty
+        ? 'Not set'
+        : [PitchPicker.nameOf(positions.first), if (positions.length > 1) 'also ${positions.skip(1).join(', ')}'].join(', ');
+    String feetLine() => switch (foot) {
+          null => 'Not set',
+          'both' => 'Both feet',
+          final f => '${f == 'left' ? 'Left' : 'Right'} foot${weakFoot == null ? '' : ' · weaker foot $weakFoot'}',
+        };
+    final where = [if (town != null && town.isNotEmpty) town, if (region != null) region!, if (club != null && club.isNotEmpty) club].join(' · ');
+
+    Widget group(String title, List<Widget> rows) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Padding(
+            padding: const EdgeInsets.only(left: 4, bottom: 6, top: 18),
+            child: Text(title, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Tk.muted)),
+          ),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+            decoration: BoxDecoration(color: Tk.card, borderRadius: BorderRadius.circular(24)),
+            child: Column(children: rows),
+          ),
+        ]);
+
     return Scaffold(
-      body: SafeArea(child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 32), children: [
-        Row(children: [
-          BRoundButton(icon: 'back', label: 'Back', onTap: () => Navigator.of(context).maybePop()),
-          const Spacer(),
-          Text(_status, style: TextStyle(fontSize: 12.5, color: _status == "Couldn't save" ? Tk.gold : Tk.faint)),
+      body: SafeArea(
+        child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 32), children: [
+          Row(children: [BRoundButton(icon: 'back', label: 'Back', onTap: () => Navigator.of(context).maybePop())]),
+          const SizedBox(height: 4),
+          // Your photo and name, in the middle.
+          Center(
+            child: Semantics(
+              button: true,
+              label: me.photoUrl == null ? 'Add a photo' : 'Change or remove your photo',
+              excludeSemantics: true,
+              child: Pressable(
+                onTap: _photoBusy ? null : _photo,
+                child: SizedBox(
+                  width: 96,
+                  height: 96,
+                  child: Stack(clipBehavior: Clip.none, children: [
+                    _Avatar(url: me.photoUrl, initials: initials.isEmpty ? '?' : initials, size: 96, ring: a.main),
+                    Positioned(
+                      right: -4,
+                      bottom: -4,
+                      child: SizedBox(width: 38, height: 38, child: Glass(strong: true, child: Center(child: _photoBusy ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const TIcon('camera', size: 16, color: Tk.ink)))),
+                    ),
+                  ]),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Text(name.isEmpty ? 'Your name' : name, textAlign: TextAlign.center, style: TType.cardTitle.copyWith(fontSize: 24, color: Tk.ink)),
+          const SizedBox(height: 2),
+          Text(
+            [if (positions.isNotEmpty) PitchPicker.nameOf(positions.first), if (level != null) _levels[level] ?? ''].where((x) => x.isNotEmpty).join(' · '),
+            textAlign: TextAlign.center,
+            style: bNote,
+          ),
+          group('You', [
+            _EditRow(icon: 'you', colour: a.main, label: 'Name', value: name.isEmpty ? 'Add your name' : name, onTap: () => _sheet('Your name', 'you', a.main, (_) => TextFormField(
+                  initialValue: name,
+                  autofocus: true,
+                  textCapitalization: TextCapitalization.words,
+                  onChanged: (v) => _set('displayName', v.trim()),
+                ))),
+            _EditRow(
+              icon: 'portfolio',
+              colour: Tk.green,
+              label: 'On your shirt',
+              value: shirt == null || shirt.isEmpty ? 'Add it' : '$shirt${number == null ? '' : ' · $number'}',
+              onTap: () => _sheet('On your shirt', 'portfolio', Tk.green, sub: 'This is what shows on your card.', (_) => Row(children: [
+                    Expanded(
+                      flex: 3,
+                      child: TextFormField(
+                        initialValue: shirt,
+                        maxLength: 20,
+                        textCapitalization: TextCapitalization.characters,
+                        decoration: const InputDecoration(counterText: '', labelText: 'Name', hintText: 'K. ASANTE'),
+                        onChanged: (v) => _set('shirtName', v.trim()),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: TextFormField(
+                        initialValue: number,
+                        keyboardType: TextInputType.number,
+                        maxLength: 2,
+                        decoration: const InputDecoration(counterText: '', labelText: 'No.'),
+                        onChanged: (v) {
+                          final n = int.tryParse(v);
+                          if (n != null && n >= 1 && n <= 99) _set('shirtNumber', n);
+                        },
+                      ),
+                    ),
+                  ])),
+            ),
+            _EditRow(
+              icon: 'pin',
+              colour: Tk.pep,
+              label: 'Where you play',
+              value: where.isEmpty ? 'Add your region' : where,
+              onTap: () => _sheet('Where you play', 'pin', Tk.pep, sub: 'Others only see your region. Your town stays private.', (setS) => Column(children: [
+                    RegionPicker(regions: meta?.regions ?? const [], value: region, onChanged: (v) {
+                      setS(() => region = v);
+                      if (v != null) _set('region', v, now: true);
+                    }),
+                    const SizedBox(height: 12),
+                    TextFormField(initialValue: town, decoration: const InputDecoration(labelText: 'Town (private)'), onChanged: (v) => _set('town', v.trim())),
+                    const SizedBox(height: 12),
+                    TextFormField(initialValue: club, decoration: const InputDecoration(labelText: 'Club, academy or school'), onChanged: (v) => _set('club', v.trim())),
+                  ])),
+            ),
+            _EditRow(
+              icon: 'users',
+              colour: Tk.blue,
+              label: 'You play in',
+              value: _sexes[sex] ?? 'Not set',
+              onTap: () => _sheet('You play in', 'users', Tk.blue, (setS) => SingleChips<String>(
+                    options: _sexes,
+                    value: sex ?? '',
+                    scroll: false,
+                    onChanged: (v) {
+                      setS(() => sex = v);
+                      _set('sex', v, now: true);
+                    },
+                  )),
+            ),
+            _EditRow(
+              icon: 'doc',
+              colour: Tk.orange,
+              label: 'About your game',
+              value: bio == null || bio.isEmpty ? 'Optional: a few words' : bio,
+              last: true,
+              onTap: () => _sheet(
+                'About your game',
+                'doc',
+                Tk.orange,
+                sub: under18
+                    ? "Stays in the app: it isn't on your shared card while you're under 18. Don't add your phone, school or address."
+                    : "Shows on your card when you share it. Don't add your phone, school or address.",
+                (_) => TextFormField(
+                  initialValue: bio,
+                  maxLength: 400,
+                  maxLines: 4,
+                  minLines: 3,
+                  decoration: const InputDecoration(hintText: 'How you play, where you play, what you are working on'),
+                  onChanged: (v) => _set('bio', v.trim()),
+                ),
+              ),
+            ),
+          ]),
+          group('Football', [
+            _EditRow(icon: 'target', colour: Tk.blue, label: 'Positions', value: posLine(), onTap: _positions),
+            _EditRow(
+              icon: 'ball',
+              colour: Tk.gold,
+              label: 'Feet',
+              value: feetLine(),
+              onTap: () => _sheet('Your feet', 'ball', Tk.gold, (setS) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    const FieldLabel('Stronger foot'),
+                    SingleChips<String>(
+                      options: const {'left': 'Left', 'right': 'Right', 'both': 'Both'},
+                      value: foot ?? '',
+                      scroll: false,
+                      onChanged: (v) {
+                        setS(() {
+                          foot = v;
+                          if (v == 'both') weakFoot = 5;
+                        });
+                        _set('foot', v, now: true);
+                      },
+                    ),
+                    const SizedBox(height: 16),
+                    // Two-footed: both feet are your best, so the weaker foot is 5.
+                    FieldLabel(foot == 'both' ? 'Weaker foot: 5, you use both' : 'Weaker foot, 1 to 5'),
+                    IgnorePointer(
+                      ignoring: foot == 'both',
+                      child: Opacity(
+                        opacity: foot == 'both' ? .6 : 1,
+                        child: SingleChips<int>(
+                          options: const {1: '1', 2: '2', 3: '3', 4: '4', 5: '5'},
+                          value: foot == 'both' ? 5 : weakFoot ?? 0,
+                          scroll: false,
+                          onChanged: (v) {
+                            setS(() => weakFoot = v);
+                            _set('weakFoot', v, now: true);
+                          },
+                        ),
+                      ),
+                    ),
+                  ])),
+            ),
+            _EditRow(
+              icon: 'up',
+              colour: Tk.orange,
+              label: 'Height',
+              value: height == null ? 'Not set' : '${(height! * 100).round()} cm',
+              onTap: () => _sheet('Your height', 'up', Tk.orange, (setS) => HeightField(value: height, onChanged: (v) {
+                    setS(() => height = v);
+                    _set('heightM', v);
+                  })),
+            ),
+            _EditRow(
+              icon: 'spot',
+              colour: Tk.pep,
+              label: 'Your style',
+              value: style == null || style.isEmpty ? 'Optional, like Playmaker' : style,
+              onTap: () => _sheet('Your style', 'spot', Tk.pep, (_) => TextFormField(
+                    initialValue: style,
+                    maxLength: 40,
+                    autofocus: true,
+                    decoration: const InputDecoration(counterText: '', hintText: 'Playmaker'),
+                    onChanged: (v) => _set('style', v.trim()),
+                  )),
+            ),
+            _EditRow(
+              icon: 'streak',
+              colour: Tk.green,
+              label: 'Your level now',
+              value: _levels[level] ?? 'Not set',
+              last: true,
+              onTap: () => _sheet('Your level now', 'streak', Tk.green, (setS) => SingleChips<String>(
+                    options: _levels,
+                    value: level ?? '',
+                    scroll: false,
+                    onChanged: (v) {
+                      setS(() => level = v);
+                      _set('level', v, now: true);
+                    },
+                  )),
+            ),
+          ]),
+          group('Your goal', [
+            _EditRow(icon: 'flag', colour: Tk.gold, label: 'Goal', value: _goals[goal] ?? 'Pick a goal', last: true, onTap: _goal),
+          ]),
+          group('Locked', [
+            if (birth != null)
+              _EditRow(icon: 'lock', colour: Tk.grey, label: 'Date of birth', value: DateFormat('d MMMM y').format(birth!), locked: true, last: true)
+            else
+              // No date yet (an older account): it can be set once.
+              _EditRow(
+                icon: 'calendar',
+                colour: Tk.blue,
+                label: 'Date of birth',
+                value: 'Add it once',
+                last: true,
+                onTap: () => _sheet('Your date of birth', 'calendar', Tk.blue, sub: "You can only set this once, so check it's right.", (setS) => BirthDateField(value: birth, onChanged: (d) {
+                      setS(() => birth = d);
+                      _set('birthDate', DateFormat('yyyy-MM-dd').format(d), now: true);
+                    })),
+              ),
+          ]),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(6, 8, 6, 0),
+            child: Text(
+              birth != null ? "Set when you joined, to keep under-18s safe. If it's wrong, ask us to fix it." : 'It decides which safety rules apply to you, so it can only be set once.',
+              style: bNote,
+            ),
+          ),
+          const SizedBox(height: 16),
+          const InfoNote('Others only ever see your shirt name, position, age group and region. Your full name, date of birth and town stay private.'),
         ]),
-        const SizedBox(height: 14),
-        Text('Edit profile', style: Theme.of(context).textTheme.headlineLarge),
-        const SizedBox(height: 16),
-        UnderlineTabs<String>(
-          options: const {'you': 'You', 'football': 'Football', 'where': 'Where'},
-          value: _tab,
-          onChanged: (v) => setState(() => _tab = v),
+      ),
+    );
+  }
+}
+
+/// One row on Edit profile: a colour icon, a small label, the value, and a
+/// chevron (or a lock when it can't be changed).
+class _EditRow extends StatelessWidget {
+  const _EditRow({required this.icon, required this.colour, required this.label, required this.value, this.onTap, this.locked = false, this.last = false});
+
+  final String icon;
+  final Color colour;
+  final String label;
+  final String value;
+  final VoidCallback? onTap;
+  final bool locked;
+  final bool last;
+
+  @override
+  Widget build(BuildContext context) {
+    final row = Padding(
+      padding: const EdgeInsets.symmetric(vertical: 9),
+      child: Row(children: [
+        IconTile(icon: icon, color: colour, size: 38),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(label, style: const TextStyle(fontSize: 12, color: Tk.muted)),
+            const SizedBox(height: 1),
+            Text(value, maxLines: 1, overflow: TextOverflow.ellipsis, style: TType.rowTitle.copyWith(fontSize: 15, color: locked ? Tk.inkSoft : Tk.ink)),
+          ]),
         ),
-        gap(),
-        if (_tab == 'you') ...[
-        const _PhotoRow(),
-        gap(),
-        const FieldLabel('Your name'),
-        TextFormField(initialValue: _t('displayName', p.displayName), textCapitalization: TextCapitalization.words, onChanged: (v) => _set('displayName', v.trim())),
-        gap(),
-        const FieldLabel('Name and number on your shirt'),
-        Row(children: [
-          Expanded(
-            flex: 3,
-            child: TextFormField(
-              initialValue: _t('shirtName', p.shirtName),
-              maxLength: 20,
-              textCapitalization: TextCapitalization.characters,
-              decoration: const InputDecoration(counterText: '', hintText: 'K. ASANTE'),
-              onChanged: (v) => _set('shirtName', v.trim()),
-            ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: TextFormField(
-              initialValue: _t('shirtNumber', p.shirtNumber?.toString()),
-              keyboardType: TextInputType.number,
-              maxLength: 2,
-              decoration: const InputDecoration(counterText: '', hintText: 'No.'),
-              onChanged: (v) {
-                final n = int.tryParse(v);
-                if (n != null && n >= 1 && n <= 99) _set('shirtNumber', n);
-              },
-            ),
-          ),
-        ]),
-        gap(),
-        BirthDateField(value: birth, onChanged: (d) {
-          setState(() => birth = d);
-          _set('birthDate', DateFormat('yyyy-MM-dd').format(d), now: true);
-        }),
-        gap(),
-        const FieldLabel('You play in'),
-        SingleChips<String>(
-          options: const {'male': "Boys' or men's", 'female': "Girls' or women's"},
-          value: sex ?? '',
-          scroll: false,
-          onChanged: (v) {
-            setState(() => sex = v);
-            _set('sex', v, now: true);
-          },
-        ),
-        gap(),
-        // Stage 7, Get discovered: optional words for the player profile.
-        // Adults' show on the shared card; under 18 they stay in the app.
-        const FieldLabel('A few words about your game (optional)'),
-        TextFormField(
-          initialValue: _t('bio', p.bio),
-          maxLength: 400,
-          maxLines: 3,
-          minLines: 2,
-          decoration: const InputDecoration(hintText: 'How you play, where you play, what you are working on'),
-          onChanged: (v) => _set('bio', v.trim()),
-        ),
-        Text(
-          (p.age ?? 99) < 18
-              ? "Stays in the app: it isn't on your shared card while you're under 18. Don't add your phone, school or address."
-              : "Shows on your card when you share it. Don't add your phone, school or address.",
-          style: bNote,
-        ),
-        ] else if (_tab == 'football') ...[
-        const FieldLabel('Your positions'),
-        PitchPicker(positions: positions, onChanged: (v) {
-          setState(() => positions = v);
-          if (v.isNotEmpty) _set('positions', v, now: true);
-        }),
-        gap(),
-        const FieldLabel('Stronger foot'),
-        SingleChips<String>(
-          options: const {'left': 'Left', 'right': 'Right', 'both': 'Both'},
-          value: foot ?? '',
-          scroll: false,
-          onChanged: (v) {
-            setState(() {
-              foot = v;
-              if (v == 'both') weakFoot = 5;
-            });
-            _set('foot', v, now: true);
-          },
-        ),
-        gap(),
-        // Two-footed: both feet are your best, so the weaker foot is locked at 5.
-        FieldLabel(foot == 'both' ? 'Weaker foot: 5, you use both' : 'Weaker foot, 1 to 5'),
-        IgnorePointer(
-          ignoring: foot == 'both',
-          child: Opacity(
-            opacity: foot == 'both' ? .6 : 1,
-            child: SingleChips<int>(
-              options: const {1: '1', 2: '2', 3: '3', 4: '4', 5: '5'},
-              value: foot == 'both' ? 5 : weakFoot ?? 0,
-              scroll: false,
-              onChanged: (v) {
-                setState(() => weakFoot = v);
-                _set('weakFoot', v, now: true);
-              },
-            ),
-          ),
-        ),
-        gap(),
-        const FieldLabel('Height'),
-        HeightField(value: height, onChanged: (v) {
-          setState(() => height = v);
-          _set('heightM', v);
-        }),
-        gap(),
-        const FieldLabel('Your style'),
-        TextFormField(initialValue: style, maxLength: 40, decoration: const InputDecoration(counterText: '', hintText: 'Playmaker'), onChanged: (v) => _set('style', v.trim())),
-        ] else ...[
-        RegionPicker(regions: meta?.regions ?? const [], value: region, onChanged: (v) {
-          setState(() => region = v);
-          if (v != null) _set('region', v, now: true);
-        }),
-        const SizedBox(height: 12),
-        TextFormField(initialValue: _t('town', p.town), decoration: const InputDecoration(labelText: 'Town (private)'), onChanged: (v) => _set('town', v.trim())),
-        const SizedBox(height: 12),
-        TextFormField(initialValue: _t('club', p.club), decoration: const InputDecoration(labelText: 'Club, academy or school'), onChanged: (v) => _set('club', v.trim())),
-        gap(),
-        DropdownField<String>(label: 'Your level now', options: {'': 'Not set', ..._levels}, value: level ?? '', onChanged: (v) {
-          if (v.isEmpty) return;
-          setState(() => level = v);
-          _set('level', v, now: true);
-        }),
-        gap(),
-        DropdownField<String>(
-          label: 'Your goal',
-          // The offered goals, plus your own if it isn't offered any more.
-          options: {'': 'Pick a goal', for (final id in Goals.forPicker(context.read<AppState>())) id: _goals[id] ?? id},
-          value: goal ?? '', onChanged: (v) async {
-          if (v.isEmpty) return;
-          if (v == goal) return;
-          // A new goal means a new Home: Pep asks first, then rearranges it,
-          // takes you Home and says what changed (widgets/goal_switch.dart).
-          if (await changeGoal(context, v) && mounted) setState(() => goal = v);
-        }),
-        ],
-        const SizedBox(height: 14),
-        const InfoNote('Others only ever see your shirt name, position, age group and region. Your full name, date of birth and town stay private.'),
-      ])),
+        const SizedBox(width: 8),
+        TIcon(locked ? 'lock' : 'chevron', size: locked ? 15 : 12, color: Tk.faint),
+      ]),
+    );
+    return Semantics(
+      button: onTap != null,
+      label: '$label: $value${locked ? ', locked' : ''}',
+      excludeSemantics: true,
+      child: onTap == null ? row : Pressable(onTap: onTap, child: row),
     );
   }
 }

@@ -181,7 +181,7 @@ class MiniTile extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               decoration: BoxDecoration(color: Tk.card, borderRadius: BorderRadius.circular(20)),
               child: Row(children: [
-                Container(width: 36, height: 36, alignment: Alignment.center, decoration: GlassCircle.decoration, child: TIcon(icon, size: 16, color: colour)),
+                Container(width: 36, height: 36, alignment: Alignment.center, decoration: JobCircle.of(colour), child: TIcon(icon, size: 16, color: JobCircle.on(colour))),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -262,7 +262,7 @@ class PortfolioCard extends StatelessWidget {
           decoration: BoxDecoration(color: Tk.card, borderRadius: BorderRadius.circular(26)),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Row(children: [
-              Container(width: 38, height: 38, alignment: Alignment.center, decoration: GlassCircle.decoration, child: TIcon('portfolio', size: 17, color: a.main)),
+              Container(width: 38, height: 38, alignment: Alignment.center, decoration: JobCircle.of(a.main), child: TIcon('portfolio', size: 17, color: JobCircle.on(a.main))),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

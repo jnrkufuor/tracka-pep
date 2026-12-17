@@ -1624,7 +1624,7 @@ class WeekCard extends StatelessWidget {
           decoration: BoxDecoration(color: const Color(0xFF1A1A1A), borderRadius: BorderRadius.circular(Tk.rTile)),
           child: Row(children: [
             if (item == null || kind == 'rest')
-              Container(width: 48, height: 48, decoration: GlassCircle.decoration, child: const Center(child: TIcon('clock', size: 20, color: Tk.muted)))
+              Container(width: 48, height: 48, decoration: JobCircle.of(Tk.grey), child: Center(child: TIcon('clock', size: 20, color: JobCircle.on(Tk.grey))))
             else
               ClipOval(child: SizedBox(width: 48, height: 48, child: Image.asset(Modules.photoFor(item.title), fit: BoxFit.cover))),
             const SizedBox(width: 12),

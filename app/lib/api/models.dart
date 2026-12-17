@@ -871,7 +871,7 @@ class SkillItem {
         key: j['key'] as bool? ?? false,
         state: j['state'] as String? ?? 'not_seen',
         band: j['band'] as String?,
-        average: j['average'] as String?,
+        average: capFirst(j['average'] as String?),
         confidence: j['confidence'] as String? ?? 'low',
         trend: j['trend'] as String? ?? 'new',
         measurements: _i(j['measurements']) ?? 0,
@@ -1483,7 +1483,7 @@ class AreaLine {
         group: j['group'] as String? ?? '',
         band: j['band'] as String?,
         trend: j['trend'] as String? ?? 'new',
-        average: j['average'] as String?,
+        average: capFirst(j['average'] as String?),
         state: j['state'] as String? ?? 'not_seen',
         what: j['what'] as String?,
         why: j['why'] as String?,
@@ -1835,3 +1835,10 @@ String? absUrl(String? u) {
   if (u.startsWith('/')) return '${AppConfig.apiUrl.replaceAll(RegExp(r'/+$'), '')}$u';
   return u;
 }
+
+
+/// Stage 7f (owner: "nothing in the app should start lower case if it's
+/// standalone"): Pep's measurement sentences come from templates like
+/// "set for 60% of shots" or "ball 0.6 m from your feet". Shown on their own
+/// they start with a capital: "Set for 60% of shots". Numbers are untouched.
+String? capFirst(String? s) => s == null || s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
