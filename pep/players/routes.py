@@ -195,6 +195,9 @@ class SettingsIn(Body):
     # Settings › Accessibility: a small buzz on taps. Off by default (Stage 7f:
     # the owner doesn't like it, and many players won't either).
     haptics: bool | None = None
+    # Settings › Customise › Card colour (round 11): the player card's own
+    # colour. "warm" is the original mesh; "app" follows the main colour.
+    card_colour: Literal["warm", "app", "volt", "blue", "pink", "ice", "aqua"] | None = None
     tour_seen: bool | None = None  # Pep's tour ("Show me around") was shown
     # Stage 7, Improve my game: how the player usually plays. Pep picks Steady,
     # Push or Trial-ready from this and the countdown; nothing is set if skipped.

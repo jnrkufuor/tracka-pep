@@ -109,6 +109,7 @@ class AppSettings {
     this.mainColour = 'volt',
     this.reduceMotion = false,
     this.haptics = false,
+    this.cardColour = 'warm',
     this.uploadOnWifiOnly = true,
     this.findable = false,
     this.notifyOpportunities = false,
@@ -142,6 +143,14 @@ class AppSettings {
 
   /// Settings › Accessibility: a small buzz on taps. Off unless turned on.
   final bool haptics;
+
+  /// Settings › Customise › Card colour (round 11): "warm" (the original
+  /// mesh), "app" (follows [mainColour]) or one of the five main colours.
+  final String cardColour;
+
+  /// The card's colour as a name the card can draw: "app" becomes the main
+  /// colour, so there is one list of looks (see CardLook in card_screens).
+  String get cardLook => cardColour == 'app' ? mainColour : cardColour;
 
   /// Settings › Your data: clips wait for Wi-Fi unless the player chooses mobile data.
   final bool uploadOnWifiOnly;
@@ -201,6 +210,7 @@ class AppSettings {
         mainColour: j['mainColour'] as String? ?? 'volt',
         reduceMotion: j['reduceMotion'] as bool? ?? false,
         haptics: j['haptics'] as bool? ?? false,
+        cardColour: j['cardColour'] as String? ?? 'warm',
         uploadOnWifiOnly: j['uploadOnWifiOnly'] as bool? ?? true,
         findable: j['findable'] as bool? ?? false,
         notifyOpportunities: j['notifyOpportunities'] as bool? ?? false,
@@ -1107,6 +1117,7 @@ class PlayerCard {
     this.level,
     this.ageGroup,
     this.style,
+    this.cardColour = 'warm',
     this.pepSees = const [],
     this.bests = const [],
     this.skills = const [],
@@ -1132,6 +1143,10 @@ class PlayerCard {
   final String? level;
   final String? ageGroup;
   final String? style;
+
+  /// The colour the player picked for their card ("warm" or a main
+  /// colour's name; the server turns "app" into the colour itself).
+  final String cardColour;
   final List<String> pepSees;
   final List<({String label, String value, String unit})> bests;
   final List<({String name, String band, String? average, String confidence, String trend})> skills;
@@ -1157,6 +1172,7 @@ class PlayerCard {
         level: j['level'] as String?,
         ageGroup: j['ageGroup'] as String?,
         style: j['style'] as String?,
+        cardColour: j['cardColour'] as String? ?? 'warm',
         pepSees: [for (final p in (j['pepSees'] as List? ?? const [])) p as String],
         bests: [
           for (final b in (j['bests'] as List? ?? const []))

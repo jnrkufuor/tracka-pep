@@ -171,6 +171,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
           if (p.town?.isNotEmpty ?? false) p.town! else if ((cc?.region ?? p.region) != null) cc?.region ?? p.region!,
         ].join(', '),
         photo: p.photoUrl,
+        // Round 11: the card's own colour (Settings › Customise).
+        look: context.watch<AppState>().settings.cardLook,
         // Stage 7b: the card is a summary. Front: name and age. Back (tap
         // to turn it): style and the details that used to sit under it.
         age: p.age,
@@ -1125,7 +1127,7 @@ class MainColourPicker extends StatelessWidget {
     }
 
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      const Text('The colour that marks you: your buttons, your progress and your player card.',
+      const Text('The colour that marks you: your buttons, tabs and progress. Your card has its own colour in Customise.',
           style: TextStyle(fontSize: 14, color: Tk.muted, height: 1.45)),
       const SizedBox(height: 20),
       Wrap(spacing: 14, runSpacing: 16, children: [

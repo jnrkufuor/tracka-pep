@@ -484,6 +484,7 @@ final screens = <String, Widget Function()>{
   'Tabs: Pep': () => const Shell(initialTab: 2),
   'Tabs: Me': () => const Shell(initialTab: 3),
   'Customise home': () => const CustomiseHomeScreen(),
+  'Customise': () => const CustomiseScreen(),
   'Focus and tests': () => const FocusScreen(),
   'Reviews': () => const ReviewsScreen(),
   'Tips': () => const TipsScreen(),

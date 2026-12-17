@@ -139,6 +139,7 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "shareWithScouts": False,  # for the future scouting app; off until the player opts in
     "mainColour": "volt",  # Settings › Main colour: the "you" colour (Pep purple and warning gold never change)
     "reduceMotion": False,  # Settings › Accessibility: less movement, on top of the phone's own setting
+    "cardColour": "warm",  # Settings › Customise › Card colour: "warm", "app" (the main colour) or a colour
     "haptics": False,  # Settings › Accessibility: a small buzz on taps; off unless the player turns it on
     "uploadOnWifiOnly": True,  # Settings › Your data: mobile data is expensive, so clips wait for Wi-Fi by default
     "sessionsPerWeek": 3,  # Pep sessions fitted around the player's own football each week

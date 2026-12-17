@@ -131,3 +131,13 @@ def test_a_clip_saved_without_pep_stays_in_the_portfolio(blank_video):
             .rsplit("/c/", 1)[1]
         )
         assert [c["id"] for c in client.get(f"/v1/c/{token}").json()["clips"]] == [vid]
+
+
+def test_card_colour_follows_the_choice_and_app_means_the_main_colour():
+    """The card's colour travels with the card; "app" is resolved to the main colour."""
+    from pep.players.card import card_colour
+
+    assert card_colour({}) == "warm"
+    assert card_colour({"cardColour": "ice", "mainColour": "pink"}) == "ice"
+    assert card_colour({"cardColour": "app", "mainColour": "pink"}) == "pink"
+    assert card_colour({"cardColour": "app"}) == "volt"

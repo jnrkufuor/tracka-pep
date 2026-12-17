@@ -205,6 +205,16 @@ def test_design_settings_defaults_and_validation():
             "settings"
         ]
         assert s["haptics"] is True
+        # Round 11: the card has its own colour, warm unless the player picks one.
+        assert s["cardColour"] == "warm"
+        s = client.patch("/v1/me", json={"settings": {"cardColour": "app"}}, headers=headers(h)).json()[
+            "settings"
+        ]
+        assert s["cardColour"] == "app"
+        assert (
+            client.patch("/v1/me", json={"settings": {"cardColour": "gold"}}, headers=headers(h)).status_code
+            == 422
+        )
         # Purple, gold and red are never main colours (they mean Pep, warnings and errors).
         bad = client.patch("/v1/me", json={"settings": {"mainColour": "purple"}}, headers=headers(h))
         assert bad.status_code == 422

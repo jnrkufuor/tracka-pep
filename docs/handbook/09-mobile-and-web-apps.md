@@ -704,3 +704,16 @@ Exercises added as features were built. Each one points at real code.
    and a one-line summary ("2 of 3 better than your first") counted from
    the results. The general idea: a screen should answer "what is this?"
    and "what do I do next?" in the first glance, before any detail.
+
+70. Round 11 gave the player card its own colour (Settings › Customise ›
+   Card colour), separate from the app colour. Two questions: why does the
+   server turn "app" into a colour name before sending the shared card, and
+   how does one main colour become a whole mesh that still reads well?
+   *Answer:* "app" only means something next to the player's own settings.
+   Someone opening the card's link doesn't have those, so the server
+   *resolves* it to the colour itself ("pink"); every reader then needs one
+   list of looks. For the mesh, `CardLook.of` keeps the colour's hue and
+   walks a few degrees either side of it (neighbouring hues), at fixed,
+   fairly low lightness: a dark base and four blobs. Fixing the lightness is
+   what keeps white text readable whatever colour is picked; the test
+   checks it by measuring each colour's luminance.

@@ -17,7 +17,8 @@ small (data minimisation, handbook chapter 12):
                    "photo" switch is on (a face is personal data, so under
                    18 it never leaves the app); the few words the player
                    wrote about their game: adults only too (Stage 7), since
-                   free text can carry a school or a phone number
+                   free text can carry a school or a phone number; and the
+                   card's colour (a design choice, not personal data)
     never shown    full name, date of birth, town, school, email, phone,
                    anything Pep wrote about a clip, any way to message them
 
@@ -256,6 +257,16 @@ def _absolute(u: str | None, base: str) -> str | None:
     return base.rstrip("/") + u if u.startswith("/") else u
 
 
+def card_colour(settings: dict) -> str:
+    """The card's colour name: "warm", or one of the five main colours.
+
+    "app" means "the same as my main colour", so it is turned into that
+    colour's name; the app and the web page then only need one list.
+    """
+    c = settings.get("cardColour") or "warm"
+    return (settings.get("mainColour") or "volt") if c == "app" else c
+
+
 def card_data(uid: str, base: str = "", token: str | None = None) -> dict:
     """The public card: only what's listed in the module docstring, nothing else."""
     p = store.get_profile(uid)
@@ -314,6 +325,9 @@ def card_data(uid: str, base: str = "", token: str | None = None) -> dict:
         "level": LEVEL_WORDS.get(d["level"] or ""),
         "ageGroup": AGE_LABEL[age_band(age)] if age is not None else None,
         "style": d["style"],
+        # The colour the player picked for their card, so people with the
+        # link see the same card. "app" is resolved to their main colour here.
+        "cardColour": card_colour(p["settings"]),
         # Bands (Low … Standout), the strengths picked from them and "compared
         # with" come from starter norms that aren't validated (UX spec v1.1, D3),
         # so the shared card leaves them out. The keys stay, empty, so installed

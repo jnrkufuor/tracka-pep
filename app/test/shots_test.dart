@@ -303,6 +303,7 @@ void main() {
     '49-uploads': () => const UploadsScreen(),
     '50-your-data': () => const DataScreen(),
     '51-customise-home': () => const CustomiseHomeScreen(),
+    '55-customise': () => const CustomiseScreen(),
     '52-add-a-clip': () => const UploadScreen(),
     // Round 9: the skill page, measured and not yet (example values).
     '53-skill': () => SkillScreen(
