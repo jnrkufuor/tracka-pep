@@ -279,6 +279,7 @@ class PastChallenges extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Panel(
+      flat: true,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
       child: Column(children: [
         for (final p in past)
@@ -469,8 +470,9 @@ class ChallengeRecordScreen extends StatelessWidget {
                 Expanded(child: _Num('${challenge.playersIn}', 'Players', 'users')),
               ]),
             ),
-          const BLab('What to do'),
+          const BLab('What to do', list: true),
           Panel(
+            flat: true,
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
             child: Column(children: [
               for (final (i, s) in challenge.steps.indexed)
@@ -597,7 +599,7 @@ class _Near extends StatelessWidget {
       const SizedBox(height: 10),
       const EventsNearYou(),
       const SizedBox(height: 20),
-      SectionLabel(region == null ? 'Places to play' : 'Places to play · $region'),
+      BLab(region == null ? 'Places to play' : 'Places to play · $region', list: true),
       if (p.isEmpty)
         const EmptyState(compact: true, icon: 'pin', title: 'No places listed yet', message: 'Pitches and places to play near you show here.'),
       for (final x in p)

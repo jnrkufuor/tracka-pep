@@ -75,23 +75,24 @@ class ReviewView extends StatelessWidget {
       ]),
       if (r.wentWell.isNotEmpty) ...[
         const SizedBox(height: 20),
-        const SectionLabel('What went well'),
+        const BLab('What went well', list: true),
         _Moments(moments: r.wentWell, tag: a.main, tagInk: a.on, onSeek: onSeek),
       ],
       if (r.workOn.isNotEmpty) ...[
         const SizedBox(height: 20),
-        const SectionLabel('To work on'),
+        const BLab('To work on', list: true),
         _Moments(moments: r.workOn, tag: Tk.gold, tagInk: Colors.black, onSeek: onSeek),
       ],
       if (r.tips.isNotEmpty) ...[
         const SizedBox(height: 20),
-        const SectionLabel('Tips'),
+        const BLab('Tips', list: true),
         for (final t in r.tips) ...[TipCard(tip: t, onSeek: onSeek), const SizedBox(height: 10)],
       ],
       if (r.areas.isNotEmpty || planned != null) ...[
         const SizedBox(height: 10),
-        const SectionLabel('Where this goes'),
+        const BLab('Where this goes', list: true),
         Panel(
+          flat: true,
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
           child: Column(children: [
             for (final ar in r.areas)
@@ -126,6 +127,7 @@ class _Moments extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Panel(
+        flat: true,
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
         child: Column(children: [
           for (final m in moments)
@@ -290,7 +292,7 @@ Future<void> showTipDrill(BuildContext context, ReviewTip tip) {
         ]),
       ),
       const SizedBox(height: 16),
-      const SectionLabel('How'),
+      const BLab('How', list: true),
       Text(d.how, style: const TextStyle(fontSize: 14.5, height: 1.5, color: Tk.ink)),
       const SizedBox(height: 16),
       const SafetyNote(SafetyNote.drill),
@@ -341,7 +343,7 @@ class _ReviewsScreenState extends State<ReviewsScreen> {
     return BPage(
       eyebrow: 'Pep',
       title: 'Feedback',
-      sub: "What I saw in the videos you sent me: what went well and one thing to try next.",
+      sub: 'What Pep saw in your videos: what went well and one thing to try next.',
       // Stage 7b: the main action stays at the bottom of the screen.
       bottom: BCta('Send Pep a video', onTap: () => openUpload(context, review: true)),
       children: [
@@ -479,7 +481,7 @@ class _TipsScreenState extends State<TipsScreen> {
         return BPage(
           eyebrow: 'Pep',
           title: 'Tips from your videos',
-          sub: 'Things to try next time, each one taken from a real moment in one of your videos.',
+          sub: 'Things to try next time, each from a real moment in your videos.',
           gap: 14,
           children: [
             if (snap.hasError)

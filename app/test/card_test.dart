@@ -49,7 +49,7 @@ void main() {
       home: Scaffold(body: SingleChildScrollView(child: PlayerCardView(card: PlayerCard.fromJson(_card), full: true))),
     ));
     expect(find.text('Asante'), findsOneWidget);
-    expect(find.text('My skills summary'), findsOneWidget);
+    expect(find.text('MY SKILLS SUMMARY'), findsOneWidget);
     // Even if an old server sends a band, the card doesn't draw it (D3).
     expect(find.text('Good'), findsNothing);
     expect(find.textContaining('Under 18'), findsOneWidget);

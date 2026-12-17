@@ -1011,7 +1011,7 @@ class _PostScreenState extends State<PostScreen> {
           ),
         ]),
         const Text('No names or phone numbers.', style: bNote),
-        const BLab('Who can see it?'),
+        const BLab('Who can see it?', list: true),
         Panel(flat: true, 
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
           child: const Column(children: [

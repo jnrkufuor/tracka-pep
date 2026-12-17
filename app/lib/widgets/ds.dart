@@ -737,24 +737,6 @@ class SeeAll extends StatelessWidget {
       );
 }
 
-/// A small label above a section ("This week", "Skills").
-class SectionLabel extends StatelessWidget {
-  const SectionLabel(this.text, {super.key, this.trailing});
-
-  final String text;
-  final Widget? trailing;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(top: 14, bottom: 4),
-        child: Row(children: [
-          // Canvas .v-sec: a Clash title, white, with a grey link on the right.
-          Expanded(child: Text(text, style: const TextStyle(fontFamily: TType.display, fontSize: 18, fontWeight: FontWeight.w600, color: Tk.ink))),
-          if (trailing != null) trailing!,
-        ]),
-      );
-}
-
 // ───────────────────────────── chips
 
 /// Chips where exactly one is picked, like tabs (Pitchside: Challenges ·

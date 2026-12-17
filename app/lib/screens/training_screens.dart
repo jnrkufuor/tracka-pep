@@ -11,7 +11,7 @@ import '../widgets/board.dart';
 import '../widgets/ds.dart';
 import '../widgets/home_parts.dart' show scheduleColour;
 import '../widgets/pep.dart';
-import 'home_screen.dart' show TodayHero, showCountdownSheet;
+import 'home_screen.dart' show showCountdownSheet;
 import 'pitchside_screen.dart' show ChallengeRecordScreen;
 import 'upload_screen.dart';
 
@@ -166,7 +166,7 @@ class _WeekScreenState extends State<WeekScreen> {
     return BPage(
       eyebrow: 'Pep',
       title: 'Your schedule',
-      sub: 'Your week of training, matches and tests in one place. Tap a day to change it, or hold a Pep session and drag it to another day.',
+      sub: 'Your training, matches and tests in one place. Tap a day to change it.',
       topNote: '${w.start.day} – ${_dayLabel(w.start.add(const Duration(days: 6)))}',
       children: [
         UnderlineTabs<bool>(options: const {false: 'Week', true: 'Month'}, value: _month, onChanged: (v) => setState(() => _month = v)),
@@ -431,7 +431,7 @@ Future<void> showSessionActions(BuildContext context, WeekItem item, WeekDay day
         ),
         const SizedBox(height: 22),
         if (options.isNotEmpty) ...[
-          const SectionLabel('Move it to'),
+          const BLab('Move it to', list: true),
           const SizedBox(height: 8),
           Wrap(spacing: 8, runSpacing: 8, children: [
             for (final d in options)
@@ -624,6 +624,7 @@ class _SessionScreenState extends State<SessionScreen> {
                   ),
                 if (step != null && live) const SizedBox(height: 18),
                 Panel(
+                  flat: true,
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
                   child: Column(children: [
                     for (final (i, x) in p.steps.indexed)
@@ -789,6 +790,7 @@ class _SessionDoneScreenState extends State<SessionDoneScreen> {
                 Text('${line.isEmpty ? '' : '$line. '}It\'s saved in your schedule.', textAlign: TextAlign.center, style: bNote.copyWith(fontSize: 14)),
                 const SizedBox(height: 20),
                 Panel(
+                  flat: true,
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     const Padding(
@@ -890,7 +892,7 @@ class HealthScreen extends StatelessWidget {
     return BPage(
       eyebrow: 'Pep',
       title: 'Health',
-      sub: "I'm an AI guide for football, not a doctor. Here's what to do, and who can help.",
+      sub: 'What to do if something hurts, and who can help. Pep is a guide, not a doctor.',
       children: [
         Container(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
@@ -925,7 +927,7 @@ class HealthScreen extends StatelessWidget {
             ),
           ]),
         ),
-        const BLab('Food and water'),
+        const BLab('Food and water', list: true),
         const Panel(flat: true, 
           padding: EdgeInsets.symmetric(horizontal: 16, vertical: 2),
           child: Column(children: [
@@ -966,9 +968,12 @@ class SessionsScreen extends StatelessWidget {
     return BPage(
       eyebrow: 'Pep',
       title: 'Sessions',
-      sub: 'Short training sessions I build for you around your schedule, each one aimed at the skills you are working on.',
+      sub: 'Short sessions Pep fits around your week, aimed at what you are working on.',
       children: [
-        if (w != null) TodayHero(week: w) else const TrainingCard(),
+        // Round 11: the next session looks the same here as on My plan (one
+        // component for one thing), under the same label.
+        BLab('Next session', sub: next == null ? null : 'Picked from your goal and your latest videos'),
+        const TrainingCard(),
         if (coming.isNotEmpty) ...[
           const BLab('Coming up', list: true),
           Panel(flat: true, 
@@ -1008,7 +1013,11 @@ class SessionsScreen extends StatelessWidget {
             ]),
           ),
         ],
-        BCta('See your schedule', ghost: true, onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const WeekScreen()))),
+        // Links to other pages sit in a list at the end, like My focus.
+        const BLab('More', list: true),
+        BGroup([
+          BRow(icon: 'calendar', title: 'Schedule', sub: 'Your week: your football and Pep\'s sessions', chevron: true, divider: false, onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const WeekScreen()))),
+        ]),
       ],
     );
   }
@@ -1113,7 +1122,7 @@ Future<void> showEventSheet(BuildContext context, {String? eventId, String? init
     child: StatefulBuilder(
       builder: (ctx, setState) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         if (existing == null) ...[
-          const SectionLabel('What is it?'),
+          const BLab('What is it?', list: true),
           const SizedBox(height: 8),
           SingleChips<String>(
             options: const {'team': 'Team training', 'match': 'Match', 'school': 'School training', 'game': 'Game with friends', 'other': 'Another event'},
@@ -1123,7 +1132,7 @@ Future<void> showEventSheet(BuildContext context, {String? eventId, String? init
           ),
           const SizedBox(height: 20),
         ],
-        const SectionLabel('How often?'),
+        const BLab('How often?', list: true),
         const SizedBox(height: 8),
         SingleChips<bool>(
           options: const {false: 'Every week', true: 'Just once'},
@@ -1136,7 +1145,7 @@ Future<void> showEventSheet(BuildContext context, {String? eventId, String? init
         ),
         const SizedBox(height: 20),
         if (once) ...[
-          const SectionLabel('Which day?'),
+          const BLab('Which day?', list: true),
           const SizedBox(height: 8),
           Pressable(
             onTap: () async {
@@ -1164,7 +1173,7 @@ Future<void> showEventSheet(BuildContext context, {String? eventId, String? init
             ),
           ),
         ] else ...[
-          const SectionLabel('Which days?'),
+          const BLab('Which days?', list: true),
           const SizedBox(height: 8),
           MultiChips<int>(
             options: {for (var i = 0; i < 7; i++) i: names[i]},

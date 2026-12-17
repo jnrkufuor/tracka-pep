@@ -304,6 +304,10 @@ class _PepScreenState extends State<PepScreen> {
       _header(s, mood, line),
       // In pain: rest is the next step, not training (spec §7, health first).
       if (hurt) _restFirst() else nextCard,
+      // Round 11: every section on the overview has a label, the same way
+      // the Casual page does, so it reads: next, your four pages, your date,
+      // your profile, your body.
+      const BLab('Your training'),
       Column(children: [
         for (var r = 0; r < 4; r += 2)
           Padding(
@@ -320,7 +324,8 @@ class _PepScreenState extends State<PepScreen> {
       // Trial-ready: the date, or a way to add one (spec §5).
       // Improve my game: a trial or match date is optional, and adding one
       // turns the plan towards it (goal_config.dart, _improve).
-      if (goal == 'school' || cfg.id == 'improve')
+      if (goal == 'school' || cfg.id == 'improve') ...[
+        const BLab('Working towards', list: true),
         Panel(flat: true, 
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
           child: BRow(
@@ -337,6 +342,7 @@ class _PepScreenState extends State<PepScreen> {
             onTap: () => showCountdownSheet(context).then((_) => _load()),
           ),
         ),
+      ],
       // Pathway and Get discovered: profile preparation, kept apart from how
       // well you play.
       // Round 5: the section shows only while something is left to do, and
@@ -352,6 +358,7 @@ class _PepScreenState extends State<PepScreen> {
           'week': () => _go(const MyPlanScreen()),
         }),
       ],
+      const BLab('Your body', list: true),
       _healthRow(s),
       const InfoNote(InfoNote.pep),
     ];
@@ -688,6 +695,7 @@ class NumberScreen extends StatelessWidget {
         ),
         const BLab('Every result', list: true),
         Panel(
+          flat: true,
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
           child: Column(children: [
             for (final r in list)
@@ -1053,7 +1061,7 @@ class TestScreen extends StatelessWidget {
       sub: 'About 20 minutes. Do it the same way every time.',
       bottom: BCta('Film the test', icon: 'camera', onTap: () => openUpload(context, drill: drill, title: name)),
       children: [
-        const BLab('You need'),
+        const BLab('You need', list: true),
         // What you need, as icon rows (never pills).
         Panel(flat: true, 
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
@@ -1061,8 +1069,9 @@ class TestScreen extends StatelessWidget {
             for (final (k, (icon, label)) in needs.indexed) BRow(icon: icon, title: label, divider: k < needs.length - 1),
           ]),
         ),
-        const BLab('How it works'),
+        const BLab('How it works', list: true),
         Panel(
+          flat: true,
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
           child: Column(children: [
             for (final (i, (title, how)) in steps.indexed)

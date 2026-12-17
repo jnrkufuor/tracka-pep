@@ -206,6 +206,7 @@ class _GameScreenState extends State<GameScreen> {
                   ),
                   const SizedBox(height: 10),
                   Panel(
+                    flat: true,
                     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                     child: Column(children: [
                       row('calendar', DateFormat('EEEE d MMMM').format(g.startsAt), '${t(g.startsAt)} to ${t(end)}'),
@@ -436,7 +437,7 @@ class _CreateGameScreenState extends State<CreateGameScreen> {
             round('plus', 'More players', true, players < 40 ? () => setState(() => players++) : null),
           ]),
         ),
-        const BLab('Where'),
+        const BLab('Where', list: true),
         if (pitches == null)
           const Skeleton(height: 72)
         else ...[
@@ -703,7 +704,7 @@ class WhereYouPlay extends StatelessWidget {
   Widget build(BuildContext context) {
     if (places.isEmpty) return const SizedBox.shrink();
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      const BLab('Where you play'),
+      const BLab('Where you play', list: true),
       const SizedBox(height: 10),
       Panel(flat: true, 
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),

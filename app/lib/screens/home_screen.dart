@@ -587,6 +587,7 @@ class _HomeCards {
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           BLab('Your progress', link: 'See all', onLink: () => _go(const NumbersScreen())),
           Panel(
+            flat: true,
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
             child: Column(children: [
               for (final (i, n) in p!.numbers.take(3).indexed)
@@ -2050,7 +2051,7 @@ class _CustomiseHomeScreenState extends State<CustomiseHomeScreen> {
           Column(children: [for (final id in off) row(id, isOn: false)]),
         ],
         if (cfg?.card(HomeCard.trial) != Prominence.off) ...[
-          const BLab('Countdown'),
+          const BLab('Countdown', list: true),
           Panel(flat: true, 
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
             child: BRow(

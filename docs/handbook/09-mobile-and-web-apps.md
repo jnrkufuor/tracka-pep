@@ -717,3 +717,15 @@ Exercises added as features were built. Each one points at real code.
    fairly low lightness: a dark base and four blobs. Fixing the lightness is
    what keeps white text readable whatever colour is picked; the test
    checks it by measuring each colour's luminance.
+
+71. Round 11 removed the `SectionLabel` widget, turned every list on a
+   card into a flat list and wrote the page structure into DESIGN.md. No
+   feature changed. Why spend a round on that?
+   *Answer:* A *design system* only helps if it has one way to do each
+   thing. Two widgets that both draw a section title drift apart (one
+   gets a link, one a different size) and pages stop looking like one
+   app. Fewer components and written rules ("big labels on overviews,
+   small grey capitals over lists") mean a new page is assembled, not
+   designed, and the person using the app learns the pattern once. The
+   general idea: consistency is a feature, and removing duplicates is how
+   you keep it.

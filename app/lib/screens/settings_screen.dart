@@ -298,7 +298,7 @@ class AccessibilityScreen extends StatelessWidget {
     return BPage(
       title: 'Accessibility',
       children: [
-        const BLab('Text size'),
+        const BLab('Text size', list: true),
         BSeg<String>(options: const {'s': 'S', 'm': 'M', 'l': 'L', 'xl': 'XL'}, value: st.textSize, onChanged: (v) => s.saveSettings({'textSize': v})),
         const Panel(child: Text('Look over your shoulder before the ball comes.', style: TextStyle(fontSize: 15, color: Tk.ink))),
         BGroup([
@@ -343,7 +343,7 @@ class VoiceScreen extends StatelessWidget {
     return BPage(
       title: 'How Pep talks to you',
       children: [
-        const BLab('Voice'),
+        const BLab('Voice', list: true),
         BSeg<String>(options: const {'street': 'Street talk', 'coach': 'Coach talk'}, value: st.pepVoice, onChanged: (v) => s.saveSettings({'pepVoice': v})),
         BPepNote(
           mood: PepMood.listening,

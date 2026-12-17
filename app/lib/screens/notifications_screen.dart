@@ -126,7 +126,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     ];
     if (rows.isEmpty) return const [];
     return [
-      const SectionLabel('Now'),
+      const BLab('Now', list: true),
       Panel(flat: true, padding: EdgeInsets.zero, child: Column(children: rows)),
       const SizedBox(height: 16),
     ];
@@ -145,7 +145,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     void flush() {
       if (group.isEmpty) return;
       out
-        ..add(SectionLabel(current!))
+        ..add(BLab(current!, list: true))
         ..add(Panel(flat: true, 
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
           child: Column(children: [for (final (i, n) in group.indexed) _row(n, last: i == group.length - 1)]),

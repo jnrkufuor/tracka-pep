@@ -641,6 +641,7 @@ class _PositionsScreenState extends State<PositionsScreen> {
             ]),
           ),
           Panel(
+            flat: true,
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
             child: Column(children: [
               for (var i = 0; i < counts[g]; i++)

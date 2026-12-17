@@ -503,6 +503,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       if (p.goal == 'looking' && !(context.read<AppState>().settings.playerCard ?? p.positions.isNotEmpty)) ...[
         if (p.region != null || (p.town?.isNotEmpty ?? false))
           Panel(
+            flat: true,
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
             child: Column(children: [
               if (p.town?.isNotEmpty ?? false) detail('Town or city', p.town!, last: p.region == null),
@@ -514,6 +515,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ] else ...[
       const BLab('Player details', list: true),
       Panel(
+        flat: true,
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
         child: Column(children: [for (final (i, (k, v)) in rows.indexed) detail(k, v, last: i == rows.length - 1)]),
       ),

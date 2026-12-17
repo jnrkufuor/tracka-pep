@@ -64,7 +64,7 @@ class PlayerCardView extends StatelessWidget {
       ]),
       if (full && c.clips.isNotEmpty) ...[
         const SizedBox(height: 18),
-        const SectionLabel('Watch me play'),
+        const BLab('Watch me play'),
         SizedBox(
           height: 220,
           child: ListView.separated(
@@ -107,8 +107,9 @@ class PlayerCardView extends StatelessWidget {
       ],
       if (full && c.skills.isNotEmpty) ...[
         const SizedBox(height: 18),
-        const SectionLabel('My skills summary'),
+        const BLab('My skills summary', list: true),
         Panel(
+          flat: true,
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
           child: Column(children: [
             for (final sk in c.skills)
@@ -129,8 +130,9 @@ class PlayerCardView extends StatelessWidget {
       ],
       if (full && c.bests.isNotEmpty) ...[
         const SizedBox(height: 18),
-        const SectionLabel('Bests'),
+        const BLab('Bests', list: true),
         Panel(
+          flat: true,
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
           child: Column(children: [
             for (final b in c.bests)
