@@ -340,7 +340,7 @@ class _ReviewsScreenState extends State<ReviewsScreen> {
     void go(Widget p) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => p));
     return BPage(
       eyebrow: 'Pep',
-      title: 'Video feedback',
+      title: 'Feedback',
       sub: "What I saw in the videos you sent me: what went well and one thing to try next.",
       // Stage 7b: the main action stays at the bottom of the screen.
       bottom: BCta('Send Pep a video', onTap: () => openUpload(context, review: true)),

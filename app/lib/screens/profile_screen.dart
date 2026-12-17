@@ -132,10 +132,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
     // Find my game and Get discovered too: Pep's measurements are optional
     // there (Stage 7), so Skills appears once there's something measured.
     final skills = !explorer && (!const ['fun', 'play', 'discover'].contains(p.goal) || seen);
-    final shown = tab ?? (skills && seen ? 'growth' : 'clips');
+    // Stage 7f: to get discovered, your videos are what people look at, so
+    // Videos comes first (and opens first); Skills follows.
+    final videosFirst = p.goal == 'discover';
+    final shown = tab ?? (skills && seen && !videosFirst ? 'growth' : 'clips');
     // Stage 7c: no About tab with a card: the details live on its back.
     // Explorers without a card keep About (their community profile).
-    final tabs = {if (skills) 'growth': 'Skills', 'clips': 'Videos', 'activity': 'Activity', if (!hasCard) 'about': 'About'};
+    final tabs = videosFirst
+        ? {'clips': 'Videos', if (skills) 'growth': 'Skills', 'activity': 'Activity', if (!hasCard) 'about': 'About'}
+        : {if (skills) 'growth': 'Skills', 'clips': 'Videos', 'activity': 'Activity', if (!hasCard) 'about': 'About'};
     final current = tabs.containsKey(shown) ? shown : 'clips';
     if (!hasCard) return _explorer(s, p, tabs, current);
     final cc = c?.card;

@@ -348,6 +348,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ? false
               : null,
       hasFeedback: ready != null,
+      newReview: ready != null && s.isNewReview(ready),
       measurements: p?.numbers.length ?? 0,
       videos: s.videos.length,
       saved: saved?.length ?? 0,
@@ -600,7 +601,7 @@ class _HomeCards {
         return ReelsRow(title: 'Worth a watch', posts: h.feed!, onSeeAll: () => _tab(1));
       }
       case HomeCard.saved: {
-        return ReelsRow(title: 'Saved', posts: h.saved!, onSeeAll: () => _go(const SavedScreen()));
+        return ReelsRow(title: 'Saved', posts: h.saved!, isFeed: false, onSeeAll: () => _go(const SavedScreen()));
       }
       case HomeCard.videos: {
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

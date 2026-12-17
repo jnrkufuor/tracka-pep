@@ -21,7 +21,11 @@ import 'ds.dart';
 /// The "…" button opens the same menu as the feed (save, report, take your
 /// own post down), so it is never a dead control.
 class ReelsRow extends StatefulWidget {
-  const ReelsRow({super.key, required this.title, required this.posts, this.onSeeAll, this.link = 'See all'});
+  const ReelsRow({super.key, required this.title, required this.posts, this.onSeeAll, this.link = 'See all', this.isFeed = true});
+
+  /// These videos come from the feed (open them in the full feed). Saved
+  /// videos are only yours, so they open as their own list.
+  final bool isFeed;
 
   /// The link's words ("Feed" on Pitchside, Stage 7c).
   final String link;
@@ -66,7 +70,9 @@ class _ReelsRowState extends State<ReelsRow> {
   Widget build(BuildContext context) {
     final posts = widget.posts, title = widget.title, link = widget.link, onSeeAll = widget.onSeeAll;
     final heightOf = ReelsRow.heightOf;
-    void open(int i) => openPage<void>(context, FeedScreen(posts: posts, startAt: i));
+    // Stage 7f: a tapped video opens the real feed there, with every feed
+    // feature (For you, Following), not a bare list of these videos.
+    void open(int i) => openPage<void>(context, FeedScreen(posts: posts, startAt: i, isFeed: widget.isFeed));
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       BLab(title, link: link, onLink: onSeeAll ?? () => open(0)),
       const SizedBox(height: 10),

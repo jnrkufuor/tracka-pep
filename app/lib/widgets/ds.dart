@@ -305,7 +305,7 @@ class Glass extends StatelessWidget {
   final bool strong;
 
   // Stage 7f (owner, after trying liquid glass: "go back to the frosted"):
-  // lightly frosted glass: a soft dark tint, a white frost brighter at the
+  // lightly frosted glass: a white frost brighter at the
   // top, and a hairline rim. Every glass icon button uses this.
   //
   // No real blur on these small buttons. We tried a BackdropFilter (first
@@ -321,22 +321,22 @@ class Glass extends StatelessWidget {
 
   /// The frosted look, for anything that needs it (Glass, the goal pill).
   static Widget frosted(Widget child, {double radius = 999, bool strong = false}) => DecoratedBox(
-        decoration: BoxDecoration(color: const Color(0x8C161616), borderRadius: BorderRadius.circular(radius)),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(radius),
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: strong
-                  ? const [Color(0x38FFFFFF), Color(0x1AFFFFFF), Color(0x24FFFFFF)]
-                  : const [Color(0x26FFFFFF), Color(0x10FFFFFF), Color(0x18FFFFFF)],
-              stops: const [0, .5, 1],
-            ),
-            border: Border.all(color: const Color(0x33FFFFFF), width: .8),
+        // Stage 7f: no dark tint under the frost (it looked muddy on
+        // coloured cards). Only a white frost and the rim, so the colour
+        // under the button shows through, just a little lighter.
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(radius),
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: strong
+                ? const [Color(0x40FFFFFF), Color(0x24FFFFFF), Color(0x2EFFFFFF)]
+                : const [Color(0x2EFFFFFF), Color(0x18FFFFFF), Color(0x21FFFFFF)],
+            stops: const [0, .5, 1],
           ),
-          child: child,
+          border: Border.all(color: const Color(0x38FFFFFF), width: .8),
         ),
+        child: child,
       );
 }
 

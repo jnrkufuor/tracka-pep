@@ -103,7 +103,7 @@ class _PitchsideScreenState extends State<PitchsideScreen> {
                 // Nothing yet: one quiet row into the feed instead of a big
                 // empty picture.
                 if (feed.isNotEmpty)
-                  ReelsRow(title: 'Trending', posts: feed, link: 'Feed', onSeeAll: _feed)
+                  ReelsRow(title: 'Community', posts: feed, link: 'See all', onSeeAll: _feed)
                 else
                   Panel(flat: true, 
                     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
@@ -125,6 +125,13 @@ class _PitchsideScreenState extends State<PitchsideScreen> {
                   Panel(flat: true,
                     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
                     child: Column(children: [
+                      // Stage 7f: Opportunities leads the list, but stays
+                      // switched off (greyed, nothing to tap) until it opens.
+                      // A placeholder only: no trials or listings behind it.
+                      const Opacity(
+                        opacity: .45,
+                        child: BRow(icon: 'star', title: 'Opportunities', sub: 'Coming soon', iconColor: Tk.muted),
+                      ),
                       BRow(
                         icon: 'trophy',
                         title: 'Challenges',

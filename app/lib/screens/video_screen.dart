@@ -204,7 +204,7 @@ class _VideoScreenState extends State<VideoScreen> {
     }
     try {
       await s.api.saveReview(v.id, on);
-      if (mounted) showToast(context, on ? 'Saved' : 'Removed from Saved', detail: on ? 'Find it in Video feedback, under Saved.' : null);
+      if (mounted) showToast(context, on ? 'Saved' : 'Removed from Saved', detail: on ? 'Find it in Feedback, under Saved.' : null);
     } catch (e) {
       if (!mounted) return;
       setState(() => v.reviewSaved = !on);

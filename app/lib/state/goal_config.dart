@@ -327,7 +327,9 @@ final Map<String, GoalConfig> goalConfigs = {
       HomeCard.feedback: _h, HomeCard.community: _h, HomeCard.challenge: _h, HomeCard.progress: _a, HomeCard.nearby: _a,
       HomeCard.game: _a, HomeCard.session: _a, HomeCard.focus: _a, HomeCard.week: _a, HomeCard.trial: _a, HomeCard.saved: _a,
     },
-    primaryOrder: [HomeCard.pathway, HomeCard.feedback, HomeCard.community, HomeCard.portfolio],
+    // Stage 7f: a review leads only while it's new; after that, what's
+    // coming up next (a trial date, a game), then Pitchside.
+    primaryOrder: [HomeCard.pathway, HomeCard.feedback, HomeCard.trial, HomeCard.game, HomeCard.community, HomeCard.portfolio],
     plan: PlanActivation.optIn,
     features: {
       Feature.playerCard: _h, Feature.portfolio: _h, Feature.cardShare: _h, Feature.profilePreparation: _h, //

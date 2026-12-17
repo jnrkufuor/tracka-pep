@@ -23,7 +23,11 @@ import '../widgets/board.dart' show BCta, BLab, BPage, BRow, bNote, GlassAppBar;
 
 /// The vertical feed: For you / Following, one clip per screen.
 class FeedScreen extends StatefulWidget {
-  const FeedScreen({super.key, this.posts, this.startAt = 0, this.initialTab = 'for_you'});
+  const FeedScreen({super.key, this.posts, this.startAt = 0, this.initialTab = 'for_you', this.isFeed = false});
+
+  /// These posts ARE the feed (Pitchside's Community row): start on the one
+  /// you tapped, with the full feed around it (For you, Following).
+  final bool isFeed;
 
   /// "for_you" or "following" (Me › Activity › Following opens Following).
   final String initialTab;
@@ -102,7 +106,7 @@ class _FeedScreenState extends State<FeedScreen> {
               // Frosted on the video, never a dark box.
               GlassButton(icon: 'back', label: 'Back', size: 44, onTap: () => Navigator.of(context).pop()),
               const Spacer(),
-              if (widget.posts == null)
+              if (widget.posts == null || widget.isFeed)
                 for (final (k, label) in const [('for_you', 'For you'), ('following', 'Following')])
                   Pressable(
                     onTap: () {

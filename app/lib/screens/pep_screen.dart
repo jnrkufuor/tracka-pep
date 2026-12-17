@@ -267,7 +267,7 @@ class _PepScreenState extends State<PepScreen> {
       colour: VisualTile.feedback,
       pep: latest == null && watching == 0 ? PepMood.asking : (latest != null && s.isNewReview(latest) ? PepMood.excited : null),
       eyebrow: watching > 0 ? 'Pep is watching' : (latest == null ? 'Pep watches' : (s.isNewReview(latest) ? 'Review ready' : 'Reviewed')),
-      title: 'Video feedback',
+      title: 'Feedback',
       sub: watching > 0 ? 'Pep is watching $watching' : (ready.isEmpty ? 'Send Pep a video' : '${ready.length} ${ready.length == 1 ? 'review' : 'reviews'} · ${ready.first.displayTitle}'),
       status: ready.isNotEmpty && s.isNewReview(ready.first)
           ? TileStatus.fresh
@@ -381,7 +381,7 @@ class _PepScreenState extends State<PepScreen> {
               icon: 'eye2',
               colour: VisualTile.feedback,
               eyebrow: ready.isEmpty ? 'From Pep' : (s.isNewReview(ready.first) ? 'Review ready' : 'Reviewed'),
-              title: 'Video feedback',
+              title: 'Feedback',
               sub: '',
               fresh: ready.isNotEmpty && s.isNewReview(ready.first),
               status: ready.isEmpty ? TileStatus.empty : (s.isNewReview(ready.first) ? TileStatus.fresh : TileStatus.some),
@@ -391,8 +391,9 @@ class _PepScreenState extends State<PepScreen> {
               wide: wide,
               icon: 'chart',
               colour: VisualTile.progress,
-              eyebrow: 'Results',
-              title: 'Your results',
+              // Stage 7f: not "Results / Your results" (said twice).
+              eyebrow: nums.isEmpty ? 'Nothing yet' : 'Latest',
+              title: 'Progress',
               sub: '',
               status: nums.isEmpty ? TileStatus.empty : TileStatus.some,
               onTap: () => _go(const NumbersScreen()),
@@ -865,7 +866,7 @@ class _FocusScreenState extends State<FocusScreen> {
         Panel(flat: true, 
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
           child: Column(children: [
-            BRow(icon: 'chart', iconColor: Tk.gold, title: 'Your results', sub: 'Every test and measurement, in Progress', chevron: true, onTap: () => go(const NumbersScreen())),
+            BRow(icon: 'chart', iconColor: Tk.gold, title: 'Tests and measurements', sub: 'Everything Pep has measured, in Progress', chevron: true, onTap: () => go(const NumbersScreen())),
             BRow(
               icon: 'you',
               title: 'All your skills',

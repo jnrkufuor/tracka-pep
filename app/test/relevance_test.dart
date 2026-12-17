@@ -22,6 +22,7 @@ HomeFacts _full(String goal, {bool minor = false, Map<String, bool> perms = cons
       hasSession: true,
       hasFocus: true,
       hasFeedback: true,
+      newReview: true,
       measurements: 3,
       videos: 4,
       portfolio: 2,
@@ -42,6 +43,7 @@ extension on HomeFacts {
         hasSession: hasSession,
         hasFocus: hasFocus,
         hasFeedback: hasFeedback,
+        newReview: newReview,
         measurements: measurements,
         videos: videos,
         portfolio: portfolio,
@@ -276,6 +278,14 @@ void main() {
       }
       final fresh = HomeFacts(goal: 'looking', today: _today, hasCommunity: true, dayOne: true);
       expect(resolveHome(fresh).primary, isNull);
+    });
+
+    test('Get discovered: a review leads only while it is new', () {
+      final read = HomeFacts(goal: 'discover', today: _today, hasFeedback: true, hasGame: true, hasCommunity: true, videos: 2, roadFinished: true);
+      expect(resolveHome(read).primary, isNot(HomeCard.feedback));
+      expect(resolveHome(read).primary, HomeCard.game);
+      final fresh = HomeFacts(goal: 'discover', today: _today, hasFeedback: true, newReview: true, hasGame: true, videos: 2, roadFinished: true);
+      expect(resolveHome(fresh).primary, HomeCard.feedback);
     });
 
     test('Find my game: this week\'s challenge on top', () {

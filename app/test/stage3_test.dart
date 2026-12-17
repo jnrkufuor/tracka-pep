@@ -54,7 +54,7 @@ void _noBands() {
   expect(find.byType(BandPill), findsNothing);
 }
 
-const _tiles = ['My plan', 'My focus', 'Video feedback', 'Progress'];
+const _tiles = ['My plan', 'My focus', 'Feedback', 'Progress'];
 
 /// Scroll the page until [f] is built (lists build lazily).
 Future<void> _see(WidgetTester tester, Finder f) => tester.scrollUntilVisible(f, 300, scrollable: find.byType(Scrollable).first);
@@ -220,7 +220,7 @@ void main() {
 
     testWidgets('Video feedback: newest review, a related tip, then the history', (tester) async {
       final s = await _pump(tester, const ReviewsScreen(), goal: 'academy');
-      expect(find.text('Video feedback'), findsOneWidget);
+      expect(find.text('Feedback'), findsOneWidget);
       expect(find.text('Look before you get the ball'), findsOneWidget);
       await _done(tester, s);
     });

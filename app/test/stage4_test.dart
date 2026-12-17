@@ -55,7 +55,9 @@ void main() {
         final s = await _pump(tester, const PitchsideScreen(), goal: g);
         expect(find.text('Challenges'), findsWidgets);
         expect(find.text('Games near you'), findsOneWidget);
-        expect(find.text('Opportunities'), findsNothing); // nothing that isn't real yet
+        // Stage 7f: shown first but switched off: nothing to tap yet.
+        expect(find.text('Opportunities'), findsOneWidget);
+        expect(find.text('Coming soon'), findsOneWidget);
         expect(find.bySemanticsLabel('Saved posts'), findsOneWidget);
         expect(find.bySemanticsLabel('Search players'), findsOneWidget);
         await _done(tester, s);
