@@ -130,7 +130,7 @@ String _groupIcon(String group) => switch (group.toLowerCase()) {
 /// case) and a small floating line that only shows the way it's going; your
 /// level as Pep's five bands lit up to where you are; one line on how to go
 /// up; how sure Pep is and how many videos it's from. Then tabs: What it is,
-/// Why it matters, How Pep checks (no line under them).
+/// Why, How Pep checks (no line under them; each tab as wide as its word).
 ///
 /// Colour: the card glows in a colour that walks along the colour wheel
 /// towards your main colour as your level rises ([levelColour]): far from it
@@ -206,7 +206,7 @@ class _SkillScreenState extends State<SkillScreen> {
     final colour = level < 0 ? a.main : SkillScreen.levelColour(a.main, level);
     final tabs = {
       if (item.what != null) 'what': 'What it is',
-      if (item.why != null) 'why': 'Why it matters',
+      if (item.why != null) 'why': 'Why',
       'how': 'How Pep checks',
     };
     final open = tabs.containsKey(tab) ? tab : tabs.keys.first;
@@ -235,7 +235,7 @@ class _SkillScreenState extends State<SkillScreen> {
         ]),
         Text(item.name, style: Theme.of(context).textTheme.headlineLarge),
         if (item.measured) _ResultCard(item: item, colour: colour, level: level) else _NotYetCard(item: item, onFilm: widget.onFilm),
-        UnderlineTabs<String>(options: tabs, value: open, onChanged: (v) => setState(() => tab = v), line: false),
+        UnderlineTabs<String>(options: tabs, value: open, onChanged: (v) => setState(() => tab = v), scroll: true, line: false),
         Text(body, style: const TextStyle(fontSize: 15, height: 1.55, color: Tk.inkSoft)),
         if (open == 'how') const InfoNote(InfoNote.measured),
       ],
