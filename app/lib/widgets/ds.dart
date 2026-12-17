@@ -258,7 +258,7 @@ class IconJobs {
         'trophy' => Tk.orange, // challenges
         'star' || 'ball' || 'flag' || 'bell' => Tk.gold, // highlights, needs attention
         'home' || 'check' || 'cone' || 'pace' || 'stamina' || 'agility' || 'burst' || 'jump' || 'strength' => Tk.green, // training
-        'calendar' || 'clock' || 'share' => Tk.blue, // time and events
+        'calendar' || 'clock' || 'share' || 'pitch' => Tk.blue, // time and events, Pitchside
         'pin' || 'palette' => Tk.pink, // places, your look
         'users' || 'mail' || 'download' => Tk.indigo, // people, messages, your data
         'target' || 'text' || 'globe' => Tk.cyan, // aims, reading, the world

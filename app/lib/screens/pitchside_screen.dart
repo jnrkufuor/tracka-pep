@@ -128,9 +128,10 @@ class _PitchsideScreenState extends State<PitchsideScreen> {
                       // Stage 7f: Opportunities leads the list, but stays
                       // switched off (greyed, nothing to tap) until it opens.
                       // A placeholder only: no trials or listings behind it.
+                      // Round 10: its own gold icon, just the row dimmed.
                       const Opacity(
-                        opacity: .45,
-                        child: BRow(icon: 'star', title: 'Opportunities', sub: 'Coming soon', iconColor: Tk.muted),
+                        opacity: .55,
+                        child: BRow(icon: 'star', title: 'Opportunities', sub: 'Coming soon', iconColor: Tk.gold),
                       ),
                       BRow(
                         icon: 'trophy',

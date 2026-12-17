@@ -1046,7 +1046,7 @@ class _HomeCards {
   }
 
   ({String icon, Color colour, String title, String sub, VoidCallback go})? _starterRow(String id) => switch (id) {
-        HomeCard.community => (icon: 'play', colour: Tk.blue, title: 'Pitchside', sub: 'See what other players are posting', go: () => _tab(1)),
+        HomeCard.community => (icon: 'pitch', colour: Tk.blue, title: 'Pitchside', sub: 'See what other players are posting', go: () => _tab(1)),
         HomeCard.nearby => (icon: 'pin', colour: Tk.blue, title: 'Games near you', sub: 'None coming up yet', go: () => _tab(1)),
         _ => null,
       };
@@ -1146,7 +1146,7 @@ class _HomeCards {
       case HomeCard.community: {
         final f = h.feed;
         if (f == null || f.isEmpty) return null;
-        return (icon: 'play', colour: Tk.blue, title: 'Worth a watch', sub: 'New videos on Pitchside', go: () => _tab(1));
+        return (icon: 'pitch', colour: Tk.blue, title: 'Worth a watch', sub: 'New videos on Pitchside', go: () => _tab(1));
       }
       case HomeCard.saved: {
         final f = h.saved;

@@ -251,7 +251,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final rows = <(String, Color, String, String, VoidCallback)>[
       ('bookmark', Tk.gold, 'Saved posts', savedCount == null ? 'Videos you saved on Pitchside' : '$savedCount saved', () => _go(const SavedScreen())),
       ('users', Tk.blue, 'Following feed', 'Videos from players you follow', () => _go(const FeedScreen(initialTab: 'following'))),
-      ('clip', Tk.green, 'Your posts on Pitchside', posted == 1 ? '1 video posted' : '$posted videos posted', () => setState(() {
+      ('pitch', Tk.green, 'Your posts on Pitchside', posted == 1 ? '1 video posted' : '$posted videos posted', () => setState(() {
             tab = 'clips';
             videoView = 'feed';
           })),
@@ -431,7 +431,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       if (shown.isEmpty)
         switch (videoView) {
           'portfolio' => EmptyState(compact: true, icon: 'portfolio', title: 'Nothing in your portfolio', message: 'Pick up to 6 videos that show your best. They go with your card when you share it.', actionLabel: 'Pick videos', onAction: _portfolio),
-          'feed' => const EmptyState(compact: true, icon: 'clip', title: 'Not on Pitchside yet', message: 'Post one of your videos to Pitchside and other players can see it here.'),
+          'feed' => const EmptyState(compact: true, icon: 'pitch', title: 'Not on Pitchside yet', message: 'Post one of your videos to Pitchside and other players can see it here.'),
           _ => EmptyState(compact: true, icon: 'clip', title: 'No videos yet', message: 'Film a match, a drill or a challenge. Pep watches it and tells you what went well.', actionLabel: 'Add a video', onAction: () => openUpload(context)),
         }
       else

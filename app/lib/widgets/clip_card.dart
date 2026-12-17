@@ -81,7 +81,7 @@ class ClipCard extends StatelessWidget {
                 bottom: 8,
                 child: Row(children: [
                   if (portfolio?.contains(v.id) ?? false) const _Mark('portfolio', 'Portfolio'),
-                  if (v.postId != null) ...[const SizedBox(width: 4), const _Mark('clip', 'On Pitchside')],
+                  if (v.postId != null) ...[const SizedBox(width: 4), const _Mark('pitch', 'On Pitchside')],
                 ]),
               ),
           ]),

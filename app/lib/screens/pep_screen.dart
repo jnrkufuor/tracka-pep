@@ -489,35 +489,48 @@ class NumberRow extends StatelessWidget {
   final bool divider;
   final VoidCallback? onTap;
 
+  // Round 10 (owner: "Progress is weird, I can't figure it out"): the same
+  // row as every list. Colour icon for the area, what was measured, what
+  // changed in plain words (green when it's better, with an arrow), and the
+  // latest number on the right. The tiny two-point chart is gone: with no
+  // axis it said nothing; the full chart is one tap away.
   @override
-  Widget build(BuildContext context) => Pressable(
+  Widget build(BuildContext context) {
+    final two = n.results.length >= 2;
+    final up = two && n.better;
+    final change = !two ? 'Starting point · ${n.conditionsLabel}' : '${n.change} · ${n.conditionsLabel}';
+    return Semantics(
+      button: onTap != null,
+      label: '${n.label}: ${n.show(n.latest)} ${n.unit}. $change',
+      excludeSemantics: true,
+      child: Pressable(
         onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 12),
-          decoration: null, // Round 6: no lines in lists
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 11),
           child: Row(children: [
+            IconTile(icon: _areaIcon(n.area), size: 40),
+            const SizedBox(width: 12),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(n.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TType.rowTitle.copyWith(fontSize: 15, color: Tk.ink)),
                 const SizedBox(height: 2),
-                // One result is a starting point, not a change (spec §7).
-                Text(
-                  '${n.results.length < 2 ? 'Baseline · ${n.results.isEmpty ? '' : DateFormat('d MMM').format(n.results.last.date)}' : n.change} · ${n.conditionsLabel}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 12.5, color: n.results.length >= 2 && n.better ? Tk.green : Tk.muted),
-                ),
+                Row(children: [
+                  if (up) ...[const TIcon('up', size: 12, color: Tk.green), const SizedBox(width: 4)],
+                  Flexible(child: Text(change, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: up ? Tk.green : Tk.muted))),
+                ]),
               ]),
             ),
-            SizedBox(width: 64, height: 26, child: CustomPaint(painter: _Spark([for (final r in n.results) r.value], colour: context.accent.main, invert: n.lower))),
-            const SizedBox(width: 14),
+            const SizedBox(width: 12),
             Text.rich(TextSpan(children: [
               TextSpan(text: n.show(n.latest), style: TType.stat.copyWith(fontSize: 22, color: Tk.ink)),
               if (n.unit.isNotEmpty) TextSpan(text: ' ${n.unit}', style: const TextStyle(fontSize: 12, color: Tk.muted)),
             ])),
+            if (onTap != null) ...[const SizedBox(width: 8), const TIcon('chevron', size: 12, color: Tk.faint)],
           ]),
         ),
-      );
+      ),
+    );
+  }
 }
 
 /// A small line of results (higher is better; times are drawn upside down so
@@ -590,10 +603,13 @@ class _NumbersScreenState extends State<NumbersScreen> {
   Widget build(BuildContext context) {
     final n = nums;
     final areas = {for (final x in n ?? const <NumberSeries>[]) x.area};
+    final shown = [for (final x in n ?? const <NumberSeries>[]) if (area == 'All' || x.area == area) x];
+    final better = shown.where((x) => x.better).length;
     return BPage(
       eyebrow: 'Pep',
       title: 'Progress',
-      sub: 'What Pep has measured from your videos and tests, compared only with your own earlier results. Tap one to see every result.',
+      // Round 10: one short line on what this page is (like Schedule).
+      sub: 'Everything Pep has measured, compared only with your own earlier results.',
       children: [
         if (n == null)
           const Skeleton(height: 200)
@@ -604,25 +620,25 @@ class _NumbersScreenState extends State<NumbersScreen> {
             text: "Do a test or send a video and I'll show your first result here. One result is your starting point; with two or more you'll see how it changes.",
           )
         else ...[
-          // Many areas: a dropdown, not a row of pills (Stage 7b).
-          if (areas.length > 3)
-            DropdownField<String>(label: 'Show', options: {'All': 'All areas', for (final a in areas) a: a}, value: area, onChanged: (v) => setState(() => area = v))
-          else
-            SingleChips<String>(options: {'All': 'All', for (final a in areas) a: a}, value: area, onChanged: (v) => setState(() => area = v)),
+          // Round 10: tabs like every other page, not pills.
+          if (areas.length > 1) UnderlineTabs<String>(options: {'All': 'All', for (final a in areas) a: a}, value: area, onChanged: (v) => setState(() => area = v), scroll: areas.length > 2),
+          // The page in one line: how many results, how many are better
+          // than your first (counted, never guessed).
+          Text(
+            better == 0 ? '${shown.length} ${shown.length == 1 ? 'result' : 'results'} so far' : '$better of ${shown.length} better than your first',
+            style: TType.rowTitle.copyWith(fontSize: 16, color: better == 0 ? Tk.inkSoft : Tk.green),
+          ),
           for (final a in areas)
             if (area == 'All' || area == a) ...[
-              BLab(a),
-              Panel(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                child: Column(children: [
-                  for (final (i, x) in n.where((x) => x.area == a).indexed)
-                    NumberRow(
-                      n: x,
-                      divider: i < n.where((x) => x.area == a).length - 1,
-                      onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => NumberScreen(n: x))),
-                    ),
-                ]),
-              ),
+              BLab(a, list: true),
+              BGroup([
+                for (final (i, x) in n.where((x) => x.area == a).indexed)
+                  NumberRow(
+                    n: x,
+                    divider: i < n.where((x) => x.area == a).length - 1,
+                    onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => NumberScreen(n: x))),
+                  ),
+              ]),
             ],
           const InfoNote('Only numbers Pep measured from your videos. Nothing here is guessed.'),
         ],
@@ -833,53 +849,51 @@ class _FocusScreenState extends State<FocusScreen> {
     // one row.
     final first = v.focus.firstOrNull;
     final second = v.focus.length > 1 ? v.focus[1] : null;
+    // Round 10 (owner: "you don't know what you're looking at, or what to
+    // do"): one short line on what the page is, then three plain steps in
+    // order. What you're working on → how to check it → about the skill.
+    // What comes after, and the links, sit at the end.
     return BPage(
       eyebrow: 'Pep',
       title: 'My focus',
+      sub: 'The skill Pep has you working on now, and how to check it.',
       children: [
         if (first == null)
           const BPepNote(mood: PepMood.watching, text: "I couldn't load your focus. Pull down to try again.")
         else ...[
-          // Stage 7f: no "why now" line on the photo; the title sits at the
-          // bottom, the details are tabs under it.
+          const BLab('Working on now', list: true),
           _FocusHero(item: first),
+        ],
+        if (v.nextTest != null) ...[
+          BLab(testLabel == 'Next test' ? "Check how you're doing" : testLabel, list: true),
+          NextTestCard(test: v.nextTest!, onTap: () => go(TestScreen(drill: v.nextTest!.drill, name: v.nextTest!.name))),
+        ],
+        if (first != null) ...[
+          const BLab('About this skill', list: true),
           _FocusChips(item: first),
         ],
         if (second != null) ...[
-          const BLab('Next up', list: true),
-          Panel(
-            flat: true,
-            padding: EdgeInsets.zero,
-            child: BRow(
-              icon: _areaIcon(second.group),
-              title: second.name,
-              sub: second.trendWords,
-              divider: false,
-            ),
-          ),
-        ],
-        if (v.nextTest != null) ...[
-          BLab(testLabel),
-          NextTestCard(test: v.nextTest!, onTap: () => go(TestScreen(drill: v.nextTest!.drill, name: v.nextTest!.name))),
+          const BLab('After this', list: true),
+          BGroup([
+            BRow(icon: _areaIcon(second.group), title: second.name, sub: second.trendWords, divider: false),
+          ]),
         ],
         // Results live in Progress, the skill list in Me: linked, not copied.
-        Panel(flat: true, 
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
-          child: Column(children: [
-            BRow(icon: 'chart', iconColor: Tk.gold, title: 'Tests and measurements', sub: 'Everything Pep has measured, in Progress', chevron: true, onTap: () => go(const NumbersScreen())),
-            BRow(
-              icon: 'you',
-              title: 'All your skills',
-              sub: 'What Pep has seen so far, on your profile',
-              chevron: true,
-              divider: false,
-              onTap: () {
-                Navigator.of(context).popUntil((r) => r.isFirst);
-                s.openTab(3);
-              },
-            ),
-          ]),
-        ),
+        const BLab('More', list: true),
+        BGroup([
+          BRow(icon: 'chart', iconColor: Tk.gold, title: 'Progress', sub: 'Everything Pep has measured', chevron: true, onTap: () => go(const NumbersScreen())),
+          BRow(
+            icon: 'you',
+            title: 'All your skills',
+            sub: 'What Pep has seen so far, on your profile',
+            chevron: true,
+            divider: false,
+            onTap: () {
+              Navigator.of(context).popUntil((r) => r.isFirst);
+              s.openTab(3);
+            },
+          ),
+        ]),
       ],
     );
   }

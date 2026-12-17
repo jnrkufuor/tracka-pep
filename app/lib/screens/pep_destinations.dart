@@ -102,11 +102,8 @@ class MyPlanScreen extends StatelessWidget {
           ),
           if (cfg?.plan == PlanActivation.optIn || cfg?.id == 'improve') BCta('Turn on a plan', onTap: () => setPlan(context, on: true)),
         ] else ...[
-          // The week at a glance (Stage 7b: the widget Home used to have).
-          // The card has its own "This week" title, so no label above it.
-          if (w != null) const _PlanWeek(),
-          // Stage 7f: no separate "Your team this week" list. Matches and
-          // team training are already on the week above (tap a day).
+          // Round 10 (owner): the next session first, then the week, then
+          // the buttons under their own small label.
           if (hurt)
             Pressable(
               onTap: () => go(const HealthScreen()),
@@ -116,6 +113,10 @@ class MyPlanScreen extends StatelessWidget {
             BLab('Next session', sub: s.week?.nextSession == null ? null : 'Picked from your goal and your latest videos'),
             const TrainingCard(),
           ],
+          // The week at a glance. Matches and team training are on it too
+          // (tap a day), so there's no separate team list.
+          if (w != null) const _PlanWeek(),
+          const BLab('Manage your plan', list: true),
           Panel(flat: true, 
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
             child: Column(children: [

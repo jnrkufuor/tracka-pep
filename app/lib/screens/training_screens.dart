@@ -1026,12 +1026,14 @@ class TrainingCard extends StatelessWidget {
     void go(Widget p) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => p));
     final open = next == null ? () => go(const WeekScreen()) : () => go(SessionScreen(sessionKey: next.$2.id));
     // Sessions are green (colour jobs): the same aura card as challenges and tests.
-    return AuraCard(
+    // Round 10: with no session left, the same card greyed out, so it's
+    // plainly "nothing to do now" rather than a bright card to tap.
+    final card = AuraCard(
       aura: Aura.green,
       icon: 'cone',
       image: Modules.photos['training'],
       label: next == null ? 'This week' : (next.$1.isToday ? "Today's training" : 'Next · ${next.$1.weekday}'),
-      title: next?.$2.title ?? 'All sessions done',
+      title: next?.$2.title ?? 'No session left this week',
       details: [
         if (next != null && (next.$2.durationMin ?? 0) > 0) ('clock', '${next.$2.durationMin} min'),
         if (next != null && next.$2.mode == 'light') ('info', 'Easy, before your match'),
@@ -1042,6 +1044,20 @@ class TrainingCard extends StatelessWidget {
       sub: next == null ? "You've done this week's sessions. Rest well." : null,
       trailing: next == null ? null : GlassButton(icon: 'play', label: 'Start training', size: 48, onTap: open),
       onTap: open,
+    );
+    if (next != null) return card;
+    return Opacity(
+      opacity: .5,
+      child: ColorFiltered(
+        // Greyscale: the luminance weights of red, green and blue.
+        colorFilter: const ColorFilter.matrix([
+          .2126, .7152, .0722, 0, 0, //
+          .2126, .7152, .0722, 0, 0, //
+          .2126, .7152, .0722, 0, 0, //
+          0, 0, 0, 1, 0,
+        ]),
+        child: card,
+      ),
     );
   }
 }

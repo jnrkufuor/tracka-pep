@@ -691,3 +691,16 @@ Exercises added as features were built. Each one points at real code.
    layout jumps. `precacheImage` loads it first, so everything appears
    together. The 4-second limit is the safety net: a slow or broken photo
    must never hide the card for good.
+
+69. My focus and Progress were reorganised (round 11) because the owner
+   "didn't know what he was looking at or what to do there". Nothing new
+   was added. What changed, and what is the general idea?
+   *Answer:* The *information hierarchy*: the order and labels that tell
+   you what matters. Each page now starts with one short line saying what
+   it is for, then sections in the order you'd use them, each with a
+   plain label (My focus: Working on now → Check how you're doing → About
+   this skill → After this → More). Progress rows now look like every other
+   list, with the area's icon, the change in words and the latest number,
+   and a one-line summary ("2 of 3 better than your first") counted from
+   the results. The general idea: a screen should answer "what is this?"
+   and "what do I do next?" in the first glance, before any detail.
