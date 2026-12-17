@@ -235,7 +235,7 @@ class _SkillScreenState extends State<SkillScreen> {
         ]),
         Text(item.name, style: Theme.of(context).textTheme.headlineLarge),
         if (item.measured) _ResultCard(item: item, colour: colour, level: level) else _NotYetCard(item: item, onFilm: widget.onFilm),
-        UnderlineTabs<String>(options: tabs, value: open, onChanged: (v) => setState(() => tab = v), scroll: true, line: false),
+        UnderlineTabs<String>(options: tabs, value: open, onChanged: (v) => setState(() => tab = v), line: false),
         Text(body, style: const TextStyle(fontSize: 15, height: 1.55, color: Tk.inkSoft)),
         if (open == 'how') const InfoNote(InfoNote.measured),
       ],
