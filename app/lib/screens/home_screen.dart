@@ -180,7 +180,8 @@ class _HomeScreenState extends State<HomeScreen> {
     // ranking. Only which tiles show changes, never where they are.
     final tiles = <Widget>[
       for (final k in _tileOrder)
-        if (ids.contains(k) && !(bigPortfolio && k == HomeCard.portfolio)) ...[cards.mini(k, starter: plan.starters.contains(k))].whereType<Widget>(),
+        // Explore: Saved takes Progress's place (Stage 7f).
+        if (ids.contains(k) && !(bigPortfolio && k == HomeCard.portfolio) && !(goal == 'looking' && k == HomeCard.progress)) ...[cards.mini(k, starter: plan.starters.contains(k))].whereType<Widget>(),
     ];
     // Stage 7f: nothing twice. The focus card at the top already leads into
     // today's session, so the session card doesn't follow it here.
