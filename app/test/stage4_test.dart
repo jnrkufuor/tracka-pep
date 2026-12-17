@@ -1,6 +1,5 @@
 import 'package:flutter/rendering.dart' show debugDumpSemanticsTree;
 import 'dart:async';
-import 'package:flutter/rendering.dart' show debugDumpSemanticsTree;
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
