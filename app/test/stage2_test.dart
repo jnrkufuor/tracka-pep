@@ -53,9 +53,9 @@ void main() {
       ('academy', true, () => find.byType(ScoutRoad)),
       ('standout', false, () => find.text('TEAM TRAINING')),
       ('standout', true, () => find.byType(TodayHero)),
-      ('better', false, () => find.text("THIS WEEK'S FOCUS")),
+      ('better', false, () => find.textContaining("THIS WEEK'S FOCUS")),
       // A new Steady account already has a starter focus (Stage 3 refinement 1).
-      ('better', true, () => find.text("THIS WEEK'S FOCUS")),
+      ('better', true, () => find.textContaining("THIS WEEK'S FOCUS")),
       ('looking', false, () => find.text('Saved')),
       ('looking', true, () => find.text('Worth a watch')),
     ];

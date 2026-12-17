@@ -91,6 +91,7 @@ void main() {
       var tapped = false;
       await tester.pumpWidget(app(SizedBox(height: 700, child: StateView.error(onRetry: () => tapped = true))));
       await tester.tap(find.text('Try again'));
+      await tester.pump(const Duration(milliseconds: 300)); // the press springs back
       expect(tapped, isTrue);
     });
   });

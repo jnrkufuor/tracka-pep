@@ -206,10 +206,10 @@ void main() {
       await _done(tester, s);
     });
 
-    testWidgets('My focus, fresh: a real starting focus from onboarding, with why, and a related test', (tester) async {
+    testWidgets('My focus, fresh: a real starting focus from onboarding, and a related test', (tester) async {
       final s = await _pump(tester, const FocusScreen(), goal: 'school', fresh: true);
       expect(find.text('Passing forward'), findsOneWidget);
-      expect(find.textContaining('a good first skill'), findsWidgets);
+      // Stage 7f: no "why now" line on the photo (the owner asked for it gone).
       await _see(tester, find.textContaining('Measures passing forward'));
       expect(find.textContaining('Measures passing forward'), findsOneWidget);
       await _done(tester, s);
