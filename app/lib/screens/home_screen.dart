@@ -178,8 +178,19 @@ class _HomeScreenState extends State<HomeScreen> {
     // Stage 7e: the tiles always sit in the same places (Focus, From Pep,
     // Progress, Portfolio...), whatever the goal or a new date does to the
     // ranking. Only which tiles show changes, never where they are.
+    // Round 10 (owner: "Customise isn't synced"): the tiles kept a fixed
+    // order and ignored the order you set in Customise. Now your order wins
+    // when you've set one; otherwise the fixed places stay (Stage 7e).
+    final layouts = {for (final e in s.homeLayouts.entries) e.key: HomeLayout.fromJson(e.value)};
+    final myOrder = layoutFor(goal, layouts: layouts, legacy: s.settings.homeCards)?.order ?? const <String>[];
+    final tileOrder = myOrder.isEmpty
+        ? _tileOrder
+        : ([..._tileOrder]..sort((x, y) {
+            int at(String k) => myOrder.contains(k) ? myOrder.indexOf(k) : 1000 + _tileOrder.indexOf(k);
+            return at(x).compareTo(at(y));
+          }));
     final tiles = <Widget>[
-      for (final k in _tileOrder)
+      for (final k in tileOrder)
         // Explore: Saved takes Progress's place (Stage 7f).
         if (ids.contains(k) && !(bigPortfolio && k == HomeCard.portfolio) && !(goal == 'looking' && k == HomeCard.progress)) ...[cards.mini(k, starter: plan.starters.contains(k))].whereType<Widget>(),
     ];
@@ -562,7 +573,7 @@ class _HomeCards {
           aura: Aura.pep,
           big: true,
           image: v.thumbnailUrl,
-          icon: 'eye2',
+          icon: 'pep',
           label: s.isNewReview(v) ? 'Review ready' : 'Latest from Pep',
           title: v.displayTitle,
           // Stage 7f: Pep's line under the title, and one full-width
@@ -893,7 +904,7 @@ class _HomeCards {
         return (wide) => VisualTile(
               wide: wide,
               compact: !wide,
-              icon: 'eye2',
+              icon: 'pep',
               colour: VisualTile.feedback,
               // Pep's own card: his face, in his colour.
               pep: s.isNewReview(v) ? PepMood.excited : PepMood.happy,
@@ -981,7 +992,7 @@ class _HomeCards {
       case HomeCard.feedback:
         final done = s.videos.where((v) => v.status == 'READY' && v.reviewNote != null).length;
         return MiniTile(
-          icon: 'eye2',
+          icon: 'pep',
           colour: VisualTile.feedback,
           label: 'From Pep',
           value: starter || ready == null ? 'Send a video' : n(done == 0 ? 1 : done, 'video'),
@@ -2000,7 +2011,7 @@ class _CustomiseHomeScreenState extends State<CustomiseHomeScreen> {
       title: 'Customise home',
       sub: 'Pep picks the top card. Your order sets the cards under it, and a card shows when there is something in it. Each goal keeps its own Home.',
       children: [
-        const BLab('On your home'),
+        const BLab('On your home', list: true),
         ReorderableListView(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
@@ -2035,7 +2046,7 @@ class _CustomiseHomeScreenState extends State<CustomiseHomeScreen> {
           children: [for (final (i, id) in on.indexed) row(id, isOn: true, index: i)],
         ),
         if (off.isNotEmpty) ...[
-          const BLab('Switched off'),
+          const BLab('Switched off', list: true),
           Column(children: [for (final id in off) row(id, isOn: false)]),
         ],
         if (cfg?.card(HomeCard.trial) != Prominence.off) ...[

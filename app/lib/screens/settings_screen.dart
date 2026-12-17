@@ -122,7 +122,7 @@ class SettingsScreen extends StatelessWidget {
             const TIcon('chevron', size: 12, color: Tk.faint),
           ]),
         ),
-        const BLab('Your app'),
+        const BLab('Your app', list: true),
         group([
           BRow(icon: 'home', title: 'Home screen', value: 'Your cards', onTap: () => _go(context, const CustomiseHomeScreen())),
           BRow(icon: 'bell', title: 'Notifications', value: quiet ? 'Quiet 9 pm' : 'On', onTap: () => _go(context, const NotificationSettingsScreen())),
@@ -136,7 +136,7 @@ class SettingsScreen extends StatelessWidget {
           BRow(icon: 'text', title: 'Accessibility', value: 'Text ${st.textSize.toUpperCase()}', onTap: () => _go(context, const AccessibilityScreen())),
           BRow(icon: 'pep', title: 'How Pep talks to you', value: st.pepVoice == 'street' ? 'Street talk' : 'Plain words', onTap: () => _go(context, const VoiceScreen())),
         ]),
-        const BLab('Privacy and data'),
+        const BLab('Privacy and data', list: true),
         group([
           BRow(icon: 'shield', title: 'Privacy and safety', value: st.shareWithScouts ? 'Scouts can see' : 'Link only', onTap: () => _go(context, const PrivacyScreen())),
           if (minor)
@@ -148,7 +148,7 @@ class SettingsScreen extends StatelessWidget {
             ),
           BRow(icon: 'download', title: 'Your data', value: '${s.videos.length} video${s.videos.length == 1 ? '' : 's'}', onTap: () => _go(context, const DataScreen())),
         ]),
-        const BLab('Help'),
+        const BLab('Help', list: true),
         group([
           BRow(icon: 'help', title: 'Help and legal', onTap: () => _go(context, const HelpScreen())),
         ]),

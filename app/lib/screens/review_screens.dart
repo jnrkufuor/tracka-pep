@@ -96,7 +96,7 @@ class ReviewView extends StatelessWidget {
           child: Column(children: [
             for (final ar in r.areas)
               _LinkRow(
-                icon: 'eye2',
+                icon: 'pep',
                 title: ar.name,
                 sub: 'On Me, under ${ar.group}',
               ),

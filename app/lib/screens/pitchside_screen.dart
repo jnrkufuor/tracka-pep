@@ -121,7 +121,7 @@ class _PitchsideScreenState extends State<PitchsideScreen> {
                   )
                 else ...[
                   // Round 5: the rows get a heading, so they read as a section.
-                  const BLab('Play this week'),
+                  const BLab('Play this week', list: true),
                   Panel(flat: true,
                     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
                     child: Column(children: [
@@ -416,7 +416,7 @@ class _AllChallengesScreenState extends State<AllChallengesScreen> {
           const Skeleton(height: 200)
         else ...[
           ChallengeList(state: x, reload: _load, funTitle: 'Just for fun', list: true),
-          const BLab('Your past challenges'),
+          const BLab('Your past challenges', list: true),
           if (x.past.isEmpty)
             const EmptyState(compact: true, icon: 'trophy', title: 'No past challenges yet', message: "Your best from each week's challenge stays here.")
           else
@@ -592,7 +592,7 @@ class _Near extends StatelessWidget {
     // Feedback 8: events live here with games and places, not under Challenges.
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       const GamesNearYou(),
-      const BLab('Events near you'),
+      const BLab('Events near you', list: true),
       const SizedBox(height: 10),
       const EventsNearYou(),
       const SizedBox(height: 20),

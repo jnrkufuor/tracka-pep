@@ -317,7 +317,7 @@ class _Avatar extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         decoration: const BoxDecoration(shape: BoxShape.circle, color: Tk.field),
         child: photo != null
-            ? netImage(photo!, width: size, height: size, decodeWidth: (size * 3).round(), fit: BoxFit.cover, errorBuilder: (_, __, ___) => _letters())
+            ? SizedBox.expand(child: netImage(photo!, decodeWidth: (size * 3).round(), fit: BoxFit.cover, errorBuilder: (_, __, ___) => Center(child: _letters())))
             : _letters(),
       );
 
@@ -859,12 +859,12 @@ class _SearchScreenState extends State<SearchScreen> {
               ),
             ],
             if (events.isNotEmpty) ...[
-              const BLab('Events'),
+              const BLab('Events', list: true),
               const SizedBox(height: 10),
               for (final g in events.take(3)) Padding(padding: const EdgeInsets.only(bottom: 8), child: EventRow(game: g)),
             ],
             if (chal.isNotEmpty) ...[
-              const BLab('Challenges'),
+              const BLab('Challenges', list: true),
               const SizedBox(height: 10),
               for (final w in chal)
                 ChallengeAura(challenge: w, label: 'Challenge', onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ChallengeRecordScreen(challenge: w)))),

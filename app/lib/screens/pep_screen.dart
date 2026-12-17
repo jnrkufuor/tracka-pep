@@ -263,7 +263,7 @@ class _PepScreenState extends State<PepScreen> {
     // Pep's own colour. No video yet: Pep himself in the glass.
     final latest = ready.firstOrNull;
     final feedback = PepDoor(
-      icon: 'eye2',
+      icon: 'pep',
       colour: VisualTile.feedback,
       pep: latest == null && watching == 0 ? PepMood.asking : (latest != null && s.isNewReview(latest) ? PepMood.excited : null),
       eyebrow: watching > 0 ? 'Pep is watching' : (latest == null ? 'Pep watches' : (s.isNewReview(latest) ? 'Review ready' : 'Reviewed')),
@@ -378,7 +378,7 @@ class _PepScreenState extends State<PepScreen> {
     final tiles = <Widget Function(bool wide)>[
         (wide) => PepDoor(
               wide: wide,
-              icon: 'eye2',
+              icon: 'pep',
               colour: VisualTile.feedback,
               eyebrow: ready.isEmpty ? 'From Pep' : (s.isNewReview(ready.first) ? 'Review ready' : 'Reviewed'),
               title: 'Feedback',
@@ -417,7 +417,7 @@ class _PepScreenState extends State<PepScreen> {
       // for, your body), then the plan offer, instead of a mixed list.
       const BLab('From Pep'),
       TileGrid(tiles: tiles),
-      const BLab('Ask Pep'),
+      const BLab('Ask Pep', list: true),
       Panel(flat: true,
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
         child: Column(children: [
@@ -425,7 +425,7 @@ class _PepScreenState extends State<PepScreen> {
             BRow(icon: icon, iconColor: colour, title: title, sub: sub, chevron: true, divider: k < rows.length - 1, onTap: go),
         ]),
       ),
-      const BLab('Your body'),
+      const BLab('Your body', list: true),
       _healthRow(s),
     ];
   }
@@ -467,7 +467,7 @@ class _PepScreenState extends State<PepScreen> {
       if (ready.isNotEmpty)
         PepDoor(
           wide: true,
-          icon: 'eye2',
+          icon: 'pep',
           colour: VisualTile.feedback,
           eyebrow: s.isNewReview(ready.first) ? 'Review ready' : 'Reviewed',
           title: 'Your video feedback',
@@ -670,7 +670,7 @@ class NumberScreen extends StatelessWidget {
             Text(n.lower ? 'Lower is better, so the line goes up as you get quicker.' : 'Higher is better.', style: bNote),
           ]),
         ),
-        const BLab('Every result'),
+        const BLab('Every result', list: true),
         Panel(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
           child: Column(children: [
@@ -846,7 +846,7 @@ class _FocusScreenState extends State<FocusScreen> {
           _FocusChips(item: first),
         ],
         if (second != null) ...[
-          const BLab('Next up'),
+          const BLab('Next up', list: true),
           Panel(
             flat: true,
             padding: EdgeInsets.zero,

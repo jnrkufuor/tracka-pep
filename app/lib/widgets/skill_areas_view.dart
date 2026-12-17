@@ -227,8 +227,8 @@ class _SkillScreenState extends State<SkillScreen> {
           if (item.key) ...[
             if (widget.group.isNotEmpty) const SizedBox(width: 8),
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-              decoration: BoxDecoration(color: a.main, borderRadius: BorderRadius.circular(6)),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+              decoration: BoxDecoration(color: a.main, borderRadius: BorderRadius.circular(999)),
               child: Text('KEY', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, letterSpacing: .5, color: a.on)),
             ),
           ],
@@ -258,7 +258,9 @@ class _ResultCard extends StatelessWidget {
     final conf = switch (Confidence.fromName(item.confidence)) {
       Confidence.high => 'Sure',
       Confidence.medium => 'Fairly sure',
-      Confidence.low => 'Not sure yet',
+      // Round 10: a score always shows how sure Pep is; with nothing sent,
+      // that's Low (fromName treats a missing value as low).
+      Confidence.low => 'Low',
     };
     final levels = SkillScreen.levels;
     final next = level >= 0 && level < levels.length - 1 ? levels[level + 1].word : null;
@@ -274,14 +276,17 @@ class _ResultCard extends StatelessWidget {
       excludeSemantics: true,
       child: Container(
         padding: const EdgeInsets.fromLTRB(18, 20, 18, 18),
+        // Round 10 (owner: "the glow didn't work"): a calm diagonal wash of
+        // the level's colour from the top-left, fading to the card colour,
+        // with a thin edge in the same colour.
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(28),
-          // The glow from the top-right corner, in the level's colour.
-          gradient: RadialGradient(
-            center: const Alignment(1.1, -1.1),
-            radius: 1.25,
-            colors: [colour.withValues(alpha: .42), colour.withValues(alpha: .10), Tk.card],
-            stops: const [0, .45, .8],
+          border: Border.all(color: colour.withValues(alpha: .28)),
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color.lerp(Tk.card, colour, .22)!, Color.lerp(Tk.card, colour, .06)!, Tk.card],
+            stops: const [0, .45, 1],
           ),
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -310,7 +315,7 @@ class _ResultCard extends StatelessWidget {
             for (var i = 0; i < levels.length; i++) ...[
               if (i > 0) const SizedBox(width: 5),
               Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   Container(
                     height: 8,
                     decoration: BoxDecoration(
@@ -319,8 +324,14 @@ class _ResultCard extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 6),
-                  Text(levels[i].word, maxLines: 1, overflow: TextOverflow.fade, softWrap: false,
-                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: i == level ? Tk.ink : const Color(0xFF6E7368))),
+                  // Round 10: Low and Standout always; a middle level only
+                  // when it's yours.
+                  Text(i == 0 || i == levels.length - 1 || i == level ? levels[i].word : '',
+                      maxLines: 1,
+                      overflow: TextOverflow.visible,
+                      softWrap: false,
+                      textAlign: i == levels.length - 1 ? TextAlign.right : TextAlign.left,
+                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: i == level ? Tk.ink : Tk.off)),
                 ]),
               ),
             ],

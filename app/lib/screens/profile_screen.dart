@@ -344,7 +344,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
           final code = context.read<AppState>().me?.profile.positions.firstOrNull;
           return Panel(
             padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-            onTap: () => _go(const EditProfileScreen(tab: 'football')),
+            // Round 10: change it right here in a sheet; you stay on Skills.
+            onTap: () => editPositions(context),
             child: Semantics(
               button: true,
               label: 'Main position, ${_posName(code)}. Change',
@@ -469,7 +470,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         Panel(flat: true, 
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
           child: BRow(
-            icon: 'eye2',
+            icon: 'pep',
             title: 'Hide my player card',
             sub: 'Your details and videos stay. Show it again any time.',
             divider: false,
@@ -509,7 +510,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         BCta('Edit profile', ghost: true, onTap: () => _go(const EditProfileScreen())),
         WhereYouPlay(places: places),
       ] else ...[
-      const BLab('Player details'),
+      const BLab('Player details', list: true),
       Panel(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
         child: Column(children: [for (final (i, (k, v)) in rows.indexed) detail(k, v, last: i == rows.length - 1)]),
@@ -596,6 +597,35 @@ class _Avatar extends StatelessWidget {
             : Image.network(url!, width: size, height: size, fit: BoxFit.cover,
                 errorBuilder: (_, __, ___) => Text(initials, style: TextStyle(fontFamily: TType.display, fontSize: size * .36, fontWeight: FontWeight.w600, color: Tk.ink))),
       );
+}
+
+/// Change your positions in a sheet over the page you're on (round 10:
+/// from Me › Skills you stay where you were). Saves as you tap; Save closes.
+Future<void> editPositions(BuildContext context) async {
+  final s = context.read<AppState>();
+  var positions = [...?s.me?.profile.positions];
+  await showEditSheet<void>(
+    context,
+    child: StatefulBuilder(
+      builder: (ctx, setS) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+        Row(children: [
+          const IconTile(icon: 'target', color: Tk.blue, size: 40),
+          const SizedBox(width: 12),
+          Expanded(child: Text('Your positions', style: TType.cardTitle.copyWith(fontSize: 20, color: Tk.ink))),
+        ]),
+        const SizedBox(height: 16),
+        PitchPicker(
+          positions: positions,
+          onChanged: (v) {
+            setS(() => positions = v);
+            if (v.isNotEmpty) s.saveProfile({'positions': v}).ignore();
+          },
+        ),
+        const SizedBox(height: 18),
+        BCta('Save', onTap: () => Navigator.of(ctx).pop()),
+      ]),
+    ),
+  );
 }
 
 /// Edit profile (Stage 7f, round 9: option B, "one calm list"). Your photo
@@ -794,16 +824,11 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         };
     final where = [if (town != null && town.isNotEmpty) town, if (region != null) region!, if (club != null && club.isNotEmpty) club].join(' · ');
 
+    // Round 10: our list format (no panels): a small grey label, then rows.
     Widget group(String title, List<Widget> rows) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Padding(
-            padding: const EdgeInsets.only(left: 4, bottom: 6, top: 18),
-            child: Text(title, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Tk.muted)),
-          ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-            decoration: BoxDecoration(color: Tk.card, borderRadius: BorderRadius.circular(24)),
-            child: Column(children: rows),
-          ),
+          BLab(title, list: true),
+          const SizedBox(height: 4),
+          BGroup(rows),
         ]);
 
     return Scaffold(
@@ -1064,31 +1089,19 @@ class _EditRow extends StatelessWidget {
   final bool locked;
   final bool last;
 
+  // Round 10: the same row as every list (Settings, Pep): colour icon,
+  // what it is, what you've set under it, and a chevron or a lock.
   @override
-  Widget build(BuildContext context) {
-    final row = Padding(
-      padding: const EdgeInsets.symmetric(vertical: 9),
-      child: Row(children: [
-        IconTile(icon: icon, color: colour, size: 38),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(label, style: const TextStyle(fontSize: 12, color: Tk.muted)),
-            const SizedBox(height: 1),
-            Text(value, maxLines: 1, overflow: TextOverflow.ellipsis, style: TType.rowTitle.copyWith(fontSize: 15, color: locked ? Tk.inkSoft : Tk.ink)),
-          ]),
-        ),
-        const SizedBox(width: 8),
-        TIcon(locked ? 'lock' : 'chevron', size: locked ? 15 : 12, color: Tk.faint),
-      ]),
-    );
-    return Semantics(
-      button: onTap != null,
-      label: '$label: $value${locked ? ', locked' : ''}',
-      excludeSemantics: true,
-      child: onTap == null ? row : Pressable(onTap: onTap, child: row),
-    );
-  }
+  Widget build(BuildContext context) => BRow(
+        icon: icon,
+        iconColor: colour,
+        title: label,
+        sub: value,
+        divider: !last,
+        chevron: !locked && onTap != null,
+        trailing: locked ? const TIcon('lock', size: 15, color: Tk.faint) : null,
+        onTap: onTap,
+      );
 }
 
 /// Settings › Main colour (canvas: "Settings › Main colour"). Tap a colour and

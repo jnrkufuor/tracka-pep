@@ -240,7 +240,7 @@ class TabBarT extends StatelessWidget {
   final ValueChanged<int> onTab;
   final VoidCallback onAdd;
 
-  static const _tabs = [('home', 'Home'), ('clip', 'Pitchside'), ('pep', 'Pep'), ('you', 'Me')];
+  static const _tabs = [('home', 'Home'), ('pitch', 'Pitchside'), ('pep', 'Pep'), ('you', 'Me')];
 
   /// Tabs not open: the canvas's #A7AC9C.
   static const _off = Tk.muted;
@@ -364,7 +364,7 @@ class _TabIconState extends State<_TabIcon> with SingleTickerProviderStateMixin 
   Widget build(BuildContext context) {
     final icon = AnimatedSwitcher(
       duration: Motion.of(context, Motion.select),
-      // The open tab's icon is the filled version (home-on, clip-on, you-on).
+      // The open tab's icon is the filled version (home-on, pitch-on, you-on).
       child: TIcon(widget.on ? '${widget.name}-on' : widget.name, key: ValueKey(widget.on), size: 22, color: widget.colour, stroke: 3.4),
     );
     return AnimatedBuilder(
@@ -374,7 +374,7 @@ class _TabIconState extends State<_TabIcon> with SingleTickerProviderStateMixin 
         final t = Motion.emphasized.transform(_c.value);
         final bump = math.sin(_c.value * math.pi); // 0 → 1 → 0
         return switch (widget.name) {
-          'clip' => Transform.rotate(angle: -0.25 * bump, child: Transform.scale(scale: 0.85 + 0.15 * t, child: child)),
+          'pitch' => Transform.rotate(angle: -0.25 * bump, child: Transform.scale(scale: 0.85 + 0.15 * t, child: child)),
           'you' => Transform.translate(offset: Offset(0, -5 * bump), child: Transform.scale(scale: 0.9 + 0.1 * t, child: child)),
           _ => Transform.translate(offset: Offset(0, -6 * bump), child: Transform.scale(scale: 0.8 + 0.2 * t, child: child)),
         };

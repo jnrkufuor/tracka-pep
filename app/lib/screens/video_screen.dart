@@ -272,7 +272,7 @@ class _VideoScreenState extends State<VideoScreen> {
                   alignment: Alignment.centerRight,
                   child: TextButton.icon(
                     onPressed: _toggleOverlay,
-                    icon: TIcon('eye2', size: 18, color: context.accent.main),
+                    icon: TIcon('pep', size: 18, color: context.accent.main),
                     label: Text(_overlay ? 'Show my video' : 'Show what Pep saw'),
                   ),
                 ),

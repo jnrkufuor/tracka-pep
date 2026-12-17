@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
 
+import 'dart:ui' show ImageFilter, TileMode;
+
 import 'package:flutter/physics.dart' show SpringSimulation, Tolerance;
 
 import 'package:flutter_svg/flutter_svg.dart';
@@ -250,17 +252,22 @@ class IconJobs {
   IconJobs._();
 
   static Color of(BuildContext context, String icon) => switch (icon) {
-        // You: your clips and filming, your progress, the next action.
-        'camera' || 'clip' || 'play' || 'upload' || 'trim' || 'crop' || 'slowmo' || 'star' || 'streak' || 'up' || 'you' || 'home' || 'check' =>
-          context.accent.main,
+        // You: your clips and filming, the next action.
+        'camera' || 'clip' || 'play' || 'upload' || 'trim' || 'crop' || 'slowmo' || 'you' || 'portfolio' => context.accent.main,
+        'up' || 'streak' || 'doc' => Tk.orange, // progress, your words
         'trophy' => Tk.orange, // challenges
-        'calendar' || 'pin' || 'users' || 'target' || 'globe' || 'mail' || 'clock' => Tk.blue, // events, places, people, tests
-        'cone' || 'pace' || 'stamina' || 'agility' || 'burst' || 'jump' || 'strength' => Tk.green, // training
-        'pep' || 'mind' || 'vision' || 'eye2' => Tk.pep, // Pep, and what he sees
-        'flag' || 'hurt' || 'info' || 'bell' => Tk.gold, // needs attention
-        'shield' => Tk.teal, // privacy and safety
-        'heart' => Tk.red,
-        _ => Tk.grey, // settings, data, help, everything else
+        'star' || 'ball' || 'flag' || 'bell' => Tk.gold, // highlights, needs attention
+        'home' || 'check' || 'cone' || 'pace' || 'stamina' || 'agility' || 'burst' || 'jump' || 'strength' => Tk.green, // training
+        'calendar' || 'clock' || 'share' => Tk.blue, // time and events
+        'pin' || 'palette' => Tk.pink, // places, your look
+        'users' || 'mail' || 'download' => Tk.indigo, // people, messages, your data
+        'target' || 'text' || 'globe' => Tk.cyan, // aims, reading, the world
+        // Anything Pep did or saw (a review, feedback): Pep's own colour.
+        'pep' || 'mind' || 'vision' || 'eye2' || 'spot' => Tk.pep,
+        'hurt' || 'heart' || 'trash' => Tk.red,
+        'shield' || 'help' => Tk.teal, // privacy, safety, help
+        'info' => Tk.amber,
+        _ => Tk.grey, // settings, lock, everything else
       };
 }
 
@@ -336,7 +343,7 @@ class IconTile extends StatelessWidget {
 /// the label stays readable on any picture. It costs GPU time, so keep glass
 /// to small pieces, never a whole screen of it (the tab bar is the exception).
 class Glass extends StatelessWidget {
-  const Glass({super.key, required this.child, this.radius = 999, this.padding = EdgeInsets.zero, this.strong = false});
+  const Glass({super.key, required this.child, this.radius = 999, this.padding = EdgeInsets.zero, this.strong = false, this.dark = false});
 
   final Widget child;
   final double radius;
@@ -345,39 +352,47 @@ class Glass extends StatelessWidget {
   /// A little brighter, for buttons on photos and coloured cards.
   final bool strong;
 
-  // Stage 7f (owner, after trying liquid glass: "go back to the frosted"):
-  // lightly frosted glass: a white frost brighter at the
-  // top, and a hairline rim. Every glass icon button uses this.
+  /// The page's own buttons (back, settings, saved, customise): a dark
+  /// smoked glass instead of the white frost (round 10, owner: "try them
+  /// dark, and blur them").
+  final bool dark;
+
+  // Round 10 (owner: "icons over images are supposed to have a background
+  // blur, ever so slightly"): frosted glass blurs what's behind it a little
+  // (sigma 5), then lays a soft frost and a hairline rim on top.
   //
-  // No real blur on these small buttons. We tried a BackdropFilter (first
-  // shared between buttons, then one each), and on the owner's Android
-  // phone it showed things that weren't there: a colour that jumped while
-  // scrolling and, on the pitch, a mirrored "DW" from the next label
-  // inside the GK circle. A 44 px circle over a dark page gains almost
-  // nothing from a blur, so it's painted frost: correct on every phone,
-  // and cheaper too. The big glass (the tab bar, the goal list) still
-  // blurs. Handbook ch. 9, workbook 61.
+  // We once dropped the blur because on one Android phone it drew a
+  // mirrored ghost of a nearby label inside a circle. That ghost came from
+  // the blur's *tile mode*: near an edge the blur needs pixels from outside
+  // the area and, by default on that engine, reflected (mirrored) them in.
+  // TileMode.clamp repeats the edge pixel instead, so nothing can appear
+  // mirrored (handbook ch. 9, workbook 61 and 67).
   @override
-  Widget build(BuildContext context) => frosted(Padding(padding: padding, child: child), radius: radius, strong: strong);
+  Widget build(BuildContext context) => frosted(Padding(padding: padding, child: child), radius: radius, strong: strong, dark: dark);
 
   /// The frosted look, for anything that needs it (Glass, the goal pill).
-  static Widget frosted(Widget child, {double radius = 999, bool strong = false}) => DecoratedBox(
-        // Stage 7f: no dark tint under the frost (it looked muddy on
-        // coloured cards). Only a white frost and the rim, so the colour
-        // under the button shows through, just a little lighter.
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(radius),
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: strong
-                ? const [Color(0x40FFFFFF), Color(0x24FFFFFF), Color(0x2EFFFFFF)]
-                : const [Color(0x2EFFFFFF), Color(0x18FFFFFF), Color(0x21FFFFFF)],
-            stops: const [0, .5, 1],
+  static Widget frosted(Widget child, {double radius = 999, bool strong = false, bool dark = false}) => ClipRRect(
+        borderRadius: BorderRadius.circular(radius),
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 5, sigmaY: 5, tileMode: TileMode.clamp),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(radius),
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: dark
+                    ? const [Color(0x8C1A1A1A), Color(0x99101010), Color(0xA60A0A0A)]
+                    : strong
+                        ? const [Color(0x40FFFFFF), Color(0x24FFFFFF), Color(0x2EFFFFFF)]
+                        : const [Color(0x2EFFFFFF), Color(0x18FFFFFF), Color(0x21FFFFFF)],
+                stops: const [0, .5, 1],
+              ),
+              border: Border.all(color: dark ? const Color(0x1FFFFFFF) : const Color(0x38FFFFFF), width: .8),
+            ),
+            child: child,
           ),
-          border: Border.all(color: const Color(0x38FFFFFF), width: .8),
         ),
-        child: child,
       );
 }
 
@@ -717,7 +732,7 @@ class SeeAll extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 6),
           // Links that open a page are lime (feedback: grey read as disabled).
-          child: Text(label, style: TextStyle(fontFamily: TType.display, fontSize: 14, fontWeight: FontWeight.w600, color: context.accent.main)),
+          child: Text(label, style: TextStyle(fontFamily: TType.display, fontSize: 14, fontWeight: FontWeight.w500, color: context.accent.main)),
         ),
       );
 }

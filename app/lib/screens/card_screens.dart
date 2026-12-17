@@ -317,7 +317,7 @@ class _ShareCardScreenState extends State<ShareCardScreen> {
           ]),
         ],
         const SizedBox(height: 18),
-        const BLab('Show on your card'),
+        const BLab('Show on your card', list: true),
         const SizedBox(height: 10),
         BGroup([
           for (final (k, t) in [if (!minor) ('photo', 'Your photo'), ('bests', 'Your bests'), ('skills', 'Measured skills'), ('clips', 'Portfolio videos')])
@@ -612,7 +612,7 @@ class _PrivacyScreenState extends State<PrivacyScreen> {
             },
           ),
         ]),
-        const BLab('Always private'),
+        const BLab('Always private', list: true),
         BGroup([
           const BSettingRow(title: 'Full name and date of birth', sub: 'People see your shirt name and age group', always: true),
           const BSettingRow(title: 'Exact location', sub: 'Only your region is shown', always: true),
@@ -683,6 +683,44 @@ class _PlayerCardHeroState extends State<PlayerCardHero> with SingleTickerProvid
 
   /// Where the card is heading (0 front, 1 back).
   double _to = 0;
+
+  /// Round 10 (owner: "don't let the text show and the photo pop in half a
+  /// second later"): the card waits for its photo, then shows whole, in one
+  /// fade. If the photo is slow (over 4 s) or fails, the card shows anyway.
+  bool _ready = false;
+  String? _waitingFor;
+
+  void _waitForPhoto() {
+    final url = widget.photo;
+    if (url == _waitingFor && (_ready || url != null)) return;
+    _waitingFor = url;
+    if (url == null) {
+      _ready = true;
+      return;
+    }
+    _ready = false;
+    var done = false;
+    void show() {
+      if (done || !mounted || _waitingFor != url) return;
+      done = true;
+      setState(() => _ready = true);
+    }
+
+    precacheImage(NetworkImage(url), context, onError: (_, __) => show()).then((_) => show());
+    Future.delayed(const Duration(seconds: 4), show);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _waitForPhoto();
+  }
+
+  @override
+  void didUpdateWidget(PlayerCardHero old) {
+    super.didUpdateWidget(old);
+    if (old.photo != widget.photo) _waitForPhoto();
+  }
 
   @override
   void dispose() {
@@ -757,6 +795,9 @@ class _PlayerCardHeroState extends State<PlayerCardHero> with SingleTickerProvid
         ),
       ),
     );
+    // Everything at once: a quiet placeholder of the same size until the
+    // photo is in, then the whole card fades in together.
+    final shown = AnimatedOpacity(opacity: _ready ? 1 : 0, duration: Motion.of(context, Motion.component), curve: Motion.arrive, child: card);
     return Semantics(
       label: [if (w.first != null) w.first!, w.last, if (w.position != null) w.position!, if (w.number != null) 'number ${w.number}'].join(', '),
       hint: w.flippable ? 'Tap to turn the card over' : null,
@@ -767,10 +808,10 @@ class _PlayerCardHeroState extends State<PlayerCardHero> with SingleTickerProvid
               builder: (context, box) => GestureDetector(
                 onHorizontalDragUpdate: (d) => _drag(d, box.maxWidth),
                 onHorizontalDragEnd: (d) => _dragEnd(d, box.maxWidth),
-                child: Pressable(onTap: _turn, child: card),
+                child: Pressable(onTap: _turn, child: shown),
               ),
             )
-          : card,
+          : shown,
     );
   }
 

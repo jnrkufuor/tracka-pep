@@ -42,9 +42,14 @@ class BHead extends StatelessWidget {
 
 /// A section label with an optional note or link on the right (canvas `.lab`).
 class BLab extends StatelessWidget {
-  const BLab(this.text, {super.key, this.note, this.link, this.onLink, this.sub});
+  const BLab(this.text, {super.key, this.note, this.link, this.onLink, this.sub, this.list = false});
 
   final String text;
+
+  /// Over a list of rows (Settings, Edit profile, Sessions…): small grey
+  /// capitals, like the skill groups on Me (round 10, owner: "the grey and
+  /// small works, keep it consistent where there are lists").
+  final bool list;
   final String? note;
 
   /// A short line under the title (Stage 7f: "Picked from your goal and
@@ -55,6 +60,15 @@ class BLab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (list) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(4, 18, 4, 0),
+        child: Row(children: [
+          Expanded(child: Text(text.toUpperCase(), style: TType.eyebrow)),
+          if (link != null) SeeAll(link!, onTap: onLink ?? () {}),
+        ]),
+      );
+    }
     final row = Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
       // Canvas .v-sec: a white Clash title; a lime link on the right that opens the page.
       Expanded(child: Text(text, style: const TextStyle(fontFamily: TType.display, fontSize: 18, fontWeight: FontWeight.w600, color: Tk.ink))),
@@ -279,9 +293,9 @@ class _BRoundButtonState extends State<BRoundButton> with SingleTickerProviderSt
           w.onTap();
         },
         child: Stack(clipBehavior: Clip.none, children: [
-          // Stage 7b: the same subtle glass as every icon circle (GlassCircle).
-          // Stage 7f: every round icon button is lightly frosted glass.
-          Glass(child: face),
+          // Round 10: the page's own buttons are dark smoked glass with a
+          // slight blur; on a photo or colour card (glass: true) white frost.
+          Glass(dark: !w.glass, strong: w.glass, child: face),
           if (count > 0)
             Positioned(
               right: -4,
@@ -610,7 +624,7 @@ class BBlock extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final box = Opacity(
-      opacity: faded ? .5 : 1,
+      opacity: faded ? .4 : 1,
       child: Container(
         padding: const EdgeInsets.fromLTRB(14, 11, 12, 11),
         decoration: BoxDecoration(

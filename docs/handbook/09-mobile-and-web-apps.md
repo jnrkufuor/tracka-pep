@@ -672,3 +672,22 @@ Exercises added as features were built. Each one points at real code.
    has to live where every request passes: the server. The app's padlock is
    for people; the server check is for safety. Sending the same date again
    is still allowed, so older apps that save every field keep working.
+
+67. The glass buttons blur again (round 10), after we'd taken the blur out
+   because of a mirrored "DW" ghost. What caused the ghost, and what stops
+   it now?
+   *Answer:* A blur mixes each pixel with its neighbours, so near the edge
+   of the area it needs pixels from outside it. The *tile mode* says where
+   those come from. With a mirror mode the engine reflected the nearby
+   picture in, so a label above the circle showed up upside down inside
+   it. `TileMode.clamp` repeats the edge pixel instead: at worst a soft
+   smear, never a reflected word. Lesson: when a graphics bug looks like a
+   reflection, look at tile and wrap modes first.
+
+68. The player card now waits for its photo before it shows, then fades in
+   all at once. Why wait, and why still show it after 4 seconds?
+   *Answer:* Text paints at once but a photo has to download and decode,
+   so without waiting you see the name, then the photo pops in and the
+   layout jumps. `precacheImage` loads it first, so everything appears
+   together. The 4-second limit is the safety net: a slow or broken photo
+   must never hide the card for good.

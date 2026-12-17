@@ -165,15 +165,19 @@ class ReelCard extends StatelessWidget {
                   ]),
                   const SizedBox(height: 8),
                   Row(children: [
+                    // Round 10: the photo fills the whole circle; the white
+                    // ring is drawn ON TOP (foregroundDecoration), so it no
+                    // longer pushes the photo in and leaves a coloured gap.
                     Container(
                       width: 24,
                       height: 24,
                       alignment: Alignment.center,
                       clipBehavior: Clip.antiAlias,
-                      decoration: BoxDecoration(color: context.accent.main, shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 1.5)),
+                      decoration: BoxDecoration(color: context.accent.main, shape: BoxShape.circle),
+                      foregroundDecoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 1.5)),
                       // An adult's photo (Stage 7d); under 18, initials only (the server decides).
                       child: p.author.photoUrl != null
-                          ? netImage(p.author.photoUrl!, width: 24, height: 24, decodeWidth: 96, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Text(initial, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Tk.bg)))
+                          ? SizedBox.expand(child: netImage(p.author.photoUrl!, decodeWidth: 96, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Center(child: Text(initial, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Tk.bg)))))
                           : Text(initial, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Tk.bg)),
                     ),
                     const SizedBox(width: 6),

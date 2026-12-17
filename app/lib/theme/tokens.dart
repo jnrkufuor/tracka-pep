@@ -59,6 +59,15 @@ class Tk {
   static const amber = Color(0xFFFFB547); // hide
   static const teal = Color(0xFF3FD6C0); // privacy and safety
   static const grey = Color(0xFFD5D8CF); // settings, data, help
+  // Round 10 (owner: "more variation, the colours repeat"): more icon colours.
+  static const pink = Color(0xFFFF6FB5); // places, your look
+  static const indigo = Color(0xFF6C7BFF); // people, messages, your data
+  static const cyan = Color(0xFF34C3F0); // targets, reading, accessibility
+  static const violet = Color(0xFF8B5CFF); // Pep's discs (Tk.pep is his text colour)
+
+  /// Something not in effect (a day outside this month, a past item, a
+  /// switched-off row): darker than muted, so it's plainly "not now".
+  static const off = Color(0xFF55594F);
 
   // Shapes.
   // Button heights: one scale everywhere, like iOS and Material apps.

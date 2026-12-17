@@ -12,6 +12,7 @@ import '../widgets/ds.dart';
 import '../widgets/home_parts.dart' show scheduleColour;
 import '../widgets/pep.dart';
 import 'home_screen.dart' show TodayHero, showCountdownSheet;
+import 'pitchside_screen.dart' show ChallengeRecordScreen;
 import 'upload_screen.dart';
 
 /// Training screens (canvas: Pep › Schedule, Sessions, In a session, Training
@@ -109,6 +110,18 @@ class _WeekScreenState extends State<WeekScreen> {
   String? _error;
   bool _month = false; // Stage 7b: the month at a glance
 
+  /// This week's challenge (round 10): its last day shows on the schedule,
+  /// the same as on Home's week strip, so the two always agree.
+  WeeklyChallenge? _challenge;
+
+  @override
+  void initState() {
+    super.initState();
+    context.read<AppState>().api.challenges().then((c) {
+      if (mounted) setState(() => _challenge = c.thisWeek);
+    }).catchError((_) {});
+  }
+
   Future<void> _load(DateTime? start) async {
     final s = context.read<AppState>();
     setState(() {
@@ -160,6 +173,7 @@ class _WeekScreenState extends State<WeekScreen> {
         if (_month)
           MonthView(
             around: w.start,
+            challenge: _challenge,
             onPick: (day) {
               setState(() => _month = false);
               final monday = DateTime(day.year, day.month, day.day - (day.weekday - 1));
@@ -173,6 +187,7 @@ class _WeekScreenState extends State<WeekScreen> {
           legend(a.main, 'Team'),
           legend(Tk.gold, 'Match or event'),
           legend(Tk.stone, 'School'),
+          if (_challenge != null) legend(Tk.orange, 'Challenge'),
         ]),
         Row(children: [
           BRoundButton(icon: 'back', label: 'Week before', onTap: () => _loading ? null : _load(w.start.subtract(const Duration(days: 7)))),
@@ -183,7 +198,7 @@ class _WeekScreenState extends State<WeekScreen> {
           BRoundButton(icon: 'chevron', label: 'Week after', onTap: () => _loading ? null : _load(w.start.add(const Duration(days: 7)))),
         ]),
         for (final (i, d) in w.days.indexed)
-          _DayBlock(day: d, past: d.date.isBefore(w.today) && !d.isToday, last: i == w.days.length - 1, onChanged: () => _load(_start), onAdd: () => add('team')),
+          _DayBlock(day: d, past: d.date.isBefore(w.today) && !d.isToday, last: i == w.days.length - 1, challenge: _challenge != null && DateUtils.isSameDay(_challenge!.endsOn, d.date) ? _challenge : null, onChanged: () => _load(_start), onAdd: () => add('team')),
         ],
         // Stage 7f: one button; the sheet asks what it is (the four chips
         // all opened the same sheet).
@@ -200,9 +215,12 @@ class _WeekScreenState extends State<WeekScreen> {
 }
 
 class _DayBlock extends StatelessWidget {
-  const _DayBlock({required this.day, required this.past, required this.last, required this.onChanged, required this.onAdd});
+  const _DayBlock({required this.day, required this.past, required this.last, required this.onChanged, required this.onAdd, this.challenge});
 
   final WeekDay day;
+
+  /// This week's challenge, when this is its last day.
+  final WeeklyChallenge? challenge;
   final bool past;
   final bool last;
   final VoidCallback onChanged;
@@ -246,7 +264,7 @@ class _DayBlock extends StatelessWidget {
       Padding(
         padding: const EdgeInsets.fromLTRB(4, 4, 4, 8),
         child: Row(children: [
-          Text(label, style: TType.rowTitle.copyWith(fontSize: 14, color: past ? Tk.faint : Tk.ink)),
+          Text(label, style: TType.rowTitle.copyWith(fontSize: 14, color: past ? Tk.off : Tk.ink)),
           if (day.isToday) ...[
             const SizedBox(width: 8),
             Container(
@@ -273,7 +291,18 @@ class _DayBlock extends StatelessWidget {
         ),
         if (day.items.isNotEmpty) const SizedBox(height: 6),
       ],
-      if (day.items.isEmpty && day.countdown == null)
+      if (challenge != null) ...[
+        BBlock(
+          title: challenge!.name,
+          sub: "Last day for this week's challenge",
+          edge: Tk.orange,
+          fill: Tk.field,
+          faded: past,
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ChallengeRecordScreen(challenge: challenge!))),
+        ),
+        if (day.items.isNotEmpty) const SizedBox(height: 6),
+      ],
+      if (day.items.isEmpty && day.countdown == null && challenge == null)
         Pressable(
           onTap: past ? null : onAdd,
           semanticLabel: 'Nothing planned on $label. Add something',
@@ -881,7 +910,7 @@ class HealthScreen extends StatelessWidget {
           ]),
         ),
         const SafetyNote("If it's serious, like a head injury or a lot of pain, get help straight away.", icon: 'info'),
-        const BLab('Your plan while you recover'),
+        const BLab('Your plan while you recover', list: true),
         Panel(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             BSeg<String>(options: const {'keep': 'Keep', 'easier': 'Simplify', 'pause': 'Pause'}, value: plan, onChanged: set),
@@ -941,7 +970,7 @@ class SessionsScreen extends StatelessWidget {
       children: [
         if (w != null) TodayHero(week: w) else const TrainingCard(),
         if (coming.isNotEmpty) ...[
-          const BLab('Coming up'),
+          const BLab('Coming up', list: true),
           Panel(flat: true, 
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
             child: Column(children: [
@@ -958,7 +987,7 @@ class SessionsScreen extends StatelessWidget {
           ),
         ],
         if (done.isNotEmpty) ...[
-          const BLab('Done lately'),
+          const BLab('Done lately', list: true),
           Panel(flat: true, 
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
             child: Column(children: [
@@ -1197,10 +1226,13 @@ Future<void> showEventSheet(BuildContext context, {String? eventId, String? init
 /// to open its week. Built from the same weeks the week view shows, one
 /// request per week, so it never disagrees with them.
 class MonthView extends StatefulWidget {
-  const MonthView({super.key, required this.around, required this.onPick});
+  const MonthView({super.key, required this.around, required this.onPick, this.challenge});
 
   /// Any day in the month to show first.
   final DateTime around;
+
+  /// This week's challenge: an orange dot on its last day.
+  final WeeklyChallenge? challenge;
   final ValueChanged<DateTime> onPick;
 
   @override
@@ -1285,6 +1317,7 @@ class _MonthViewState extends State<MonthView> {
                 final past = d.isBefore(today);
                 final kinds = {
                   if (_days[d]?.countdown != null) Tk.gold,
+                  if (widget.challenge != null && DateUtils.isSameDay(widget.challenge!.endsOn, d)) Tk.orange,
                   for (final i in _days[d]?.items ?? const <WeekItem>[])
                     if (i.mode != 'rest' && (!past || i.status == 'done')) colour(i.kind),
                 }.whereType<Color>().toList();
@@ -1299,7 +1332,7 @@ class _MonthViewState extends State<MonthView> {
                       alignment: Alignment.center,
                       decoration: isToday ? BoxDecoration(color: a.main, shape: BoxShape.circle) : null,
                       child: Text('${d.day}',
-                          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: isToday ? a.on : (inMonth ? Tk.ink : Tk.faint))),
+                          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: isToday ? a.on : (inMonth ? (past ? Tk.muted : Tk.ink) : Tk.off))),
                     ),
                     const SizedBox(height: 3),
                     SizedBox(

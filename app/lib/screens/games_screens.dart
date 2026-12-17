@@ -615,7 +615,7 @@ class _PitchGamesScreenState extends State<PitchGamesScreen> {
           if (p.size.isNotEmpty) IconDetail('users', p.size),
           if (p.town.isNotEmpty) IconDetail('pin', p.town),
         ]),
-        const BLab('Coming up here'),
+        const BLab('Coming up here', list: true),
         if (games!.isEmpty)
           const EmptyState(compact: true, icon: 'calendar', title: 'No games here yet', message: 'When someone puts on a game at this place, it shows here. You can plan one from +.')
         else

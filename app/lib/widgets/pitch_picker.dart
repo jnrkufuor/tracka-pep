@@ -112,26 +112,39 @@ class PitchPicker extends StatelessWidget {
         else ...[
           // Stage 7f: just your main position, in the same colours as its
           // circle on the pitch. The others you play are already marked there.
-          _Tag('Main · ${nameOf(positions.first)}', main: true),
+          _Tag(positions.first),
         ],
       ]),
     ]);
   }
 }
 
+/// Under the pitch (round 10): "Main", a dot, then your main position's
+/// code in a small circle coloured like its spot on the pitch. No pill.
 class _Tag extends StatelessWidget {
-  const _Tag(this.text, {this.main = false});
+  const _Tag(this.code);
 
-  final String text;
-  final bool main;
+  final String code;
 
   @override
   Widget build(BuildContext context) {
     final a = context.accent;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      decoration: BoxDecoration(color: main ? a.main : Tk.field, borderRadius: BorderRadius.circular(999)),
-      child: Text(text, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: main ? a.on : Tk.inkSoft)),
+    return Semantics(
+      label: 'Main position: ${PitchPicker.nameOf(code)}',
+      excludeSemantics: true,
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        const Text('Main', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Tk.muted)),
+        const SizedBox(width: 8),
+        Container(width: 4, height: 4, decoration: const BoxDecoration(color: Tk.faint, shape: BoxShape.circle)),
+        const SizedBox(width: 8),
+        Container(
+          width: 36,
+          height: 36,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(color: a.main, shape: BoxShape.circle),
+          child: Text(code, style: TextStyle(fontFamily: TType.display, fontSize: 12.5, fontWeight: FontWeight.w600, color: a.on)),
+        ),
+      ]),
     );
   }
 }
