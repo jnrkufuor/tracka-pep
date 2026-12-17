@@ -308,17 +308,27 @@ class Glass extends StatelessWidget {
   // Stage 7f (owner, after trying liquid glass: "go back to the frosted"):
   // lightly frosted glass. A slight blur of what's behind, a soft white
   // frost brighter at the top, and a hairline rim. Every glass icon button
-  // uses this. GROUPED with the other glass on screen (the BackdropGroup in
-  // main.dart), so the phone reads what's behind them once per frame.
+  // uses this.
+  //
+  // Each one reads its OWN backdrop (a plain BackdropFilter). We tried
+  // sharing one read between all the glass on screen (BackdropFilter.grouped)
+  // to save work, but the shared copy is taken once, so it could miss the
+  // page as it scrolls and anything drawn on top (a sheet, a dimmed
+  // overlay): the owner saw "something behind the button" whose colour
+  // jumped while scrolling. Correct first, then cheap. A dark tint under
+  // the frost keeps the button steady over bright photos (handbook ch. 9,
+  // workbook).
   @override
   Widget build(BuildContext context) => frosted(Padding(padding: padding, child: child), radius: radius, strong: strong);
 
   /// The frosted look, for anything that needs it (Glass, the goal pill).
   static Widget frosted(Widget child, {double radius = 999, bool strong = false}) => ClipRRect(
         borderRadius: BorderRadius.circular(radius),
-        child: BackdropFilter.grouped(
-          filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
-          child: DecoratedBox(
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+          child: ColoredBox(
+            color: const Color(0x59101010),
+            child: DecoratedBox(
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(radius),
               gradient: LinearGradient(
@@ -326,12 +336,13 @@ class Glass extends StatelessWidget {
                 end: Alignment.bottomCenter,
                 colors: strong
                     ? const [Color(0x33FFFFFF), Color(0x1AFFFFFF), Color(0x24FFFFFF)]
-                    : const [Color(0x26FFFFFF), Color(0x12FFFFFF), Color(0x1AFFFFFF)],
+                    : const [Color(0x24FFFFFF), Color(0x10FFFFFF), Color(0x18FFFFFF)],
                 stops: const [0, .5, 1],
               ),
-              border: Border.all(color: const Color(0x3DFFFFFF), width: .8),
+              border: Border.all(color: const Color(0x33FFFFFF), width: .8),
             ),
             child: child,
+          ),
           ),
         ),
       );
@@ -391,6 +402,7 @@ class AuraCard extends StatelessWidget {
     this.image,
     this.icon,
     this.details = const [],
+    this.sub,
     this.body,
     this.trailing,
     this.onTap,
@@ -407,6 +419,10 @@ class AuraCard extends StatelessWidget {
 
   /// (icon, text) pairs.
   final List<(String, String)> details;
+
+  /// A short line straight under the title, in the same column (Stage 7f:
+  /// "Nothing stood out this time" lines up under "Dribble around 10").
+  final String? sub;
 
   /// Anything extra under the details (a day strip, a short sentence).
   final Widget? body;
@@ -434,6 +450,10 @@ class AuraCard extends StatelessWidget {
       Text(label.toUpperCase(), style: TType.eyebrow.copyWith(color: aura.label)),
       const SizedBox(height: 4),
       Text(title, style: TType.cardTitle.copyWith(fontSize: big ? 26 : 20, color: Colors.white)),
+      if (sub != null) ...[
+        const SizedBox(height: 4),
+        Text(sub!, style: TextStyle(fontSize: 14, height: 1.4, color: aura.detail)),
+      ],
       if (details.isNotEmpty) ...[
         const SizedBox(height: 6),
         Wrap(spacing: 14, runSpacing: 6, children: [for (final d in details) IconDetail(d.$1, d.$2, color: aura.detail)]),
@@ -2522,5 +2542,31 @@ class GrowTo extends StatelessWidget {
         duration: Motion.of(context, Motion.fill),
         curve: Motion.arrive,
         builder: (context, v, _) => builder(context, v),
+      );
+}
+
+
+/// The full-width button at the bottom of a coloured card ("Film your go",
+/// "Check it out"): a soft white pill, the whole width of the card.
+class WideCardButton extends StatelessWidget {
+  const WideCardButton(this.text, {super.key, required this.onTap, this.icon});
+
+  final String text;
+  final String? icon;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Pressable(
+        onTap: onTap,
+        semanticLabel: text,
+        child: Container(
+          height: 52,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(color: const Color(0x33FFFFFF), borderRadius: BorderRadius.circular(999)),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            if (icon != null) ...[TIcon(icon!, size: 18, color: Colors.white), const SizedBox(width: 8)],
+            Text(text, style: const TextStyle(fontFamily: TType.display, fontSize: 16, fontWeight: FontWeight.w600, color: Colors.white)),
+          ]),
+        ),
       );
 }

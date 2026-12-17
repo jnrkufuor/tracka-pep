@@ -564,8 +564,10 @@ class _HomeCards {
           icon: 'eye2',
           label: s.isNewReview(v) ? 'Review ready' : 'Latest from Pep',
           title: v.displayTitle,
-          body: Text(v.reviewNote ?? 'I watched it. Your tips are ready.', style: const TextStyle(fontSize: 14, height: 1.45)),
-          trailing: GlassButton(icon: 'chevron', label: 'Open the review', size: 48, onTap: () => _go(VideoScreen(videoId: v.id))),
+          // Stage 7f: Pep's line under the title, and one full-width
+          // button at the bottom, like "Film your go" on the challenge.
+          sub: v.reviewNote ?? 'I watched it. Your tips are ready.',
+          body: WideCardButton('Check it out', onTap: () => _go(VideoScreen(videoId: v.id))),
           onTap: () => _go(VideoScreen(videoId: v.id)),
         );
       }

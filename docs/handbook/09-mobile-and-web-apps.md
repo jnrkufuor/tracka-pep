@@ -607,3 +607,23 @@ Exercises added as features were built. Each one points at real code.
    "where did I go?", and a little more time there reads as calm and
    deliberate. Slowing the first makes it sluggish; slowing the second
    makes it breathe.
+
+61. The glass buttons first used `BackdropFilter.grouped` so all the glass
+   on screen shared one read of what's behind it. The owner then saw
+   "something behind the button" that changed colour while scrolling.
+   Why can a shared backdrop go wrong, and what did we choose instead?
+   *Answer:* A shared read is one snapshot for the whole group, so it
+   can be out of step with what is really under each button (the page
+   mid-scroll, a sheet or dimmed overlay drawn on top). Each button now
+   blurs its own backdrop with a plain `BackdropFilter`. It costs a
+   little more GPU, but it's correct; with only a handful of small
+   buttons the cost is small. Correct first, then cheap.
+
+62. On Android, back on the landing tab now asks "Press back again to
+   close Tracka", and swiping sideways on a tab moves to the next tab.
+   Why does a carousel inside a tab still scroll instead of switching
+   tabs?
+   *Answer:* Flutter's gesture arena. Every recogniser under the finger
+   joins, deepest first. When two want the same sideways drag, the
+   first one that joined (the carousel, deeper in the tree) wins, so the
+   tab swipe only happens where nothing else scrolls sideways.

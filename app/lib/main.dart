@@ -64,8 +64,6 @@ class TrackaApp extends StatelessWidget {
         // Settings › Accessibility › Higher contrast: every grey gets brighter against the
         // black, so faint text and lines are easier to read. Black stays black.
         if (contrast) app = ColorFiltered(colorFilter: highContrastFilter, child: app);
-        // Stage 7f: one shared backdrop for all the glass (widgets/ds.dart, Glass).
-        app = BackdropGroup(child: app);
         return MaterialUiCompatibilityBridge(child: app);
       },
       home: AnimatedSwitcher(

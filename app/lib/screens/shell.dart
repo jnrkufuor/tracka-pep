@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:flutter/services.dart' show SystemNavigator;
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -116,6 +117,44 @@ class ShellState extends State<Shell> with SingleTickerProviderStateMixin {
     if (!reduced) _fade.forward(from: 0);
   }
 
+  /// The tab the app opens on for this goal (Home, or Pitchside for Explore).
+  int get _landing => (goalConfig(context.read<AppState>().me?.profile.goal)?.landingTab ?? 0).clamp(0, 3);
+
+  /// When back was last pressed on the landing tab (for "press again").
+  DateTime? _backAt;
+
+  /// Android back on the tabs (Stage 7f: the app closed far too easily).
+  /// Another tab: back takes you to the landing tab first. On the landing
+  /// tab: the first back only says "Press back again to close Tracka";
+  /// a second one within 2 seconds closes the app. Many apps do this
+  /// (handbook ch. 9, workbook): one stray swipe never throws you out.
+  void _back() {
+    if (index != _landing) {
+      go(_landing);
+      return;
+    }
+    final now = DateTime.now();
+    if (_backAt != null && now.difference(_backAt!) < const Duration(seconds: 2)) {
+      SystemNavigator.pop();
+      return;
+    }
+    _backAt = now;
+    Haptic.tick();
+    showToast(context, 'Press back again to close Tracka');
+  }
+
+  /// Swiping sideways on a tab moves to the tab beside it (Stage 7f, as
+  /// in many apps). Only a quick, clear flick counts, and a sideways list
+  /// under your finger (a carousel, the clip row) wins first, because the
+  /// innermost scroller joins the gesture first and takes the drag.
+  void _swipe(DragEndDetails d) {
+    final v = d.primaryVelocity ?? 0;
+    if (v.abs() < 700) return;
+    final next = index + (v < 0 ? 1 : -1);
+    if (next < 0 || next > 3) return;
+    go(next);
+  }
+
   /// The + button (canvas: The + button): what do you want to do?
   void _add() {
     Haptic.confirm();
@@ -136,7 +175,10 @@ class ShellState extends State<Shell> with SingleTickerProviderStateMixin {
     final scaffold = Scaffold(
       // The tab bar is frosted glass, so the screens scroll on under it.
       extendBody: true,
-      body: ClipRect(
+      body: GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        onHorizontalDragEnd: s.tourPending ? null : _swipe,
+        child: ClipRect(
         child: LayoutBuilder(builder: (context, box) {
           final tabs = [HomeScreen(onOpenTab: go), const PitchsideScreen(), const PepScreen(), const ProfileScreen()];
           // The incoming tab paints on top of the one leaving.
@@ -171,11 +213,19 @@ class ShellState extends State<Shell> with SingleTickerProviderStateMixin {
           ]);
         }),
       ),
+      ),
       bottomNavigationBar: TabBarT(index: index, onTab: go, onAdd: _add),
     );
-    if (!s.tourPending) return scaffold;
+    final guarded = PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _back();
+      },
+      child: scaffold,
+    );
+    if (!s.tourPending) return guarded;
     if (index != 0) WidgetsBinding.instance.addPostFrameCallback((_) => go(0));
-    return Stack(children: [scaffold, Positioned.fill(child: TourOverlay(onDone: s.endTour))]);
+    return Stack(children: [guarded, Positioned.fill(child: TourOverlay(onDone: s.endTour))]);
   }
 }
 

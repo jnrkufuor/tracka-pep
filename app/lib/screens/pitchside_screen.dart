@@ -161,7 +161,7 @@ class _PitchsideScreenState extends State<PitchsideScreen> {
           // phone's inset): 10 above that sits it just above the bar.
           Positioned(
             right: 16,
-            bottom: MediaQuery.paddingOf(context).bottom + 10,
+            bottom: MediaQuery.paddingOf(context).bottom + 24,
             child: Pressable(
               onTap: () => openPage<void>(context, const SearchScreen()),
               semanticLabel: 'Search players',
