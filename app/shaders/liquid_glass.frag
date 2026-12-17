@@ -98,7 +98,7 @@ void main() {
   col *= 1.0 + 0.07 * t * clamp(-n.y, 0.0, 1.0) - 0.10 * t * clamp(n.y, 0.0, 1.0);
 
   // A hint of white so it reads as glass over dark backgrounds too.
-  col += vec3(uTint * 0.035);
+  col += vec3(uTint * 0.06);
 
   // Light from the top left; it swings a little when pressed.
   vec2 light = normalize(vec2(-0.50 + 0.15 * uPress, -0.86));
@@ -106,12 +106,13 @@ void main() {
   float back = max(dot(n, -light), 0.0);
   // A hairline right on the edge, sharp, only where it faces the light.
   float line = exp(-pow((inside - 0.6 * uDpr) / (0.55 * uDpr), 2.0));
-  col += vec3(line * pow(facing, 5.0) * (0.70 + 0.20 * uPress));
+  // A faint hairline all round defines the shape; the lit part is brighter.
+  col += vec3(line * (0.14 + pow(facing, 5.0) * (0.70 + 0.20 * uPress)));
   // A soft sheen just inside the lit edge.
-  col += vec3(0.10 * pow(facing, 3.0) * t * t);
+  col += vec3(0.14 * pow(facing, 3.0) * t * t);
   // The faint internal reflection on the far edge, a little way in.
   float inner = exp(-pow((inside - 2.2 * uDpr) / (1.2 * uDpr), 2.0));
-  col += vec3(0.10 * inner * pow(back, 6.0));
+  col += vec3(0.14 * inner * pow(back, 6.0));
   // The shadowed edge: barely darker, never a black outline.
   col *= 1.0 - 0.12 * line * pow(back, 3.0);
 
