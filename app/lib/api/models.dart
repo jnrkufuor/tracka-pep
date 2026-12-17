@@ -503,10 +503,15 @@ class Video {
     this.reviewNote,
     this.challengeId,
     this.postId,
+    this.reviewSaved = false,
   });
 
   /// Its Pitchside post, when it's posted (GET /v1/videos).
   final String? postId;
+
+  /// Stage 7f: the player bookmarked Pep's review of it (Video feedback >
+  /// Saved). Changeable, so the screen can flip it at once.
+  bool reviewSaved;
   final String id;
   final String title;
   final String clipType;
@@ -563,6 +568,7 @@ class Video {
         reviewNote: j['reviewNote'] as String?,
         challengeId: j['challengeId'] as String?,
         postId: j['postId'] as String?,
+        reviewSaved: j['reviewSaved'] as bool? ?? false,
       );
 }
 

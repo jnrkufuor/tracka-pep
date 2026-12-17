@@ -765,14 +765,63 @@ class BGroup extends StatelessWidget {
 /// option A): quieter than pills, so it reads as parts of one page rather
 /// than buttons. The words share the width; the bar slides to the open tab.
 class UnderlineTabs<V> extends StatelessWidget {
-  const UnderlineTabs({super.key, required this.options, required this.value, required this.onChanged});
+  const UnderlineTabs({super.key, required this.options, required this.value, required this.onChanged, this.scroll = false});
 
   final Map<V, String> options;
   final V value;
   final ValueChanged<V> onChanged;
 
+  /// Stage 7f: many or long tabs (Your videos): each tab as wide as its word,
+  /// in a row you can swipe, the line under the open one.
+  final bool scroll;
+
+  Widget _scrolling(BuildContext context) {
+    final a = context.accent;
+    return SizedBox(
+      height: 48,
+      child: Stack(children: [
+        const Positioned(left: 0, right: 0, bottom: 0, child: Divider(height: 1, thickness: 1, color: Tk.line)),
+        ListView(scrollDirection: Axis.horizontal, children: [
+          for (final k in options.keys)
+            Semantics(
+              button: true,
+              selected: k == value,
+              label: options[k],
+              excludeSemantics: true,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () {
+                  if (k != value) Haptic.tick();
+                  onChanged(k);
+                },
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
+                    AnimatedDefaultTextStyle(
+                      duration: Motion.of(context, Motion.select),
+                      style: TextStyle(fontFamily: TType.display, fontSize: 15.5, fontWeight: FontWeight.w600, color: k == value ? Tk.ink : Tk.muted),
+                      child: Text(options[k]!),
+                    ),
+                    const SizedBox(height: 12),
+                    AnimatedContainer(
+                      duration: Motion.of(context, Motion.component),
+                      curve: Motion.emphasized,
+                      height: 3,
+                      width: k == value ? 28 : 0,
+                      decoration: BoxDecoration(color: a.main, borderRadius: BorderRadius.circular(999)),
+                    ),
+                  ]),
+                ),
+              ),
+            ),
+        ]),
+      ]),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (scroll) return _scrolling(context);
     final a = context.accent;
     final keys = options.keys.toList();
     final at = keys.indexOf(value).clamp(0, keys.length - 1);

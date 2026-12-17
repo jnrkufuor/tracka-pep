@@ -572,3 +572,18 @@ Exercises added as features were built. Each one points at real code.
    piece reads and redraws the screen behind it on every frame: a few small
    buttons are cheap, a whole screen of it would cost frames on an ordinary
    Android phone.
+
+57. Adding seven days to a date by adding 7 x 24 hours put November's month
+   view out by a day after the clocks went back. Why, and what's the fix?
+   *Answer:* A day isn't always 24 hours: the day the clocks change has 23
+   or 25. Midnight plus 168 hours lands at 23:00 the day before. Count in
+   CALENDAR DAYS instead (`DateTime(y, m, d + 7)`), which always lands on
+   the next date at the same clock time.
+
+58. Saving a review uses a new `saved_reviews` table pointing at videos, not
+   a new column on `videos`. Why does Tracka prefer that?
+   *Answer:* A separate table changes nothing for code or apps that read
+   videos (no migration of a big table, no risk to old rows), it's created
+   automatically on start-up, and deleting a video removes its bookmark too
+   (ON DELETE CASCADE). The repo's rule: new tables point at users or
+   videos; existing ones aren't changed.

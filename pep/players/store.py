@@ -79,6 +79,36 @@ videos = Table(
     Column("created_at", DateTime(timezone=True), nullable=False),
 )
 
+# Stage 7f: reviews the player bookmarked to keep (Pep > Video feedback >
+# Saved). A new table that points at videos, so nothing about a video changes.
+saved_reviews = Table(
+    "saved_reviews",
+    db.metadata,
+    Column("video_id", String(36), ForeignKey("videos.id", ondelete="CASCADE"), primary_key=True),
+    Column("user_id", String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True),
+    Column("created_at", DateTime(timezone=True), nullable=False),
+)
+
+
+def saved_review_ids(uid: str) -> set[str]:
+    """The videos whose review this player saved."""
+    with db.engine().connect() as c:
+        return {
+            r.video_id
+            for r in c.execute(select(saved_reviews.c.video_id).where(saved_reviews.c.user_id == uid))
+        }
+
+
+def save_review(uid: str, video_id: str, on: bool) -> None:
+    """Save (or un-save) a review. Saving twice is the same as once."""
+    with db.engine().begin() as c:
+        c.execute(
+            delete(saved_reviews).where(saved_reviews.c.video_id == video_id, saved_reviews.c.user_id == uid)
+        )
+        if on:
+            c.execute(insert(saved_reviews).values(video_id=video_id, user_id=uid, created_at=db.now()))
+
+
 # One row per refresh token handed out. Lets us log a device out (revoke) and
 # detect a stolen token being reused (rotation): see auth.py.
 # The app's upload queue retries when a connection drops. It sends its own id for

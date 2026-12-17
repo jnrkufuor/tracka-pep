@@ -825,7 +825,6 @@ class _FocusScreenState extends State<FocusScreen> {
       _ => 'Next test',
     };
     void go(Widget p) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => p));
-    final pos = s.me?.profile.positions.firstOrNull;
     // Round 7: one skill at a time, on a photo, with its growth and one
     // line of why. The details sit behind three chips; the second focus is
     // one row.
@@ -838,7 +837,9 @@ class _FocusScreenState extends State<FocusScreen> {
         if (first == null)
           const BPepNote(mood: PepMood.watching, text: "I couldn't load your focus. Pull down to try again.")
         else ...[
-          _FocusHero(item: first, why: _whyNow(first.reason, pos).replaceFirst('Why now: ', '')),
+          // Stage 7f: no "why now" line on the photo; the title sits at the
+          // bottom, the details are tabs under it.
+          _FocusHero(item: first),
           _FocusChips(item: first),
         ],
         if (second != null) ...[
@@ -849,7 +850,7 @@ class _FocusScreenState extends State<FocusScreen> {
             child: BRow(
               icon: _areaIcon(second.group),
               title: second.name,
-              sub: '${second.trendWords} · ${_whyNow(second.reason, pos).replaceFirst('Why now: ', '').replaceAll('.', '')}',
+              sub: second.trendWords,
               divider: false,
             ),
           ),
@@ -881,34 +882,31 @@ class _FocusScreenState extends State<FocusScreen> {
   }
 }
 
-/// The focus skill on a photo (Round 7): growth bars, the name, one line of why.
+/// The focus skill on a photo (Round 7; Stage 7f: just a quiet label and
+/// the name at the bottom, nothing else on the picture).
 class _FocusHero extends StatelessWidget {
-  const _FocusHero({required this.item, required this.why});
+  const _FocusHero({required this.item});
 
   final AreaLine item;
-  final String why;
 
   @override
   Widget build(BuildContext context) => ClipRRect(
         borderRadius: BorderRadius.circular(Tk.rCard),
-        // At least 250 tall; grows with large text rather than overflowing.
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 250),
-          child: Stack(children: [
-            Positioned.fill(child: Image.asset(Modules.photoFor(item.name), fit: BoxFit.cover, errorBuilder: (_, __, ___) => const ColoredBox(color: Tk.card))),
-            const Positioned.fill(
-              child: DecoratedBox(
-                decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x1A000000), Color(0xD9000000)])),
-              ),
+        child: SizedBox(
+          height: 250,
+          child: Stack(fit: StackFit.expand, children: [
+            Parallax(child: Image.asset(Modules.photoFor(item.name), fit: BoxFit.cover, errorBuilder: (_, __, ___) => const ColoredBox(color: Tk.card))),
+            const DecoratedBox(
+              decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, stops: [.35, 1], colors: [Color(0x00000000), Color(0xE6000000)])),
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 90, 16, 16),
-              child: Column(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.end, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                TrendPill(item),
-                const SizedBox(height: 10),
+            Positioned(
+              left: 18,
+              right: 18,
+              bottom: 18,
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                FocusProgress(item),
+                const SizedBox(height: 8),
                 Text(item.name, style: TType.cardTitle.copyWith(fontSize: 24, height: 1.1, color: Colors.white)),
-                const SizedBox(height: 6),
-                Text(why, style: const TextStyle(fontSize: 13.5, height: 1.4, color: Color(0xD9FFFFFF))),
               ]),
             ),
           ]),
@@ -916,7 +914,27 @@ class _FocusHero extends StatelessWidget {
       );
 }
 
-/// Three chips: tap one to read it under the chips; tap again to close.
+/// How far along a skill is, quietly (Stage 7f, replacing the pill with
+/// bars on the photo): a small coloured dot and the words in caps, like an
+/// eyebrow. "JUST STARTED", "GROWING", "STEADY".
+class FocusProgress extends StatelessWidget {
+  const FocusProgress(this.a, {super.key});
+
+  final AreaLine a;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = switch (a.trend) { 'growing' => context.accent.main, 'dipping' => Tk.gold, _ => const Color(0xFFD9DDD2) };
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      Container(width: 7, height: 7, decoration: BoxDecoration(color: c, shape: BoxShape.circle)),
+      const SizedBox(width: 8),
+      Text(a.trendWords.toUpperCase(), style: TType.eyebrow.copyWith(color: Colors.white.withValues(alpha: .85))),
+    ]);
+  }
+}
+
+/// What it is, why it matters, how Pep checks: three tabs with the words
+/// under them (Stage 7f: tabs, not chips that open a box).
 class _FocusChips extends StatefulWidget {
   const _FocusChips({required this.item});
 
@@ -939,44 +957,20 @@ class _FocusChipsState extends State<_FocusChips> {
           ? 'Pep checks it in your videos (${x.group.toLowerCase()}). Your own trend, never a comparison.'
           : "Pep hasn't seen this yet. Send a video and he will.",
     };
+    final at = open != null && parts.containsKey(open) ? open! : parts.keys.first;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Wrap(spacing: 8, runSpacing: 8, children: [
-        for (final k in parts.keys)
-          Semantics(
-            button: true,
-            selected: open == k,
-            child: Pressable(
-              onTap: () => setState(() => open = open == k ? null : k),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 160),
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-                decoration: BoxDecoration(color: open == k ? Tk.ink : Tk.field, borderRadius: BorderRadius.circular(999)),
-                child: Text(k, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: open == k ? Colors.black : Tk.inkSoft)),
-              ),
-            ),
-          ),
-      ]),
-      AnimatedSize(
-        duration: const Duration(milliseconds: 200),
-        alignment: Alignment.topCenter,
-        child: open == null
-            ? const SizedBox(width: double.infinity)
-            : Padding(
-                padding: const EdgeInsets.only(top: 10),
-                child: Panel(child: Text(parts[open]!, style: const TextStyle(fontSize: 14, height: 1.5, color: Tk.inkSoft))),
-              ),
+      UnderlineTabs<String>(options: {for (final k in parts.keys) k: k}, value: at, onChanged: (k) => setState(() => open = k), scroll: parts.length > 2),
+      const SizedBox(height: 14),
+      AnimatedSwitcher(
+        duration: Motion.of(context, Motion.component),
+        switchInCurve: Motion.arrive,
+        switchOutCurve: Motion.leave,
+        layoutBuilder: (current, previous) => Stack(alignment: Alignment.topLeft, children: [...previous, if (current != null) current]),
+        child: Text(parts[at]!, key: ValueKey(at), style: const TextStyle(fontSize: 15, height: 1.55, color: Tk.inkSoft)),
       ),
     ]);
   }
 }
-
-/// Why this skill is a focus now, in one line (from /v1/focus `reason`).
-String _whyNow(String? reason, String? position) => switch (reason) {
-      'review' => 'Why now: your latest video review pointed to it.',
-      'position' => 'Why now: it matters most${position == null ? ' for your position' : ' for a $position'}.',
-      'video' => 'Why now: Pep has seen it in your videos and it can grow.',
-      _ => 'Why now: a good first skill for any player. Pep adjusts once he sees you play.',
-    };
 
 String _areaIcon(String group) => switch (group.toLowerCase()) {
       'reading the game' => 'vision',

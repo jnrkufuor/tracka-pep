@@ -193,6 +193,25 @@ class _VideoScreenState extends State<VideoScreen> {
 
   static const _kinds = {'match': 'Match', 'training': 'Training', 'drill': 'Test or drill', 'highlight': 'Highlight'};
 
+  /// Saved at once on screen; put back if the server says no.
+  Future<void> _saveReview(Video v) async {
+    final s = context.read<AppState>();
+    final on = !v.reviewSaved;
+    Haptic.confirm();
+    setState(() => v.reviewSaved = on);
+    for (final x in s.videos.where((x) => x.id == v.id)) {
+      x.reviewSaved = on;
+    }
+    try {
+      await s.api.saveReview(v.id, on);
+      if (mounted) showToast(context, on ? 'Saved' : 'Removed from Saved', detail: on ? 'Find it in Video feedback, under Saved.' : null);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => v.reviewSaved = !on);
+      showToast(context, "Couldn't save it", detail: '$e', ok: false, aboveTabs: false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final v = _v;
@@ -201,6 +220,10 @@ class _VideoScreenState extends State<VideoScreen> {
       appBar: GlassAppBar(
         title: Text(v?.displayTitle ?? ''),
         actions: [
+          // Stage 7f: keep this review under Video feedback > Saved.
+          if (v != null && v.review != null)
+            BRoundButton(icon: v.reviewSaved ? 'bookmark-on' : 'bookmark', label: v.reviewSaved ? 'Saved review' : 'Save this review', onTap: () => _saveReview(v)),
+          if (v != null && v.review != null) const SizedBox(width: 8),
           if (v != null) BRoundButton(icon: 'settings', label: 'More', onTap: () => _more(v)),
         ],
       ),

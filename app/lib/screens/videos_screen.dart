@@ -3,7 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../state/app_state.dart';
 import '../theme/theme.dart';
-import '../widgets/board.dart' show GlassAppBar, BRoundButton;
+import '../widgets/board.dart' show GlassAppBar, BRoundButton, UnderlineTabs;
 import '../widgets/clip_card.dart';
 import '../widgets/ds.dart';
 import 'home_screen.dart' show openUpload;
@@ -35,7 +35,9 @@ class _VideosScreenState extends State<VideosScreen> {
           Text('Your videos', style: Theme.of(context).textTheme.headlineLarge),
           const SizedBox(height: 4),
           const SizedBox(height: 14),
-          SingleChips<String>(
+          // Stage 7f: tabs, not pills.
+          UnderlineTabs<String>(
+            scroll: true,
             options: const {'all': 'All', 'match': 'Matches', 'training': 'Training', 'drill': 'Tests and drills', 'highlight': 'Highlights'},
             value: kind,
             onChanged: (v) => setState(() => kind = v),

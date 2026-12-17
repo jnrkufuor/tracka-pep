@@ -9,6 +9,7 @@ import '../state/app_state.dart';
 import '../theme/theme.dart';
 import '../widgets/board.dart';
 import '../widgets/ds.dart';
+import '../widgets/home_parts.dart' show scheduleColour;
 import '../widgets/pep.dart';
 import 'home_screen.dart' show TodayHero, showCountdownSheet;
 import 'upload_screen.dart';
@@ -184,13 +185,10 @@ class _WeekScreenState extends State<WeekScreen> {
         for (final (i, d) in w.days.indexed)
           _DayBlock(day: d, past: d.date.isBefore(w.today) && !d.isToday, last: i == w.days.length - 1, onChanged: () => _load(_start), onAdd: () => add('team')),
         ],
-        const BLab('Add to your schedule'),
-        Wrap(spacing: 8, runSpacing: 8, children: [
-          BGhostChip(icon: 'calendar', label: 'School', onTap: () => add('school')),
-          BGhostChip(icon: 'calendar', label: 'Team training', onTap: () => add('team')),
-          BGhostChip(icon: 'flag', label: 'Match', onTap: () => add('match')),
-          BGhostChip(icon: 'flag', label: 'Event', onTap: () => add('other')),
-        ]),
+        // Stage 7f: one button; the sheet asks what it is (the four chips
+        // all opened the same sheet).
+        const SizedBox(height: 4),
+        BCta('Add to your schedule', ghost: true, onTap: () => add('team')),
         const BPepNote(
           mood: PepMood.reading,
           title: 'I plan around your life',
@@ -323,14 +321,9 @@ class _ItemRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final a = context.accent;
-    final (edge, fill) = switch (item.kind) {
-      'pep' when item.mode == 'rest' => (Tk.faint, Tk.field),
-      'pep' || 'test' => (Tk.pep, Tk.field),
-      'team' || 'game' => (a.main, Tk.field),
-      'match' || 'other' => (Tk.gold, Tk.field),
-      'rest' => (Tk.faint, Tk.field),
-      _ => (Tk.stone, Tk.field),
-    };
+    // Stage 7f: the same colours as the legend, the month and Home.
+    final edge = scheduleColour(item.kind, team: a.main, mode: item.mode) ?? Tk.faint;
+    const fill = Tk.field;
     final line = [_itemLine(item), if (item.isPep && item.mode != 'rest') 'Pep', if (item.status == 'skipped') 'skipped'].where((x) => x.isNotEmpty).join(' · ');
     final block = BBlock(
       title: item.title,
@@ -501,6 +494,19 @@ class _SessionScreenState extends State<SessionScreen> {
     if (_at >= p.steps.length) _finish(p);
   }
 
+  /// Stage 7f: go back a drill (a tap on "Next" by mistake), or jump to any
+  /// drill by tapping it in the list. The clock starts fresh for that drill.
+  void _goTo(SessionPlan p, int i) {
+    if (i < 0 || i >= p.steps.length || i == _at) return;
+    _tick?.cancel();
+    Haptic.tick();
+    setState(() {
+      _running = false;
+      _at = i;
+      _left = null;
+    });
+  }
+
   Future<void> _finish(SessionPlan p) async {
     final ok = await showDoneSheet(context, p.key, title: p.title, minutes: p.minutes);
     if (ok && mounted) Navigator.of(context).pop();
@@ -576,6 +582,10 @@ class _SessionScreenState extends State<SessionScreen> {
                       Text(step.how, textAlign: TextAlign.center, style: bNote.copyWith(fontSize: 13)),
                       const SizedBox(height: 14),
                       Row(children: [
+                        if (at > 0) ...[
+                          BRoundButton(icon: 'back', label: 'Previous drill', onTap: () => _goTo(p, at - 1)),
+                          const SizedBox(width: 10),
+                        ],
                         Expanded(child: BCta(_running ? 'Pause' : (_left == null ? 'Start' : 'Go on'), ghost: true, height: Tk.btnInCard, onTap: () => _toggle(p))),
                         const SizedBox(width: 10),
                         Expanded(child: BCta(at < p.steps.length - 1 ? 'Next drill' : 'Finish', height: Tk.btnInCard, onTap: () => _next(p))),
@@ -587,7 +597,11 @@ class _SessionScreenState extends State<SessionScreen> {
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
                   child: Column(children: [
                     for (final (i, x) in p.steps.indexed)
-                      Container(
+                      Pressable(
+                        // Stage 7f: tap a drill to go to it.
+                        onTap: live && i != at ? () => _goTo(p, i) : null,
+                        semanticLabel: live && i != at ? 'Go to ${x.name}' : null,
+                        child: Container(
                         padding: const EdgeInsets.symmetric(vertical: 12),
                         decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Tk.line))),
                         child: Row(children: [
@@ -604,6 +618,7 @@ class _SessionScreenState extends State<SessionScreen> {
                           const SizedBox(width: 8),
                           Text('${x.minutes} min', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: Tk.muted)),
                         ]),
+                      ),
                       ),
                   ]),
                 ),
@@ -700,8 +715,10 @@ class _SessionDoneScreenState extends State<SessionDoneScreen> {
     final s = context.read<AppState>();
     setState(() => saving = true);
     try {
-      final next = await s.api.finishSession(widget.sessionKey, effort: effort, hurt: hurt);
-      await s.loadWeek();
+      // Stage 7f: never stuck on "Saving…": give up after 20 s and say so,
+      // and don't wait for the week to reload before leaving.
+      final next = await s.api.finishSession(widget.sessionKey, effort: effort, hurt: hurt).timeout(const Duration(seconds: 20));
+      unawaited(s.loadWeek());
       if (!mounted) return;
       Navigator.of(context).pop(true);
       showToast(context, 'Training logged', detail: next);
@@ -714,7 +731,7 @@ class _SessionDoneScreenState extends State<SessionDoneScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() => saving = false);
-      showToast(context, "Couldn't save it", detail: '$e', ok: false, aboveTabs: false);
+      showToast(context, "Couldn't save it", detail: e is TimeoutException ? 'The connection is slow. Try Done again.' : '$e', ok: false, aboveTabs: false);
     }
   }
 
@@ -1012,14 +1029,22 @@ Future<void> showEventSheet(BuildContext context, {String? eventId, String? init
   final time = TextEditingController(text: existing?.time ?? '16:00');
   var saving = false;
   const names = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  // Stage 7f: every week (on some days) or just once (on one date).
+  var once = existing?.onDate != null;
+  var onDate = existing?.onDate ?? DateUtils.dateOnly(DateTime.now());
+
+  bool ready() => once || days.isNotEmpty;
 
   Map<String, dynamic> body() {
     final t = time.text.trim();
-    return {'weekdays': days.toList()..sort(), if (RegExp(r'^\d\d:\d\d$').hasMatch(t)) 'time': t};
+    return {
+      if (once) 'onDate': DateFormat('yyyy-MM-dd').format(onDate) else 'weekdays': days.toList()..sort(),
+      if (RegExp(r'^\d\d:\d\d$').hasMatch(t)) 'time': t,
+    };
   }
 
   Future<void> saveExisting() async {
-    if (existing == null || days.isEmpty) return;
+    if (existing == null || !ready()) return;
     try {
       await s.api.updateEvent(existing.id, body());
       await s.loadWeek();
@@ -1037,27 +1062,69 @@ Future<void> showEventSheet(BuildContext context, {String? eventId, String? init
           const SectionLabel('What is it?'),
           const SizedBox(height: 8),
           SingleChips<String>(
-            options: const {'team': 'Team training', 'match': 'Match', 'school': 'School training', 'game': 'Game with friends'},
+            options: const {'team': 'Team training', 'match': 'Match', 'school': 'School training', 'game': 'Game with friends', 'other': 'Another event'},
             value: kind,
             onChanged: (v) => setState(() => kind = v),
             scroll: false,
           ),
           const SizedBox(height: 20),
         ],
-        const SectionLabel('Which days, every week?'),
+        const SectionLabel('How often?'),
         const SizedBox(height: 8),
-        MultiChips<int>(
-          options: {for (var i = 0; i < 7; i++) i: names[i]},
-          values: days,
+        SingleChips<bool>(
+          options: const {false: 'Every week', true: 'Just once'},
+          value: once,
           onChanged: (v) {
-            setState(() {
-              days
-                ..clear()
-                ..addAll(v);
-            });
+            setState(() => once = v);
             saveExisting();
           },
+          scroll: false,
         ),
+        const SizedBox(height: 20),
+        if (once) ...[
+          const SectionLabel('Which day?'),
+          const SizedBox(height: 8),
+          Pressable(
+            onTap: () async {
+              final d = await showDatePicker(
+                context: ctx,
+                initialDate: onDate,
+                firstDate: DateUtils.dateOnly(DateTime.now()).subtract(const Duration(days: 30)),
+                lastDate: DateTime.now().add(const Duration(days: 365)),
+              );
+              if (d == null) return;
+              setState(() => onDate = d);
+              saveExisting();
+            },
+            semanticLabel: 'Pick the day',
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              decoration: BoxDecoration(color: Tk.field, borderRadius: BorderRadius.circular(Tk.rTile)),
+              child: Row(children: [
+                const TIcon('calendar', size: 18, color: Tk.muted),
+                const SizedBox(width: 12),
+                Expanded(child: Text(DateFormat('EEEE d MMMM').format(onDate), style: const TextStyle(fontSize: 16, color: Tk.ink))),
+                const Text('Change', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: Tk.inkSoft)),
+              ]),
+            ),
+          ),
+        ] else ...[
+          const SectionLabel('Which days?'),
+          const SizedBox(height: 8),
+          MultiChips<int>(
+            options: {for (var i = 0; i < 7; i++) i: names[i]},
+            values: days,
+            onChanged: (v) {
+              setState(() {
+                days
+                  ..clear()
+                  ..addAll(v);
+              });
+              saveExisting();
+            },
+          ),
+        ],
         const SizedBox(height: 20),
         TextField(
           controller: time,
@@ -1070,7 +1137,7 @@ Future<void> showEventSheet(BuildContext context, {String? eventId, String? init
           SizedBox(
             width: double.infinity,
             child: FilledButton(
-              onPressed: saving || days.isEmpty
+              onPressed: saving || !ready()
                   ? null
                   : () async {
                       setState(() => saving = true);
@@ -1092,7 +1159,9 @@ Future<void> showEventSheet(BuildContext context, {String? eventId, String? init
             child: TextButton(
               onPressed: () async {
                 final sure = await confirmSheet(ctx,
-                    title: 'Remove ${existing.title}?', text: 'It comes off your schedule every week. Pep fits your week again.', action: 'Remove it');
+                    title: 'Remove ${existing.title}?',
+                    text: existing.onDate != null ? 'It comes off your schedule. Pep fits your week again.' : 'It comes off your schedule every week. Pep fits your week again.',
+                    action: 'Remove it');
                 if (!sure) return;
                 try {
                   await s.api.deleteEvent(existing.id);
@@ -1140,13 +1209,16 @@ class _MonthViewState extends State<MonthView> {
     _load();
   }
 
-  DateTime get _gridStart => _first.subtract(Duration(days: _first.weekday - 1));
+  DateTime get _gridStart => DateTime(_first.year, _first.month, 1 - (_first.weekday - 1));
 
   Future<void> _load() async {
     final s = context.read<AppState>();
     setState(() => _loading = true);
     try {
-      for (var m = _gridStart; m.isBefore(DateTime(_first.year, _first.month + 1)); m = m.add(const Duration(days: 7))) {
+      // Stage 7f: step by calendar days, not by 7 x 24 hours: across the
+      // clocks changing, adding hours lands on the wrong day (November
+      // showed the same week twice).
+      for (var m = _gridStart; m.isBefore(DateTime(_first.year, _first.month + 1)); m = DateTime(m.year, m.month, m.day + 7)) {
         final week = await s.api.week(start: m);
         for (final d in week.days) {
           _days[DateUtils.dateOnly(d.date)] = d;
@@ -1170,13 +1242,7 @@ class _MonthViewState extends State<MonthView> {
   Widget build(BuildContext context) {
     final a = context.accent;
     final today = DateUtils.dateOnly(DateTime.now());
-    Color? colour(String kind) => switch (kind) {
-          'pep' || 'test' => Tk.pep,
-          'team' => a.main,
-          'match' || 'game' || 'other' => Tk.gold,
-          'school' => Tk.stone,
-          _ => null,
-        };
+    Color? colour(String kind) => scheduleColour(kind, team: a.main);
     // Whole weeks from the Monday on or before the 1st to the Sunday on or
     // after the month's last day.
     final weeks = ((_first.weekday - 1) + DateUtils.getDaysInMonth(_first.year, _first.month) + 6) ~/ 7;
@@ -1205,10 +1271,13 @@ class _MonthViewState extends State<MonthView> {
             for (final d in cells)
               Builder(builder: (_) {
                 final inMonth = d.month == _first.month;
+                // Stage 7f: past days show only what you actually did (no
+                // plan drawn back over weeks before you had one).
+                final past = d.isBefore(today);
                 final kinds = {
                   if (_days[d]?.countdown != null) Tk.gold,
                   for (final i in _days[d]?.items ?? const <WeekItem>[])
-                    if (i.mode != 'rest') colour(i.kind),
+                    if (i.mode != 'rest' && (!past || i.status == 'done')) colour(i.kind),
                 }.whereType<Color>().toList();
                 final isToday = d == today;
                 return Pressable(

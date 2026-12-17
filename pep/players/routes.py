@@ -451,7 +451,26 @@ def my_videos(
     from . import thumbs
 
     background.add_task(thumbs.backfill, rows)
-    return [_video_view(v, str(req.base_url)) | {"postId": on_feed.get(v["id"])} for v in rows]
+    saved = store.saved_review_ids(user["id"])
+    return [
+        _video_view(v, str(req.base_url)) | {"postId": on_feed.get(v["id"]), "reviewSaved": v["id"] in saved}
+        for v in rows
+    ]
+
+
+@router.put("/videos/{video_id}/review-saved", status_code=204)
+def save_review(video_id: str, user: dict = Depends(auth.current_user)) -> None:
+    """Stage 7f: keep this review under Saved (a bookmark on Pep's feedback)."""
+    if store.get_video(user["id"], video_id) is None:
+        raise HTTPException(404, "Video not found.")
+    store.save_review(user["id"], video_id, True)
+
+
+@router.delete("/videos/{video_id}/review-saved", status_code=204)
+def unsave_review(video_id: str, user: dict = Depends(auth.current_user)) -> None:
+    if store.get_video(user["id"], video_id) is None:
+        raise HTTPException(404, "Video not found.")
+    store.save_review(user["id"], video_id, False)
 
 
 @router.post("/videos", status_code=202)
@@ -650,7 +669,9 @@ def one_video(video_id: str, req: Request, user: dict = Depends(auth.current_use
     if v is None:
         raise HTTPException(404, "Video not found.")
     kit = store.get_profile(user["id"])["settings"].get("kit")
-    return _video_view(v, str(req.base_url), full=True, kit=kit)
+    return _video_view(v, str(req.base_url), full=True, kit=kit) | {
+        "reviewSaved": video_id in store.saved_review_ids(user["id"])
+    }
 
 
 class RenameIn(Body):

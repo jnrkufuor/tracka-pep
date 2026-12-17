@@ -312,6 +312,9 @@ class ReviewsScreen extends StatefulWidget {
 class _ReviewsScreenState extends State<ReviewsScreen> {
   List<ReviewTip>? tips;
 
+  /// The open tab; null until you pick one (then New if there's anything new).
+  String? tab;
+
   @override
   void initState() {
     super.initState();
@@ -328,6 +331,10 @@ class _ReviewsScreenState extends State<ReviewsScreen> {
     final watching = s.videos.where((v) => v.processing).toList();
     final ready = s.videos.where((v) => v.status == 'READY').toList();
     final newest = ready.firstOrNull;
+    final fresh = [for (final v in ready) if (s.isNewReview(v)) v];
+    final seen = [for (final v in ready) if (!s.isNewReview(v)) v];
+    final saved = [for (final v in ready) if (v.reviewSaved) v];
+    final shownTab = tab ?? (fresh.isNotEmpty ? 'new' : 'seen');
     // The tip from the newest review if there is one, else the newest tip.
     final tip = tips?.where((t) => t.videoId == newest?.id).firstOrNull ?? tips?.firstOrNull;
     void go(Widget p) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => p));
@@ -367,17 +374,39 @@ class _ReviewsScreenState extends State<ReviewsScreen> {
               FilmTip('clock', 'Up to 3 minutes', 'One drill, or a short passage of a match'),
             ]),
           ),
-        if (newest != null) ...[
-          const BLab('Newest'),
-          _ReviewRow(newest, fresh: s.isNewReview(newest)),
-        ],
-        if (tip != null) ...[
-          BLab('One thing to try', link: 'All tips', onLink: () => go(const TipsScreen())),
-          TipCard(tip: tip, showClip: true),
-        ],
-        if (ready.length > 1) ...[
-          const BLab('Earlier'),
-          for (final v in ready.skip(1)) _ReviewRow(v),
+        // Stage 7f: three tabs. New until you've opened it; then Reviewed;
+        // Saved is the ones you bookmarked on the review.
+        if (ready.isNotEmpty) ...[
+          UnderlineTabs<String>(
+            options: {
+              'new': fresh.isEmpty ? 'New' : 'New (${fresh.length})',
+              'seen': 'Reviewed',
+              'saved': 'Saved',
+            },
+            value: shownTab,
+            onChanged: (t) => setState(() => tab = t),
+          ),
+          ...switch (shownTab) {
+            'new' => [
+                if (fresh.isEmpty)
+                  const EmptyState(compact: true, tone: StateKind.pep, icon: 'pep', title: "You're up to date", message: "You've opened every review. New ones show here first."),
+                for (final v in fresh) _ReviewRow(v, fresh: true),
+                if (tip != null) ...[
+                  BLab('One thing to try', link: 'All tips', onLink: () => go(const TipsScreen())),
+                  TipCard(tip: tip, showClip: true),
+                ],
+              ],
+            'seen' => [
+                if (seen.isEmpty)
+                  const EmptyState(compact: true, tone: StateKind.pep, icon: 'clip', title: 'Nothing reviewed yet', message: "Reviews you've opened move here, newest first."),
+                for (final v in seen) _ReviewRow(v),
+              ],
+            _ => [
+                if (saved.isEmpty)
+                  const EmptyState(compact: true, tone: StateKind.pep, icon: 'bookmark', title: 'No saved reviews', message: 'Open a review and tap the bookmark to keep it here.'),
+                for (final v in saved) _ReviewRow(v),
+              ],
+          },
         ],
         const InfoNote(InfoNote.pep),
       ],

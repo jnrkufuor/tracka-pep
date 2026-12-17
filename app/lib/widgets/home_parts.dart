@@ -20,14 +20,36 @@ import 'ds.dart';
 
 /// What a day item is, as a colour and a word. One meaning per colour,
 /// everywhere: green Pep, red team, blue games, orange tests and challenges.
-(Color, String)? weekKind(WeekItem i) => switch (i.kind) {
-      'pep' => (Tk.green, 'Pep session'),
-      'team' || 'school' => (Tk.red, 'Team'),
-      'match' || 'game' => (Tk.blue, 'Game'),
-      'test' => (Tk.orange, 'Test'),
-      'other' => (Tk.stone, 'Football'),
-      _ => null, // rest days: nothing to show
+/// One colour per kind of thing, everywhere the schedule shows (Stage 7f:
+/// Home's week strip, the week list and the month all match the legend):
+/// Pep purple, team your colour, matches and games gold, school stone.
+Color? scheduleColour(String kind, {required Color team, String? mode}) => switch (kind) {
+      'pep' when mode == 'rest' => null,
+      'pep' || 'test' => Tk.pep,
+      'team' => team,
+      'match' || 'game' || 'other' || 'countdown' => Tk.gold,
+      'school' => Tk.stone,
+      _ => null,
     };
+
+/// A thing on the week, as (colour, words), for the week strip. Null for
+/// rest days (nothing to show).
+(Color, String)? weekKind(WeekItem i, {Color team = Tk.stone}) {
+  final c = scheduleColour(i.kind, team: team, mode: i.mode);
+  if (c == null) return null;
+  return (
+    c,
+    switch (i.kind) {
+      'pep' => 'Pep session',
+      'test' => 'Test',
+      'team' => 'Team',
+      'school' => 'School',
+      'match' => 'Match',
+      'game' => 'Game',
+      _ => i.title,
+    },
+  );
+}
 
 /// The week as seven small days. Each day shows a dot per thing on it; under
 /// the strip, the words for today (or the day you tapped). Tapping the day
@@ -54,7 +76,7 @@ class _WeekStripState extends State<WeekStrip> {
     // Stage 7e: the countdown day first, in gold (as on the calendar).
     final out = <(Color, String)>[if (d.countdown != null) (Tk.gold, d.countdown!)];
     for (final i in d.items) {
-      final k = weekKind(i);
+      final k = weekKind(i, team: context.accent.main);
       if (k != null && !out.any((o) => o.$2 == k.$2)) out.add(k);
     }
     final ends = widget.challengeEnds;
