@@ -155,12 +155,13 @@ class _PitchsideScreenState extends State<PitchsideScreen> {
               ]),
             ),
           ),
-          // Stage 7f: search floats at the bottom right, in liquid glass,
-          // where your thumb is (above the tab bar).
+          // Stage 7f: search floats at the bottom right, in frosted glass,
+          // where your thumb is. The tab bar floats over this page, so the
+          // page's bottom padding is already the bar's height (and the
+          // phone's inset): 10 above that sits it just above the bar.
           Positioned(
             right: 16,
-            // Just above the tab bar (76 tall plus the phone's own inset), 8 apart.
-            bottom: 84 + MediaQuery.paddingOf(context).bottom,
+            bottom: MediaQuery.paddingOf(context).bottom + 10,
             child: Pressable(
               onTap: () => openPage<void>(context, const SearchScreen()),
               semanticLabel: 'Search players',

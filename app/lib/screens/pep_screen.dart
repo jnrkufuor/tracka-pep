@@ -401,6 +401,17 @@ class _PepScreenState extends State<PepScreen> {
     return [
       _header(s, mood, discover ? 'Your profile is yours. I can add feedback and timed tests if you want them.' : "I'm here when you want me. No plan, no pressure."),
       if (hurt) _restFirst(),
+      // Stage 7f: the plan offer first (owner), then what Pep gave you.
+      BPepNote(
+        mood: PepMood.asking,
+        title: 'Want a training plan?',
+        text: discover
+            ? 'Short sessions around your own football, if you want them. Your profile never depends on a plan, and you can turn it off any time.'
+            : "One short session a week, fitted around your games, to stay fit for them. You can turn it off any time.",
+        chip: 'Turn on a plan',
+        onTap: () => setPlan(context, on: true),
+      ),
+
       // Round 5: three clear sections (what Pep gave you, what you can ask
       // for, your body), then the plan offer, instead of a mixed list.
       const BLab('From Pep'),
@@ -415,15 +426,6 @@ class _PepScreenState extends State<PepScreen> {
       ),
       const BLab('Your body'),
       _healthRow(s),
-      BPepNote(
-        mood: PepMood.asking,
-        title: 'Want a training plan?',
-        text: discover
-            ? 'Short sessions around your own football, if you want them. Your profile never depends on a plan, and you can turn it off any time.'
-            : "One short session a week, fitted around your games, to stay fit for them. You can turn it off any time.",
-        chip: 'Turn on a plan',
-        onTap: () => setPlan(context, on: true),
-      ),
     ];
   }
 

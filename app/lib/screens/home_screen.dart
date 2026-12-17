@@ -224,7 +224,8 @@ class _HomeScreenState extends State<HomeScreen> {
       if (plan.explore.contains(HomeCard.nearby))
         for (final game in g.where((x) => !(shown.contains(HomeCard.nearby) && x == g.first) && !(shown.contains(HomeCard.game) && x.id == cards.myGame?.id)).take(3))
           CompactGameCard(game: game, onTap: () => _go(GameScreen(game: game))),
-      if (c != null && plan.explore.contains(HomeCard.challenge))
+      // The fun ones stay in Play even when this week's is the top card.
+      if (c != null && (plan.explore.contains(HomeCard.challenge) || shown.contains(HomeCard.challenge)))
         for (final (i, f) in c.fun.take(3).indexed)
           AuraCard(
             aura: Modules.challengeAt(i + 1),
@@ -374,6 +375,8 @@ class _HomeScreenState extends State<HomeScreen> {
       // Stage 7f: the placeholder fades into the top card (same slot, same
       // key), instead of cutting over.
       // A new top card (goal or date changed) cross-fades the same way.
+      // Stage 7f: Explore has no top card; it opens on Pitchside.
+      if (!(_loaded && plan.primary == null && goal == 'looking'))
       KeyedSubtree(
         key: TourKeys.road,
         child: Reveal(
@@ -578,14 +581,17 @@ class _HomeCards {
         ]);
       }
       case HomeCard.challenge: {
-        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          BLab('Challenges', link: 'See all', onLink: () => _go(const AllChallengesScreen())),
-          ChallengeAura(
+        // Stage 7f: the top card is always a Feature, the big size.
+        return ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: CardSize.feature),
+          child: ChallengeAura(
             challenge: h.challenges!.thisWeek,
             label: 'Challenge of the week',
+            big: true,
+            wide: true,
             onTap: () => _go(ChallengeRecordScreen(challenge: h.challenges!.thisWeek)),
           ),
-        ]);
+        );
       }
       case HomeCard.community: {
         return ReelsRow(title: 'Worth a watch', posts: h.feed!, onSeeAll: () => _tab(1));
@@ -995,8 +1001,8 @@ class _HomeCards {
         return MiniTile(icon: 'clip', colour: VisualTile.videos, label: 'Videos', value: k == 0 ? 'Add one' : n(k, 'video'), onTap: k == 0 ? () => openUpload(context) : () => _go(const VideosScreen()));
       case HomeCard.saved:
         final k = h.saved?.length ?? 0;
-        if (k == 0) return null;
-        return MiniTile(icon: 'bookmark', colour: VisualTile.dates, label: 'Saved', value: n(k, 'video'), onTap: () => _go(const SavedScreen()));
+        if (k == 0 && !starter) return null;
+        return MiniTile(icon: 'bookmark', colour: VisualTile.dates, label: 'Saved', value: k == 0 ? 'Save from the feed' : n(k, 'video'), onTap: () => _go(const SavedScreen()));
     }
     return null;
   }

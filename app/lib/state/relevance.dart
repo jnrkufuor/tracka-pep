@@ -299,6 +299,9 @@ bool starter(String card, HomeFacts f) {
     HomeCard.week => f.planActive || c?.plan == PlanActivation.optIn,
     HomeCard.community => true, // open Pitchside
     HomeCard.nearby => true, // find football near you (permissions still apply)
+    // Stage 7f: Explore's Your game has a Saved tile even before you save
+    // anything (it says how).
+    HomeCard.saved => c?.card(HomeCard.saved) == Prominence.prominent,
     _ => false,
   };
 }

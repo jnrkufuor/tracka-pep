@@ -39,9 +39,6 @@ flutter:
   assets:
     - assets/brand/
     - assets/photos/
-  # Stage 7f: the liquid glass lens (widgets/liquid_glass.dart).
-  shaders:
-    - shaders/liquid_glass.frag
   fonts:
     # Fontshare fonts (Indian Type Foundry Free Font License: free for apps,
     # see assets/fonts/FONTSHARE-LICENSE.md). Same fonts as the design canvas.

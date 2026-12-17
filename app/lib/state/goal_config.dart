@@ -285,7 +285,9 @@ final Map<String, GoalConfig> _legacyConfigs = {
       HomeCard.saved: _h, HomeCard.community: _h, HomeCard.challenge: _h, //
       HomeCard.nearby: _a, HomeCard.feedback: _a, HomeCard.pepIntro: _a, HomeCard.videos: _a,
     },
-    primaryOrder: [HomeCard.saved, HomeCard.community, HomeCard.challenge],
+    // Stage 7f (owner): Explore opens on Pitchside, with no big card on
+    // top; Saved is a tile in Your game, never the top card.
+    primaryOrder: [],
     plan: PlanActivation.off,
     landingTab: 1,
     features: {
@@ -360,6 +362,9 @@ final Map<String, GoalConfig> goalConfigs = {
     goalConfigsBase['fun']!,
     id: 'play',
     label: 'Find my game',
+    // Stage 7f (owner): this week's challenge is the big card on top, then
+    // a game to join.
+    primaryOrder: const [HomeCard.challenge, HomeCard.game, HomeCard.nearby, HomeCard.community],
     line: 'Games near you, challenges, Pitchside',
     mode: 'Casual mode',
     modeText: goalConfigsBase['fun']!.modeText,
@@ -430,7 +435,7 @@ GoalConfig _improve(GoalContext ctx) {
 }
 
 /// A copy of [b] under another id and name that behaves like [b].
-GoalConfig _as(GoalConfig b, {required String id, required String label, required String line, required String mode, required String modeText}) => GoalConfig(
+GoalConfig _as(GoalConfig b, {required String id, required String label, required String line, required String mode, required String modeText, List<String>? primaryOrder}) => GoalConfig(
       id: id,
       label: label,
       line: line,
@@ -440,7 +445,7 @@ GoalConfig _as(GoalConfig b, {required String id, required String label, require
       modeText: modeText,
       homeDefaults: b.homeDefaults,
       home: b.home,
-      primaryOrder: b.primaryOrder,
+      primaryOrder: primaryOrder ?? b.primaryOrder,
       plan: b.plan,
       features: b.features,
       landingTab: b.landingTab,

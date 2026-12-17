@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../theme/theme.dart';
 import 'ds.dart';
-import 'liquid_glass.dart';
+import 'tracka_switch.dart';
 import 'pep.dart';
 
 /// The canvas's building blocks, one widget each, with the board's numbers.
@@ -269,9 +269,8 @@ class _BRoundButtonState extends State<BRoundButton> with SingleTickerProviderSt
         },
         child: Stack(clipBehavior: Clip.none, children: [
           // Stage 7b: the same subtle glass as every icon circle (GlassCircle).
-          // Stage 7f: liquid glass for every round icon button, on photos and
-          // on the page (on black it's the lit rim and the slight lens).
-          if (glass || LiquidGlass.ready) Glass(child: face) else DecoratedBox(decoration: GlassCircle.decoration, child: face),
+          // Stage 7f: every round icon button is lightly frosted glass.
+          Glass(child: face),
           if (count > 0)
             Positioned(
               right: -4,
@@ -701,9 +700,9 @@ class BSwitch extends StatelessWidget {
   final bool value;
   final ValueChanged<bool>? onChanged;
 
-  // Stage 7f: the knob is liquid glass while it moves (widgets/liquid_glass.dart).
+  // Stage 7f: the knob slides on a spring (widgets/tracka_switch.dart).
   @override
-  Widget build(BuildContext context) => LiquidSwitch(value: value, onChanged: onChanged);
+  Widget build(BuildContext context) => TSwitch(value: value, onChanged: onChanged);
 }
 
 /// One settings row: title, a note, and a switch, a value,

@@ -274,7 +274,9 @@ class VisualTile extends StatelessWidget {
           ),
           // Round 5: the dot floats on the card's top-right corner, like a
           // badge, with a black ring so it reads against the card's edge.
-          if (status != null)
+          // Stage 7f: only a dot when something is new (owner: no grey or
+          // white dots for "nothing yet" and "something here").
+          if (status == TileStatus.fresh)
             Positioned(
               top: -2,
               right: -2,

@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/theme.dart';
-import 'liquid_glass.dart';
 import 'ds.dart';
 
 /// Tap where you play on a pitch (canvas: Onboarding › Player profile, and
@@ -208,22 +207,9 @@ class _Spot extends StatelessWidget {
             fontWeight: FontWeight.w600,
             color: switch (state) { _SpotState.main => a.on, _SpotState.also => a.main, _SpotState.off => Colors.white },
           ));
-    // Stage 7f: liquid glass (the pitch lines bend at the rim) where the
-    // phone can draw it; your main position stays solid colour.
-    if (LiquidGlass.ready && state != _SpotState.main) {
-      return SizedBox(
-        width: size,
-        height: size,
-        child: LiquidGlass(
-          tint: state == _SpotState.also ? .2 : .45,
-          child: DecoratedBox(
-            decoration: state == _SpotState.also
-                ? BoxDecoration(shape: BoxShape.circle, color: a.main.withValues(alpha: .16), border: Border.all(color: a.main.withValues(alpha: .7)))
-                : const BoxDecoration(shape: BoxShape.circle),
-            child: Center(child: label),
-          ),
-        ),
-      );
+    // Stage 7f: open positions are frosted glass, like the icon buttons.
+    if (state == _SpotState.off) {
+      return SizedBox(width: size, height: size, child: Glass(child: Center(child: label)));
     }
     return AnimatedContainer(
       duration: Motion.of(context, Motion.select),

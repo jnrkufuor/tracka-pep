@@ -9,7 +9,6 @@ import 'screens/splash_screen.dart';
 import 'state/app_state.dart';
 import 'state/crash_report.dart';
 import 'theme/theme.dart';
-import 'widgets/liquid_glass.dart';
 
 /// Tracka, the player app. One codebase: Android, iOS and the web.
 ///
@@ -23,8 +22,6 @@ final navigatorKey = GlobalKey<NavigatorState>();
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  // Stage 7f: the liquid glass shader (a few ms; never holds the app up long).
-  await LiquidGlass.load().timeout(const Duration(seconds: 2), onTimeout: () {});
   final state = AppState()
     ..onPushOpened = ((data) {
       final nav = navigatorKey.currentState;

@@ -73,13 +73,18 @@ Future<void> pickGoal(BuildContext context, {required GlobalKey anchor}) async {
         top: top,
         child: Material(
           type: MaterialType.transparency,
-          child: Container(
+          // Stage 7f: see-through and blurred (owner), so Home shows softly
+          // behind the list.
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(24),
+            child: BackdropFilter(
+              filter: ui.ImageFilter.blur(sigmaX: 22, sigmaY: 22),
+              child: Container(
             padding: const EdgeInsets.all(6),
             decoration: BoxDecoration(
-              color: const Color(0xFF161616),
+              color: const Color(0xA6161616),
               borderRadius: BorderRadius.circular(24),
-              border: Border.all(color: const Color(0x14FFFFFF)),
-              boxShadow: const [BoxShadow(color: Color(0x99000000), blurRadius: 30, offset: Offset(0, 12))],
+              border: Border.all(color: const Color(0x1FFFFFFF)),
             ),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               for (final (id, g) in [for (final id in Goals.forPicker(s)) (id, Goals.all[id]!)])
@@ -88,7 +93,7 @@ Future<void> pickGoal(BuildContext context, {required GlobalKey anchor}) async {
                   semanticLabel: g.$1,
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
-                    decoration: BoxDecoration(color: id == current ? Tk.field : null, borderRadius: BorderRadius.circular(18)),
+                    decoration: BoxDecoration(color: id == current ? const Color(0x1AFFFFFF) : null, borderRadius: BorderRadius.circular(18)),
                     child: Row(children: [
                       IconTile(icon: g.$3, color: g.$4, size: 36),
                       const SizedBox(width: 12),
@@ -103,6 +108,8 @@ Future<void> pickGoal(BuildContext context, {required GlobalKey anchor}) async {
                   ),
                 ),
             ]),
+          ),
+            ),
           ),
         ),
       ),
@@ -149,6 +156,8 @@ Future<bool> changeGoal(BuildContext context, String goal) async {
     lastTitle: 'Switch now?',
     lastText: 'Home and Pep change to "${g.$1}". You can switch back any time.',
     keep: 'Keep my goal',
+    // Owner: ticking and pressing "Switch goal" is enough; no second prompt.
+    askAgain: false,
   );
   if (ok != true || !context.mounted) return false;
   await _apply(context, goal);

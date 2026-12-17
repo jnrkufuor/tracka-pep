@@ -218,15 +218,22 @@ class MiniGrid extends StatelessWidget {
 
   final List<Widget> tiles;
 
+  // Stage 7f: fluid. Tiles go two to a row, the same height; an odd one
+  // out at the end takes the whole row instead of leaving a gap.
   @override
-  Widget build(BuildContext context) => Column(children: [
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         for (var i = 0; i < tiles.length; i += 2) ...[
           if (i > 0) const SizedBox(height: 8),
-          Row(children: [
-            Expanded(child: tiles[i]),
-            const SizedBox(width: 8),
-            Expanded(child: i + 1 < tiles.length ? tiles[i + 1] : const SizedBox()),
-          ]),
+          if (i + 1 < tiles.length)
+            IntrinsicHeight(
+              child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Expanded(child: tiles[i]),
+                const SizedBox(width: 8),
+                Expanded(child: tiles[i + 1]),
+              ]),
+            )
+          else
+            tiles[i],
         ],
       ]);
 }

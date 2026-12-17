@@ -56,8 +56,9 @@ void main() {
       ('better', false, () => find.textContaining("THIS WEEK'S FOCUS")),
       // A new Steady account already has a starter focus (Stage 3 refinement 1).
       ('better', true, () => find.textContaining("THIS WEEK'S FOCUS")),
-      ('looking', false, () => find.text('Saved')),
-      ('looking', true, () => find.text('Worth a watch')),
+      // Stage 7f: Explore opens on Pitchside (no top card).
+      ('looking', false, () => find.text('On Pitchside')),
+      ('looking', true, () => find.text('On Pitchside')),
     ];
     for (final (goal, dayOne, expected) in cases) {
       testWidgets('$goal, ${dayOne ? 'day one' : 'returning'}', (tester) async {

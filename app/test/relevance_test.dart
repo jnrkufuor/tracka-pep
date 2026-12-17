@@ -267,14 +267,19 @@ void main() {
       expect(resolveHome(_full('better')).primary, HomeCard.focus);
     });
 
-    test('Explore: saved posts first, no plan at all', () {
+    test('Explore: no top card (it opens on Pitchside), Saved is a tile, no plan at all', () {
       final plan = resolveHome(_full('looking'));
-      expect(plan.primary, HomeCard.saved);
+      expect(plan.primary, isNull);
+      expect(plan.all, contains(HomeCard.saved));
       for (final k in _planCards) {
         expect(plan.all, isNot(contains(k)));
       }
       final fresh = HomeFacts(goal: 'looking', today: _today, hasCommunity: true, dayOne: true);
-      expect(resolveHome(fresh).primary, HomeCard.community);
+      expect(resolveHome(fresh).primary, isNull);
+    });
+
+    test('Find my game: this week\'s challenge on top', () {
+      expect(goalConfigs['play']!.primaryOrder.first, HomeCard.challenge);
     });
 
     test('Explore: Pep feedback shows (the goal sets order, not access); with none, only as a starter', () {

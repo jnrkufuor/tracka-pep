@@ -1,11 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'dart:ui' show ImageFilter;
+
 import 'package:flutter/physics.dart' show SpringSimulation, Tolerance;
 
 import 'package:flutter_svg/flutter_svg.dart';
 
 import '../theme/theme.dart';
-import 'liquid_glass.dart';
 import 'line_icons.g.dart';
 
 // The design system's shared pieces, built once and used on every screen.
@@ -301,22 +302,39 @@ class Glass extends StatelessWidget {
   final double radius;
   final EdgeInsets padding;
 
-  /// A little brighter, for buttons on coloured cards.
+  /// A little brighter, for buttons on photos and coloured cards.
   final bool strong;
 
+  // Stage 7f (owner, after trying liquid glass: "go back to the frosted"):
+  // lightly frosted glass. A slight blur of what's behind, a soft white
+  // frost brighter at the top, and a hairline rim. Every glass icon button
+  // uses this. GROUPED with the other glass on screen (the BackdropGroup in
+  // main.dart), so the phone reads what's behind them once per frame.
   @override
-  Widget build(BuildContext context) {
-    // Stage 7f: real liquid glass where the phone can draw it: what's behind
-    // bends at the rim instead of only blurring (widgets/liquid_glass.dart).
-    if (LiquidGlass.ready) {
-      return LiquidGlass(radius: radius, tint: strong ? .6 : .4, child: Padding(padding: padding, child: child));
-    }
-    return _blurred();
-  }
+  Widget build(BuildContext context) => frosted(Padding(padding: padding, child: child), radius: radius, strong: strong);
 
-  // Stage 7f refinement: without the shader, the light version of liquid
-  // glass (a lit hairline top-left, not an even white border; less frost).
-  Widget _blurred() => LiquidGlass.lite(Padding(padding: padding, child: child), radius: radius);
+  /// The frosted look, for anything that needs it (Glass, the goal pill).
+  static Widget frosted(Widget child, {double radius = 999, bool strong = false}) => ClipRRect(
+        borderRadius: BorderRadius.circular(radius),
+        child: BackdropFilter.grouped(
+          filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(radius),
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: strong
+                    ? const [Color(0x33FFFFFF), Color(0x1AFFFFFF), Color(0x24FFFFFF)]
+                    : const [Color(0x26FFFFFF), Color(0x12FFFFFF), Color(0x1AFFFFFF)],
+                stops: const [0, .5, 1],
+              ),
+              border: Border.all(color: const Color(0x3DFFFFFF), width: .8),
+            ),
+            child: child,
+          ),
+        ),
+      );
 }
 
 /// A round frosted button with only an icon (play, camera, arrow), for photos
@@ -1804,6 +1822,9 @@ Future<bool> confirmTwice(
   required String lastText,
   String keep = 'Keep things as they are',
   bool danger = false,
+  // Stage 7f: false skips the second "are you sure?" (the tick is enough for
+  // things that can be undone, like switching goal).
+  bool askAgain = true,
 }) async {
   final ok = await Navigator.of(context).push<bool>(MaterialPageRoute(
     fullscreenDialog: true,
@@ -1817,6 +1838,7 @@ Future<bool> confirmTwice(
       lastText: lastText,
       keep: keep,
       danger: danger,
+      askAgain: askAgain,
     ),
   ));
   return ok ?? false;
@@ -1830,6 +1852,7 @@ class _ConfirmTwicePage extends StatefulWidget {
     required this.tick,
     required this.action,
     required this.lastTitle,
+    this.askAgain = true,
     required this.lastText,
     required this.keep,
     required this.danger,
@@ -1841,6 +1864,7 @@ class _ConfirmTwicePage extends StatefulWidget {
   final String tick;
   final String action;
   final String lastTitle;
+  final bool askAgain;
   final String lastText;
   final String keep;
   final bool danger;
@@ -1905,7 +1929,7 @@ class _ConfirmTwicePageState extends State<_ConfirmTwicePage> {
                     ? null
                     : () async {
                         final nav = Navigator.of(context);
-                        final sure = await confirmSheet(context, title: w.lastTitle, text: w.lastText, action: w.action, keep: 'Go back');
+                        final sure = !w.askAgain || await confirmSheet(context, title: w.lastTitle, text: w.lastText, action: w.action, keep: 'Go back');
                         if (sure) nav.pop(true);
                       },
                 child: Text(w.action),
