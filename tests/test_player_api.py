@@ -201,7 +201,9 @@ def test_design_settings_defaults_and_validation():
         assert s["mainColour"] == "pink" and s["reduceMotion"] is True and s["units"] == "kmh"
         # Haptics: off by default, and the player can turn them on.
         assert s["haptics"] is False
-        s = client.patch("/v1/me", json={"settings": {"haptics": True}}, headers=headers(h)).json()["settings"]
+        s = client.patch("/v1/me", json={"settings": {"haptics": True}}, headers=headers(h)).json()[
+            "settings"
+        ]
         assert s["haptics"] is True
         # Purple, gold and red are never main colours (they mean Pep, warnings and errors).
         bad = client.patch("/v1/me", json={"settings": {"mainColour": "purple"}}, headers=headers(h))
