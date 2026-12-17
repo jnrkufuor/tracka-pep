@@ -1,5 +1,4 @@
 import 'package:material_ui/material_ui.dart';
-import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/physics.dart' show SpringSimulation, Tolerance;
 
