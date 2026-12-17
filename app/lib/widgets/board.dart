@@ -238,7 +238,6 @@ class _BRoundButtonState extends State<BRoundButton> with SingleTickerProviderSt
     final label = w.label;
     final count = w.count;
     final dot = w.dot;
-    final glass = w.glass;
     final face = Listener(
       onPointerDown: (_) => setState(() => _held = true),
       onPointerUp: (_) => setState(() => _held = false),
