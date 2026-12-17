@@ -103,10 +103,8 @@ class MyPlanScreen extends StatelessWidget {
           if (cfg?.plan == PlanActivation.optIn || cfg?.id == 'improve') BCta('Turn on a plan', onTap: () => setPlan(context, on: true)),
         ] else ...[
           // The week at a glance (Stage 7b: the widget Home used to have).
-          if (w != null) ...[
-            const BLab('This week'),
-            const _PlanWeek(),
-          ],
+          // The card has its own "This week" title, so no label above it.
+          if (w != null) const _PlanWeek(),
           // Stage 7f: no separate "Your team this week" list. Matches and
           // team training are already on the week above (tap a day).
           if (hurt)
