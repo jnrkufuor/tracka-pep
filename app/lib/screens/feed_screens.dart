@@ -23,7 +23,11 @@ import '../widgets/board.dart' show BCta, BLab, BPage, BRow, bNote, GlassAppBar;
 
 /// The vertical feed: For you / Following, one clip per screen.
 class FeedScreen extends StatefulWidget {
-  const FeedScreen({super.key, this.posts, this.startAt = 0, this.initialTab = 'for_you'});
+  const FeedScreen({super.key, this.posts, this.startAt = 0, this.initialTab = 'for_you', this.isFeed = false});
+
+  /// These posts ARE the feed (Pitchside's Community row): start on the one
+  /// you tapped, with the full feed around it (For you, Following).
+  final bool isFeed;
 
   /// "for_you" or "following" (Me › Activity › Following opens Following).
   final String initialTab;
@@ -102,7 +106,7 @@ class _FeedScreenState extends State<FeedScreen> {
               // Frosted on the video, never a dark box.
               GlassButton(icon: 'back', label: 'Back', size: 44, onTap: () => Navigator.of(context).pop()),
               const Spacer(),
-              if (widget.posts == null)
+              if (widget.posts == null || widget.isFeed)
                 for (final (k, label) in const [('for_you', 'For you'), ('following', 'Following')])
                   Pressable(
                     onTap: () {
@@ -181,6 +185,7 @@ class _FeedPageState extends State<FeedPage> {
   }
 
   Future<void> _respect() async {
+    Haptic.confirm(); // Stage 7f: you feel it land, at once
     final p = widget.post;
     final s = context.read<AppState>();
     setState(() {
@@ -200,6 +205,7 @@ class _FeedPageState extends State<FeedPage> {
   }
 
   Future<void> _save() async {
+    Haptic.confirm(); // Stage 7f: you feel it land, at once
     final p = widget.post;
     setState(() => p.saved = !p.saved);
     try {
@@ -219,7 +225,7 @@ class _FeedPageState extends State<FeedPage> {
         child: c != null && c.value.isInitialized
             ? FittedBox(fit: BoxFit.cover, child: SizedBox(width: c.value.size.width, height: c.value.size.height, child: VideoPlayer(c)))
             : (p.thumbnailUrl != null
-                ? Image.network(p.thumbnailUrl!, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const ColoredBox(color: Tk.card))
+                ? netImage(p.thumbnailUrl!, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const ColoredBox(color: Tk.card))
                 : const ColoredBox(color: Tk.card)),
       ),
       const DecoratedBox(
@@ -311,7 +317,7 @@ class _Avatar extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         decoration: const BoxDecoration(shape: BoxShape.circle, color: Tk.field),
         child: photo != null
-            ? Image.network(photo!, width: size, height: size, fit: BoxFit.cover, errorBuilder: (_, __, ___) => _letters())
+            ? SizedBox.expand(child: netImage(photo!, decodeWidth: (size * 3).round(), fit: BoxFit.cover, errorBuilder: (_, __, ___) => Center(child: _letters())))
             : _letters(),
       );
 
@@ -333,9 +339,9 @@ class _Side extends StatelessWidget {
         button: true,
         label: semantic,
         selected: on,
-        child: InkWell(
+        // Stage 7f: the same press as every other button (no ripple).
+        child: Pressable(
           onTap: onTap,
-          customBorder: const CircleBorder(),
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
             child: Column(children: [
@@ -346,10 +352,11 @@ class _Side extends StatelessWidget {
                   height: 46,
                   // Liking pops the heart; saving floats the bookmark up (Stage 7c).
                   child: Center(
+                    // Stage 7f: only turning it ON pops (undoing is quiet).
                     child: TweenAnimationBuilder<double>(
                       key: ValueKey(on),
-                      tween: Tween(begin: 0, end: 1),
-                      duration: Duration(milliseconds: Motion.reduced(context) ? 0 : 360),
+                      tween: Tween(begin: on ? 0 : 1, end: 1),
+                      duration: Motion.of(context, Motion.screen),
                       builder: (_, t, child) {
                         final bump = math.sin(t * math.pi);
                         return icon == 'bookmark'
@@ -476,10 +483,24 @@ class _PlayerScreenState extends State<PlayerScreen> {
     }
   }
 
+  /// Shown at once (Stage 7f: an OPTIMISTIC update); the server catches up,
+  /// and a failed save puts it back and says so.
+  bool? _followingNow;
+
   Future<void> _follow() async {
+    Haptic.confirm();
     final v = p!;
-    await context.read<AppState>().api.follow(v.player.id, !v.player.following);
-    await _load();
+    final want = !(_followingNow ?? v.player.following);
+    setState(() => _followingNow = want);
+    try {
+      await context.read<AppState>().api.follow(v.player.id, want);
+      await _load();
+      if (mounted) setState(() => _followingNow = null);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _followingNow = null);
+      showToast(context, "Couldn't follow", detail: '$e', ok: false, aboveTabs: false);
+    }
   }
 
   @override
@@ -562,20 +583,30 @@ class _PlayerScreenState extends State<PlayerScreen> {
           ]),
         ),
         Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-          Pressable(
-            onTap: _follow,
-            semanticLabel: pl.following ? 'Following' : 'Follow',
-            child: Container(
-              height: 44,
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              decoration: BoxDecoration(color: pl.following ? Tk.pill : a.main, borderRadius: BorderRadius.circular(999)),
-              child: Row(children: [
-                TIcon(pl.following ? 'check' : 'plus', size: 14, color: pl.following ? Tk.ink : a.on, stroke: 5),
-                const SizedBox(width: 6),
-                Text(pl.following ? 'Following' : 'Follow', style: TType.rowTitle.copyWith(fontSize: 15, color: pl.following ? Tk.ink : a.on)),
-              ]),
-            ),
-          ),
+          Builder(builder: (context) {
+            final on = _followingNow ?? pl.following;
+            // The button changes colour and word smoothly (component tier).
+            return Pressable(
+              onTap: _follow,
+              semanticLabel: on ? 'Following' : 'Follow',
+              child: AnimatedContainer(
+                duration: Motion.of(context, Motion.component),
+                curve: Motion.change,
+                height: 44,
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                decoration: BoxDecoration(color: on ? Tk.pill : a.main, borderRadius: BorderRadius.circular(999)),
+                child: AnimatedSize(
+                  duration: Motion.of(context, Motion.component),
+                  curve: Motion.change,
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    TIcon(on ? 'check' : 'plus', size: 14, color: on ? Tk.ink : a.on, stroke: 5),
+                    const SizedBox(width: 6),
+                    Text(on ? 'Following' : 'Follow', style: TType.rowTitle.copyWith(fontSize: 15, color: on ? Tk.ink : a.on)),
+                  ]),
+                ),
+              ),
+            );
+          }),
         ]),
         Panel(
           child: Column(children: [
@@ -604,11 +635,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
           children: [
             for (final (i, post) in v.posts.indexed)
               Pressable(
-                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => FeedScreen(posts: v.posts, startAt: i))),
+                onTap: () => openPage<void>(context, FeedScreen(posts: v.posts, startAt: i)),
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(14),
                   child: post.thumbnailUrl != null
-                      ? Image.network(post.thumbnailUrl!, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const ColoredBox(color: Tk.card2))
+                      ? netImage(post.thumbnailUrl!, fit: BoxFit.cover, decodeWidth: 360, errorBuilder: (_, __, ___) => const ColoredBox(color: Tk.card2))
                       : const ColoredBox(color: Tk.card2, child: Center(child: TIcon('play', size: 18, color: Tk.faint))),
                 ),
               ),
@@ -828,12 +859,12 @@ class _SearchScreenState extends State<SearchScreen> {
               ),
             ],
             if (events.isNotEmpty) ...[
-              const BLab('Events'),
+              const BLab('Events', list: true),
               const SizedBox(height: 10),
               for (final g in events.take(3)) Padding(padding: const EdgeInsets.only(bottom: 8), child: EventRow(game: g)),
             ],
             if (chal.isNotEmpty) ...[
-              const BLab('Challenges'),
+              const BLab('Challenges', list: true),
               const SizedBox(height: 10),
               for (final w in chal)
                 ChallengeAura(challenge: w, label: 'Challenge', onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ChallengeRecordScreen(challenge: w)))),
@@ -954,7 +985,7 @@ class _PostScreenState extends State<PostScreen> {
             child: SizedBox(
               width: 76,
               height: 96,
-              child: v?.thumbnailUrl == null ? const ColoredBox(color: Tk.card2) : Image.network(v!.thumbnailUrl!, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const ColoredBox(color: Tk.card2)),
+              child: v?.thumbnailUrl == null ? const ColoredBox(color: Tk.card2) : netImage(v!.thumbnailUrl!, fit: BoxFit.cover, decodeWidth: 480, errorBuilder: (_, __, ___) => const ColoredBox(color: Tk.card2)),
             ),
           ),
           const SizedBox(width: 10),
@@ -980,7 +1011,7 @@ class _PostScreenState extends State<PostScreen> {
           ),
         ]),
         const Text('No names or phone numbers.', style: bNote),
-        const BLab('Who can see it?'),
+        const BLab('Who can see it?', list: true),
         Panel(flat: true, 
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
           child: const Column(children: [
@@ -1011,12 +1042,15 @@ class PostLiveScreen extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
           child: Column(children: [
             const Spacer(),
-            Container(
-              width: 84,
-              height: 84,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(color: a.main, shape: BoxShape.circle),
-              child: TIcon('check', size: 36, color: a.on, stroke: 6),
+            PopIn(
+              haptic: true,
+              child: Container(
+                width: 84,
+                height: 84,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(color: a.main, shape: BoxShape.circle),
+                child: TIcon('check', size: 36, color: a.on, stroke: 6),
+              ),
             ),
             const SizedBox(height: 18),
             const Text("It's live", style: TextStyle(fontFamily: TType.display, fontSize: 30, fontWeight: FontWeight.w600, color: Tk.ink)),

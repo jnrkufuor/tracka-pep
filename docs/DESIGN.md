@@ -49,6 +49,28 @@ down describe the first version and apply only to the Lab (staff console).
   drawn in the app with `TIcon('name')`. Add an icon in the script, run it.
 - **Tabs**: Home, Pitchside, + (add a clip), Pep, Me. The splash fades
   the mark in, then "Tracka".
+- **Page structure** (round 11, every page follows it):
+  1. eyebrow (where you came from, e.g. "Pep"), title, and one or two
+     short lines saying what the page is for (third person: "Pep…";
+     only Pep's own notes say "I");
+  2. the one thing to act on first (a card), under a big label
+     (`BLab`) if it needs one;
+  3. sections in the order you'd use them;
+  4. links to other pages last, in a "More" list.
+- **Section labels**: big white labels (`BLab`) for sections on overview
+  pages (Home, Pep, Me, Pitchside) and over a single featured card or
+  chart, with a lime link on the right if it opens a page. Small grey
+  capitals (`BLab(list: true)`) over every list of rows, steps and form
+  fields. There is no other section label.
+- **Lists** are flat (`BGroup`, or `Panel(flat: true)`): rows with a
+  coloured round icon, title, a grey line under it, value or chevron on
+  the right. No card behind a list, no lines between rows.
+- **One component for one thing**: the next session is `TrainingCard`
+  wherever it appears below the overview; a skill result is
+  `SkillScreen`; a measurement row is `NumberRow`.
+- **Two colours you pick** (Settings › Customise): the app colour (main
+  colour) and the card colour (warm, same as app, or any main colour;
+  `CardLook`). The card's colour also shows to people with its link.
 
 
 **Brief:** YesBut's design language, turned to *night-match* mode. A darker,

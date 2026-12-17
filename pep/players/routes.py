@@ -128,6 +128,7 @@ def logout(body: RefreshIn) -> None:
 # ---------------------------------------------------------------- profile
 
 
+BIRTH_DATE_LOCKED = "Your date of birth can't be changed in the app. If it's wrong, ask us to fix it."
 UNDER18_PAUSED = (
     "Tracka isn't open to players under 18 yet. We'll open it once a parent or guardian "
     "can approve accounts by text."
@@ -191,6 +192,12 @@ class SettingsIn(Body):
     # Settings › Accessibility
     text_size: Literal["s", "m", "l", "xl"] | None = None
     high_contrast: bool | None = None
+    # Settings › Accessibility: a small buzz on taps. Off by default (Stage 7f:
+    # the owner doesn't like it, and many players won't either).
+    haptics: bool | None = None
+    # Settings › Customise › Card colour (round 11): the player card's own
+    # colour. "warm" is the original mesh; "app" follows the main colour.
+    card_colour: Literal["warm", "app", "volt", "blue", "pink", "ice", "aqua"] | None = None
     tour_seen: bool | None = None  # Pep's tour ("Show me around") was shown
     # Stage 7, Improve my game: how the player usually plays. Pep picks Steady,
     # Push or Trial-ready from this and the countdown; nothing is set if skipped.
@@ -297,6 +304,14 @@ def update_me(body: ProfileIn, user: dict = Depends(auth.current_user)) -> dict:
     values = body.model_dump(exclude_unset=True, exclude={"settings"})
     # Under-18 sign-up is paused until guardians can really be reached (UX spec
     # v1.1, D1). The rule bites when a date of birth makes the player under 18.
+    # Stage 7f: a date of birth is set once. Changing it later would let a
+    # player step around the under-18 rules (guardian approval, no games
+    # without a yes), so the app shows it locked and the server enforces it.
+    # Sending the same date again is fine (an old app saving every field).
+    if "birth_date" in values:
+        saved = store.get_profile(user["id"])["birth_date"]
+        if saved is not None and values["birth_date"] != saved:
+            raise HTTPException(409, BIRTH_DATE_LOCKED)
     if values.get("birth_date") is not None:
         age = store.age_on(values["birth_date"])
         if age is not None and age < 18 and not guardian.under18_signup_allowed(user["id"]):
@@ -451,7 +466,26 @@ def my_videos(
     from . import thumbs
 
     background.add_task(thumbs.backfill, rows)
-    return [_video_view(v, str(req.base_url)) | {"postId": on_feed.get(v["id"])} for v in rows]
+    saved = store.saved_review_ids(user["id"])
+    return [
+        _video_view(v, str(req.base_url)) | {"postId": on_feed.get(v["id"]), "reviewSaved": v["id"] in saved}
+        for v in rows
+    ]
+
+
+@router.put("/videos/{video_id}/review-saved", status_code=204)
+def save_review(video_id: str, user: dict = Depends(auth.current_user)) -> None:
+    """Stage 7f: keep this review under Saved (a bookmark on Pep's feedback)."""
+    if store.get_video(user["id"], video_id) is None:
+        raise HTTPException(404, "Video not found.")
+    store.save_review(user["id"], video_id, True)
+
+
+@router.delete("/videos/{video_id}/review-saved", status_code=204)
+def unsave_review(video_id: str, user: dict = Depends(auth.current_user)) -> None:
+    if store.get_video(user["id"], video_id) is None:
+        raise HTTPException(404, "Video not found.")
+    store.save_review(user["id"], video_id, False)
 
 
 @router.post("/videos", status_code=202)
@@ -650,7 +684,9 @@ def one_video(video_id: str, req: Request, user: dict = Depends(auth.current_use
     if v is None:
         raise HTTPException(404, "Video not found.")
     kit = store.get_profile(user["id"])["settings"].get("kit")
-    return _video_view(v, str(req.base_url), full=True, kit=kit)
+    return _video_view(v, str(req.base_url), full=True, kit=kit) | {
+        "reviewSaved": video_id in store.saved_review_ids(user["id"])
+    }
 
 
 class RenameIn(Body):

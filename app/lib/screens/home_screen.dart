@@ -22,7 +22,7 @@ import 'guardian_screens.dart' show GuardianCard;
 import 'notifications_screen.dart' show NotificationsScreen;
 import 'pep_destinations.dart' show setPlan;
 import 'pep_screen.dart' show FocusScreen, NumberRow, NumberScreen, NumbersScreen, TestScreen;
-import 'pitchside_screen.dart' show AllChallengesScreen, ChallengeAura, ChallengeRecordScreen;
+import 'pitchside_screen.dart' show ChallengeAura, ChallengeRecordScreen;
 import 'profile_screen.dart' show EditProfileScreen;
 import 'review_screens.dart' show ReviewsScreen;
 import 'saved_screen.dart';
@@ -90,6 +90,9 @@ List<String> homeCardsFor(AppSettings s, String? goal) {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  /// Stage 7f: the items Home showed last time (to tell which are new).
+  Set<String> _shownIds = const {};
+
   ProgressState? progress;
   ChallengesState? challenges;
   List<FeedPost>? feed;
@@ -175,11 +178,26 @@ class _HomeScreenState extends State<HomeScreen> {
     // Stage 7e: the tiles always sit in the same places (Focus, From Pep,
     // Progress, Portfolio...), whatever the goal or a new date does to the
     // ranking. Only which tiles show changes, never where they are.
+    // Round 10 (owner: "Customise isn't synced"): the tiles kept a fixed
+    // order and ignored the order you set in Customise. Now your order wins
+    // when you've set one; otherwise the fixed places stay (Stage 7e).
+    final layouts = {for (final e in s.homeLayouts.entries) e.key: HomeLayout.fromJson(e.value)};
+    final myOrder = layoutFor(goal, layouts: layouts, legacy: s.settings.homeCards)?.order ?? const <String>[];
+    final tileOrder = myOrder.isEmpty
+        ? _tileOrder
+        : ([..._tileOrder]..sort((x, y) {
+            int at(String k) => myOrder.contains(k) ? myOrder.indexOf(k) : 1000 + _tileOrder.indexOf(k);
+            return at(x).compareTo(at(y));
+          }));
     final tiles = <Widget>[
-      for (final k in _tileOrder)
-        if (ids.contains(k) && !(bigPortfolio && k == HomeCard.portfolio)) ...[cards.mini(k, starter: plan.starters.contains(k))].whereType<Widget>(),
+      for (final k in tileOrder)
+        // Explore: Saved takes Progress's place (Stage 7f).
+        if (ids.contains(k) && !(bigPortfolio && k == HomeCard.portfolio) && !(goal == 'looking' && k == HomeCard.progress)) ...[cards.mini(k, starter: plan.starters.contains(k))].whereType<Widget>(),
     ];
-    final rest = [for (final k in ids) if (!_tileOrder.contains(k) && k != HomeCard.portfolio) k];
+    // Stage 7f: nothing twice. The focus card at the top already leads into
+    // today's session, so the session card doesn't follow it here.
+    final carried = plan.primary == HomeCard.focus && cards.focusSession() != null;
+    final rest = [for (final k in ids) if (!_tileOrder.contains(k) && k != HomeCard.portfolio && !(carried && k == HomeCard.session)) k];
     final game = <Widget>[
       if (tiles.isNotEmpty || bigPortfolio || rest.isNotEmpty) BLab('Your game', link: 'Customise', onLink: () => _go(const CustomiseHomeScreen())),
       // Dated and team things first (a session, the countdown, your team):
@@ -218,7 +236,8 @@ class _HomeScreenState extends State<HomeScreen> {
       if (plan.explore.contains(HomeCard.nearby))
         for (final game in g.where((x) => !(shown.contains(HomeCard.nearby) && x == g.first) && !(shown.contains(HomeCard.game) && x.id == cards.myGame?.id)).take(3))
           CompactGameCard(game: game, onTap: () => _go(GameScreen(game: game))),
-      if (c != null && plan.explore.contains(HomeCard.challenge))
+      // The fun ones stay in Play even when this week's is the top card.
+      if (c != null && (plan.explore.contains(HomeCard.challenge) || shown.contains(HomeCard.challenge)))
         for (final (i, f) in c.fun.take(3).indexed)
           AuraCard(
             aura: Modules.challengeAt(i + 1),
@@ -257,7 +276,8 @@ class _HomeScreenState extends State<HomeScreen> {
   DateTime? picked;
   void _pick(DateTime d) => setState(() => picked = d);
 
-  void _go(Widget page) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => page)).then((_) => _load());
+  // Stage 7f: cards grow into their page (and shrink back into the card).
+  void _go(Widget page) => openPage<void>(context, page).then((_) => _load());
 
   /// Greeting, your name, and the settings and bell buttons (canvas Home top).
   Widget _top(AppState s, String name, {bool welcome = false}) => Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
@@ -339,6 +359,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ? false
               : null,
       hasFeedback: ready != null,
+      newReview: ready != null && s.isNewReview(ready),
       measurements: p?.numbers.length ?? 0,
       videos: s.videos.length,
       saved: saved?.length ?? 0,
@@ -364,20 +385,38 @@ class _HomeScreenState extends State<HomeScreen> {
       // Your video's progress: uploading, Pep watching, ready (it changes by itself).
       if (s.queue.active.isNotEmpty || s.videos.any((v) => v.processing) || s.doneToShow != null) const UploadsCard(),
       // One next action.
-      if (!_loaded)
-        const Skeleton(height: 260, radius: Tk.rCard)
-      else ...[
-        // Section headings (Stage 7b), except where the card has its own
-        // (rows of videos, your progress).
-        if (plan.primary != null)
-          KeyedSubtree(key: TourKeys.road, child: cards.primary(plan.primary!))
-        else
-          KeyedSubtree(key: TourKeys.road, child: cards.fallback(goal)),
-      ],
+      // Stage 7f: the placeholder fades into the top card (same slot, same
+      // key), instead of cutting over.
+      // A new top card (goal or date changed) cross-fades the same way.
+      // Stage 7f: Explore has no top card; it opens on Pitchside.
+      if (!(_loaded && plan.primary == null && goal == 'looking'))
+      KeyedSubtree(
+        key: TourKeys.road,
+        child: Reveal(
+          loading: !_loaded,
+          contentKey: '${plan.primary ?? 'first-step'}|$goal',
+          skeleton: const Skeleton(height: 260, radius: Tk.rCard),
+          child: !_loaded ? const SizedBox() : (plan.primary != null ? cards.primary(plan.primary!) : cards.fallback(goal)),
+        ),
+      ),
       // Round 7: the sections under the top card, in a fixed shape. The
       // goal only decides which sits higher (widgets/home_parts.dart).
       if (_loaded) ..._sections(s, plan, cards, goal),
     ];
+    // What each item is, for its key: its own key, a heading's words, or
+    // its kind (numbered when there are several of a kind).
+    final seen = <String, int>{};
+    final ids = [
+      for (final c in children)
+        (() {
+          final base = c.key != null ? '${c.key}' : (c is BLab ? 'BLab:${c.text}' : '${c.runtimeType}');
+          final n = seen[base] = (seen[base] ?? -1) + 1;
+          return '$base#$n';
+        })(),
+    ];
+    if (_loaded) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _shownIds = ids.toSet());
+    }
     return Scaffold(
       body: SafeArea(
         bottom: false,
@@ -392,10 +431,21 @@ class _HomeScreenState extends State<HomeScreen> {
               // One spacing rule (Stage 7c): a heading sits 10 under the
               // section before it plus its own 10 (so 28 between sections),
               // and its content 10 under it; cards in a section 12 apart.
-              for (final (i, c) in children.indexed) ...[
-                if (i > 0) SizedBox(height: c is BLab ? 18 : (children[i - 1] is BLab ? 10 : 12)),
-                FadeInUp(index: i, child: c),
-              ],
+              // Stage 7f: every item keeps a stable key (what it is, not
+              // where it is), so when the goal or layout changes the items
+              // that stay keep their state and place (a playing reel keeps
+              // playing) and only new ones animate in.
+              for (final (i, c) in children.indexed)
+                KeyedSubtree(
+                  key: ValueKey(ids[i]),
+                  child: SettleIn(
+                    animate: _shownIds.isNotEmpty && !_shownIds.contains(ids[i]),
+                    child: Padding(
+                      padding: EdgeInsets.only(top: i == 0 ? 0 : (c is BLab ? 18 : (children[i - 1] is BLab ? 10 : 12))),
+                      child: FadeInUp(index: i, child: c),
+                    ),
+                  ),
+                ),
             ],
           ),
         ),
@@ -434,6 +484,15 @@ class _HomeCards {
       };
 
   /// The big card for the one next action.
+  /// Today's Pep session, not done yet, while it isn't a rest or a hurt day:
+  /// the session the focus card leads into (Stage 7f).
+  WeekItem? focusSession() {
+    final w = s.week;
+    if (w == null || const ['pain', 'injured'].contains(s.health?.status ?? w.health)) return null;
+    final it = w.todayDay?.items.where((i) => i.kind == 'pep' && i.mode != 'rest' && i.status != 'done').firstOrNull;
+    return it;
+  }
+
   Widget primary(String card) {
     final p = h.progress;
     switch (card) {
@@ -491,7 +550,14 @@ class _HomeCards {
       }
       case HomeCard.focus: {
         final f = h.focus!.focus.first;
-        return _FocusHero(item: f, onTap: () => _go(const FocusScreen()));
+        // Stage 7f: today's Pep session trains this focus, so the top card
+        // carries it (and Your game doesn't show it again): play starts it.
+        final today = focusSession();
+        return _FocusHero(
+          item: f,
+          session: today,
+          onTap: today == null ? () => _go(const FocusScreen()) : () => _go(SessionScreen(sessionKey: today.id)),
+        );
       }
       case HomeCard.week: {
         return WeekCard(week: s.week!, picked: h.picked, onPick: h._pick);
@@ -507,11 +573,13 @@ class _HomeCards {
           aura: Aura.pep,
           big: true,
           image: v.thumbnailUrl,
-          icon: 'eye2',
+          icon: 'pep',
           label: s.isNewReview(v) ? 'Review ready' : 'Latest from Pep',
           title: v.displayTitle,
-          body: Text(v.reviewNote ?? 'I watched it. Your tips are ready.', style: const TextStyle(fontSize: 14, height: 1.45)),
-          trailing: GlassButton(icon: 'chevron', label: 'Open the review', size: 48, onTap: () => _go(VideoScreen(videoId: v.id))),
+          // Stage 7f: Pep's line under the title, and one full-width
+          // button at the bottom, like "Film your go" on the challenge.
+          sub: v.reviewNote ?? 'I watched it. Your tips are ready.',
+          body: WideCardButton('Check it out', onTap: () => _go(VideoScreen(videoId: v.id))),
           onTap: () => _go(VideoScreen(videoId: v.id)),
         );
       }
@@ -519,6 +587,7 @@ class _HomeCards {
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           BLab('Your progress', link: 'See all', onLink: () => _go(const NumbersScreen())),
           Panel(
+            flat: true,
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
             child: Column(children: [
               for (final (i, n) in p!.numbers.take(3).indexed)
@@ -528,20 +597,23 @@ class _HomeCards {
         ]);
       }
       case HomeCard.challenge: {
-        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          BLab('Challenges', link: 'See all', onLink: () => _go(const AllChallengesScreen())),
-          ChallengeAura(
+        // Stage 7f: the top card is always a Feature, the big size.
+        return ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: CardSize.feature),
+          child: ChallengeAura(
             challenge: h.challenges!.thisWeek,
             label: 'Challenge of the week',
+            big: true,
+            wide: true,
             onTap: () => _go(ChallengeRecordScreen(challenge: h.challenges!.thisWeek)),
           ),
-        ]);
+        );
       }
       case HomeCard.community: {
         return ReelsRow(title: 'Worth a watch', posts: h.feed!, onSeeAll: () => _tab(1));
       }
       case HomeCard.saved: {
-        return ReelsRow(title: 'Saved', posts: h.saved!, onSeeAll: () => _go(const SavedScreen()));
+        return ReelsRow(title: 'Saved', posts: h.saved!, isFeed: false, onSeeAll: () => _go(const SavedScreen()));
       }
       case HomeCard.videos: {
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -573,7 +645,7 @@ class _HomeCards {
     if (goal == 'improve' || const ['better', 'push', 'school', 'academy', 'standout'].contains(b)) {
       return PhotoActivityCard(
         photo: Modules.photos['training'],
-        height: 200,
+        height: CardSize.feature,
         eyebrow: 'First step',
         title: 'Show Pep how you play',
         details: const [('camera', 'Send one short video'), ('target', 'Pep picks your focus')],
@@ -585,7 +657,7 @@ class _HomeCards {
     if (goal == 'play' || b == 'fun') {
       return PhotoActivityCard(
         photo: Modules.photos['pitch'],
-        height: 200,
+        height: CardSize.feature,
         eyebrow: 'First step',
         title: 'Find your game',
         details: const [('pin', 'Games and pitches near you'), ('trophy', 'Challenges to try')],
@@ -596,7 +668,7 @@ class _HomeCards {
     }
     return PhotoActivityCard(
       photo: Modules.photos['match'],
-      height: 200,
+      height: CardSize.feature,
       eyebrow: 'Pitchside',
       title: 'Have a look on Pitchside',
       details: const [('play', 'Videos from players your age'), ('trophy', 'Challenges')],
@@ -833,7 +905,7 @@ class _HomeCards {
         return (wide) => VisualTile(
               wide: wide,
               compact: !wide,
-              icon: 'eye2',
+              icon: 'pep',
               colour: VisualTile.feedback,
               // Pep's own card: his face, in his colour.
               pep: s.isNewReview(v) ? PepMood.excited : PepMood.happy,
@@ -921,7 +993,7 @@ class _HomeCards {
       case HomeCard.feedback:
         final done = s.videos.where((v) => v.status == 'READY' && v.reviewNote != null).length;
         return MiniTile(
-          icon: 'eye2',
+          icon: 'pep',
           colour: VisualTile.feedback,
           label: 'From Pep',
           value: starter || ready == null ? 'Send a video' : n(done == 0 ? 1 : done, 'video'),
@@ -945,8 +1017,8 @@ class _HomeCards {
         return MiniTile(icon: 'clip', colour: VisualTile.videos, label: 'Videos', value: k == 0 ? 'Add one' : n(k, 'video'), onTap: k == 0 ? () => openUpload(context) : () => _go(const VideosScreen()));
       case HomeCard.saved:
         final k = h.saved?.length ?? 0;
-        if (k == 0) return null;
-        return MiniTile(icon: 'bookmark', colour: VisualTile.dates, label: 'Saved', value: n(k, 'video'), onTap: () => _go(const SavedScreen()));
+        if (k == 0 && !starter) return null;
+        return MiniTile(icon: 'bookmark', colour: VisualTile.dates, label: 'Saved', value: k == 0 ? 'Save from the feed' : n(k, 'video'), onTap: () => _go(const SavedScreen()));
     }
     return null;
   }
@@ -975,7 +1047,7 @@ class _HomeCards {
   }
 
   ({String icon, Color colour, String title, String sub, VoidCallback go})? _starterRow(String id) => switch (id) {
-        HomeCard.community => (icon: 'play', colour: Tk.blue, title: 'Pitchside', sub: 'See what other players are posting', go: () => _tab(1)),
+        HomeCard.community => (icon: 'pitch', colour: Tk.blue, title: 'Pitchside', sub: 'See what other players are posting', go: () => _tab(1)),
         HomeCard.nearby => (icon: 'pin', colour: Tk.blue, title: 'Games near you', sub: 'None coming up yet', go: () => _tab(1)),
         _ => null,
       };
@@ -1075,7 +1147,7 @@ class _HomeCards {
       case HomeCard.community: {
         final f = h.feed;
         if (f == null || f.isEmpty) return null;
-        return (icon: 'play', colour: Tk.blue, title: 'Worth a watch', sub: 'New videos on Pitchside', go: () => _tab(1));
+        return (icon: 'pitch', colour: Tk.blue, title: 'Worth a watch', sub: 'New videos on Pitchside', go: () => _tab(1));
       }
       case HomeCard.saved: {
         final f = h.saved;
@@ -1107,20 +1179,29 @@ class _HomeCards {
 
 /// The skill being worked on, as the next action (Steady, Trial-ready).
 class _FocusHero extends StatelessWidget {
-  const _FocusHero({required this.item, required this.onTap});
+  const _FocusHero({required this.item, required this.onTap, this.session});
 
   final AreaLine item;
   final VoidCallback onTap;
 
-  // Round 7: the focus on a photo, like every other top card.
+  /// Today's Pep session for this focus, when there is one.
+  final WeekItem? session;
+
+  // Round 7: the focus on a photo, like every other top card. Stage 7f: a
+  // Feature card (the big size, as the game and today cards), and with
+  // today's session folded in: one card, not two of the same thing.
   @override
   Widget build(BuildContext context) => PhotoActivityCard(
         photo: Modules.photoFor(item.name),
-        eyebrow: "THIS WEEK'S FOCUS",
+        height: CardSize.feature,
+        eyebrow: session == null ? "THIS WEEK'S FOCUS" : "TODAY · THIS WEEK'S FOCUS",
         title: item.name,
-        details: [('chart', item.trendWords)],
+        details: [
+          if (session != null) ('clock', '${session!.durationMin ?? 30} min session'),
+          ('chart', item.trendWords),
+        ],
         icon: 'play',
-        actionLabel: 'Open my focus',
+        actionLabel: session == null ? 'Open my focus' : "Start today's session",
         onTap: onTap,
       );
 }
@@ -1293,9 +1374,9 @@ class TodayHero extends StatelessWidget {
         child: ClipRRect(
           borderRadius: BorderRadius.circular(Tk.rCard),
           child: SizedBox(
-            height: 320,
+            height: CardSize.feature,
             child: Stack(fit: StackFit.expand, children: [
-              Image.asset(photo, fit: BoxFit.cover),
+              Parallax(child: Image.asset(photo, fit: BoxFit.cover)),
               const DecoratedBox(
                 decoration: BoxDecoration(
                   gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, stops: [0, .45, 1], colors: [Color(0x55000000), Color(0x22000000), Color(0xDD000000)]),
@@ -1377,9 +1458,9 @@ extension on TodayHero {
         child: ClipRRect(
           borderRadius: BorderRadius.circular(Tk.rCard),
           child: SizedBox(
-            height: 320,
+            height: CardSize.feature,
             child: Stack(fit: StackFit.expand, children: [
-              Image.asset(Modules.photos[match ? 'match' : 'training']!, fit: BoxFit.cover),
+              Parallax(child: Image.asset(Modules.photos[match ? 'match' : 'training']!, fit: BoxFit.cover)),
               const DecoratedBox(
                 decoration: BoxDecoration(
                   gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, stops: [0, .45, 1], colors: [Color(0x55000000), Color(0x22000000), Color(0xDD000000)]),
@@ -1443,9 +1524,9 @@ class _NextGameHero extends StatelessWidget {
       child: ClipRRect(
         borderRadius: BorderRadius.circular(Tk.rCard),
         child: SizedBox(
-          height: 300,
+          height: CardSize.feature,
           child: Stack(fit: StackFit.expand, children: [
-            Image.asset(Modules.photos['pitch']!, fit: BoxFit.cover),
+            Parallax(child: Image.asset(Modules.photos['pitch']!, fit: BoxFit.cover)),
             const DecoratedBox(
               decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x44000000), Color(0xDD000000)])),
             ),
@@ -1491,7 +1572,11 @@ class WeekCard extends StatelessWidget {
     final day = week.days.where((d) => DateUtils.isSameDay(d.date, sel)).firstOrNull ?? week.days.first;
     final (item, kind) = _todayItem(week, day: day);
     void go(Widget p) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => p));
-    final canStart = item != null && item.isPep && item.mode != 'rest' && item.status == 'planned' && !day.date.isBefore(week.today);
+    // Stage 7f: Start only on the day itself. A later day's session can be
+    // looked at (tap the row) but not started; a done one can be opened
+    // again to see what you did.
+    final canStart = item != null && item.isPep && item.mode != 'rest' && item.status == 'planned' && day.isToday;
+    final canOpen = item != null && item.isPep && item.mode != 'rest' && !canStart;
     return Panel(
       padding: const EdgeInsets.all(18),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -1542,13 +1627,16 @@ class WeekCard extends StatelessWidget {
             ),
         ]),
         const SizedBox(height: 12),
-        Container(
+        Pressable(
+          onTap: canOpen ? () => go(SessionScreen(sessionKey: item.id)) : null,
+          semanticLabel: canOpen ? 'Open ${item.title}' : null,
+          child: Container(
           constraints: const BoxConstraints(minHeight: 72),
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(color: const Color(0xFF1A1A1A), borderRadius: BorderRadius.circular(Tk.rTile)),
           child: Row(children: [
             if (item == null || kind == 'rest')
-              Container(width: 48, height: 48, decoration: GlassCircle.decoration, child: const Center(child: TIcon('clock', size: 20, color: Tk.muted)))
+              Container(width: 48, height: 48, decoration: JobCircle.of(Tk.grey), child: Center(child: TIcon('clock', size: 20, color: JobCircle.on(Tk.grey))))
             else
               ClipOval(child: SizedBox(width: 48, height: 48, child: Image.asset(Modules.photoFor(item.title), fit: BoxFit.cover))),
             const SizedBox(width: 12),
@@ -1576,8 +1664,11 @@ class WeekCard extends StatelessWidget {
                 TIcon('check', size: 14, color: a.main, stroke: 6),
                 const SizedBox(width: 6),
                 Text('Done', style: TextStyle(fontSize: 13, color: a.main)),
-              ]),
+              ])
+            else if (canOpen)
+              const TIcon('chevron', size: 16, color: Tk.muted),
           ]),
+        ),
         ),
         if (week.health != 'fine') ...[
           const SizedBox(height: 12),
@@ -1756,9 +1847,15 @@ class _BigRing extends StatelessWidget {
       child: Column(children: [
         SizedBox.square(
           dimension: 84,
-          child: CustomPaint(
-            painter: _RingPainter(colour: colour, value: r.planned == 0 ? 0 : r.done / r.planned, width: 9),
-            child: Center(child: Text('${r.done}/${r.planned}', style: TType.rowTitle.copyWith(fontSize: 17, color: Tk.ink))),
+          // Stage 7f: the ring fills from empty the first time, then moves
+          // to each new value (a session done) instead of jumping.
+          child: GrowTo(
+            value: r.planned == 0 ? 0 : r.done / r.planned,
+            fromZero: true,
+            builder: (_, v) => CustomPaint(
+              painter: _RingPainter(colour: colour, value: v, width: 9),
+              child: Center(child: Text('${r.done}/${r.planned}', style: TType.rowTitle.copyWith(fontSize: 17, color: Tk.ink))),
+            ),
           ),
         ),
         const SizedBox(height: 8),
@@ -1903,7 +2000,7 @@ class _CustomiseHomeScreenState extends State<CustomiseHomeScreen> {
               Text(info.$2, style: bNote),
             ]),
           ),
-          Switch(value: isOn, onChanged: (v) => set(v ? [...on, id] : on.where((c) => c != id).toList())),
+          BSwitch(value: isOn, onChanged: (v) => set(v ? [...on, id] : on.where((c) => c != id).toList())),
         ]),
       );
       // Hold anywhere on the card to pick it up (or drag the grip straight away).
@@ -1915,12 +2012,32 @@ class _CustomiseHomeScreenState extends State<CustomiseHomeScreen> {
       title: 'Customise home',
       sub: 'Pep picks the top card. Your order sets the cards under it, and a card shows when there is something in it. Each goal keeps its own Home.',
       children: [
-        const BLab('On your home'),
+        const BLab('On your home', list: true),
         ReorderableListView(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
           buildDefaultDragHandles: false,
-          proxyDecorator: (child, _, __) => Material(color: Colors.transparent, child: child),
+          // Stage 7f: the card you hold lifts a little (bigger, a soft
+          // shadow) and you feel it pick up and drop.
+          onReorderStart: (_) => Haptic.confirm(),
+          onReorderEnd: (_) => Haptic.tick(),
+          proxyDecorator: (child, _, lift) => AnimatedBuilder(
+            animation: lift,
+            child: child,
+            builder: (_, child) {
+              final t = Motion.arrive.transform(lift.value);
+              return Transform.scale(
+                scale: 1 + .03 * t,
+                child: Material(
+                  color: Colors.transparent,
+                  elevation: 10 * t,
+                  shadowColor: Colors.black,
+                  borderRadius: BorderRadius.circular(Tk.rCard),
+                  child: child,
+                ),
+              );
+            },
+          ),
           onReorder: (from, to) {
             final list = [...on];
             final item = list.removeAt(from);
@@ -1930,11 +2047,11 @@ class _CustomiseHomeScreenState extends State<CustomiseHomeScreen> {
           children: [for (final (i, id) in on.indexed) row(id, isOn: true, index: i)],
         ),
         if (off.isNotEmpty) ...[
-          const BLab('Switched off'),
+          const BLab('Switched off', list: true),
           Column(children: [for (final id in off) row(id, isOn: false)]),
         ],
         if (cfg?.card(HomeCard.trial) != Prominence.off) ...[
-          const BLab('Countdown'),
+          const BLab('Countdown', list: true),
           Panel(flat: true, 
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
             child: BRow(

@@ -21,7 +21,11 @@ import 'ds.dart';
 /// The "…" button opens the same menu as the feed (save, report, take your
 /// own post down), so it is never a dead control.
 class ReelsRow extends StatefulWidget {
-  const ReelsRow({super.key, required this.title, required this.posts, this.onSeeAll, this.link = 'See all'});
+  const ReelsRow({super.key, required this.title, required this.posts, this.onSeeAll, this.link = 'See all', this.isFeed = true});
+
+  /// These videos come from the feed (open them in the full feed). Saved
+  /// videos are only yours, so they open as their own list.
+  final bool isFeed;
 
   /// The link's words ("Feed" on Pitchside, Stage 7c).
   final String link;
@@ -66,7 +70,9 @@ class _ReelsRowState extends State<ReelsRow> {
   Widget build(BuildContext context) {
     final posts = widget.posts, title = widget.title, link = widget.link, onSeeAll = widget.onSeeAll;
     final heightOf = ReelsRow.heightOf;
-    void open(int i) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => FeedScreen(posts: posts, startAt: i)));
+    // Stage 7f: a tapped video opens the real feed there, with every feed
+    // feature (For you, Following), not a bare list of these videos.
+    void open(int i) => openPage<void>(context, FeedScreen(posts: posts, startAt: i, isFeed: widget.isFeed));
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       BLab(title, link: link, onLink: onSeeAll ?? () => open(0)),
       const SizedBox(height: 10),
@@ -117,7 +123,7 @@ class ReelCard extends StatelessWidget {
                 color: Tk.card,
                 child: p.thumbnailUrl == null
                     ? const Center(child: TIcon('play', size: 28, color: Tk.muted))
-                    : Image.network(p.thumbnailUrl!, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox()),
+                    : netImage(p.thumbnailUrl!, fit: BoxFit.cover, decodeWidth: 420, errorBuilder: (_, __, ___) => const SizedBox()),
               ),
               if (preview && !Motion.reduced(context)) ReelPreview(url: p.videoUrl),
               // A shade at the top and the bottom only, so the words read and
@@ -159,15 +165,19 @@ class ReelCard extends StatelessWidget {
                   ]),
                   const SizedBox(height: 8),
                   Row(children: [
+                    // Round 10: the photo fills the whole circle; the white
+                    // ring is drawn ON TOP (foregroundDecoration), so it no
+                    // longer pushes the photo in and leaves a coloured gap.
                     Container(
                       width: 24,
                       height: 24,
                       alignment: Alignment.center,
                       clipBehavior: Clip.antiAlias,
-                      decoration: BoxDecoration(color: context.accent.main, shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 1.5)),
+                      decoration: BoxDecoration(color: context.accent.main, shape: BoxShape.circle),
+                      foregroundDecoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 1.5)),
                       // An adult's photo (Stage 7d); under 18, initials only (the server decides).
                       child: p.author.photoUrl != null
-                          ? Image.network(p.author.photoUrl!, width: 24, height: 24, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Text(initial, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Tk.bg)))
+                          ? SizedBox.expand(child: netImage(p.author.photoUrl!, decodeWidth: 96, fit: BoxFit.cover, errorBuilder: (_, __, ___) => Center(child: Text(initial, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Tk.bg)))))
                           : Text(initial, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Tk.bg)),
                     ),
                     const SizedBox(width: 6),
@@ -281,7 +291,9 @@ class _ReelPreviewState extends State<ReelPreview> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final on = TickerMode.of(context) && (ModalRoute.of(context)?.isCurrent ?? true);
+    // Stage 7f: a sheet or menu over Home doesn't stop the preview; only a
+    // whole page on top (or another tab) does.
+    final on = TickerMode.of(context) && !coveredByPage(context);
     if (on == _onScreen) return;
     _onScreen = on;
     final c = _c;

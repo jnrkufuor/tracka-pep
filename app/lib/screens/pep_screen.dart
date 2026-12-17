@@ -263,11 +263,11 @@ class _PepScreenState extends State<PepScreen> {
     // Pep's own colour. No video yet: Pep himself in the glass.
     final latest = ready.firstOrNull;
     final feedback = PepDoor(
-      icon: 'eye2',
+      icon: 'pep',
       colour: VisualTile.feedback,
       pep: latest == null && watching == 0 ? PepMood.asking : (latest != null && s.isNewReview(latest) ? PepMood.excited : null),
       eyebrow: watching > 0 ? 'Pep is watching' : (latest == null ? 'Pep watches' : (s.isNewReview(latest) ? 'Review ready' : 'Reviewed')),
-      title: 'Video feedback',
+      title: 'Feedback',
       sub: watching > 0 ? 'Pep is watching $watching' : (ready.isEmpty ? 'Send Pep a video' : '${ready.length} ${ready.length == 1 ? 'review' : 'reviews'} · ${ready.first.displayTitle}'),
       status: ready.isNotEmpty && s.isNewReview(ready.first)
           ? TileStatus.fresh
@@ -304,6 +304,10 @@ class _PepScreenState extends State<PepScreen> {
       _header(s, mood, line),
       // In pain: rest is the next step, not training (spec §7, health first).
       if (hurt) _restFirst() else nextCard,
+      // Round 11: every section on the overview has a label, the same way
+      // the Casual page does, so it reads: next, your four pages, your date,
+      // your profile, your body.
+      const BLab('Your training'),
       Column(children: [
         for (var r = 0; r < 4; r += 2)
           Padding(
@@ -320,7 +324,8 @@ class _PepScreenState extends State<PepScreen> {
       // Trial-ready: the date, or a way to add one (spec §5).
       // Improve my game: a trial or match date is optional, and adding one
       // turns the plan towards it (goal_config.dart, _improve).
-      if (goal == 'school' || cfg.id == 'improve')
+      if (goal == 'school' || cfg.id == 'improve') ...[
+        const BLab('Working towards', list: true),
         Panel(flat: true, 
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
           child: BRow(
@@ -337,6 +342,7 @@ class _PepScreenState extends State<PepScreen> {
             onTap: () => showCountdownSheet(context).then((_) => _load()),
           ),
         ),
+      ],
       // Pathway and Get discovered: profile preparation, kept apart from how
       // well you play.
       // Round 5: the section shows only while something is left to do, and
@@ -352,6 +358,7 @@ class _PepScreenState extends State<PepScreen> {
           'week': () => _go(const MyPlanScreen()),
         }),
       ],
+      const BLab('Your body', list: true),
       _healthRow(s),
       const InfoNote(InfoNote.pep),
     ];
@@ -378,10 +385,10 @@ class _PepScreenState extends State<PepScreen> {
     final tiles = <Widget Function(bool wide)>[
         (wide) => PepDoor(
               wide: wide,
-              icon: 'eye2',
+              icon: 'pep',
               colour: VisualTile.feedback,
               eyebrow: ready.isEmpty ? 'From Pep' : (s.isNewReview(ready.first) ? 'Review ready' : 'Reviewed'),
-              title: 'Video feedback',
+              title: 'Feedback',
               sub: '',
               fresh: ready.isNotEmpty && s.isNewReview(ready.first),
               status: ready.isEmpty ? TileStatus.empty : (s.isNewReview(ready.first) ? TileStatus.fresh : TileStatus.some),
@@ -391,8 +398,9 @@ class _PepScreenState extends State<PepScreen> {
               wide: wide,
               icon: 'chart',
               colour: VisualTile.progress,
-              eyebrow: 'Results',
-              title: 'Your results',
+              // Stage 7f: not "Results / Your results" (said twice).
+              eyebrow: nums.isEmpty ? 'Nothing yet' : 'Latest',
+              title: 'Progress',
               sub: '',
               status: nums.isEmpty ? TileStatus.empty : TileStatus.some,
               onTap: () => _go(const NumbersScreen()),
@@ -401,20 +409,7 @@ class _PepScreenState extends State<PepScreen> {
     return [
       _header(s, mood, discover ? 'Your profile is yours. I can add feedback and timed tests if you want them.' : "I'm here when you want me. No plan, no pressure."),
       if (hurt) _restFirst(),
-      // Round 5: three clear sections (what Pep gave you, what you can ask
-      // for, your body), then the plan offer, instead of a mixed list.
-      const BLab('From Pep'),
-      TileGrid(tiles: tiles),
-      const BLab('Ask Pep'),
-      Panel(flat: true,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
-        child: Column(children: [
-          for (final (k, (icon, colour, title, sub, go)) in rows.indexed)
-            BRow(icon: icon, iconColor: colour, title: title, sub: sub, chevron: true, divider: k < rows.length - 1, onTap: go),
-        ]),
-      ),
-      const BLab('Your body'),
-      _healthRow(s),
+      // Stage 7f: the plan offer first (owner), then what Pep gave you.
       BPepNote(
         mood: PepMood.asking,
         title: 'Want a training plan?',
@@ -424,6 +419,21 @@ class _PepScreenState extends State<PepScreen> {
         chip: 'Turn on a plan',
         onTap: () => setPlan(context, on: true),
       ),
+
+      // Round 5: three clear sections (what Pep gave you, what you can ask
+      // for, your body), then the plan offer, instead of a mixed list.
+      const BLab('From Pep'),
+      TileGrid(tiles: tiles),
+      const BLab('Ask Pep', list: true),
+      Panel(flat: true,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+        child: Column(children: [
+          for (final (k, (icon, colour, title, sub, go)) in rows.indexed)
+            BRow(icon: icon, iconColor: colour, title: title, sub: sub, chevron: true, divider: k < rows.length - 1, onTap: go),
+        ]),
+      ),
+      const BLab('Your body', list: true),
+      _healthRow(s),
     ];
   }
 
@@ -464,7 +474,7 @@ class _PepScreenState extends State<PepScreen> {
       if (ready.isNotEmpty)
         PepDoor(
           wide: true,
-          icon: 'eye2',
+          icon: 'pep',
           colour: VisualTile.feedback,
           eyebrow: s.isNewReview(ready.first) ? 'Review ready' : 'Reviewed',
           title: 'Your video feedback',
@@ -486,35 +496,48 @@ class NumberRow extends StatelessWidget {
   final bool divider;
   final VoidCallback? onTap;
 
+  // Round 10 (owner: "Progress is weird, I can't figure it out"): the same
+  // row as every list. Colour icon for the area, what was measured, what
+  // changed in plain words (green when it's better, with an arrow), and the
+  // latest number on the right. The tiny two-point chart is gone: with no
+  // axis it said nothing; the full chart is one tap away.
   @override
-  Widget build(BuildContext context) => Pressable(
+  Widget build(BuildContext context) {
+    final two = n.results.length >= 2;
+    final up = two && n.better;
+    final change = !two ? 'Starting point · ${n.conditionsLabel}' : '${n.change} · ${n.conditionsLabel}';
+    return Semantics(
+      button: onTap != null,
+      label: '${n.label}: ${n.show(n.latest)} ${n.unit}. $change',
+      excludeSemantics: true,
+      child: Pressable(
         onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 12),
-          decoration: null, // Round 6: no lines in lists
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 11),
           child: Row(children: [
+            IconTile(icon: _areaIcon(n.area), size: 40),
+            const SizedBox(width: 12),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(n.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TType.rowTitle.copyWith(fontSize: 15, color: Tk.ink)),
                 const SizedBox(height: 2),
-                // One result is a starting point, not a change (spec §7).
-                Text(
-                  '${n.results.length < 2 ? 'Baseline · ${n.results.isEmpty ? '' : DateFormat('d MMM').format(n.results.last.date)}' : n.change} · ${n.conditionsLabel}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 12.5, color: n.results.length >= 2 && n.better ? Tk.green : Tk.muted),
-                ),
+                Row(children: [
+                  if (up) ...[const TIcon('up', size: 12, color: Tk.green), const SizedBox(width: 4)],
+                  Flexible(child: Text(change, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: up ? Tk.green : Tk.muted))),
+                ]),
               ]),
             ),
-            SizedBox(width: 64, height: 26, child: CustomPaint(painter: _Spark([for (final r in n.results) r.value], colour: context.accent.main, invert: n.lower))),
-            const SizedBox(width: 14),
+            const SizedBox(width: 12),
             Text.rich(TextSpan(children: [
               TextSpan(text: n.show(n.latest), style: TType.stat.copyWith(fontSize: 22, color: Tk.ink)),
               if (n.unit.isNotEmpty) TextSpan(text: ' ${n.unit}', style: const TextStyle(fontSize: 12, color: Tk.muted)),
             ])),
+            if (onTap != null) ...[const SizedBox(width: 8), const TIcon('chevron', size: 12, color: Tk.faint)],
           ]),
         ),
-      );
+      ),
+    );
+  }
 }
 
 /// A small line of results (higher is better; times are drawn upside down so
@@ -587,10 +610,13 @@ class _NumbersScreenState extends State<NumbersScreen> {
   Widget build(BuildContext context) {
     final n = nums;
     final areas = {for (final x in n ?? const <NumberSeries>[]) x.area};
+    final shown = [for (final x in n ?? const <NumberSeries>[]) if (area == 'All' || x.area == area) x];
+    final better = shown.where((x) => x.better).length;
     return BPage(
       eyebrow: 'Pep',
       title: 'Progress',
-      sub: 'What Pep has measured from your videos and tests, compared only with your own earlier results. Tap one to see every result.',
+      // Round 10: one short line on what this page is (like Schedule).
+      sub: 'Everything Pep has measured, compared only with your own earlier results.',
       children: [
         if (n == null)
           const Skeleton(height: 200)
@@ -601,25 +627,25 @@ class _NumbersScreenState extends State<NumbersScreen> {
             text: "Do a test or send a video and I'll show your first result here. One result is your starting point; with two or more you'll see how it changes.",
           )
         else ...[
-          // Many areas: a dropdown, not a row of pills (Stage 7b).
-          if (areas.length > 3)
-            DropdownField<String>(label: 'Show', options: {'All': 'All areas', for (final a in areas) a: a}, value: area, onChanged: (v) => setState(() => area = v))
-          else
-            SingleChips<String>(options: {'All': 'All', for (final a in areas) a: a}, value: area, onChanged: (v) => setState(() => area = v)),
+          // Round 10: tabs like every other page, not pills.
+          if (areas.length > 1) UnderlineTabs<String>(options: {'All': 'All', for (final a in areas) a: a}, value: area, onChanged: (v) => setState(() => area = v), scroll: areas.length > 2),
+          // The page in one line: how many results, how many are better
+          // than your first (counted, never guessed).
+          Text(
+            better == 0 ? '${shown.length} ${shown.length == 1 ? 'result' : 'results'} so far' : '$better of ${shown.length} better than your first',
+            style: TType.rowTitle.copyWith(fontSize: 16, color: better == 0 ? Tk.inkSoft : Tk.green),
+          ),
           for (final a in areas)
             if (area == 'All' || area == a) ...[
-              BLab(a),
-              Panel(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                child: Column(children: [
-                  for (final (i, x) in n.where((x) => x.area == a).indexed)
-                    NumberRow(
-                      n: x,
-                      divider: i < n.where((x) => x.area == a).length - 1,
-                      onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => NumberScreen(n: x))),
-                    ),
-                ]),
-              ),
+              BLab(a, list: true),
+              BGroup([
+                for (final (i, x) in n.where((x) => x.area == a).indexed)
+                  NumberRow(
+                    n: x,
+                    divider: i < n.where((x) => x.area == a).length - 1,
+                    onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => NumberScreen(n: x))),
+                  ),
+              ]),
             ],
           const InfoNote('Only numbers Pep measured from your videos. Nothing here is guessed.'),
         ],
@@ -667,8 +693,9 @@ class NumberScreen extends StatelessWidget {
             Text(n.lower ? 'Lower is better, so the line goes up as you get quicker.' : 'Higher is better.', style: bNote),
           ]),
         ),
-        const BLab('Every result'),
+        const BLab('Every result', list: true),
         Panel(
+          flat: true,
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
           child: Column(children: [
             for (final r in list)
@@ -825,90 +852,86 @@ class _FocusScreenState extends State<FocusScreen> {
       _ => 'Next test',
     };
     void go(Widget p) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => p));
-    final pos = s.me?.profile.positions.firstOrNull;
     // Round 7: one skill at a time, on a photo, with its growth and one
     // line of why. The details sit behind three chips; the second focus is
     // one row.
     final first = v.focus.firstOrNull;
     final second = v.focus.length > 1 ? v.focus[1] : null;
+    // Round 10 (owner: "you don't know what you're looking at, or what to
+    // do"): one short line on what the page is, then three plain steps in
+    // order. What you're working on → how to check it → about the skill.
+    // What comes after, and the links, sit at the end.
     return BPage(
       eyebrow: 'Pep',
       title: 'My focus',
+      sub: 'The skill Pep has you working on now, and how to check it.',
       children: [
         if (first == null)
           const BPepNote(mood: PepMood.watching, text: "I couldn't load your focus. Pull down to try again.")
         else ...[
-          _FocusHero(item: first, why: _whyNow(first.reason, pos).replaceFirst('Why now: ', '')),
+          const BLab('Working on now', list: true),
+          _FocusHero(item: first),
+        ],
+        if (v.nextTest != null) ...[
+          BLab(testLabel == 'Next test' ? "Check how you're doing" : testLabel, list: true),
+          NextTestCard(test: v.nextTest!, onTap: () => go(TestScreen(drill: v.nextTest!.drill, name: v.nextTest!.name))),
+        ],
+        if (first != null) ...[
+          const BLab('About this skill', list: true),
           _FocusChips(item: first),
         ],
         if (second != null) ...[
-          const BLab('Next up'),
-          Panel(
-            flat: true,
-            padding: EdgeInsets.zero,
-            child: BRow(
-              icon: _areaIcon(second.group),
-              title: second.name,
-              sub: '${second.trendWords} · ${_whyNow(second.reason, pos).replaceFirst('Why now: ', '').replaceAll('.', '')}',
-              divider: false,
-            ),
-          ),
-        ],
-        if (v.nextTest != null) ...[
-          BLab(testLabel),
-          NextTestCard(test: v.nextTest!, onTap: () => go(TestScreen(drill: v.nextTest!.drill, name: v.nextTest!.name))),
+          const BLab('After this', list: true),
+          BGroup([
+            BRow(icon: _areaIcon(second.group), title: second.name, sub: second.trendWords, divider: false),
+          ]),
         ],
         // Results live in Progress, the skill list in Me: linked, not copied.
-        Panel(flat: true, 
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
-          child: Column(children: [
-            BRow(icon: 'chart', iconColor: Tk.gold, title: 'Your results', sub: 'Every test and measurement, in Progress', chevron: true, onTap: () => go(const NumbersScreen())),
-            BRow(
-              icon: 'you',
-              title: 'All your skills',
-              sub: 'What Pep has seen so far, on your profile',
-              chevron: true,
-              divider: false,
-              onTap: () {
-                Navigator.of(context).popUntil((r) => r.isFirst);
-                s.openTab(3);
-              },
-            ),
-          ]),
-        ),
+        const BLab('More', list: true),
+        BGroup([
+          BRow(icon: 'chart', iconColor: Tk.gold, title: 'Progress', sub: 'Everything Pep has measured', chevron: true, onTap: () => go(const NumbersScreen())),
+          BRow(
+            icon: 'you',
+            title: 'All your skills',
+            sub: 'What Pep has seen so far, on your profile',
+            chevron: true,
+            divider: false,
+            onTap: () {
+              Navigator.of(context).popUntil((r) => r.isFirst);
+              s.openTab(3);
+            },
+          ),
+        ]),
       ],
     );
   }
 }
 
-/// The focus skill on a photo (Round 7): growth bars, the name, one line of why.
+/// The focus skill on a photo (Round 7; Stage 7f: just a quiet label and
+/// the name at the bottom, nothing else on the picture).
 class _FocusHero extends StatelessWidget {
-  const _FocusHero({required this.item, required this.why});
+  const _FocusHero({required this.item});
 
   final AreaLine item;
-  final String why;
 
   @override
   Widget build(BuildContext context) => ClipRRect(
         borderRadius: BorderRadius.circular(Tk.rCard),
-        // At least 250 tall; grows with large text rather than overflowing.
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 250),
-          child: Stack(children: [
-            Positioned.fill(child: Image.asset(Modules.photoFor(item.name), fit: BoxFit.cover, errorBuilder: (_, __, ___) => const ColoredBox(color: Tk.card))),
-            const Positioned.fill(
-              child: DecoratedBox(
-                decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0x1A000000), Color(0xD9000000)])),
-              ),
+        child: SizedBox(
+          height: 250,
+          child: Stack(fit: StackFit.expand, children: [
+            Parallax(child: Image.asset(Modules.photoFor(item.name), fit: BoxFit.cover, errorBuilder: (_, __, ___) => const ColoredBox(color: Tk.card))),
+            const DecoratedBox(
+              decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, stops: [.35, 1], colors: [Color(0x00000000), Color(0xE6000000)])),
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 90, 16, 16),
-              child: Column(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.end, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                TrendPill(item),
-                const SizedBox(height: 10),
+            Positioned(
+              left: 18,
+              right: 18,
+              bottom: 18,
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                FocusProgress(item),
+                const SizedBox(height: 8),
                 Text(item.name, style: TType.cardTitle.copyWith(fontSize: 24, height: 1.1, color: Colors.white)),
-                const SizedBox(height: 6),
-                Text(why, style: const TextStyle(fontSize: 13.5, height: 1.4, color: Color(0xD9FFFFFF))),
               ]),
             ),
           ]),
@@ -916,7 +939,27 @@ class _FocusHero extends StatelessWidget {
       );
 }
 
-/// Three chips: tap one to read it under the chips; tap again to close.
+/// How far along a skill is, quietly (Stage 7f, replacing the pill with
+/// bars on the photo): a small coloured dot and the words in caps, like an
+/// eyebrow. "JUST STARTED", "GROWING", "STEADY".
+class FocusProgress extends StatelessWidget {
+  const FocusProgress(this.a, {super.key});
+
+  final AreaLine a;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = switch (a.trend) { 'growing' => context.accent.main, 'dipping' => Tk.gold, _ => const Color(0xFFD9DDD2) };
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      Container(width: 7, height: 7, decoration: BoxDecoration(color: c, shape: BoxShape.circle)),
+      const SizedBox(width: 8),
+      Text(a.trendWords.toUpperCase(), style: TType.eyebrow.copyWith(color: Colors.white.withValues(alpha: .85))),
+    ]);
+  }
+}
+
+/// What it is, why it matters, how Pep checks: three tabs with the words
+/// under them (Stage 7f: tabs, not chips that open a box).
 class _FocusChips extends StatefulWidget {
   const _FocusChips({required this.item});
 
@@ -934,49 +977,25 @@ class _FocusChipsState extends State<_FocusChips> {
     final x = widget.item;
     final parts = {
       if (x.what != null) 'What it is': x.what!,
-      if (x.why != null) 'Why it matters': x.why!,
+      if (x.why != null) 'Why': x.why!,
       'How Pep checks': x.state == 'measured'
           ? 'Pep checks it in your videos (${x.group.toLowerCase()}). Your own trend, never a comparison.'
           : "Pep hasn't seen this yet. Send a video and he will.",
     };
+    final at = open != null && parts.containsKey(open) ? open! : parts.keys.first;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Wrap(spacing: 8, runSpacing: 8, children: [
-        for (final k in parts.keys)
-          Semantics(
-            button: true,
-            selected: open == k,
-            child: Pressable(
-              onTap: () => setState(() => open = open == k ? null : k),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 160),
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-                decoration: BoxDecoration(color: open == k ? Tk.ink : Tk.field, borderRadius: BorderRadius.circular(999)),
-                child: Text(k, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: open == k ? Colors.black : Tk.inkSoft)),
-              ),
-            ),
-          ),
-      ]),
-      AnimatedSize(
-        duration: const Duration(milliseconds: 200),
-        alignment: Alignment.topCenter,
-        child: open == null
-            ? const SizedBox(width: double.infinity)
-            : Padding(
-                padding: const EdgeInsets.only(top: 10),
-                child: Panel(child: Text(parts[open]!, style: const TextStyle(fontSize: 14, height: 1.5, color: Tk.inkSoft))),
-              ),
+      UnderlineTabs<String>(options: {for (final k in parts.keys) k: k}, value: at, onChanged: (k) => setState(() => open = k), scroll: parts.length > 2),
+      const SizedBox(height: 14),
+      AnimatedSwitcher(
+        duration: Motion.of(context, Motion.component),
+        switchInCurve: Motion.arrive,
+        switchOutCurve: Motion.leave,
+        layoutBuilder: (current, previous) => Stack(alignment: Alignment.topLeft, children: [...previous, if (current != null) current]),
+        child: Text(parts[at]!, key: ValueKey(at), style: const TextStyle(fontSize: 15, height: 1.55, color: Tk.inkSoft)),
       ),
     ]);
   }
 }
-
-/// Why this skill is a focus now, in one line (from /v1/focus `reason`).
-String _whyNow(String? reason, String? position) => switch (reason) {
-      'review' => 'Why now: your latest video review pointed to it.',
-      'position' => 'Why now: it matters most${position == null ? ' for your position' : ' for a $position'}.',
-      'video' => 'Why now: Pep has seen it in your videos and it can grow.',
-      _ => 'Why now: a good first skill for any player. Pep adjusts once he sees you play.',
-    };
 
 String _areaIcon(String group) => switch (group.toLowerCase()) {
       'reading the game' => 'vision',
@@ -1042,7 +1061,7 @@ class TestScreen extends StatelessWidget {
       sub: 'About 20 minutes. Do it the same way every time.',
       bottom: BCta('Film the test', icon: 'camera', onTap: () => openUpload(context, drill: drill, title: name)),
       children: [
-        const BLab('You need'),
+        const BLab('You need', list: true),
         // What you need, as icon rows (never pills).
         Panel(flat: true, 
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
@@ -1050,8 +1069,9 @@ class TestScreen extends StatelessWidget {
             for (final (k, (icon, label)) in needs.indexed) BRow(icon: icon, title: label, divider: k < needs.length - 1),
           ]),
         ),
-        const BLab('How it works'),
+        const BLab('How it works', list: true),
         Panel(
+          flat: true,
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
           child: Column(children: [
             for (final (i, (title, how)) in steps.indexed)
@@ -1121,7 +1141,9 @@ class NextTestCard extends StatelessWidget {
             child: const Row(mainAxisSize: MainAxisSize.min, children: [
               TIcon('play', size: 16, color: Colors.white),
               SizedBox(width: 8),
-              Text('Start the test', style: TextStyle(fontFamily: TType.display, fontSize: 16, fontWeight: FontWeight.w600, color: Colors.white)),
+              // Flexible: with very large text the words shrink to fit
+              // instead of spilling past the button.
+              Flexible(child: Text('Start the test', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: TType.display, fontSize: 16, fontWeight: FontWeight.w600, color: Colors.white))),
             ]),
           ),
         ),

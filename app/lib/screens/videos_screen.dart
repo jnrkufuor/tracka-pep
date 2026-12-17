@@ -3,7 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../state/app_state.dart';
 import '../theme/theme.dart';
-import '../widgets/board.dart' show GlassAppBar, BRoundButton;
+import '../widgets/board.dart' show GlassAppBar, BRoundButton, UnderlineTabs;
 import '../widgets/clip_card.dart';
 import '../widgets/ds.dart';
 import 'home_screen.dart' show openUpload;
@@ -35,20 +35,23 @@ class _VideosScreenState extends State<VideosScreen> {
           Text('Your videos', style: Theme.of(context).textTheme.headlineLarge),
           const SizedBox(height: 4),
           const SizedBox(height: 14),
-          SingleChips<String>(
+          // Stage 7f: tabs, not pills.
+          UnderlineTabs<String>(
+            scroll: true,
             options: const {'all': 'All', 'match': 'Matches', 'training': 'Training', 'drill': 'Tests and drills', 'highlight': 'Highlights'},
             value: kind,
             onChanged: (v) => setState(() => kind = v),
           ),
           const SizedBox(height: 14),
           if (shown.isEmpty)
-            StateView(
-              icon: 'clip',
-              title: s.videos.isEmpty ? 'No videos yet' : 'None of these yet',
-              message: 'Film a match, a drill or a challenge. Pep watches it and tells you what went well.',
-              actionLabel: 'Add a video',
-              onAction: () => openUpload(context),
-            )
+            // Stage 7f: an empty state that says what this filter is for.
+            switch (s.videos.isEmpty ? 'none' : kind) {
+              'match' => EmptyState(icon: 'ball', title: 'Your matches', message: 'Film part of a match from the side. Pep shows one thing you did well and one to try.', actionLabel: 'Add a video', onAction: () => openUpload(context)),
+              'training' => EmptyState(icon: 'cone', title: 'Your training', message: 'Film a training session or a drill on your own. It stays private until you share it.', actionLabel: 'Add a video', onAction: () => openUpload(context)),
+              'drill' => EmptyState(icon: 'target', title: 'Your tests and drills', message: 'Do a Pep test and film it. Pep measures it, and your results show here and in Progress.', actionLabel: 'Add a video', onAction: () => openUpload(context)),
+              'highlight' => EmptyState(icon: 'star', title: 'Your highlights', message: 'Your best moments live here. Add a video and mark it as a highlight.', actionLabel: 'Add a video', onAction: () => openUpload(context)),
+              _ => EmptyState(icon: 'clip', title: 'No videos yet', message: 'Film a match, a drill or a challenge. Pep watches it and tells you what went well.', actionLabel: 'Add a video', onAction: () => openUpload(context)),
+            }
           else
             ClipGrid(videos: shown),
           const SizedBox(height: 14),

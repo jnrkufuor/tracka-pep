@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import UTC
 from pathlib import Path
 
 import pytest
@@ -100,3 +101,38 @@ def test_feed_author_photo_only_for_adults(monkeypatch):
     assert fake(21)["photoUrl"] == "/files/p.jpg"
     assert fake(16)["photoUrl"] is None
     assert fake(None)["photoUrl"] is None
+
+
+def test_a_review_can_be_saved_and_unsaved():
+    """Stage 7f: Pep > Video feedback > Saved. Only your own videos."""
+    import uuid
+    from datetime import datetime
+
+    from fastapi.testclient import TestClient
+    from sqlalchemy import insert
+    from test_player_api import headers, signup
+
+    from pep import db
+    from pep.api.app import app
+    from pep.players import store
+
+    with TestClient(app) as client:
+        h = signup(client)
+        uid = client.get("/v1/me", headers=headers(h)).json()["id"]
+        vid = str(uuid.uuid4())
+        with db.engine().begin() as c:
+            c.execute(
+                insert(store.videos).values(
+                    id=vid,
+                    user_id=uid,
+                    title="",
+                    video_key="k",
+                    clip_type="match",
+                    created_at=datetime.now(UTC),
+                )
+            )
+        assert client.put(f"/v1/videos/{vid}/review-saved", headers=headers(h)).status_code == 204
+        assert client.get("/v1/videos", headers=headers(h)).json()[0]["reviewSaved"] is True
+        assert client.delete(f"/v1/videos/{vid}/review-saved", headers=headers(h)).status_code == 204
+        assert client.get("/v1/videos", headers=headers(h)).json()[0]["reviewSaved"] is False
+        assert client.put("/v1/videos/nope/review-saved", headers=headers(h)).status_code == 404

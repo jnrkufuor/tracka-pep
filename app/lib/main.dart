@@ -20,7 +20,8 @@ import 'theme/theme.dart';
 /// Lets a tapped push open a screen from outside the widget tree.
 final navigatorKey = GlobalKey<NavigatorState>();
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
   final state = AppState()
     ..onPushOpened = ((data) {
       final nav = navigatorKey.currentState;
@@ -41,6 +42,7 @@ class TrackaApp extends StatelessWidget {
     // The player's main colour and reduce-motion choice re-theme the whole app.
     final colour = context.select<AppState, String>((s) => s.settings.mainColour);
     Motion.appSetting = context.select<AppState, bool>((s) => s.settings.reduceMotion);
+    Haptic.enabled = context.select<AppState, bool>((s) => s.settings.haptics);
     // Settings › Accessibility › Text size, on top of the phone's own text size.
     final scale = context.select<AppState, double>((s) => s.settings.textScale);
     final contrast = context.select<AppState, bool>((s) => s.settings.highContrast);

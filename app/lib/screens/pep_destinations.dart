@@ -1,4 +1,3 @@
-import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -77,7 +76,6 @@ class MyPlanScreen extends StatelessWidget {
     final goal = cfg?.behaviour;
     final on = planIsOn(s);
     final w = s.week;
-    final team = teamThisWeek(w);
     final hurt = const ['pain', 'injured'].contains(s.health?.status ?? w?.health);
     void go(Widget p) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => p));
     final sub = switch (goal) {
@@ -104,37 +102,21 @@ class MyPlanScreen extends StatelessWidget {
           ),
           if (cfg?.plan == PlanActivation.optIn || cfg?.id == 'improve') BCta('Turn on a plan', onTap: () => setPlan(context, on: true)),
         ] else ...[
-          // The week at a glance (Stage 7b: the widget Home used to have).
-          if (w != null) ...[
-            const BLab('This week'),
-            const _PlanWeek(),
-          ],
-          if (team.isNotEmpty) ...[
-            const BLab('Your team this week'),
-            Panel(flat: true, 
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
-              child: Column(children: [
-                for (final (k, (d, i)) in team.indexed)
-                  BRow(
-                    icon: i.kind == 'match' ? 'calendar' : 'users',
-                    iconColor: Tk.blue,
-                    title: i.title,
-                    sub: [d.isToday ? 'Today' : DateFormat('EEEE').format(d.date), if (i.time != null) i.time!].join(' · '),
-                    divider: k < team.length - 1,
-                  ),
-              ]),
-            ),
-            const InfoNote('Pep never adds a session on a team day, and keeps the days around a match light.'),
-          ],
+          // Round 10 (owner): the next session first, then the week, then
+          // the buttons under their own small label.
           if (hurt)
             Pressable(
               onTap: () => go(const HealthScreen()),
               child: const SafetyNote('Resting: your sessions are paused until you feel better. Your team days stay on your schedule; tell your coach if something hurts.', icon: 'shield'),
             )
           else ...[
-            const BLab('Next session'),
+            BLab('Next session', sub: s.week?.nextSession == null ? null : 'Picked from your goal and your latest videos'),
             const TrainingCard(),
           ],
+          // The week at a glance. Matches and team training are on it too
+          // (tap a day), so there's no separate team list.
+          if (w != null) const _PlanWeek(),
+          const BLab('Manage your plan', list: true),
           Panel(flat: true, 
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
             child: Column(children: [

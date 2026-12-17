@@ -108,6 +108,8 @@ class AppSettings {
     this.shareWithScouts = false,
     this.mainColour = 'volt',
     this.reduceMotion = false,
+    this.haptics = false,
+    this.cardColour = 'warm',
     this.uploadOnWifiOnly = true,
     this.findable = false,
     this.notifyOpportunities = false,
@@ -138,6 +140,17 @@ class AppSettings {
 
   /// Settings › Accessibility: less movement, on top of the phone's own setting.
   final bool reduceMotion;
+
+  /// Settings › Accessibility: a small buzz on taps. Off unless turned on.
+  final bool haptics;
+
+  /// Settings › Customise › Card colour (round 11): "warm" (the original
+  /// mesh), "app" (follows [mainColour]) or one of the five main colours.
+  final String cardColour;
+
+  /// The card's colour as a name the card can draw: "app" becomes the main
+  /// colour, so there is one list of looks (see CardLook in card_screens).
+  String get cardLook => cardColour == 'app' ? mainColour : cardColour;
 
   /// Settings › Your data: clips wait for Wi-Fi unless the player chooses mobile data.
   final bool uploadOnWifiOnly;
@@ -196,6 +209,8 @@ class AppSettings {
         shareWithScouts: j['shareWithScouts'] as bool? ?? false,
         mainColour: j['mainColour'] as String? ?? 'volt',
         reduceMotion: j['reduceMotion'] as bool? ?? false,
+        haptics: j['haptics'] as bool? ?? false,
+        cardColour: j['cardColour'] as String? ?? 'warm',
         uploadOnWifiOnly: j['uploadOnWifiOnly'] as bool? ?? true,
         findable: j['findable'] as bool? ?? false,
         notifyOpportunities: j['notifyOpportunities'] as bool? ?? false,
@@ -503,10 +518,15 @@ class Video {
     this.reviewNote,
     this.challengeId,
     this.postId,
+    this.reviewSaved = false,
   });
 
   /// Its Pitchside post, when it's posted (GET /v1/videos).
   final String? postId;
+
+  /// Stage 7f: the player bookmarked Pep's review of it (Video feedback >
+  /// Saved). Changeable, so the screen can flip it at once.
+  bool reviewSaved;
   final String id;
   final String title;
   final String clipType;
@@ -563,6 +583,7 @@ class Video {
         reviewNote: j['reviewNote'] as String?,
         challengeId: j['challengeId'] as String?,
         postId: j['postId'] as String?,
+        reviewSaved: j['reviewSaved'] as bool? ?? false,
       );
 }
 
@@ -860,7 +881,7 @@ class SkillItem {
         key: j['key'] as bool? ?? false,
         state: j['state'] as String? ?? 'not_seen',
         band: j['band'] as String?,
-        average: j['average'] as String?,
+        average: capFirst(j['average'] as String?),
         confidence: j['confidence'] as String? ?? 'low',
         trend: j['trend'] as String? ?? 'new',
         measurements: _i(j['measurements']) ?? 0,
@@ -1096,6 +1117,7 @@ class PlayerCard {
     this.level,
     this.ageGroup,
     this.style,
+    this.cardColour = 'warm',
     this.pepSees = const [],
     this.bests = const [],
     this.skills = const [],
@@ -1121,6 +1143,10 @@ class PlayerCard {
   final String? level;
   final String? ageGroup;
   final String? style;
+
+  /// The colour the player picked for their card ("warm" or a main
+  /// colour's name; the server turns "app" into the colour itself).
+  final String cardColour;
   final List<String> pepSees;
   final List<({String label, String value, String unit})> bests;
   final List<({String name, String band, String? average, String confidence, String trend})> skills;
@@ -1146,6 +1172,7 @@ class PlayerCard {
         level: j['level'] as String?,
         ageGroup: j['ageGroup'] as String?,
         style: j['style'] as String?,
+        cardColour: j['cardColour'] as String? ?? 'warm',
         pepSees: [for (final p in (j['pepSees'] as List? ?? const [])) p as String],
         bests: [
           for (final b in (j['bests'] as List? ?? const []))
@@ -1472,7 +1499,7 @@ class AreaLine {
         group: j['group'] as String? ?? '',
         band: j['band'] as String?,
         trend: j['trend'] as String? ?? 'new',
-        average: j['average'] as String?,
+        average: capFirst(j['average'] as String?),
         state: j['state'] as String? ?? 'not_seen',
         what: j['what'] as String?,
         why: j['why'] as String?,
@@ -1824,3 +1851,10 @@ String? absUrl(String? u) {
   if (u.startsWith('/')) return '${AppConfig.apiUrl.replaceAll(RegExp(r'/+$'), '')}$u';
   return u;
 }
+
+
+/// Stage 7f (owner: "nothing in the app should start lower case if it's
+/// standalone"): Pep's measurement sentences come from templates like
+/// "set for 60% of shots" or "ball 0.6 m from your feet". Shown on their own
+/// they start with a capital: "Set for 60% of shots". Numbers are untouched.
+String? capFirst(String? s) => s == null || s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);

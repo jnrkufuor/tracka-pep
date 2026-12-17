@@ -206,6 +206,7 @@ class _GameScreenState extends State<GameScreen> {
                   ),
                   const SizedBox(height: 10),
                   Panel(
+                    flat: true,
                     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                     child: Column(children: [
                       row('calendar', DateFormat('EEEE d MMMM').format(g.startsAt), '${t(g.startsAt)} to ${t(end)}'),
@@ -436,7 +437,7 @@ class _CreateGameScreenState extends State<CreateGameScreen> {
             round('plus', 'More players', true, players < 40 ? () => setState(() => players++) : null),
           ]),
         ),
-        const BLab('Where'),
+        const BLab('Where', list: true),
         if (pitches == null)
           const Skeleton(height: 72)
         else ...[
@@ -615,9 +616,9 @@ class _PitchGamesScreenState extends State<PitchGamesScreen> {
           if (p.size.isNotEmpty) IconDetail('users', p.size),
           if (p.town.isNotEmpty) IconDetail('pin', p.town),
         ]),
-        const BLab('Coming up here'),
+        const BLab('Coming up here', list: true),
         if (games!.isEmpty)
-          const EmptyNote('Nothing yet')
+          const EmptyState(compact: true, icon: 'calendar', title: 'No games here yet', message: 'When someone puts on a game at this place, it shows here. You can plan one from +.')
         else
           for (final g in games!) GameCard(game: g, onChanged: (_) => _load()),
       ],
@@ -684,7 +685,7 @@ class _GamesNearYouState extends State<GamesNearYou> {
       if (x == null)
         const Skeleton(height: 110)
       else if (x.games.isEmpty)
-        const EmptyNote('Nothing yet')
+        const EmptyState(compact: true, icon: 'calendar', title: 'No games coming up', message: 'Games near you show here as people put them on. You can plan one from +.')
       else
         for (final g in x.games) Padding(padding: const EdgeInsets.only(bottom: 10), child: GameCard(game: g, onChanged: (_) => _load())),
       const SizedBox(height: 8),
@@ -703,7 +704,7 @@ class WhereYouPlay extends StatelessWidget {
   Widget build(BuildContext context) {
     if (places.isEmpty) return const SizedBox.shrink();
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      const BLab('Where you play'),
+      const BLab('Where you play', list: true),
       const SizedBox(height: 10),
       Panel(flat: true, 
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),

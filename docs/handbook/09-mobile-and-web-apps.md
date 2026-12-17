@@ -535,3 +535,197 @@ Exercises added as features were built. Each one points at real code.
    they don't know, but they would try to open an unknown item as an event
    and fail. Adding fields, never changing what old ones mean, keeps `/v1`
    working for every app version.
+
+53. Stage 7f's sheets follow your finger while you pull them down, then a
+   SPRING takes over when you let go. Why a spring there, and not a normal
+   300 ms animation?
+   *Answer:* A timed animation always starts from rest and takes the same
+   time however far it has to go, so letting go mid-flick causes a jolt. A
+   spring starts from the finger's position AND speed and settles by
+   physics, so dragging and animating join up with no seam. That's
+   GESTURE-DRIVEN motion.
+
+54. Tracka's motion system has four TIERS (tap 120 ms, component 220 ms,
+   screen 300 ms, spatial 400 ms), and exits are quicker than entrances.
+   Why should leaving be quicker than arriving?
+   *Answer:* When something arrives you need a moment to see where it came
+   from and what it is; when it leaves you've already decided, and waiting
+   for it feels slow. A quick, accelerating exit (ease-in) gets out of the
+   way; a decelerating entrance (ease-out) lands softly where your eye is.
+
+55. Every glass button blurs what's behind it. Stage 7f wraps the app in a
+   `BackdropGroup` and makes the glass `BackdropFilter.grouped`. What does
+   that save on a cheap Android phone?
+   *Answer:* Without grouping, each blur reads the screen behind it
+   separately: five glass buttons, five expensive passes a frame. Grouped,
+   they share ONE read of the backdrop, so the cost hardly grows with the
+   number of buttons and the feed stays at 60 frames a second.
+
+56. Stage 7f's liquid glass is a FRAGMENT SHADER used as a BACKDROP filter:
+   for every pixel of a glass button it reads what's behind from a slightly
+   different place (nearer the middle at the rim), so the picture bends like
+   through a lens. Why does the app keep the old blur as a fallback, and why
+   is liquid glass kept to small things?
+   *Answer:* Shader backdrop filters only run on Impeller, Flutter's newer
+   graphics engine; older phones, tests and the web don't have it, so
+   without a fallback the glass would vanish or crash. And every glass
+   piece reads and redraws the screen behind it on every frame: a few small
+   buttons are cheap, a whole screen of it would cost frames on an ordinary
+   Android phone.
+
+57. Adding seven days to a date by adding 7 x 24 hours put November's month
+   view out by a day after the clocks went back. Why, and what's the fix?
+   *Answer:* A day isn't always 24 hours: the day the clocks change has 23
+   or 25. Midnight plus 168 hours lands at 23:00 the day before. Count in
+   CALENDAR DAYS instead (`DateTime(y, m, d + 7)`), which always lands on
+   the next date at the same clock time.
+
+58. Saving a review uses a new `saved_reviews` table pointing at videos, not
+   a new column on `videos`. Why does Tracka prefer that?
+   *Answer:* A separate table changes nothing for code or apps that read
+   videos (no migration of a big table, no risk to old rows), it's created
+   automatically on start-up, and deleting a video removes its bookmark too
+   (ON DELETE CASCADE). The repo's rule: new tables point at users or
+   videos; existing ones aren't changed.
+
+59. The refined liquid glass gets its look from LIGHT, not from a border:
+   a hairline highlight only where the rim faces the light (top left), a
+   faint reflection on the far edge, the bottom edge a touch darker inside.
+   Why does that read as thick glass when an even white outline reads as a
+   flat plastic disc?
+   *Answer:* Real glass is lit from somewhere. A highlight that depends on
+   which way the surface faces (the dot product of the surface's direction
+   and the light's) tells your eye the edge is CURVED, and a darker far edge
+   tells it the piece has THICKNESS. An outline the same all the way round
+   has no direction, so the eye reads it as a printed ring.
+
+60. The pacing pass made every transition about 12% longer and gave the
+   curves a longer tail, but left the tap tier (120 ms) alone. Why keep
+   touch feedback the same speed?
+   *Answer:* Feedback answers "did it hear me?" and has to feel instant
+   (under about 100-150 ms) or the app feels laggy. Transitions answer
+   "where did I go?", and a little more time there reads as calm and
+   deliberate. Slowing the first makes it sluggish; slowing the second
+   makes it breathe.
+
+61. The glass buttons first used `BackdropFilter.grouped` so all the glass
+   on screen shared one read of what's behind it. The owner then saw
+   "something behind the button" that changed colour while scrolling.
+   Why can a shared backdrop go wrong, and what did we choose instead?
+   *Answer:* A shared read is one snapshot for the whole group, so it
+   can be out of step with what is really under each button (the page
+   mid-scroll, a sheet or dimmed overlay drawn on top). Each button now
+   blurred its own backdrop with a plain `BackdropFilter`, but on the
+   owner's Android phone a mirrored ghost of a nearby label still showed
+   inside a circle. So the small buttons are now painted frost (a dark
+   tint, a white gradient and a rim) with no blur at all. On a dark page
+   a 44 px circle gains almost nothing from a blur. The big glass (tab
+   bar, goal list) still blurs. Correct first, then cheap: here the
+   correct one was also the cheap one.
+
+62. On Android, back on the landing tab now asks "Press back again to
+   close Tracka", and swiping sideways on a tab moves to the next tab.
+   Why does a carousel inside a tab still scroll instead of switching
+   tabs?
+   *Answer:* Flutter's gesture arena. Every recogniser under the finger
+   joins, deepest first. When two want the same sideways drag, the
+   first one that joined (the carousel, deeper in the tree) wins, so the
+   tab swipe only happens where nothing else scrolls sideways.
+
+63. A disabled "Coming up" button filled the whole screen when it sat in a
+   page's bottom bar, but looked fine everywhere else. The button was a
+   `Container` with `alignment: Alignment.center`. Why did that matter?
+   *Answer:* A Container with an alignment sizes itself to all the room
+   its parent allows. In a list that room is just the content, so it
+   looked normal; a Scaffold's bottom bar allows up to the whole screen,
+   so it grew to fill it. `Center(heightFactor: 1)` centres the label but
+   sizes to the content. Layout rule: constraints go down, sizes go up,
+   and a widget that "expands to fit" only looks right while its parent
+   is tight. (We also stopped showing a dead button for a later day: the
+   page now says when you can start it.)
+
+64. Icons now sit in a solid circle of their job colour (round 9). How does
+   the app choose white or black for the icon on top, and why not always
+   white?
+   *Answer:* It looks at the circle colour's *luminance* (how bright it
+   looks, 0 to 1). Above 0.5 the icon is black, below it white
+   (`JobCircle.on`). A white icon on a lime or light-gold circle would be
+   hard to see; the player can pick their own main colour, so the rule has
+   to work for any colour, not just the ones we tried.
+
+65. On the skill page the card's colour "walks home" to your main colour as
+   your level rises. How is the colour for each level made, and why use HSL
+   rather than mixing red, green and blue?
+   *Answer:* `SkillScreen.levelColour` turns the main colour into HSL (hue,
+   saturation, lightness), moves the hue 26° round the colour wheel for
+   each level below the top, and makes it a little deeper. HSL matches how
+   people see colour: "the colour next to this one" is just a different
+   hue. Doing the same in RGB would mean changing three numbers at once and
+   often lands on muddy colours.
+
+66. Date of birth is now locked once it's set: the app shows it with a
+   padlock and the server refuses a different date (409). Why enforce it on
+   the server when the app already hides the field?
+   *Answer:* The app is not the only way to talk to the API: an old app, a
+   script or a changed app can still send a PATCH. The date decides the
+   under-18 rules (guardian approval, no games without a yes), so the rule
+   has to live where every request passes: the server. The app's padlock is
+   for people; the server check is for safety. Sending the same date again
+   is still allowed, so older apps that save every field keep working.
+
+67. The glass buttons blur again (round 10), after we'd taken the blur out
+   because of a mirrored "DW" ghost. What caused the ghost, and what stops
+   it now?
+   *Answer:* A blur mixes each pixel with its neighbours, so near the edge
+   of the area it needs pixels from outside it. The *tile mode* says where
+   those come from. With a mirror mode the engine reflected the nearby
+   picture in, so a label above the circle showed up upside down inside
+   it. `TileMode.clamp` repeats the edge pixel instead: at worst a soft
+   smear, never a reflected word. Lesson: when a graphics bug looks like a
+   reflection, look at tile and wrap modes first.
+
+68. The player card now waits for its photo before it shows, then fades in
+   all at once. Why wait, and why still show it after 4 seconds?
+   *Answer:* Text paints at once but a photo has to download and decode,
+   so without waiting you see the name, then the photo pops in and the
+   layout jumps. `precacheImage` loads it first, so everything appears
+   together. The 4-second limit is the safety net: a slow or broken photo
+   must never hide the card for good.
+
+69. My focus and Progress were reorganised (round 11) because the owner
+   "didn't know what he was looking at or what to do there". Nothing new
+   was added. What changed, and what is the general idea?
+   *Answer:* The *information hierarchy*: the order and labels that tell
+   you what matters. Each page now starts with one short line saying what
+   it is for, then sections in the order you'd use them, each with a
+   plain label (My focus: Working on now → Check how you're doing → About
+   this skill → After this → More). Progress rows now look like every other
+   list, with the area's icon, the change in words and the latest number,
+   and a one-line summary ("2 of 3 better than your first") counted from
+   the results. The general idea: a screen should answer "what is this?"
+   and "what do I do next?" in the first glance, before any detail.
+
+70. Round 11 gave the player card its own colour (Settings › Customise ›
+   Card colour), separate from the app colour. Two questions: why does the
+   server turn "app" into a colour name before sending the shared card, and
+   how does one main colour become a whole mesh that still reads well?
+   *Answer:* "app" only means something next to the player's own settings.
+   Someone opening the card's link doesn't have those, so the server
+   *resolves* it to the colour itself ("pink"); every reader then needs one
+   list of looks. For the mesh, `CardLook.of` keeps the colour's hue and
+   walks a few degrees either side of it (neighbouring hues), at fixed,
+   fairly low lightness: a dark base and four blobs. Fixing the lightness is
+   what keeps white text readable whatever colour is picked; the test
+   checks it by measuring each colour's luminance.
+
+71. Round 11 removed the `SectionLabel` widget, turned every list on a
+   card into a flat list and wrote the page structure into DESIGN.md. No
+   feature changed. Why spend a round on that?
+   *Answer:* A *design system* only helps if it has one way to do each
+   thing. Two widgets that both draw a section title drift apart (one
+   gets a link, one a different size) and pages stop looking like one
+   app. Fewer components and written rules ("big labels on overviews,
+   small grey capitals over lists") mean a new page is assembled, not
+   designed, and the person using the app learns the pattern once. The
+   general idea: consistency is a feature, and removing duplicates is how
+   you keep it.

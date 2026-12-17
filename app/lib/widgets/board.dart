@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../theme/theme.dart';
 import 'ds.dart';
+import 'tracka_switch.dart';
 import 'pep.dart';
 
 /// The canvas's building blocks, one widget each, with the board's numbers.
@@ -41,23 +42,46 @@ class BHead extends StatelessWidget {
 
 /// A section label with an optional note or link on the right (canvas `.lab`).
 class BLab extends StatelessWidget {
-  const BLab(this.text, {super.key, this.note, this.link, this.onLink});
+  const BLab(this.text, {super.key, this.note, this.link, this.onLink, this.sub, this.list = false});
 
   final String text;
+
+  /// Over a list of rows (Settings, Edit profile, Sessions…): small grey
+  /// capitals, like the skill groups on Me (round 10, owner: "the grey and
+  /// small works, keep it consistent where there are lists").
+  final bool list;
   final String? note;
+
+  /// A short line under the title (Stage 7f: "Picked from your goal and
+  /// your latest videos" sits here, outside the card, not inside it).
+  final String? sub;
   final String? link;
   final VoidCallback? onLink;
 
   @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(top: 10),
-        child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-          // Canvas .v-sec: a white Clash title; a lime link on the right that opens the page.
-          Expanded(child: Text(text, style: const TextStyle(fontFamily: TType.display, fontSize: 18, fontWeight: FontWeight.w600, color: Tk.ink))),
-          if (note != null) Flexible(child: Text(note!, textAlign: TextAlign.right, style: bNote)),
+  Widget build(BuildContext context) {
+    if (list) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(4, 18, 4, 0),
+        child: Row(children: [
+          Expanded(child: Text(text.toUpperCase(), style: TType.eyebrow)),
           if (link != null) SeeAll(link!, onTap: onLink ?? () {}),
         ]),
       );
+    }
+    final row = Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+      // Canvas .v-sec: a white Clash title; a lime link on the right that opens the page.
+      Expanded(child: Text(text, style: const TextStyle(fontFamily: TType.display, fontSize: 18, fontWeight: FontWeight.w600, color: Tk.ink))),
+      if (note != null) Flexible(child: Text(note!, textAlign: TextAlign.right, style: bNote)),
+      if (link != null) SeeAll(link!, onTap: onLink ?? () {}),
+    ]);
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: sub == null
+          ? row
+          : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [row, const SizedBox(height: 2), Text(sub!, style: bNote)]),
+    );
+  }
 }
 
 /// A card (#0F0F0F, corners 28).
@@ -175,9 +199,12 @@ class BChip extends StatelessWidget {
 /// The round button at the top of a screen (settings, bell, share).
 /// [count] puts a small number on it (the bell): hidden at 0, "9+" from 10.
 class BRoundButton extends StatefulWidget {
-  const BRoundButton({super.key, required this.icon, required this.label, required this.onTap, this.dot = false, this.count = 0, this.glass = false});
+  const BRoundButton({super.key, required this.icon, required this.label, required this.onTap, this.dot = false, this.count = 0, this.glass = false, this.colour});
 
   final String icon;
+
+  /// The icon's colour when it isn't white (a saved bookmark is gold, as on Pitchside).
+  final Color? colour;
   final String label;
   final VoidCallback onTap;
 
@@ -224,7 +251,7 @@ class _BRoundButtonState extends State<BRoundButton> with SingleTickerProviderSt
             'share' => Transform.translate(offset: Offset(3 * bump, -4 * bump), child: child),
             'search' => Transform.scale(scale: 1 + .25 * bump, child: child),
             'back' => Transform.translate(offset: Offset(-4 * bump, 0), child: child),
-            'turn' => Transform.rotate(angle: Curves.easeInOutCubic.transform(_c.value) * 2 * math.pi, child: child),
+            'turn' => Transform.rotate(angle: Motion.change.transform(_c.value) * 2 * math.pi, child: child),
             _ => Transform.scale(scale: 1 + .12 * bump, child: child),
           };
         },
@@ -237,7 +264,6 @@ class _BRoundButtonState extends State<BRoundButton> with SingleTickerProviderSt
     final label = w.label;
     final count = w.count;
     final dot = w.dot;
-    final glass = w.glass;
     final face = Listener(
       onPointerDown: (_) => setState(() => _held = true),
       onPointerUp: (_) => setState(() => _held = false),
@@ -251,10 +277,13 @@ class _BRoundButtonState extends State<BRoundButton> with SingleTickerProviderSt
           color: _held ? const Color(0x1FFFFFFF) : Colors.transparent,
           boxShadow: _held ? const [BoxShadow(color: Color(0x66000000), blurRadius: 6, spreadRadius: -2, offset: Offset(0, 2))] : null,
         ),
-        child: Center(child: _move(TIcon(icon, size: 18, color: Tk.ink))),
+        child: Center(child: _move(TIcon(icon, size: 18, color: w.colour ?? Tk.ink))),
       ),
     );
+    // Its own node for screen readers (container), so it's never merged
+    // with the title beside it ("Pitchside, Saved posts").
     return Semantics(
+      container: true,
       button: true,
       label: label,
       excludeSemantics: true,
@@ -264,8 +293,9 @@ class _BRoundButtonState extends State<BRoundButton> with SingleTickerProviderSt
           w.onTap();
         },
         child: Stack(clipBehavior: Clip.none, children: [
-          // Stage 7b: the same subtle glass as every icon circle (GlassCircle).
-          if (glass) Glass(child: face) else DecoratedBox(decoration: GlassCircle.decoration, child: face),
+          // Round 10: the page's own buttons are dark smoked glass with a
+          // slight blur; on a photo or colour card (glass: true) white frost.
+          Glass(dark: !w.glass, strong: w.glass, child: face),
           if (count > 0)
             Positioned(
               right: -4,
@@ -316,23 +346,29 @@ class BCta extends StatelessWidget {
         onTap: onTap,
         child: Opacity(
           opacity: onTap == null ? .4 : 1,
+          // Stage 7f: no `alignment` here. A Container with an alignment
+          // grows to all the room it's given, so in a page's bottom bar (a
+          // loose box the height of the screen) the button filled the
+          // whole screen. Its own height, centred, instead.
           child: Container(
             constraints: BoxConstraints(minHeight: height),
             width: double.infinity,
-            alignment: Alignment.center,
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
             decoration: BoxDecoration(
               color: ghost ? Tk.pill : a.main,
               borderRadius: BorderRadius.circular(999),
             ),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              if (icon != null) ...[TIcon(icon!, size: 16, color: fg), const SizedBox(width: 8)],
-              Flexible(
-                child: Text(label,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontFamily: TType.display, fontSize: height < Tk.btnMain ? 15 : 16, fontWeight: FontWeight.w600, color: fg)),
-              ),
-            ]),
+            child: Center(
+              heightFactor: 1,
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                if (icon != null) ...[TIcon(icon!, size: 16, color: fg), const SizedBox(width: 8)],
+                Flexible(
+                  child: Text(label,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontFamily: TType.display, fontSize: height < Tk.btnMain ? 15 : 16, fontWeight: FontWeight.w600, color: fg)),
+                ),
+              ]),
+            ),
           ),
         ),
       ),
@@ -402,7 +438,7 @@ class BRow extends StatelessWidget {
                     color: tileColor,
                     border: tileColor == null ? Border.all(color: const Color(0xFF333333), width: 2) : null,
                   )
-                : (tileColor == null ? GlassCircle.decoration : BoxDecoration(color: tileColor, shape: BoxShape.circle)),
+                : (tileColor == null ? JobCircle.of(Tk.grey) : BoxDecoration(color: tileColor, shape: BoxShape.circle)),
             child: leading,
           )
         else
@@ -588,7 +624,7 @@ class BBlock extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final box = Opacity(
-      opacity: faded ? .5 : 1,
+      opacity: faded ? .4 : 1,
       child: Container(
         padding: const EdgeInsets.fromLTRB(14, 11, 12, 11),
         decoration: BoxDecoration(
@@ -695,42 +731,9 @@ class BSwitch extends StatelessWidget {
   final bool value;
   final ValueChanged<bool>? onChanged;
 
+  // Stage 7f: the knob slides on a spring (widgets/tracka_switch.dart).
   @override
-  Widget build(BuildContext context) {
-    final a = context.accent;
-    final d = Motion.of(context, Motion.toggle);
-    return Semantics(
-      toggled: value,
-      enabled: onChanged != null,
-      child: GestureDetector(
-        onTap: onChanged == null ? null : () => onChanged!(!value),
-        child: Opacity(
-          opacity: onChanged == null ? .5 : 1,
-          child: AnimatedContainer(
-            duration: d,
-            curve: Motion.change,
-            width: 48,
-            height: 28,
-            decoration: BoxDecoration(color: value ? a.main : const Color(0xFF2A2A2A), borderRadius: BorderRadius.circular(999)),
-            child: Stack(children: [
-              AnimatedPositioned(
-                duration: d,
-                curve: Motion.change,
-                left: value ? 23 : 3,
-                top: 3,
-                child: AnimatedContainer(
-                  duration: d,
-                  width: 22,
-                  height: 22,
-                  decoration: BoxDecoration(shape: BoxShape.circle, color: value ? a.on : const Color(0xFF8A8F80)),
-                ),
-              ),
-            ]),
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => TSwitch(value: value, onChanged: onChanged);
 }
 
 /// One settings row: title, a note, and a switch, a value,
@@ -792,14 +795,67 @@ class BGroup extends StatelessWidget {
 /// option A): quieter than pills, so it reads as parts of one page rather
 /// than buttons. The words share the width; the bar slides to the open tab.
 class UnderlineTabs<V> extends StatelessWidget {
-  const UnderlineTabs({super.key, required this.options, required this.value, required this.onChanged});
+  const UnderlineTabs({super.key, required this.options, required this.value, required this.onChanged, this.scroll = false, this.line = true});
+
+  /// The thin line under all the tabs. Off on the skill page (Stage 7f,
+  /// owner: "I don't like that divider line"); only the open tab's bar shows.
+  final bool line;
 
   final Map<V, String> options;
   final V value;
   final ValueChanged<V> onChanged;
 
+  /// Stage 7f: many or long tabs (Your videos): each tab as wide as its word,
+  /// in a row you can swipe, the line under the open one.
+  final bool scroll;
+
+  Widget _scrolling(BuildContext context) {
+    final a = context.accent;
+    return SizedBox(
+      height: 48,
+      child: Stack(children: [
+        if (line) const Positioned(left: 0, right: 0, bottom: 0, child: Divider(height: 1, thickness: 1, color: Tk.line)),
+        ListView(scrollDirection: Axis.horizontal, children: [
+          for (final k in options.keys)
+            Semantics(
+              button: true,
+              selected: k == value,
+              label: options[k],
+              excludeSemantics: true,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () {
+                  if (k != value) Haptic.tick();
+                  onChanged(k);
+                },
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
+                    AnimatedDefaultTextStyle(
+                      duration: Motion.of(context, Motion.select),
+                      style: TextStyle(fontFamily: TType.display, fontSize: 15.5, fontWeight: FontWeight.w600, color: k == value ? Tk.ink : Tk.muted),
+                      child: Text(options[k]!),
+                    ),
+                    const SizedBox(height: 12),
+                    AnimatedContainer(
+                      duration: Motion.of(context, Motion.component),
+                      curve: Motion.emphasized,
+                      height: 3,
+                      width: k == value ? 28 : 0,
+                      decoration: BoxDecoration(color: a.main, borderRadius: BorderRadius.circular(999)),
+                    ),
+                  ]),
+                ),
+              ),
+            ),
+        ]),
+      ]),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (scroll) return _scrolling(context);
     final a = context.accent;
     final keys = options.keys.toList();
     final at = keys.indexOf(value).clamp(0, keys.length - 1);
@@ -808,7 +864,7 @@ class UnderlineTabs<V> extends StatelessWidget {
       return SizedBox(
         height: 48,
         child: Stack(children: [
-          const Positioned(left: 0, right: 0, bottom: 0, child: Divider(height: 1, thickness: 1, color: Tk.line)),
+          if (line) const Positioned(left: 0, right: 0, bottom: 0, child: Divider(height: 1, thickness: 1, color: Tk.line)),
           Row(children: [
             for (final k in keys)
               Expanded(
@@ -819,7 +875,10 @@ class UnderlineTabs<V> extends StatelessWidget {
                   excludeSemantics: true,
                   child: GestureDetector(
                     behavior: HitTestBehavior.opaque,
-                    onTap: () => onChanged(k),
+                    onTap: () {
+                      if (k != value) Haptic.tick();
+                      onChanged(k);
+                    },
                     child: Center(
                       child: AnimatedDefaultTextStyle(
                         duration: Motion.of(context, Motion.select),
@@ -832,8 +891,8 @@ class UnderlineTabs<V> extends StatelessWidget {
               ),
           ]),
           AnimatedPositioned(
-            duration: Motion.of(context, const Duration(milliseconds: 220)),
-            curve: Curves.easeOutCubic,
+            duration: Motion.of(context, Motion.component),
+            curve: Motion.emphasized,
             left: at * w + w * .3,
             width: w * .4,
             bottom: 0,

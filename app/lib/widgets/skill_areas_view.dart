@@ -123,75 +123,321 @@ String _groupIcon(String group) => switch (group.toLowerCase()) {
       _ => 'target',
     };
 
-/// One skill (canvas "2 · One skill"): how it's going, what it is, why it
-/// matters, what Pep measured and how sure Pep is. Everything but the
-/// measurement shows even before Pep has seen it, so the page always explains
-/// itself. No score out of 100.
-class SkillScreen extends StatelessWidget {
-  const SkillScreen({super.key, required this.item, required this.group, required this.comparedWith});
+/// One skill (Stage 7f, round 9: option C4 "level steps", with colour).
+///
+/// Top to bottom: the group in grey with a small KEY tag, the skill's name;
+/// then one card: your number big with what it counts under it (sentence
+/// case) and a small floating line that only shows the way it's going; your
+/// level as Pep's five bands lit up to where you are; one line on how to go
+/// up; how sure Pep is and how many videos it's from. Then tabs: What it is,
+/// Why, How Pep checks (no line under them; each tab as wide as its word).
+///
+/// Colour: the card glows in a colour that walks along the colour wheel
+/// towards your main colour as your level rises ([levelColour]): far from it
+/// at Low, your own colour at Standout. Every number on the page is Pep's
+/// measurement; the little line is a direction only (growing, steady or
+/// dipping), drawn when there are at least two measurements.
+class SkillScreen extends StatefulWidget {
+  const SkillScreen({super.key, required this.item, required this.group, required this.comparedWith, this.onFilm});
 
   final SkillItem item;
   final String group;
   final String comparedWith;
 
+  /// Film it (when Pep hasn't measured this yet): opens the upload.
+  final VoidCallback? onFilm;
+
+  /// The five levels, lowest first: Pep's bands (theme/tokens.dart, [Band]).
+  static const levels = [Band.below, Band.average, Band.above, Band.strong, Band.standout];
+
+  /// How strong the corner glow is at each level (Low … Standout): one
+  /// colour family, brighter as you go up.
+  static double glow(int level) => const [.16, .24, .32, .40, .48][level.clamp(0, 4)];
+
+  /// Neighbouring hues leading to your main colour (owner, round 9: "do
+  /// neighbouring hues but to our main colour"). Each level below the top is
+  /// 26° further round the colour wheel and a little deeper, so climbing a
+  /// level visibly walks the colour home.
+  ///
+  /// Concept: HSL (hue, saturation, lightness) describes a colour the way
+  /// people see it, so "the next colour along" is just hue + a few degrees
+  /// (handbook ch. 9, workbook 65).
+  static Color levelColour(Color main, int level) {
+    final hsl = HSLColor.fromColor(main);
+    final away = levels.length - 1 - level.clamp(0, levels.length - 1);
+    return hsl
+        .withHue((hsl.hue + away * 26) % 360)
+        .withSaturation((hsl.saturation - away * .04).clamp(.35, 1.0))
+        .withLightness((hsl.lightness - away * .04).clamp(.35, .75))
+        .toColor();
+  }
+
+  /// "4.2 head checks a minute" → ("4.2", "Head checks a minute");
+  /// "10 m in 1.92 s" → ("1.92 s", "Time for 10 m"); "set for 60% of shots"
+  /// → ("60%", "Set for 60% of shots"). The number is the server's, as sent.
+  /// Words on their own always start with a capital (owner, round 9).
+  static (String, String) bigAndLine(String average) {
+    String cap(String x) => x.isEmpty ? x : x[0].toUpperCase() + x.substring(1);
+    final per30 = RegExp(r'^([\d.]+) (.*) in 30 s$').firstMatch(average);
+    if (per30 != null) return (per30[1]!, '${cap(per30[2]!)} in 30 s');
+    final time = RegExp(r'^(.*) in ([\d.]+) s$').firstMatch(average);
+    if (time != null) return ('${time[2]} s', 'Time for ${time[1]}');
+    final count = RegExp(r'^([\d.]+) ([a-zA-Z].*)$').firstMatch(average);
+    if (count != null) {
+      final rest = count[2]!;
+      if (rest == 'm a minute') return ('${count[1]} m', 'Metres a minute');
+      if (!RegExp(r'^(m|m/s|m/s²|km/h)\b').hasMatch(rest)) return (count[1]!, cap(rest));
+    }
+    final unit = RegExp(r'([\d.]+)\s?(m/s²|m/s|km/h|m|°|%)').firstMatch(average);
+    if (unit != null) return ('${unit[1]}${unit[2] == '%' || unit[2] == '°' ? '' : ' '}${unit[2]}', cap(average));
+    final n = RegExp(r'[\d.]+').firstMatch(average)?[0];
+    return (n ?? average, cap(average));
+  }
+
+  @override
+  State<SkillScreen> createState() => _SkillScreenState();
+}
+
+class _SkillScreenState extends State<SkillScreen> {
+  late String tab = widget.item.measured ? 'what' : 'how';
+
   @override
   Widget build(BuildContext context) {
     final a = context.accent;
-    Widget block(String title, String text) => Panel(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(title, style: TType.rowTitle.copyWith(fontSize: 15, color: Tk.ink)),
-            const SizedBox(height: 6),
-            Text(text, style: const TextStyle(fontSize: 14, height: 1.5, color: Tk.inkSoft)),
-          ]),
-        );
+    final item = widget.item;
+    final band = Band.fromName(item.band);
+    // Round 11 (owner): a measured skill always has a level. If Pep has a
+    // number but no level for it yet, it starts on the first step, Low.
+    final level = band == null ? (item.measured ? 0 : -1) : SkillScreen.levels.indexOf(band);
+    final colour = level < 0 ? a.main : SkillScreen.levelColour(a.main, level);
+    final tabs = {
+      if (item.what != null) 'what': 'What it is',
+      if (item.why != null) 'why': 'Why',
+      'how': 'How Pep checks',
+    };
+    final open = tabs.containsKey(tab) ? tab : tabs.keys.first;
+    final body = switch (open) {
+      'what' => item.what!,
+      'why' => item.why!,
+      _ => item.state == 'coming_later' || item.state == 'cant_see'
+          ? "Pep can't measure this from video yet. Until then, ask your coach how you're doing."
+          : item.howToMeasure ?? 'Film a match or do a test and Pep will start measuring it.',
+    };
+
     return BPage(
-      eyebrow: group.isEmpty ? null : group,
-      title: item.name,
-      gap: 14,
+      gap: 16,
       children: [
-        // Stage 7c: "Key skill" first; no "New" (it said nothing useful).
-        Wrap(spacing: 10, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
-          if (item.key) BChip('Key skill', color: a.on, background: a.main),
-          BChip(item.measured ? 'Measured' : item.stateLabel, color: Tk.inkSoft, background: Tk.field),
-          if (item.measured && item.trend != 'new') TrendTag(SkillAreasView.trendOf(item.trend)),
+        // The group in grey, then a small KEY tag (owner, round 9).
+        Row(children: [
+          if (widget.group.isNotEmpty) Text(widget.group.toUpperCase(), style: TType.eyebrow.copyWith(color: Tk.muted, fontSize: 11)),
+          if (item.key) ...[
+            if (widget.group.isNotEmpty) const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+              decoration: BoxDecoration(color: a.main, borderRadius: BorderRadius.circular(999)),
+              child: Text('KEY', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, letterSpacing: .5, color: a.on)),
+            ),
+          ],
         ]),
-        if (item.what != null) block('What this is', item.what!),
-        if (item.why != null) block('Why it matters', item.why!),
-        const BLab('What Pep measured'),
-        if (item.measured)
-          Panel(
-            // Stage 7c: the result as one clear line (number right, words
-            // under), then how sure Pep is. No "Your average" label.
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                Expanded(child: Text('Your result', style: TType.rowTitle.copyWith(fontSize: 15, color: Tk.ink))),
-                Text(item.short, style: TType.stat.copyWith(fontSize: 28, color: a.main)),
+        Text(item.name, style: Theme.of(context).textTheme.headlineLarge),
+        if (item.measured) _ResultCard(item: item, colour: colour, level: level) else _NotYetCard(item: item, onFilm: widget.onFilm),
+        UnderlineTabs<String>(options: tabs, value: open, onChanged: (v) => setState(() => tab = v), scroll: true, line: false),
+        Text(body, style: const TextStyle(fontSize: 15, height: 1.55, color: Tk.inkSoft)),
+        if (open == 'how') const InfoNote(InfoNote.measured),
+      ],
+    );
+  }
+}
+
+/// The result card: number and line on top with the trend line, then the
+/// level steps, how to go up, and how sure Pep is.
+class _ResultCard extends StatelessWidget {
+  const _ResultCard({required this.item, required this.colour, required this.level});
+
+  final SkillItem item;
+  final Color colour;
+  final int level;
+
+  @override
+  Widget build(BuildContext context) {
+    final (big, line) = SkillScreen.bigAndLine(item.average ?? '');
+    final conf = switch (Confidence.fromName(item.confidence)) {
+      Confidence.high => 'Sure',
+      Confidence.medium => 'Fairly sure',
+      // Round 10: a score always shows how sure Pep is; with nothing sent,
+      // that's Low (fromName treats a missing value as low).
+      Confidence.low => 'Low',
+    };
+    final levels = SkillScreen.levels;
+    final next = level >= 0 && level < levels.length - 1 ? levels[level + 1].word : null;
+    final showTrend = item.measurements >= 2 && item.trend != 'new';
+    Widget stat(String label, String value) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(label.toUpperCase(), style: TType.eyebrow.copyWith(color: Tk.muted, fontSize: 10.5)),
+          const SizedBox(height: 3),
+          Text(value, style: TType.rowTitle.copyWith(fontSize: 16, color: Tk.ink)),
+        ]);
+    return Semantics(
+      container: true,
+      label: '$line: $big. Level ${level >= 0 ? levels[level].word : 'not set'}. $conf, from ${item.measurements} videos.',
+      excludeSemantics: true,
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(18, 20, 18, 18),
+        // Round 11 (owner's pick, board "One colour, stronger each level"):
+        // a soft glow in the level's colour from the top-right corner, a
+        // little stronger at each level, fading into the card. No edge line.
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(28),
+          gradient: RadialGradient(
+            center: Alignment.topRight,
+            radius: 1.3,
+            colors: [
+              colour.withValues(alpha: SkillScreen.glow(level)),
+              colour.withValues(alpha: SkillScreen.glow(level) * .25),
+              Tk.card,
+            ],
+            stops: const [0, .45, .8],
+          ),
+        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(big, style: TType.stat.copyWith(fontSize: 60, height: .95, color: Tk.ink)),
+                ),
+                const SizedBox(height: 6),
+                Text(line, style: TType.rowTitle.copyWith(fontSize: 16, color: Tk.inkSoft)),
               ]),
-              if (item.average != null && item.average != item.short) ...[
-                const SizedBox(height: 2),
-                Text(item.average!, style: bNote),
-              ],
-              const SizedBox(height: 14),
-              const Divider(height: 1, color: Tk.line),
-              const SizedBox(height: 14),
-              SureMeter(confidence: Confidence.fromName(item.confidence), measurements: item.measurements),
-            ]),
-          )
-        else
-          Panel(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(item.stateLabel, style: TType.rowTitle.copyWith(fontSize: 15, color: Tk.ink)),
-              const SizedBox(height: 6),
-              Text(
-                item.state == 'coming_later' || item.state == 'cant_see'
-                    ? "Pep can't measure this from video yet. Until then, ask your coach how you're doing."
-                    : item.howToMeasure ?? 'Film a match or do a test and Pep will start measuring it.',
-                style: const TextStyle(fontSize: 14, height: 1.5, color: Tk.inkSoft),
+            ),
+            if (showTrend) ...[const SizedBox(width: 12), _TrendLine(trend: item.trend, colour: colour)],
+          ]),
+          const SizedBox(height: 18),
+          Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+            Text('YOUR LEVEL', style: TType.eyebrow.copyWith(color: Tk.muted, fontSize: 10.5)),
+            const SizedBox(width: 10),
+            Text(level >= 0 ? levels[level].word : '–', style: TType.rowTitle.copyWith(fontSize: 18, color: colour)),
+          ]),
+          const SizedBox(height: 10),
+          Row(children: [
+            for (var i = 0; i < levels.length; i++) ...[
+              if (i > 0) const SizedBox(width: 5),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  Container(
+                    height: 8,
+                    decoration: BoxDecoration(
+                      color: i <= level ? SkillScreen.levelColour(context.accent.main, i) : const Color(0xFF262626),
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  // Round 10: Low and Standout always; a middle level only
+                  // when it's yours.
+                  Text(i == 0 || i == levels.length - 1 || i == level ? levels[i].word : '',
+                      maxLines: 1,
+                      overflow: TextOverflow.visible,
+                      softWrap: false,
+                      textAlign: i == levels.length - 1 ? TextAlign.right : TextAlign.left,
+                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: i == level ? Tk.ink : Tk.off)),
+                ]),
               ),
+            ],
+          ]),
+          if (next != null) ...[
+            const SizedBox(height: 12),
+            Text('Keep working on it to reach $next.', style: bNote),
+          ],
+          const SizedBox(height: 16),
+          Row(children: [
+            stat('Confidence', conf),
+            const SizedBox(width: 28),
+            stat('Assessed from', '${item.measurements} ${item.measurements == 1 ? 'video' : 'videos'}'),
+          ]),
+        ]),
+      ),
+    );
+  }
+}
+
+/// A small floating line: which way it's going, nothing else (no axis, no
+/// numbers). Up for growing, level for steady, down a little for dipping.
+class _TrendLine extends StatelessWidget {
+  const _TrendLine({required this.trend, required this.colour});
+
+  final String trend;
+  final Color colour;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        label: switch (trend) { 'growing' => 'Growing', 'dipping' => 'Dipping a little', _ => 'Steady' },
+        child: CustomPaint(size: const Size(110, 52), painter: _TrendPainter(trend, colour)),
+      );
+}
+
+class _TrendPainter extends CustomPainter {
+  _TrendPainter(this.trend, this.colour);
+
+  final String trend;
+  final Color colour;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width, h = size.height;
+    final (y0, y1, y2) = switch (trend) {
+      'growing' => (h * .85, h * .62, h * .15),
+      'dipping' => (h * .25, h * .4, h * .7),
+      _ => (h * .55, h * .48, h * .5),
+    };
+    final path = Path()
+      ..moveTo(4, y0)
+      ..cubicTo(w * .3, y0, w * .38, y1, w * .55, y1)
+      ..cubicTo(w * .75, y1, w * .82, y2, w - 6, y2);
+    final fill = Path.from(path)
+      ..lineTo(w - 6, h)
+      ..lineTo(4, h)
+      ..close();
+    canvas.drawPath(fill, Paint()..color = colour.withValues(alpha: .14));
+    canvas.drawPath(path, Paint()
+      ..color = colour
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.5
+      ..strokeCap = StrokeCap.round);
+    canvas.drawCircle(Offset(w - 6, y2), 4.5, Paint()..color = colour);
+  }
+
+  @override
+  bool shouldRepaint(_TrendPainter old) => old.trend != trend || old.colour != colour;
+}
+
+/// Before Pep has measured it: say so, and one clear next step.
+class _NotYetCard extends StatelessWidget {
+  const _NotYetCard({required this.item, this.onFilm});
+
+  final SkillItem item;
+  final VoidCallback? onFilm;
+
+  @override
+  Widget build(BuildContext context) {
+    final canFilm = item.state != 'coming_later' && item.state != 'cant_see';
+    return Container(
+      padding: const EdgeInsets.fromLTRB(18, 20, 18, 18),
+      decoration: BoxDecoration(color: Tk.card, borderRadius: BorderRadius.circular(28), border: Border.all(color: const Color(0xFF242424))),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          IconTile(icon: canFilm ? 'camera' : 'info', color: canFilm ? context.accent.main : Tk.grey, size: 48),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(canFilm ? 'Not measured yet' : item.stateLabel, style: TType.cardTitle.copyWith(fontSize: 21, color: Tk.ink)),
+              const SizedBox(height: 3),
+              Text(canFilm ? 'One video and your result shows here.' : 'Ask your coach how you are doing for now.', style: bNote),
             ]),
           ),
-        const InfoNote(InfoNote.measured),
-      ],
+        ]),
+        if (canFilm && onFilm != null) ...[const SizedBox(height: 16), BCta('Film it', icon: 'camera', onTap: onFilm)],
+      ]),
     );
   }
 }
@@ -228,7 +474,7 @@ class SureMeter extends StatelessWidget {
               child: TweenAnimationBuilder<double>(
                 tween: Tween(begin: 0, end: i < confidence.dots ? 1 : 0),
                 duration: Duration(milliseconds: 400 + i * 120),
-                curve: Curves.easeOutCubic,
+                curve: Motion.arrive,
                 builder: (_, t, __) => Container(
                   height: 8,
                   decoration: BoxDecoration(color: const Color(0xFF26281F), borderRadius: BorderRadius.circular(99)),
@@ -404,6 +650,7 @@ class _PositionsScreenState extends State<PositionsScreen> {
             ]),
           ),
           Panel(
+            flat: true,
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
             child: Column(children: [
               for (var i = 0; i < counts[g]; i++)

@@ -58,17 +58,17 @@ void main() {
       testWidgets('$g, returning', (tester) async {
         final s = await _pump(tester, const PepScreen(), goal: g);
         // Same order as before: My plan, My focus / Video feedback, Progress.
-        final at = {for (final t in ['My plan', 'My focus', 'Video feedback', 'Progress']) t: tester.getTopLeft(find.text(t))};
+        final at = {for (final t in ['My plan', 'My focus', 'Feedback', 'Progress']) t: tester.getTopLeft(find.text(t))};
         expect(at['My plan']!.dy, at['My focus']!.dy);
         expect(at['My plan']!.dx, lessThan(at['My focus']!.dx));
-        expect(at['Video feedback']!.dy, greaterThan(at['My plan']!.dy));
-        expect(at['Video feedback']!.dx, lessThan(at['Progress']!.dx));
+        expect(at['Feedback']!.dy, greaterThan(at['My plan']!.dy));
+        expect(at['Feedback']!.dx, lessThan(at['Progress']!.dx));
         // Colour by job; the review waiting shows as the badge on the edge.
         VisualTile door(String t) => tester.widget<VisualTile>(find.ancestor(of: find.text(t), matching: find.byType(VisualTile)));
         expect(door('My plan').colour, VisualTile.plan);
         expect(door('My focus').colour, VisualTile.focus);
-        expect(door('Video feedback').colour, VisualTile.feedback);
-        expect(door('Video feedback').status, TileStatus.fresh);
+        expect(door('Feedback').colour, VisualTile.feedback);
+        expect(door('Feedback').status, TileStatus.fresh);
         expect(door('Progress').colour, VisualTile.progress);
         // The next step is a compact photo card, not Home's big hero.
         expect(find.byType(PhotoActivityCard), findsOneWidget);
@@ -78,7 +78,7 @@ void main() {
 
       testWidgets('$g, fresh: nothing invented', (tester) async {
         final s = await _pump(tester, const PepScreen(), goal: g, fresh: true);
-        final fb = tester.widget<VisualTile>(find.ancestor(of: find.text('Video feedback'), matching: find.byType(VisualTile)));
+        final fb = tester.widget<VisualTile>(find.ancestor(of: find.text('Feedback'), matching: find.byType(VisualTile)));
         expect(fb.pep, PepMood.asking); // Pep asking for a video, no thumbnail
         expect(fb.status, TileStatus.empty);
         // Nothing measured: Progress shows the grey dot, no words.
@@ -160,9 +160,9 @@ void main() {
       await _done(tester, s);
     });
 
-    testWidgets('Explore, day one: Worth a watch is a row on the page', (tester) async {
+    testWidgets('Explore, day one: Pitchside is a row on the page', (tester) async {
       final s = await _pump(tester, const Shell(initialTab: 0), goal: 'looking', fresh: true);
-      expect(find.text('Worth a watch'), findsOneWidget);
+      expect(find.text('On Pitchside'), findsOneWidget);
       expect(find.byType(ReelCard), findsWidgets);
       await _done(tester, s);
     });

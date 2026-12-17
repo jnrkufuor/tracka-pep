@@ -56,12 +56,14 @@ Future<void> pickGoal(BuildContext context, {required GlobalKey anchor}) async {
     barrierDismissible: true,
     barrierLabel: 'Close',
     barrierColor: const Color(0x66000000),
-    transitionDuration: Motion.of(context, const Duration(milliseconds: 220)),
+    transitionDuration: Motion.of(context, Motion.component),
+    // Stage 7f: the list grows out of the goal pill (scale from its top-left
+    // corner) and folds back into it, quicker on the way out.
     transitionBuilder: (_, a, __, child) {
-      final t = CurvedAnimation(parent: a, curve: Curves.easeOutCubic);
+      final t = CurvedAnimation(parent: a, curve: Motion.emphasized, reverseCurve: Motion.leave);
       return FadeTransition(
         opacity: t,
-        child: SlideTransition(position: Tween(begin: const Offset(0, -.03), end: Offset.zero).animate(t), child: child),
+        child: ScaleTransition(scale: Tween(begin: .94, end: 1.0).animate(t), alignment: Alignment.topLeft, child: child),
       );
     },
     pageBuilder: (ctx, _, __) => Stack(children: [
@@ -71,13 +73,18 @@ Future<void> pickGoal(BuildContext context, {required GlobalKey anchor}) async {
         top: top,
         child: Material(
           type: MaterialType.transparency,
-          child: Container(
+          // Stage 7f: see-through and blurred (owner), so Home shows softly
+          // behind the list.
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(24),
+            child: BackdropFilter(
+              filter: ui.ImageFilter.blur(sigmaX: 22, sigmaY: 22),
+              child: Container(
             padding: const EdgeInsets.all(6),
             decoration: BoxDecoration(
-              color: const Color(0xFF161616),
+              color: const Color(0xA6161616),
               borderRadius: BorderRadius.circular(24),
-              border: Border.all(color: const Color(0x14FFFFFF)),
-              boxShadow: const [BoxShadow(color: Color(0x99000000), blurRadius: 30, offset: Offset(0, 12))],
+              border: Border.all(color: const Color(0x1FFFFFFF)),
             ),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               for (final (id, g) in [for (final id in Goals.forPicker(s)) (id, Goals.all[id]!)])
@@ -86,7 +93,7 @@ Future<void> pickGoal(BuildContext context, {required GlobalKey anchor}) async {
                   semanticLabel: g.$1,
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
-                    decoration: BoxDecoration(color: id == current ? Tk.field : null, borderRadius: BorderRadius.circular(18)),
+                    decoration: BoxDecoration(color: id == current ? const Color(0x1AFFFFFF) : null, borderRadius: BorderRadius.circular(18)),
                     child: Row(children: [
                       IconTile(icon: g.$3, color: g.$4, size: 36),
                       const SizedBox(width: 12),
@@ -101,6 +108,8 @@ Future<void> pickGoal(BuildContext context, {required GlobalKey anchor}) async {
                   ),
                 ),
             ]),
+          ),
+            ),
           ),
         ),
       ),
@@ -147,6 +156,8 @@ Future<bool> changeGoal(BuildContext context, String goal) async {
     lastTitle: 'Switch now?',
     lastText: 'Home and Pep change to "${g.$1}". You can switch back any time.',
     keep: 'Keep my goal',
+    // Owner: ticking and pressing "Switch goal" is enough; no second prompt.
+    askAgain: false,
   );
   if (ok != true || !context.mounted) return false;
   await _apply(context, goal);
@@ -302,9 +313,9 @@ Future<void> _whatChanged(BuildContext context, String goal, GoalConfig? found, 
     barrierDismissible: true,
     barrierLabel: 'Close',
     barrierColor: const Color(0x99000000),
-    transitionDuration: Motion.of(context, const Duration(milliseconds: 320)),
+    transitionDuration: Motion.of(context, Motion.screen),
     transitionBuilder: (_, a, __, child) {
-      final t = CurvedAnimation(parent: a, curve: Curves.easeOutCubic);
+      final t = CurvedAnimation(parent: a, curve: Motion.emphasized, reverseCurve: Motion.leave);
       return FadeTransition(
         opacity: t,
         child: SlideTransition(position: Tween(begin: const Offset(0, .15), end: Offset.zero).animate(t), child: child),

@@ -93,7 +93,7 @@ class ProfileDraft {
       };
 }
 
-/// A small label above a field (same look as [SectionLabel]).
+/// A small label above a field (same look as a list label, [BLab] with list: true).
 class FieldLabel extends StatelessWidget {
   const FieldLabel(this.text, {super.key});
 

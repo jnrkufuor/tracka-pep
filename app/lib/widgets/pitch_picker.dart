@@ -86,7 +86,10 @@ class PitchPicker extends StatelessWidget {
                   label: '${nameOf(s.$1)}${positions.isNotEmpty && positions.first == s.$1 ? ', main position' : positions.contains(s.$1) ? ', also play' : ''}',
                   excludeSemantics: true,
                   child: Pressable(
-                    onTap: () => _tap(s.$1),
+                    onTap: () {
+                      Haptic.tick();
+                      _tap(s.$1);
+                    },
                     child: _Spot(
                       code: s.$2,
                       size: dot,
@@ -107,27 +110,41 @@ class PitchPicker extends StatelessWidget {
         if (positions.isEmpty)
           const Text('Tap your main position', style: TextStyle(fontSize: 13.5, color: Tk.muted))
         else ...[
-          _Tag('Main · ${nameOf(positions.first)}', main: true),
-          for (final p in positions.skip(1)) _Tag('Also · ${nameOf(p)}'),
+          // Stage 7f: just your main position, in the same colours as its
+          // circle on the pitch. The others you play are already marked there.
+          _Tag(positions.first),
         ],
       ]),
     ]);
   }
 }
 
+/// Under the pitch (round 10): "Main", a dot, then your main position's
+/// code in a small circle coloured like its spot on the pitch. No pill.
 class _Tag extends StatelessWidget {
-  const _Tag(this.text, {this.main = false});
+  const _Tag(this.code);
 
-  final String text;
-  final bool main;
+  final String code;
 
   @override
   Widget build(BuildContext context) {
     final a = context.accent;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(color: main ? a.tile : Tk.field, borderRadius: BorderRadius.circular(999)),
-      child: Text(text, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: main ? a.main : Tk.inkSoft)),
+    return Semantics(
+      label: 'Main position: ${PitchPicker.nameOf(code)}',
+      excludeSemantics: true,
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        const Text('Main', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Tk.muted)),
+        const SizedBox(width: 8),
+        Container(width: 4, height: 4, decoration: const BoxDecoration(color: Tk.faint, shape: BoxShape.circle)),
+        const SizedBox(width: 8),
+        Container(
+          width: 36,
+          height: 36,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(color: a.main, shape: BoxShape.circle),
+          child: Text(code, style: TextStyle(fontFamily: TType.display, fontSize: 12.5, fontWeight: FontWeight.w600, color: a.on)),
+        ),
+      ]),
     );
   }
 }
@@ -198,18 +215,24 @@ class _Spot extends StatelessWidget {
           border: Border.fromBorderSide(BorderSide(color: Color(0x33FFFFFF), width: .8)),
         ),
     };
+    final label = Text(code,
+          style: TextStyle(
+            fontSize: 12.5,
+            fontWeight: FontWeight.w600,
+            color: switch (state) { _SpotState.main => a.on, _SpotState.also => a.main, _SpotState.off => Colors.white },
+          ));
+    // Stage 7f: no real blur here. The pitch is flat dark green, so a
+    // backdrop blur has nothing to soften, and on some Android phones it
+    // drew a mirrored ghost of the next label inside the circle (the owner
+    // saw "DW" under GK). The gradient-and-rim recipe gives the same
+    // frosted look without reading the screen behind it.
     return AnimatedContainer(
       duration: Motion.of(context, Motion.select),
       width: size,
       height: size,
       alignment: Alignment.center,
       decoration: deco,
-      child: Text(code,
-          style: TextStyle(
-            fontSize: 12.5,
-            fontWeight: FontWeight.w600,
-            color: switch (state) { _SpotState.main => a.on, _SpotState.also => a.main, _SpotState.off => Colors.white },
-          )),
+      child: label,
     );
   }
 }

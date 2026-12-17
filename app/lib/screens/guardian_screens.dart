@@ -144,8 +144,9 @@ class _GuardianScreenState extends State<GuardianScreen> {
     final approved = me != null && !me.needsGuardian;
     final noText = v.sendStatus == 'failed';
     Widget list(String label, List<String> items, {required bool open}) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          SectionLabel(label),
+          BLab(label, list: true),
           Panel(
+            flat: true,
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
             child: Column(children: [
               for (final t in items)
@@ -199,7 +200,7 @@ class _GuardianScreenState extends State<GuardianScreen> {
             list('After your guardian says yes', const ['Sending videos to Pep', 'Posting videos', 'Sharing your player card', 'Other players finding your profile'],
                 open: false),
           ] else ...[
-            const SectionLabel('What your guardian has decided'),
+            const BLab('What your guardian has decided', list: true),
             Panel(flat: true, 
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
               child: Column(children: [

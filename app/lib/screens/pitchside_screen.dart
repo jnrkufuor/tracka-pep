@@ -97,15 +97,13 @@ class _PitchsideScreenState extends State<PitchsideScreen> {
                 Row(children: [
                   Expanded(child: EnterFade(child: Text('Pitchside', style: Theme.of(context).textTheme.headlineLarge?.copyWith(fontSize: 30)))),
                   BRoundButton(icon: 'bookmark', label: 'Saved posts', onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SavedScreen()))),
-                  const SizedBox(width: 8),
-                  BRoundButton(icon: 'search', label: 'Search players', onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SearchScreen()))),
                 ]),
                 const SizedBox(height: 14),
                 // Videos first (Reels-style): the real feed, swiped sideways.
                 // Nothing yet: one quiet row into the feed instead of a big
                 // empty picture.
                 if (feed.isNotEmpty)
-                  ReelsRow(title: 'Trending', posts: feed, link: 'Feed', onSeeAll: _feed)
+                  ReelsRow(title: 'Community', posts: feed, link: 'See all', onSeeAll: _feed)
                 else
                   Panel(flat: true, 
                     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
@@ -123,10 +121,18 @@ class _PitchsideScreenState extends State<PitchsideScreen> {
                   )
                 else ...[
                   // Round 5: the rows get a heading, so they read as a section.
-                  const BLab('Play this week'),
+                  const BLab('Play this week', list: true),
                   Panel(flat: true,
                     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
                     child: Column(children: [
+                      // Stage 7f: Opportunities leads the list, but stays
+                      // switched off (greyed, nothing to tap) until it opens.
+                      // A placeholder only: no trials or listings behind it.
+                      // Round 10: its own gold icon, just the row dimmed.
+                      const Opacity(
+                        opacity: .55,
+                        child: BRow(icon: 'star', title: 'Opportunities', sub: 'Coming soon', iconColor: Tk.gold),
+                      ),
                       BRow(
                         icon: 'trophy',
                         title: 'Challenges',
@@ -155,6 +161,23 @@ class _PitchsideScreenState extends State<PitchsideScreen> {
                   ),
                 ],
               ]),
+            ),
+          ),
+          // Stage 7f: search floats at the bottom right, in frosted glass,
+          // where your thumb is. The tab bar floats over this page, so the
+          // page's bottom padding is already the bar's height (and the
+          // phone's inset): 10 above that sits it just above the bar.
+          Positioned(
+            right: 16,
+            bottom: MediaQuery.paddingOf(context).bottom + 24,
+            child: Pressable(
+              onTap: () => openPage<void>(context, const SearchScreen()),
+              semanticLabel: 'Search players',
+              child: const SizedBox(
+                width: 58,
+                height: 58,
+                child: Glass(strong: true, child: Center(child: TIcon('search', size: 22, color: Colors.white, stroke: 4.5))),
+              ),
             ),
           ),
         ]),
@@ -256,6 +279,7 @@ class PastChallenges extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Panel(
+      flat: true,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
       child: Column(children: [
         for (final p in past)
@@ -311,7 +335,7 @@ class _EventsNearYouState extends State<EventsNearYou> {
     final g = games;
     if (g == null) return const Skeleton(height: 80);
     if (g.isEmpty) {
-      return const EmptyNote('Nothing yet');
+      return const EmptyState(compact: true, icon: 'calendar', title: 'No events near you yet', message: 'Games and events around you show here as people put them on.');
     }
     return Column(children: [for (final x in g) Padding(padding: const EdgeInsets.only(bottom: 8), child: EventRow(game: x, onBack: _load))]);
   }
@@ -394,8 +418,11 @@ class _AllChallengesScreenState extends State<AllChallengesScreen> {
           const Skeleton(height: 200)
         else ...[
           ChallengeList(state: x, reload: _load, funTitle: 'Just for fun', list: true),
-          const BLab('Your past challenges'),
-          if (x.past.isEmpty) const EmptyNote('None yet.') else PastChallenges(past: x.past),
+          const BLab('Your past challenges', list: true),
+          if (x.past.isEmpty)
+            const EmptyState(compact: true, icon: 'trophy', title: 'No past challenges yet', message: "Your best from each week's challenge stays here.")
+          else
+            PastChallenges(past: x.past),
           const InfoNote('Your best from your own attempts. Your attempts stay private unless you post them.'),
         ],
       ],
@@ -443,8 +470,9 @@ class ChallengeRecordScreen extends StatelessWidget {
                 Expanded(child: _Num('${challenge.playersIn}', 'Players', 'users')),
               ]),
             ),
-          const BLab('What to do'),
+          const BLab('What to do', list: true),
           Panel(
+            flat: true,
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
             child: Column(children: [
               for (final (i, s) in challenge.steps.indexed)
@@ -567,13 +595,13 @@ class _Near extends StatelessWidget {
     // Feedback 8: events live here with games and places, not under Challenges.
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       const GamesNearYou(),
-      const BLab('Events near you'),
+      const BLab('Events near you', list: true),
       const SizedBox(height: 10),
       const EventsNearYou(),
       const SizedBox(height: 20),
-      SectionLabel(region == null ? 'Places to play' : 'Places to play · $region'),
+      BLab(region == null ? 'Places to play' : 'Places to play · $region', list: true),
       if (p.isEmpty)
-        const EmptyNote('Nothing yet'),
+        const EmptyState(compact: true, icon: 'pin', title: 'No places listed yet', message: 'Pitches and places to play near you show here.'),
       for (final x in p)
         Padding(
           padding: const EdgeInsets.only(bottom: 8),
@@ -656,6 +684,8 @@ class _ChallengeResultScreenState extends State<ChallengeResultScreen> {
         c = await api.challenges();
       } catch (_) {}
       if (mounted) {
+        // Stage 7f: a new best, seen for the first time here: Pep hops once.
+        if (r == null && x.newBest) Moments.cheer();
         setState(() {
           r = x;
           ch = c;
@@ -699,7 +729,12 @@ class _ChallengeResultScreenState extends State<ChallengeResultScreen> {
                 height: 10,
                 child: Stack(children: [
                   const Positioned.fill(child: ColoredBox(color: Color(0xFF1E1E1E))),
-                  FractionallySizedBox(widthFactor: frac(v).toDouble(), heightFactor: 1, child: ColoredBox(color: mine ? context.accent.main : const Color(0xFF4A4A4A))),
+                  // Stage 7f: the bars grow out to the measured value.
+                  GrowTo(
+                    value: frac(v).toDouble(),
+                    fromZero: true,
+                    builder: (_, f) => FractionallySizedBox(widthFactor: f, heightFactor: 1, child: ColoredBox(color: mine ? context.accent.main : const Color(0xFF4A4A4A))),
+                  ),
                 ]),
               ),
             ),
@@ -728,14 +763,25 @@ class _ChallengeResultScreenState extends State<ChallengeResultScreen> {
               const SizedBox(height: 4),
               Text(x.name, style: TType.cardTitle.copyWith(color: Colors.white)),
               const SizedBox(height: 6),
-              if (x.counting)
-                Row(children: [
+              // Stage 7f: "Pep is counting" fades into the measured result
+              // (and a changed result into the new one), never a cut.
+              AnimatedSwitcher(
+                duration: Motion.of(context, Motion.component),
+                switchInCurve: Motion.arrive,
+                switchOutCurve: Motion.leave,
+                layoutBuilder: (current, previous) => Stack(alignment: Alignment.centerLeft, children: [...previous, if (current != null) current]),
+                child: x.counting
+                    ? KeyedSubtree(
+                        key: const ValueKey('counting'),
+                        child: Row(children: [
                   const PepFace(PepMood.counting, size: 18, color: Colors.white),
                   const SizedBox(width: 8),
                   Text(x.timed ? 'Pep is timing it…' : 'Pep is counting…', style: TextStyle(fontSize: 14, color: aura.detail)),
-                ])
-              else
-                Text.rich(
+                ]),
+                      )
+                    : KeyedSubtree(
+                        key: ValueKey('result-${x.thisTry}'),
+                        child: Text.rich(
                   TextSpan(children: [
                     TextSpan(
                       text: x.show(x.thisTry),
@@ -749,6 +795,8 @@ class _ChallengeResultScreenState extends State<ChallengeResultScreen> {
                     ],
                   ]),
                 ),
+                      ),
+              ),
             ]),
           ),
         ]),

@@ -104,6 +104,22 @@ def test_after_a_match_and_before_a_countdown_day_sessions_are_light():
         assert modes.get(sat) == "light" and modes.get(sun) == "light"
 
 
+def test_an_event_can_be_once_or_every_week():
+    """Stage 7f: "Just once" is one date; switching to "every week" clears it."""
+    with TestClient(app) as client:
+        h = signup(client)
+        complete_profile(client, h, consent=True)
+        wed = (MON + timedelta(days=2)).isoformat()
+        e = client.post(
+            "/v1/events", json={"kind": "match", "onDate": wed, "time": "15:00"}, headers=headers(h)
+        ).json()
+        assert e["weekdays"] == [] and e["onDate"] == wed
+        e = client.patch(f"/v1/events/{e['id']}", json={"weekdays": [5]}, headers=headers(h)).json()
+        assert e["weekdays"] == [5] and e["onDate"] is None
+        e = client.patch(f"/v1/events/{e['id']}", json={"onDate": wed}, headers=headers(h)).json()
+        assert e["weekdays"] == [] and e["onDate"] == wed
+
+
 def test_the_countdown_day_shows_on_the_calendar():
     """Stage 7e: adding a trial or match date puts it on that day of the week
     (a new `countdown` field, so installed apps that don't know it ignore it)."""

@@ -1,5 +1,4 @@
 import 'package:intl/intl.dart';
-import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -55,7 +54,7 @@ class ClipCard extends StatelessWidget {
           aspectRatio: 1,
           child: Stack(fit: StackFit.expand, children: [
             if (v.thumbnailUrl != null)
-              Image.network(v.thumbnailUrl!, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const ColoredBox(color: Tk.card2))
+              netImage(v.thumbnailUrl!, fit: BoxFit.cover, decodeWidth: 480, errorBuilder: (_, __, ___) => const ColoredBox(color: Tk.card2))
             else
               const ColoredBox(color: Tk.card2, child: Center(child: TIcon('play', size: 20, color: Tk.faint))),
             const DecoratedBox(
@@ -82,7 +81,7 @@ class ClipCard extends StatelessWidget {
                 bottom: 8,
                 child: Row(children: [
                   if (portfolio?.contains(v.id) ?? false) const _Mark('portfolio', 'Portfolio'),
-                  if (v.postId != null) ...[const SizedBox(width: 4), const _Mark('clip', 'On Pitchside')],
+                  if (v.postId != null) ...[const SizedBox(width: 4), const _Mark('pitch', 'On Pitchside')],
                 ]),
               ),
           ]),
@@ -101,7 +100,7 @@ class ClipCard extends StatelessWidget {
       onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => VideoScreen(videoId: v.id))),
       onLongPress: () {
         // A small buzz so you know the hold worked (the only vibration in the app).
-        HapticFeedback.mediumImpact();
+        Haptic.confirm();
         showClipMenu(context, v, portfolio: portfolio, onChanged: onChanged);
       },
       semanticLabel: '${v.displayTitle}, $label. Press and hold for more.',

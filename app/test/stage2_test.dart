@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:tracka/screens/home_screen.dart';
 import 'package:tracka/screens/onboarding_screen.dart';
+import 'package:tracka/screens/pitchside_screen.dart' show ChallengeAura;
 import 'package:tracka/screens/shell.dart';
 import 'package:tracka/state/app_state.dart';
 import 'package:tracka/theme/theme.dart';
@@ -53,11 +54,12 @@ void main() {
       ('academy', true, () => find.byType(ScoutRoad)),
       ('standout', false, () => find.text('TEAM TRAINING')),
       ('standout', true, () => find.byType(TodayHero)),
-      ('better', false, () => find.text("THIS WEEK'S FOCUS")),
+      ('better', false, () => find.textContaining("THIS WEEK'S FOCUS")),
       // A new Steady account already has a starter focus (Stage 3 refinement 1).
-      ('better', true, () => find.text("THIS WEEK'S FOCUS")),
-      ('looking', false, () => find.text('Saved')),
-      ('looking', true, () => find.text('Worth a watch')),
+      ('better', true, () => find.textContaining("THIS WEEK'S FOCUS")),
+      // Stage 7f: Explore opens on Pitchside (no top card).
+      ('looking', false, () => find.text('On Pitchside')),
+      ('looking', true, () => find.text('On Pitchside')),
     ];
     for (final (goal, dayOne, expected) in cases) {
       testWidgets('$goal, ${dayOne ? 'day one' : 'returning'}', (tester) async {
@@ -102,7 +104,7 @@ void main() {
       final s = await _pump(tester, const Shell(initialTab: 0), goal: 'fun', extra: {'/v1/games': noGames});
       expect(find.text('GAME NEAR YOU'), findsNothing);
       expect(find.text('Games near you'), findsNothing);
-      expect(find.text('Challenges'), findsWidgets); // the next useful thing instead
+      expect(find.byType(ChallengeAura), findsWidgets); // the challenge leads instead
       await tester.pumpWidget(const SizedBox());
       s.dispose();
     });

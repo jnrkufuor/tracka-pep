@@ -1,5 +1,9 @@
 import 'package:material_ui/material_ui.dart';
-import 'dart:ui' show ImageFilter;
+
+
+import 'dart:ui' show ImageFilter, TileMode;
+
+import 'package:flutter/physics.dart' show SpringSimulation, Tolerance;
 
 import 'package:flutter_svg/flutter_svg.dart';
 
@@ -152,14 +156,23 @@ class _PressableState extends State<Pressable> {
     // settles (easeOutBack, 380 ms), so every tap visibly "lands".
     final reduced = Motion.reduced(context);
     // Stage 7b (felt laggy): a lighter press (97%) and a quicker spring back.
-    final dIn = reduced ? Duration.zero : const Duration(milliseconds: 70);
-    final dOut = reduced ? Duration.zero : const Duration(milliseconds: 220);
+    // Stage 7f: back to 100% with no overshoot (the brief: no needless
+    // bouncing), in the "tap" tier, settling softly.
+    final dIn = reduced ? Duration.zero : const Duration(milliseconds: 80);
+    final dOut = reduced ? Duration.zero : Motion.component;
     return Semantics(
       button: widget.onTap != null,
       label: widget.semanticLabel,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: widget.onTap,
+        // Stage 7f: remember where it was tapped, so a page it opens can
+        // grow out of it (ExpandRoute.from; only cards are big enough).
+        onTap: widget.onTap == null
+            ? null
+            : () {
+                ExpandRoute.remember(context);
+                widget.onTap!();
+              },
         onLongPress: widget.onLongPress,
         onTapDown: (_) => _press(),
         onTapUp: (_) => _release(),
@@ -170,7 +183,7 @@ class _PressableState extends State<Pressable> {
           child: AnimatedScale(
             scale: _down ? 0.97 : 1,
             duration: _down ? dIn : dOut,
-            curve: _down ? Curves.easeOut : Curves.easeOutBack,
+            curve: _down ? Curves.easeOut : Motion.arrive,
             child: widget.child,
           ),
         ),
@@ -239,21 +252,64 @@ class IconJobs {
   IconJobs._();
 
   static Color of(BuildContext context, String icon) => switch (icon) {
-        // You: your clips and filming, your progress, the next action.
-        'camera' || 'clip' || 'play' || 'upload' || 'trim' || 'crop' || 'slowmo' || 'star' || 'streak' || 'up' || 'you' || 'home' || 'check' =>
-          context.accent.main,
+        // You: your clips and filming, the next action.
+        'camera' || 'clip' || 'play' || 'upload' || 'trim' || 'crop' || 'slowmo' || 'you' || 'portfolio' => context.accent.main,
+        'up' || 'streak' || 'doc' => Tk.orange, // progress, your words
         'trophy' => Tk.orange, // challenges
-        'calendar' || 'pin' || 'users' || 'target' || 'globe' || 'mail' || 'clock' => Tk.blue, // events, places, people, tests
-        'cone' || 'pace' || 'stamina' || 'agility' || 'burst' || 'jump' || 'strength' => Tk.green, // training
-        'pep' || 'mind' || 'vision' || 'eye2' => Tk.pep, // Pep, and what he sees
-        'flag' || 'hurt' || 'info' || 'bell' => Tk.gold, // needs attention
-        'shield' => Tk.teal, // privacy and safety
-        'heart' => Tk.red,
-        _ => Tk.grey, // settings, data, help, everything else
+        'star' || 'ball' || 'flag' || 'bell' => Tk.gold, // highlights, needs attention
+        'home' || 'check' || 'cone' || 'pace' || 'stamina' || 'agility' || 'burst' || 'jump' || 'strength' => Tk.green, // training
+        'calendar' || 'clock' || 'share' || 'pitch' => Tk.blue, // time and events, Pitchside
+        'pin' || 'palette' => Tk.pink, // places, your look
+        'users' || 'mail' || 'download' => Tk.indigo, // people, messages, your data
+        'target' || 'text' || 'globe' => Tk.cyan, // aims, reading, the world
+        // Anything Pep did or saw (a review, feedback): Pep's own colour.
+        'pep' || 'mind' || 'vision' || 'eye2' || 'spot' => Tk.pep,
+        'hurt' || 'heart' || 'trash' => Tk.red,
+        'shield' || 'help' => Tk.teal, // privacy, safety, help
+        'info' => Tk.amber,
+        _ => Tk.grey, // settings, lock, everything else
       };
 }
 
-/// An icon in a subtle glass circle ([GlassCircle]), coloured by its job ([IconJobs]).
+/// Stage 7f (round 9, owner: "the icon style in C for the plus menu, all the
+/// icons like that"): an icon sits in a SOLID circle of its job colour, a
+/// little lighter at the top-left and deeper at the bottom-right, with the
+/// icon in white (black on a very light colour such as lime, so it stays
+/// readable). Buttons you press (back, saved, the +) keep frosted [Glass]:
+/// a filled circle says "this is about X", glass says "press me".
+///
+/// Concept: *luminance* is how bright a colour looks to the eye (0 black,
+/// 1 white). Picking the icon colour from it keeps the contrast right for
+/// any colour, the player's own main colour included (handbook ch. 9,
+/// workbook 64).
+class JobCircle {
+  JobCircle._();
+
+  /// Light neutrals (settings, data, help) would make a washed-out disc, so
+  /// they get a deep stone grey instead; colours are used as they are.
+  static Color fill(Color c) => c == Tk.grey || c == Tk.stone || c == Tk.inkSoft || c == Tk.muted
+      ? const Color(0xFF4F534B)
+      : c == Tk.pep
+          ? const Color(0xFF8B5CFF) // Pep's light lilac is for text; the disc uses his deep violet
+          : c;
+
+  static BoxDecoration of(Color colour) {
+    final c = fill(colour);
+    return BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color.lerp(c, Colors.white, .12)!, Color.lerp(c, Colors.black, .22)!],
+        ),
+      );
+  }
+
+  /// White on most colours; black on very light ones (lime, light gold).
+  static Color on(Color c) => fill(c).computeLuminance() > .5 ? Colors.black : Colors.white;
+}
+
+/// An icon in a solid circle of its job colour ([JobCircle], [IconJobs]).
 /// Used at the start of rows, in sheets and on empty states.
 class IconTile extends StatelessWidget {
   const IconTile({super.key, required this.icon, this.color, this.background, this.size = 40});
@@ -263,18 +319,21 @@ class IconTile extends StatelessWidget {
   /// Only to override the job colour (a picked option, a confirmed pitch).
   final Color? color;
 
-  /// The circle: black on dark cards, frosted glass on photos ([Glass]).
+  /// Set only for the old look on photos: a plain circle of this colour.
   final Color? background;
   final double size;
 
   @override
-  Widget build(BuildContext context) => Container(
-        width: size,
-        height: size,
-        decoration: background == null ? GlassCircle.decoration : BoxDecoration(color: background, shape: BoxShape.circle),
-        alignment: Alignment.center,
-        child: TIcon(icon, size: size * 0.5, color: color ?? IconJobs.of(context, icon)),
-      );
+  Widget build(BuildContext context) {
+    final c = color ?? IconJobs.of(context, icon);
+    return Container(
+      width: size,
+      height: size,
+      decoration: background == null ? JobCircle.of(c) : BoxDecoration(color: background, shape: BoxShape.circle),
+      alignment: Alignment.center,
+      child: TIcon(icon, size: size * 0.48, color: background == null ? JobCircle.on(c) : c),
+    );
+  }
 }
 
 /// Frosted glass: anything sitting on a photo or a coloured card (labels,
@@ -284,38 +343,52 @@ class IconTile extends StatelessWidget {
 /// the label stays readable on any picture. It costs GPU time, so keep glass
 /// to small pieces, never a whole screen of it (the tab bar is the exception).
 class Glass extends StatelessWidget {
-  const Glass({super.key, required this.child, this.radius = 999, this.padding = EdgeInsets.zero, this.strong = false});
+  const Glass({super.key, required this.child, this.radius = 999, this.padding = EdgeInsets.zero, this.strong = false, this.dark = false});
 
   final Widget child;
   final double radius;
   final EdgeInsets padding;
 
-  /// A little brighter, for buttons on coloured cards.
+  /// A little brighter, for buttons on photos and coloured cards.
   final bool strong;
 
+  /// The page's own buttons (back, settings, saved, customise): a dark
+  /// smoked glass instead of the white frost (round 10, owner: "try them
+  /// dark, and blur them").
+  final bool dark;
+
+  // Round 10 (owner: "icons over images are supposed to have a background
+  // blur, ever so slightly"): frosted glass blurs what's behind it a little
+  // (sigma 5), then lays a soft frost and a hairline rim on top.
+  //
+  // We once dropped the blur because on one Android phone it drew a
+  // mirrored ghost of a nearby label inside a circle. That ghost came from
+  // the blur's *tile mode*: near an edge the blur needs pixels from outside
+  // the area and, by default on that engine, reflected (mirrored) them in.
+  // TileMode.clamp repeats the edge pixel instead, so nothing can appear
+  // mirrored (handbook ch. 9, workbook 61 and 67).
   @override
-  Widget build(BuildContext context) => ClipRRect(
+  Widget build(BuildContext context) => frosted(Padding(padding: padding, child: child), radius: radius, strong: strong, dark: dark);
+
+  /// The frosted look, for anything that needs it (Glass, the goal pill).
+  static Widget frosted(Widget child, {double radius = 999, bool strong = false, bool dark = false}) => ClipRRect(
         borderRadius: BorderRadius.circular(radius),
-        // Stage 7c: clear glass, not milky frost. A light blur so what's
-        // behind still shows through, a bright top edge, a hairline rim and
-        // a soft bottom shade, like the glass mock-up (Round 3, option B).
         child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
-          child: Container(
-            padding: padding,
+          filter: ImageFilter.blur(sigmaX: 5, sigmaY: 5, tileMode: TileMode.clamp),
+          child: DecoratedBox(
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(radius),
               gradient: LinearGradient(
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
-                colors: strong
-                    // Stage 7d: on photos the glass BLURS what's behind and
-                    // barely tints it, so it reads as glass, not frost.
-                    ? const [Color(0x1FFFFFFF), Color(0x05FFFFFF), Color(0x0DFFFFFF)]
-                    : const [Color(0x14FFFFFF), Color(0x03FFFFFF), Color(0x0AFFFFFF)],
+                colors: dark
+                    ? const [Color(0x8C1A1A1A), Color(0x99101010), Color(0xA60A0A0A)]
+                    : strong
+                        ? const [Color(0x40FFFFFF), Color(0x24FFFFFF), Color(0x2EFFFFFF)]
+                        : const [Color(0x2EFFFFFF), Color(0x18FFFFFF), Color(0x21FFFFFF)],
                 stops: const [0, .5, 1],
               ),
-              border: Border.all(color: const Color(0x40FFFFFF), width: .8),
+              border: Border.all(color: dark ? const Color(0x1FFFFFFF) : const Color(0x38FFFFFF), width: .8),
             ),
             child: child,
           ),
@@ -377,6 +450,7 @@ class AuraCard extends StatelessWidget {
     this.image,
     this.icon,
     this.details = const [],
+    this.sub,
     this.body,
     this.trailing,
     this.onTap,
@@ -393,6 +467,10 @@ class AuraCard extends StatelessWidget {
 
   /// (icon, text) pairs.
   final List<(String, String)> details;
+
+  /// A short line straight under the title, in the same column (Stage 7f:
+  /// "Nothing stood out this time" lines up under "Dribble around 10").
+  final String? sub;
 
   /// Anything extra under the details (a day strip, a short sentence).
   final Widget? body;
@@ -420,6 +498,10 @@ class AuraCard extends StatelessWidget {
       Text(label.toUpperCase(), style: TType.eyebrow.copyWith(color: aura.label)),
       const SizedBox(height: 4),
       Text(title, style: TType.cardTitle.copyWith(fontSize: big ? 26 : 20, color: Colors.white)),
+      if (sub != null) ...[
+        const SizedBox(height: 4),
+        Text(sub!, style: TextStyle(fontSize: 14, height: 1.4, color: aura.detail)),
+      ],
       if (details.isNotEmpty) ...[
         const SizedBox(height: 6),
         Wrap(spacing: 14, runSpacing: 6, children: [for (final d in details) IconDetail(d.$1, d.$2, color: aura.detail)]),
@@ -575,9 +657,9 @@ class _DropdownState<V> extends State<Dropdown<V>> {
       barrierDismissible: true,
       barrierLabel: 'Close',
       barrierColor: const Color(0x4D000000),
-      transitionDuration: Motion.of(context, const Duration(milliseconds: 200)),
+      transitionDuration: Motion.of(context, Motion.component),
       transitionBuilder: (_, a, __, child) {
-        final t = CurvedAnimation(parent: a, curve: Curves.easeOutCubic);
+        final t = CurvedAnimation(parent: a, curve: Motion.emphasized, reverseCurve: Motion.leave);
         return FadeTransition(
           opacity: t,
           child: ScaleTransition(scale: Tween(begin: .96, end: 1.0).animate(t), alignment: Alignment.topLeft, child: child),
@@ -650,26 +732,8 @@ class SeeAll extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 6),
           // Links that open a page are lime (feedback: grey read as disabled).
-          child: Text(label, style: TextStyle(fontFamily: TType.display, fontSize: 14, fontWeight: FontWeight.w600, color: context.accent.main)),
+          child: Text(label, style: TextStyle(fontFamily: TType.display, fontSize: 14, fontWeight: FontWeight.w500, color: context.accent.main)),
         ),
-      );
-}
-
-/// A small label above a section ("This week", "Skills").
-class SectionLabel extends StatelessWidget {
-  const SectionLabel(this.text, {super.key, this.trailing});
-
-  final String text;
-  final Widget? trailing;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(top: 14, bottom: 4),
-        child: Row(children: [
-          // Canvas .v-sec: a Clash title, white, with a grey link on the right.
-          Expanded(child: Text(text, style: const TextStyle(fontFamily: TType.display, fontSize: 18, fontWeight: FontWeight.w600, color: Tk.ink))),
-          if (trailing != null) trailing!,
-        ]),
       );
 }
 
@@ -758,9 +822,13 @@ class _Chip extends StatelessWidget {
       selected: selected,
       button: true,
       child: Pressable(
-        onTap: onTap,
+        // Stage 7f: picking ticks; the colour change sits in the component tier.
+        onTap: () {
+          if (!selected) Haptic.tick();
+          onTap();
+        },
         child: AnimatedContainer(
-          duration: Motion.of(context, Motion.select),
+          duration: Motion.of(context, Motion.component),
           curve: Motion.change,
           // Taller pills (feedback): easier to hit, and they grow with big text.
           constraints: const BoxConstraints(minHeight: Tk.btnSmall + 8),
@@ -1041,17 +1109,163 @@ class _Note extends StatelessWidget {
 /// Concept: a *modal bottom sheet*. It keeps you in place (you can see where
 /// you came from) for quick choices, where a new page would feel like leaving.
 Future<T?> showEditSheet<T>(BuildContext context, {String? title, String? sub, required Widget child}) {
-  return showModalBottomSheet<T>(
-    context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    backgroundColor: Colors.transparent,
-    barrierColor: const Color(0xB8000000),
-    sheetAnimationStyle: Motion.reduced(context)
-        ? const AnimationStyle(duration: Duration.zero, reverseDuration: Duration.zero)
-        : const AnimationStyle(duration: Motion.sheet, reverseDuration: Motion.select),
-    builder: (ctx) => EditSheet(title: title, sub: sub, child: child),
-  );
+  return showSheet<T>(context, builder: (ctx) => EditSheet(title: title, sub: sub, child: child));
+}
+
+/// Open a sheet (Stage 7f): every sheet in the app comes through here.
+Future<T?> showSheet<T>(BuildContext context, {required WidgetBuilder builder, Color barrier = const Color(0xB8000000)}) =>
+    Navigator.of(context).push<T>(SheetRoute<T>(builder: builder, barrier: barrier));
+
+/// A sheet that slides up from the bottom (Stage 7f). Tracka's own route,
+/// so ONE number drives everything: how far up the sheet is (0 gone, 1 up).
+/// The sheet's place and the dimming behind it both follow it, so when you
+/// pull the sheet down with your finger the screen behind brightens with it.
+///
+///   Opening   up on a spring (fast start, soft landing, no bounce)
+///   Dragging  follows your finger exactly, from anywhere on the sheet, and
+///             from a list inside it once that list is at its top
+///   Let go    past a third, or flicked: closes from where it is (ease-in,
+///             quick); otherwise springs back up at your finger's speed
+///   Closing   (tap outside, back, a button) the same quick ease-in
+///
+/// Concept: GESTURE-DRIVEN motion with a single source of truth (handbook
+/// chapter 09, exercise 53). Reduced motion: it appears and goes at once.
+class SheetRoute<T> extends PopupRoute<T> {
+  SheetRoute({required this.builder, this.barrier = const Color(0xB8000000)});
+
+  final WidgetBuilder builder;
+  final Color barrier;
+
+  @override
+  Color? get barrierColor => barrier;
+
+  // The dimming follows the sheet one-to-one (no curve of its own).
+  @override
+  Curve get barrierCurve => Curves.linear;
+
+  @override
+  bool get barrierDismissible => true;
+
+  @override
+  String? get barrierLabel => 'Close';
+
+  @override
+  Duration get transitionDuration => Motion.screen;
+
+  @override
+  Duration get reverseTransitionDuration => Motion.exit;
+
+  bool get _reduced => navigator == null || Motion.reduced(navigator!.context);
+
+  /// The number behind it all (0 gone, 1 up), for the drag.
+  AnimationController get sheet => controller!;
+
+  @override
+  TickerFuture didPush() {
+    final f = super.didPush();
+    if (_reduced) {
+      controller!.value = 1;
+      return f;
+    }
+    // Up on a spring instead of a fixed-time slide.
+    return controller!.animateWith(SpringSimulation(MotionSprings.settle, controller!.value, 1, 3.5, tolerance: const Tolerance(distance: .001, velocity: .01)));
+  }
+
+  @override
+  bool didPop(T? result) {
+    final popped = super.didPop(result);
+    // Away from wherever it is now (mid-drag included), speeding up as it goes.
+    if (_reduced) {
+      controller!.value = 0;
+    } else if (controller!.value > 0) {
+      controller!.animateBack(0, duration: Motion.exit * controller!.value, curve: Motion.leave);
+    }
+    return popped;
+  }
+
+  @override
+  Widget buildPage(BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation) {
+    return SafeArea(
+      bottom: false,
+      child: Align(
+        alignment: Alignment.bottomCenter,
+        child: _SheetDrag(route: this, child: Builder(builder: builder)),
+      ),
+    );
+  }
+
+  @override
+  Widget buildTransitions(BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation, Widget child) =>
+      AnimatedBuilder(
+        animation: animation,
+        child: child,
+        // Slid down by (1 - value) of its own height.
+        builder: (_, child) => FractionalTranslation(translation: Offset(0, 1 - animation.value.clamp(0.0, 1.05)), child: child),
+      );
+}
+
+/// The finger on a sheet: moves the route's one number.
+class _SheetDrag extends StatefulWidget {
+  const _SheetDrag({required this.route, required this.child});
+
+  final SheetRoute<dynamic> route;
+  final Widget child;
+
+  @override
+  State<_SheetDrag> createState() => _SheetDragState();
+}
+
+class _SheetDragState extends State<_SheetDrag> {
+  AnimationController get _c => widget.route.sheet;
+  double get _h => (context.size?.height ?? 400).clamp(1, double.infinity);
+  bool _closing = false;
+
+  void _drag(double dy) {
+    if (_closing || !widget.route.isCurrent) return;
+    _c.stop();
+    final next = _c.value - dy / _h;
+    // Pulling up past the top resists (a quarter as far), so it feels held.
+    _c.value = next > 1 ? _c.value - dy / _h * .25 : next.clamp(0.0, 1.05);
+  }
+
+  void _release(double velocity) {
+    if (_closing || !widget.route.isCurrent) return;
+    if (_c.value < 2 / 3 || velocity > 700) {
+      _closing = true;
+      Navigator.of(context).pop();
+      return;
+    }
+    if (_c.value == 1) return;
+    if (Motion.reduced(context)) {
+      _c.value = 1;
+    } else {
+      // Back up on a spring, carrying the finger's speed (pixels → sheet heights).
+      _c.animateWith(SpringSimulation(MotionSprings.settle, _c.value, 1, -velocity / _h));
+    }
+  }
+
+  bool _onScroll(ScrollNotification n) {
+    if (n.metrics.axis != Axis.vertical) return false;
+    if (n is OverscrollNotification && n.overscroll < 0 && n.dragDetails != null) {
+      // At the top of the list and still pulling down: move the sheet instead.
+      _drag(-n.overscroll);
+    } else if (n is ScrollUpdateNotification && _c.value < 1 && n.dragDetails != null) {
+      // Pushing back up while the sheet is pulled: the sheet goes up first.
+      final d = n.scrollDelta ?? 0;
+      if (d > 0) _drag(-d);
+    } else if (n is ScrollEndNotification && _c.value < 1 && !_c.isAnimating) {
+      _release(n.dragDetails?.velocity.pixelsPerSecond.dy ?? 0);
+    }
+    return false;
+  }
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        onVerticalDragUpdate: (d) => _drag(d.delta.dy),
+        onVerticalDragEnd: (d) => _release(d.velocity.pixelsPerSecond.dy),
+        child: NotificationListener<ScrollNotification>(onNotification: _onScroll, child: widget.child),
+      );
 }
 
 class EditSheet extends StatelessWidget {
@@ -1136,6 +1350,10 @@ void showToast(BuildContext context, String title,
     {String? detail, String? actionLabel, VoidCallback? onAction, bool aboveTabs = true, bool ok = true}) {
   final a = context.accent;
   final messenger = ScaffoldMessenger.of(context);
+  // Stage 7f: the toast in the new look, solid (never see-through, so it
+  // reads over anything): a dark card with the page's rounded corners and a
+  // hairline edge, a solid round badge (your colour for done, gold for a
+  // warning), and the title in the header font like every card title.
   messenger
     ..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(
@@ -1143,20 +1361,29 @@ void showToast(BuildContext context, String title,
       // The Scaffold already lifts a toast above the tab bar, so a small gap
       // is enough: it sits at the bottom like a normal toast.
       margin: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-      padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
+      padding: const EdgeInsets.fromLTRB(12, 12, 10, 12),
+      backgroundColor: const Color(0xFF1C1C1C),
+      elevation: 8,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(Tk.rCard),
+        side: const BorderSide(color: Color(0x1FFFFFFF), width: .8),
+      ),
       content: Row(children: [
         Container(
           width: 36,
           height: 36,
-          decoration: GlassCircle.decoration,
+          decoration: BoxDecoration(shape: BoxShape.circle, color: ok ? a.main : Tk.gold),
           alignment: Alignment.center,
-          child: ok ? TIcon('check', size: 18, color: a.main, stroke: 5) : const TIcon('info', size: 18, color: Tk.gold),
+          child: TIcon(ok ? 'check' : 'info', size: 18, color: ok ? a.on : Colors.black, stroke: 5),
         ),
         const SizedBox(width: 12),
         Expanded(
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Tk.ink)),
-            if (detail != null) Text(detail, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w400, color: Tk.muted)),
+            Text(title, style: const TextStyle(fontFamily: TType.display, fontSize: 15, fontWeight: FontWeight.w600, color: Tk.ink)),
+            if (detail != null) ...[
+              const SizedBox(height: 2),
+              Text(detail, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w400, color: Tk.muted)),
+            ],
           ]),
         ),
       ]),
@@ -1216,40 +1443,154 @@ class StateView extends StatelessWidget {
         onAction: onRetry,
       );
 
+  // Stage 7f: the same design as [EmptyState]. On a full screen it sits in
+  // the middle; inside a list (no fixed height) it simply takes its own
+  // height. (A list used to give it "infinite" room, and only the icon drew.)
   @override
   Widget build(BuildContext context) {
-    final (fg, bg) = switch (kind) {
-      StateKind.neutral => (Tk.stone, Tk.stoneTile),
-      StateKind.watchOut => (Tk.gold, Tk.goldTile),
-      StateKind.pep => (Tk.pep, Tk.pepTile),
-      StateKind.you => (context.accent.main, context.accent.tile),
-    };
+    final body = EmptyState(
+      icon: icon,
+      title: title,
+      message: message,
+      actionLabel: actionLabel,
+      onAction: onAction,
+      secondaryLabel: secondaryLabel,
+      onSecondary: onSecondary,
+      tone: kind,
+      extra: extra,
+    );
     return LayoutBuilder(
-      builder: (ctx, box) => SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(24, 24, 24, 32),
-        child: ConstrainedBox(
-          constraints: BoxConstraints(minHeight: box.maxHeight - 56),
-          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-            Container(
-              width: 76,
-              height: 76,
-              decoration: GlassCircle.decoration,
-              alignment: Alignment.center,
-              child: TIcon(icon, size: 34, color: fg),
+      builder: (ctx, box) => !box.hasBoundedHeight
+          ? body
+          : SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(24, 24, 24, 32),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: (box.maxHeight - 56).clamp(0, double.infinity)),
+                child: Center(child: body),
+              ),
             ),
-            const SizedBox(height: 16),
-            Text(title, textAlign: TextAlign.center, style: Theme.of(ctx).textTheme.headlineMedium),
-            const SizedBox(height: 10),
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 320),
-              child: Text(message, textAlign: TextAlign.center, style: const TextStyle(fontSize: 14.5, height: 1.5, color: Tk.muted)),
+    );
+  }
+}
+
+/// An empty state (Stage 7f): what a player sees where there's nothing yet.
+/// One recipe everywhere, so "empty" always looks deliberate, never broken:
+///
+///   a glass circle with the subject's icon, softly lit in its colour
+///   a short title that says what will be here ("Your tests and drills")
+///   one line on how it fills up, in plain words
+///   ONE next step (a pill button), when there's something to do about it
+///
+/// No card around it (an empty card looks flat). [compact] for a small
+/// section inside a page; the full size for a page or tab of its own.
+///
+/// Concept: an EMPTY STATE is the first thing a new player sees on most
+/// screens, so it should teach and invite, not just report "nothing".
+class EmptyState extends StatelessWidget {
+  const EmptyState({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.message,
+    this.actionLabel,
+    this.onAction,
+    this.secondaryLabel,
+    this.onSecondary,
+    this.tone = StateKind.neutral,
+    this.compact = false,
+    this.extra,
+  });
+
+  final String icon;
+  final String title;
+  final String message;
+  final String? actionLabel;
+  final VoidCallback? onAction;
+  final String? secondaryLabel;
+  final VoidCallback? onSecondary;
+  final StateKind tone;
+  final bool compact;
+  final Widget? extra;
+
+  @override
+  Widget build(BuildContext context) {
+    final a = context.accent;
+    final fg = switch (tone) {
+      StateKind.neutral => Tk.inkSoft,
+      StateKind.watchOut => Tk.gold,
+      StateKind.pep => Tk.pep,
+      StateKind.you => a.main,
+    };
+    final glow = switch (tone) {
+      StateKind.neutral => a.main,
+      StateKind.watchOut => Tk.gold,
+      StateKind.pep => Tk.pep,
+      StateKind.you => a.main,
+    };
+    final ring = compact ? 56.0 : 72.0;
+    return Semantics(
+      container: true,
+      child: Padding(
+        padding: EdgeInsets.symmetric(vertical: compact ? 18 : 28, horizontal: 8),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          // A soft light in the subject's colour behind the glass circle.
+          SizedBox(
+            width: ring + 40,
+            height: ring + 24,
+            child: Stack(alignment: Alignment.center, children: [
+              Container(
+                width: ring + 40,
+                height: ring + 24,
+                decoration: BoxDecoration(
+                  gradient: RadialGradient(colors: [glow.withValues(alpha: .16), glow.withValues(alpha: 0)]),
+                ),
+              ),
+              Container(
+                width: ring,
+                height: ring,
+                alignment: Alignment.center,
+                decoration: JobCircle.of(fg),
+                child: TIcon(icon, size: ring * .42, color: JobCircle.on(fg)),
+              ),
+            ]),
+          ),
+          SizedBox(height: compact ? 10 : 14),
+          Text(title,
+              textAlign: TextAlign.center,
+              style: TextStyle(fontFamily: TType.display, fontSize: compact ? 17 : 21, fontWeight: FontWeight.w600, color: Tk.ink, height: 1.2)),
+          const SizedBox(height: 6),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 300),
+            child: Text(message, textAlign: TextAlign.center, style: TextStyle(fontSize: compact ? 13.5 : 14.5, height: 1.45, color: Tk.muted)),
+          ),
+          if (extra != null) ...[const SizedBox(height: 18), extra!],
+          if (actionLabel != null && onAction != null) ...[
+            SizedBox(height: compact ? 14 : 20),
+            Pressable(
+              onTap: onAction,
+              semanticLabel: actionLabel,
+              child: Container(
+                height: compact ? 42 : 48,
+                padding: const EdgeInsets.symmetric(horizontal: 22),
+                decoration: BoxDecoration(color: a.main, borderRadius: BorderRadius.circular(999)),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Text(actionLabel!, style: TextStyle(fontFamily: TType.display, fontSize: 15, fontWeight: FontWeight.w600, color: a.on)),
+                ]),
+              ),
             ),
-            if (extra != null) ...[const SizedBox(height: 20), extra!],
-            const SizedBox(height: 28),
-            SizedBox(width: double.infinity, child: FilledButton(onPressed: onAction, child: Text(actionLabel))),
-            if (secondaryLabel != null) TextButton(onPressed: onSecondary, child: Text(secondaryLabel!)),
-          ]),
-        ),
+          ],
+          if (secondaryLabel != null && onSecondary != null) ...[
+            const SizedBox(height: 6),
+            Pressable(
+              onTap: onSecondary,
+              semanticLabel: secondaryLabel,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                child: Text(secondaryLabel!, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Tk.inkSoft)),
+              ),
+            ),
+          ],
+        ]),
       ),
     );
   }
@@ -1421,9 +1762,9 @@ class _FadeInUpState extends State<FadeInUp> with SingleTickerProviderStateMixin
   // Stage 7b (felt laggy): no wait before the first item, a shorter stagger
   // and a shorter move, so a page is readable almost at once.
   late final int _wait = 20 * widget.index.clamp(0, 6);
-  late final AnimationController _c = AnimationController(vsync: this, duration: Duration(milliseconds: _wait + 240));
-  late final double _from = _wait / (_wait + 240);
-  late final Animation<double> _move = CurvedAnimation(parent: _c, curve: Interval(_from, 1, curve: Curves.easeOutCubic));
+  late final AnimationController _c = AnimationController(vsync: this, duration: Duration(milliseconds: _wait + 270));
+  late final double _from = _wait / (_wait + 270);
+  late final Animation<double> _move = CurvedAnimation(parent: _c, curve: Interval(_from, 1, curve: Motion.arrive));
   late final Animation<double> _fade = CurvedAnimation(parent: _c, curve: Interval(_from, _from + (1 - _from) * .6));
 
   @override
@@ -1544,6 +1885,9 @@ Future<bool> confirmTwice(
   required String lastText,
   String keep = 'Keep things as they are',
   bool danger = false,
+  // Stage 7f: false skips the second "are you sure?" (the tick is enough for
+  // things that can be undone, like switching goal).
+  bool askAgain = true,
 }) async {
   final ok = await Navigator.of(context).push<bool>(MaterialPageRoute(
     fullscreenDialog: true,
@@ -1557,6 +1901,7 @@ Future<bool> confirmTwice(
       lastText: lastText,
       keep: keep,
       danger: danger,
+      askAgain: askAgain,
     ),
   ));
   return ok ?? false;
@@ -1570,6 +1915,7 @@ class _ConfirmTwicePage extends StatefulWidget {
     required this.tick,
     required this.action,
     required this.lastTitle,
+    this.askAgain = true,
     required this.lastText,
     required this.keep,
     required this.danger,
@@ -1581,6 +1927,7 @@ class _ConfirmTwicePage extends StatefulWidget {
   final String tick;
   final String action;
   final String lastTitle;
+  final bool askAgain;
   final String lastText;
   final String keep;
   final bool danger;
@@ -1645,7 +1992,7 @@ class _ConfirmTwicePageState extends State<_ConfirmTwicePage> {
                     ? null
                     : () async {
                         final nav = Navigator.of(context);
-                        final sure = await confirmSheet(context, title: w.lastTitle, text: w.lastText, action: w.action, keep: 'Go back');
+                        final sure = !w.askAgain || await confirmSheet(context, title: w.lastTitle, text: w.lastText, action: w.action, keep: 'Go back');
                         if (sure) nav.pop(true);
                       },
                 child: Text(w.action),
@@ -1671,12 +2018,13 @@ class _ConfirmTwicePageState extends State<_ConfirmTwicePage> {
 class ExpandRoute<T> extends PageRouteBuilder<T> {
   ExpandRoute({required Widget page, required Rect origin})
       : super(
-          transitionDuration: const Duration(milliseconds: 320),
-          reverseTransitionDuration: const Duration(milliseconds: 260),
+          // Stage 7f: the "spatial" tier out, a little quicker back.
+          transitionDuration: Motion.spatial,
+          reverseTransitionDuration: Motion.screen,
           pageBuilder: (_, __, ___) => page,
           transitionsBuilder: (context, anim, _, child) {
-            if (MediaQuery.of(context).disableAnimations) return child;
-            final curve = CurvedAnimation(parent: anim, curve: Curves.easeInOutCubic);
+            if (Motion.reduced(context)) return child;
+            final curve = CurvedAnimation(parent: anim, curve: Motion.emphasized, reverseCurve: Motion.change);
             return AnimatedBuilder(
               animation: curve,
               child: child,
@@ -1685,32 +2033,92 @@ class ExpandRoute<T> extends PageRouteBuilder<T> {
                 final full = Offset.zero & MediaQuery.sizeOf(context);
                 return ClipPath(
                   clipper: _GrowClip(Rect.lerp(origin, full, t)!, Tk.rCard * (1 - t)),
-                  child: Opacity(opacity: (t * 2.5).clamp(0, 1), child: page),
+                  // The page shows almost at once (by a fifth of the way),
+                  // so you read where you're going while it grows.
+                  child: Opacity(opacity: (t * 5).clamp(0, 1), child: page),
                 );
               },
             );
           },
         );
 
+  // Stage 7f: swipe from the left edge to go back, the page shrinking back
+  // toward its card under your finger (like every other page's back swipe).
+  @override
+  Widget buildTransitions(BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation, Widget child) {
+    final moved = super.buildTransitions(context, animation, secondaryAnimation, child);
+    if (Motion.reduced(context)) return moved;
+    return Stack(children: [
+      moved,
+      Positioned(
+        left: 0,
+        top: 0,
+        bottom: 0,
+        width: 20,
+        child: GestureDetector(
+          behavior: HitTestBehavior.translucent,
+          onHorizontalDragStart: (_) => navigator?.didStartUserGesture(),
+          onHorizontalDragUpdate: (d) {
+            final w = MediaQuery.sizeOf(context).width;
+            controller!.value = (controller!.value - d.delta.dx / w * 1.4).clamp(0.0, 1.0);
+          },
+          onHorizontalDragEnd: (d) => _endBack(d.velocity.pixelsPerSecond.dx),
+          onHorizontalDragCancel: () => _endBack(0),
+        ),
+      ),
+    ]);
+  }
+
+  void _endBack(double vx) {
+    final c = controller!;
+    final nav = navigator;
+    if (vx > 500 || (vx > -300 && c.value < .6)) {
+      // Going back: finish shrinking from here, then leave.
+      nav?.pop();
+      if (c.isAnimating) {
+        c.animateBack(0, duration: Motion.exit, curve: Motion.arrive);
+      }
+    } else {
+      c.animateTo(1, duration: Motion.component, curve: Motion.arrive);
+    }
+    if (c.isAnimating) {
+      late AnimationStatusListener done;
+      done = (_) {
+        nav?.didStopUserGesture();
+        c.removeStatusListener(done);
+      };
+      c.addStatusListener(done);
+    } else {
+      nav?.didStopUserGesture();
+    }
+  }
+
   static Rect? _origin;
   static DateTime? _at;
 
-  /// A card was tapped here (global coordinates).
+  /// A card was tapped here (global coordinates). Every [Pressable] calls
+  /// this on tap; only [from] decides whether to use it.
   static void remember(BuildContext card) {
     final box = card.findRenderObject() as RenderBox?;
-    if (box == null || !box.hasSize) return;
+    if (box == null || !box.hasSize || !box.attached) return;
     _origin = box.localToGlobal(Offset.zero) & box.size;
     _at = DateTime.now();
   }
 
-  /// The route for [page]: grown from the card just tapped, if any.
+  /// The route for [page]: grown from the card just tapped, if it was a card
+  /// (at least 96 x 64; a small link or button just slides the page in).
   static Route<T> from<T>(Widget page) {
     final o = _origin;
     final fresh = _at != null && DateTime.now().difference(_at!) < const Duration(milliseconds: 600);
     _origin = null;
-    return o != null && fresh ? ExpandRoute<T>(page: page, origin: o) : MaterialPageRoute<T>(builder: (_) => page);
+    final card = o != null && o.width >= 96 && o.height >= 64;
+    return fresh && card ? ExpandRoute<T>(page: page, origin: o) : MaterialPageRoute<T>(builder: (_) => page);
   }
 }
+
+/// Open [page] the Tracka way (Stage 7f): grown from the card you tapped,
+/// or slid in from the side when it wasn't a card.
+Future<T?> openPage<T>(BuildContext context, Widget page) => Navigator.of(context).push<T>(ExpandRoute.from<T>(page));
 
 class _GrowClip extends CustomClipper<Path> {
   const _GrowClip(this.rect, this.radius);
@@ -1946,4 +2354,262 @@ class _ShinePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_ShinePainter old) => old.colour != colour;
+}
+
+/// A completion mark arriving (Stage 7f): the tick on "It's live", a badge,
+/// a done state. It grows from 70% and fades in on the "spatial" tier with
+/// a soft landing (no bounce), with an optional firm haptic. Reduced
+/// motion: it's simply there.
+class PopIn extends StatefulWidget {
+  const PopIn({super.key, required this.child, this.haptic = false, this.delay = Duration.zero});
+
+  final Widget child;
+  final bool haptic;
+  final Duration delay;
+
+  @override
+  State<PopIn> createState() => _PopInState();
+}
+
+class _PopInState extends State<PopIn> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this, duration: Motion.spatial);
+  bool _started = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+    if (Motion.reduced(context)) {
+      _c.value = 1;
+    } else {
+      Future<void>.delayed(widget.delay, () {
+        if (mounted) _c.forward();
+      });
+    }
+    if (widget.haptic) Haptic.success();
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+        animation: _c,
+        child: widget.child,
+        builder: (_, child) {
+          final t = Motion.emphasized.transform(_c.value);
+          return Opacity(opacity: (_c.value * 2).clamp(0.0, 1.0), child: Transform.scale(scale: .7 + .3 * t, child: child));
+        },
+      );
+}
+
+/// Loading → content (Stage 7f): the skeleton fades out as the real content
+/// fades in, in the "component" tier, instead of cutting over. Give it the
+/// placeholder and, once it's there, the content.
+class Reveal extends StatelessWidget {
+  const Reveal({super.key, required this.loading, required this.skeleton, required this.child, this.contentKey = 'ready'});
+
+  final bool loading;
+  final Widget skeleton;
+  final Widget child;
+
+  /// What the content is: when it changes (a different top card), the old
+  /// content fades into the new the same way.
+  final String contentKey;
+
+  @override
+  Widget build(BuildContext context) => AnimatedSwitcher(
+        duration: Motion.of(context, Motion.component),
+        switchInCurve: Motion.arrive,
+        switchOutCurve: Motion.leave,
+        layoutBuilder: (current, previous) => Stack(alignment: Alignment.topCenter, children: [...previous, if (current != null) current]),
+        child: loading ? KeyedSubtree(key: const ValueKey('loading'), child: skeleton) : KeyedSubtree(key: ValueKey('ready:$contentKey'), child: child),
+      );
+}
+
+/// An item that arrives after the page is already showing (Stage 7f: a card
+/// added by a goal or layout change). It opens up from nothing, so what's
+/// below slides down instead of jumping, and fades in. Items there from the
+/// start ([animate] false) just show.
+class SettleIn extends StatefulWidget {
+  const SettleIn({super.key, required this.animate, required this.child});
+
+  final bool animate;
+  final Widget child;
+
+  @override
+  State<SettleIn> createState() => _SettleInState();
+}
+
+class _SettleInState extends State<SettleIn> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this, duration: Motion.screen, value: widget.animate ? 0 : 1);
+  late final Animation<double> _size = CurvedAnimation(parent: _c, curve: Motion.emphasized);
+  late final Animation<double> _fade = CurvedAnimation(parent: _c, curve: const Interval(.3, 1, curve: Curves.easeOut));
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_c.value < 1 && !_c.isAnimating) {
+      if (Motion.reduced(context)) {
+        _c.value = 1;
+      } else {
+        _c.forward();
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  // Always the same tree, so the item is never rebuilt from scratch when
+  // its arrival ends (a reel would restart).
+  Widget build(BuildContext context) =>
+      SizeTransition(sizeFactor: _size, axisAlignment: -1, child: FadeTransition(opacity: _fade, child: widget.child));
+}
+
+/// A photo from the server (Stage 7f): it fades in when it arrives instead
+/// of popping in, and small ones are decoded small ([decodeWidth], in
+/// pixels), so a list of thumbnails and avatars doesn't hold full-size
+/// pictures in memory on an ordinary phone.
+///
+/// Concept: DECODE TO DISPLAY SIZE. A 1080-wide photo shown 120 wide still
+/// costs 1080-wide memory unless you ask the decoder for less (cacheWidth).
+Widget netImage(String url, {BoxFit? fit, double? width, double? height, int? decodeWidth, ImageErrorWidgetBuilder? errorBuilder}) => Image.network(
+      url,
+      fit: fit,
+      width: width,
+      height: height,
+      cacheWidth: decodeWidth,
+      errorBuilder: errorBuilder,
+      frameBuilder: (context, child, frame, sync) => sync
+          ? child
+          : AnimatedOpacity(opacity: frame == null ? 0 : 1, duration: Motion.of(context, Motion.component), curve: Motion.arrive, child: child),
+    );
+
+/// Restrained parallax for a card's photo (Stage 7f): as the page scrolls,
+/// the photo inside the card drifts a little slower than the card, so the
+/// card feels like a window onto a picture. At most 8% of the card's height
+/// either way; none with reduced motion, and none sideways (a carousel
+/// moves the whole card).
+///
+/// Concept: PARALLAX through a [Flow]. The delegate repaints when the page
+/// scrolls but never rebuilds or re-lays-out anything, so it's cheap (only
+/// a transform changes). This is Flutter's own parallax recipe.
+class Parallax extends StatelessWidget {
+  const Parallax({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final page = Scrollable.maybeOf(context, axis: Axis.vertical);
+    if (page == null || Motion.reduced(context)) return child;
+    return Flow(
+      delegate: _ParallaxFlow(page: page.position, item: context),
+      clipBehavior: Clip.hardEdge,
+      children: [child],
+    );
+  }
+}
+
+class _ParallaxFlow extends FlowDelegate {
+  _ParallaxFlow({required this.page, required this.item}) : super(repaint: page);
+
+  final ScrollPosition page;
+  final BuildContext item;
+
+  /// The photo is this much taller than the card, so it has room to drift.
+  static const _extra = 1.16;
+
+  @override
+  BoxConstraints getConstraintsForChild(int i, BoxConstraints c) => BoxConstraints.tightFor(width: c.maxWidth, height: c.maxHeight * _extra);
+
+  @override
+  void paintChildren(FlowPaintingContext context) {
+    final box = item.findRenderObject() as RenderBox?;
+    final view = page.context.notificationContext?.findRenderObject() as RenderBox?;
+    if (box == null || view == null || !box.attached || !view.attached || !box.hasSize) {
+      context.paintChild(0);
+      return;
+    }
+    // Where the card's middle is on screen: -1 top, 0 middle, 1 bottom.
+    final mid = box.localToGlobal(box.size.center(Offset.zero), ancestor: view).dy;
+    final t = ((mid / view.size.height) * 2 - 1).clamp(-1.0, 1.0);
+    final room = context.size.height * (_extra - 1);
+    // Centred photo, shifted up to half the spare room either way.
+    final dy = -room / 2 - t * room / 2;
+    context.paintChild(0, transform: Matrix4.translationValues(0, dy, 0));
+  }
+
+  @override
+  bool shouldRepaint(_ParallaxFlow old) => old.page != page || old.item != item;
+}
+
+/// True when a whole page has been opened on top of this one (Stage 7f).
+/// A sheet, menu or dialog on top doesn't count: video behind it keeps
+/// playing (the brief: don't interrupt playback without need).
+///
+/// How: a page links its animation to the page under it (that page's
+/// "secondary animation"); sheets and dialogs don't. So the page under a
+/// sheet still has the always-dismissed placeholder there.
+bool coveredByPage(BuildContext context) {
+  final route = ModalRoute.of(context);
+  if (route == null || route.isCurrent) return false;
+  final second = route.secondaryAnimation;
+  final parent = second is ProxyAnimation ? second.parent : second;
+  return parent != null && parent != kAlwaysDismissedAnimation;
+}
+
+/// A fraction (0-1) that moves to its new value instead of jumping
+/// (Stage 7f): progress rings and result bars. [fromZero] fills it up from
+/// empty the first time it shows (rings); otherwise it only moves when the
+/// real value changes. Reduced motion: it's just there.
+class GrowTo extends StatelessWidget {
+  const GrowTo({super.key, required this.value, required this.builder, this.fromZero = false});
+
+  final double value;
+  final bool fromZero;
+  final Widget Function(BuildContext context, double value) builder;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+        tween: Tween(begin: fromZero ? 0 : value, end: value),
+        duration: Motion.of(context, Motion.fill),
+        curve: Motion.arrive,
+        builder: (context, v, _) => builder(context, v),
+      );
+}
+
+
+/// The full-width button at the bottom of a coloured card ("Film your go",
+/// "Check it out"): a soft white pill, the whole width of the card.
+class WideCardButton extends StatelessWidget {
+  const WideCardButton(this.text, {super.key, required this.onTap, this.icon});
+
+  final String text;
+  final String? icon;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Pressable(
+        onTap: onTap,
+        semanticLabel: text,
+        child: Container(
+          height: 52,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(color: const Color(0x33FFFFFF), borderRadius: BorderRadius.circular(999)),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            if (icon != null) ...[TIcon(icon!, size: 18, color: Colors.white), const SizedBox(width: 8)],
+            Text(text, style: const TextStyle(fontFamily: TType.display, fontSize: 16, fontWeight: FontWeight.w600, color: Colors.white)),
+          ]),
+        ),
+      );
 }

@@ -344,6 +344,9 @@ class ApiClient {
   Future<void> deletePost(String id) => _send('DELETE', '/v1/posts/$id');
   Future<void> respect(String id, bool on) => _send(on ? 'PUT' : 'DELETE', '/v1/posts/$id/respect');
   Future<void> savePost(String id, bool on) => _send(on ? 'PUT' : 'DELETE', '/v1/posts/$id/save');
+
+  /// Stage 7f: bookmark Pep's review of one of your videos.
+  Future<void> saveReview(String videoId, bool on) => _send(on ? 'PUT' : 'DELETE', '/v1/videos/$videoId/review-saved');
   Future<void> report(String id, String reason) => _send('POST', '/v1/posts/$id/report', body: {'reason': reason});
 
   /// Search players (canvas "Search anything"). [filters]: position, ageGroup, region, foot.

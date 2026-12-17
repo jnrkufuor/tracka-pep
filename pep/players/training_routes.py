@@ -180,6 +180,8 @@ class EventIn(Body):
 class EventPatch(Body):
     title: str | None = Field(None, max_length=80)
     weekdays: list[int] | None = Field(None, max_length=7)
+    # Stage 7f: switch between "every week" (weekdays) and "just once" (one date).
+    on_date: date | None = None
     time: str | None = Field(None, pattern=TIME)
     duration_min: int | None = Field(None, ge=10, le=240)
 
@@ -217,6 +219,12 @@ def change_event(event_id: str, body: EventPatch, user: dict = Depends(auth.curr
         if any(d < 0 or d > 6 for d in values["weekdays"] or []):
             raise HTTPException(422, "weekdays are 0 (Monday) to 6 (Sunday)")
         values["weekdays"] = sorted(set(values["weekdays"] or []))
+        # Repeating days given: it's an every-week thing now, not a one-off.
+        if values["weekdays"]:
+            values["on_date"] = None
+    if values.get("on_date") is not None:
+        # One date given: it happens once, so no repeating days.
+        values["weekdays"] = []
     e = training.update_event(user["id"], event_id, values)
     assert e is not None
     return _event_out(e)

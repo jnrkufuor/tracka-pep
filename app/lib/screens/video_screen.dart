@@ -193,6 +193,25 @@ class _VideoScreenState extends State<VideoScreen> {
 
   static const _kinds = {'match': 'Match', 'training': 'Training', 'drill': 'Test or drill', 'highlight': 'Highlight'};
 
+  /// Saved at once on screen; put back if the server says no.
+  Future<void> _saveReview(Video v) async {
+    final s = context.read<AppState>();
+    final on = !v.reviewSaved;
+    Haptic.confirm();
+    setState(() => v.reviewSaved = on);
+    for (final x in s.videos.where((x) => x.id == v.id)) {
+      x.reviewSaved = on;
+    }
+    try {
+      await s.api.saveReview(v.id, on);
+      if (mounted) showToast(context, on ? 'Saved' : 'Removed from Saved', detail: on ? 'Find it in Feedback, under Saved.' : null);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => v.reviewSaved = !on);
+      showToast(context, "Couldn't save it", detail: '$e', ok: false, aboveTabs: false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final v = _v;
@@ -202,6 +221,18 @@ class _VideoScreenState extends State<VideoScreen> {
         title: Text(v?.displayTitle ?? ''),
         actions: [
           if (v != null) BRoundButton(icon: 'settings', label: 'More', onTap: () => _more(v)),
+          // Stage 7f: keep this review under Video feedback > Saved. The
+          // bookmark sits on the far right and turns gold when saved, the
+          // same place and colour as on Pitchside and the feed.
+          if (v != null && v.review != null) ...[
+            const SizedBox(width: 8),
+            BRoundButton(
+              icon: v.reviewSaved ? 'bookmark-on' : 'bookmark',
+              colour: v.reviewSaved ? Tk.gold : null,
+              label: v.reviewSaved ? 'Saved review' : 'Save this review',
+              onTap: () => _saveReview(v),
+            ),
+          ],
         ],
       ),
       body: v == null
@@ -241,7 +272,7 @@ class _VideoScreenState extends State<VideoScreen> {
                   alignment: Alignment.centerRight,
                   child: TextButton.icon(
                     onPressed: _toggleOverlay,
-                    icon: TIcon('eye2', size: 18, color: context.accent.main),
+                    icon: TIcon('pep', size: 18, color: context.accent.main),
                     label: Text(_overlay ? 'Show my video' : 'Show what Pep saw'),
                   ),
                 ),

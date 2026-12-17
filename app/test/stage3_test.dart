@@ -54,7 +54,7 @@ void _noBands() {
   expect(find.byType(BandPill), findsNothing);
 }
 
-const _tiles = ['My plan', 'My focus', 'Video feedback', 'Progress'];
+const _tiles = ['My plan', 'My focus', 'Feedback', 'Progress'];
 
 /// Scroll the page until [f] is built (lists build lazily).
 Future<void> _see(WidgetTester tester, Finder f) => tester.scrollUntilVisible(f, 300, scrollable: find.byType(Scrollable).first);
@@ -163,20 +163,23 @@ void main() {
       });
     }
 
-    testWidgets('My plan: sessions paused, team days still listed', (tester) async {
+    testWidgets('My plan: sessions paused, the week (with team days) still shown', (tester) async {
       final s = await _pump(tester, const MyPlanScreen(), goal: 'standout', extra: {'/v1/health': {'status': 'pain'}});
       expect(find.textContaining('paused'), findsWidgets);
       expect(find.text('Next session'), findsNothing);
-      expect(find.text('Your team this week'), findsOneWidget);
+      // Stage 7f: team days live on the week; no separate list.
+      expect(find.text('Your team this week'), findsNothing);
+      expect(find.text('This week'), findsWidgets);
       await _done(tester, s);
     });
   });
 
   group('the four destinations', () {
-    testWidgets('My plan: the team first, then the next session and the schedule', (tester) async {
+    testWidgets('My plan: the week, then the next session and the schedule', (tester) async {
       final s = await _pump(tester, const MyPlanScreen(), goal: 'standout');
       expect(find.text('My plan'), findsOneWidget);
-      expect(find.text('Your team this week'), findsOneWidget);
+      expect(find.text('Your team this week'), findsNothing);
+      expect(find.text('Picked from your goal and your latest videos'), findsOneWidget);
       await _see(tester, find.text('Sessions'));
       // The week widget has a Schedule link of its own too.
       expect(find.text('Schedule'), findsWidgets);
@@ -201,15 +204,17 @@ void main() {
 
     testWidgets('My focus, Steady: the test is optional', (tester) async {
       final s = await _pump(tester, const FocusScreen(), goal: 'better');
-      await _see(tester, find.textContaining('Optional'));
-      expect(find.textContaining('Optional'), findsWidgets);
+      // Round 11: the section label is in small caps (OPTIONAL TEST).
+      final optional = find.textContaining(RegExp('optional', caseSensitive: false));
+      await _see(tester, optional);
+      expect(optional, findsWidgets);
       await _done(tester, s);
     });
 
-    testWidgets('My focus, fresh: a real starting focus from onboarding, with why, and a related test', (tester) async {
+    testWidgets('My focus, fresh: a real starting focus from onboarding, and a related test', (tester) async {
       final s = await _pump(tester, const FocusScreen(), goal: 'school', fresh: true);
       expect(find.text('Passing forward'), findsOneWidget);
-      expect(find.textContaining('a good first skill'), findsWidgets);
+      // Stage 7f: no "why now" line on the photo (the owner asked for it gone).
       await _see(tester, find.textContaining('Measures passing forward'));
       expect(find.textContaining('Measures passing forward'), findsOneWidget);
       await _done(tester, s);
@@ -217,7 +222,7 @@ void main() {
 
     testWidgets('Video feedback: newest review, a related tip, then the history', (tester) async {
       final s = await _pump(tester, const ReviewsScreen(), goal: 'academy');
-      expect(find.text('Video feedback'), findsOneWidget);
+      expect(find.text('Feedback'), findsOneWidget);
       expect(find.text('Look before you get the ball'), findsOneWidget);
       await _done(tester, s);
     });
@@ -237,7 +242,8 @@ void main() {
       });
       final s = await _pump(tester, const NumbersScreen(), goal: 'school', extra: {'/v1/progress': one});
       expect(find.text('Progress'), findsOneWidget);
-      expect(find.textContaining('Baseline'), findsWidgets);
+      // Round 11: "Starting point" in the list, "Baseline" on its own page.
+      expect(find.textContaining('Starting point'), findsWidgets);
       await _done(tester, s);
     });
 

@@ -75,28 +75,29 @@ class ReviewView extends StatelessWidget {
       ]),
       if (r.wentWell.isNotEmpty) ...[
         const SizedBox(height: 20),
-        const SectionLabel('What went well'),
+        const BLab('What went well', list: true),
         _Moments(moments: r.wentWell, tag: a.main, tagInk: a.on, onSeek: onSeek),
       ],
       if (r.workOn.isNotEmpty) ...[
         const SizedBox(height: 20),
-        const SectionLabel('To work on'),
+        const BLab('To work on', list: true),
         _Moments(moments: r.workOn, tag: Tk.gold, tagInk: Colors.black, onSeek: onSeek),
       ],
       if (r.tips.isNotEmpty) ...[
         const SizedBox(height: 20),
-        const SectionLabel('Tips'),
+        const BLab('Tips', list: true),
         for (final t in r.tips) ...[TipCard(tip: t, onSeek: onSeek), const SizedBox(height: 10)],
       ],
       if (r.areas.isNotEmpty || planned != null) ...[
         const SizedBox(height: 10),
-        const SectionLabel('Where this goes'),
+        const BLab('Where this goes', list: true),
         Panel(
+          flat: true,
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
           child: Column(children: [
             for (final ar in r.areas)
               _LinkRow(
-                icon: 'eye2',
+                icon: 'pep',
                 title: ar.name,
                 sub: 'On Me, under ${ar.group}',
               ),
@@ -126,6 +127,7 @@ class _Moments extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Panel(
+        flat: true,
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
         child: Column(children: [
           for (final m in moments)
@@ -290,7 +292,7 @@ Future<void> showTipDrill(BuildContext context, ReviewTip tip) {
         ]),
       ),
       const SizedBox(height: 16),
-      const SectionLabel('How'),
+      const BLab('How', list: true),
       Text(d.how, style: const TextStyle(fontSize: 14.5, height: 1.5, color: Tk.ink)),
       const SizedBox(height: 16),
       const SafetyNote(SafetyNote.drill),
@@ -312,6 +314,9 @@ class ReviewsScreen extends StatefulWidget {
 class _ReviewsScreenState extends State<ReviewsScreen> {
   List<ReviewTip>? tips;
 
+  /// The open tab; null until you pick one (then New if there's anything new).
+  String? tab;
+
   @override
   void initState() {
     super.initState();
@@ -328,13 +333,17 @@ class _ReviewsScreenState extends State<ReviewsScreen> {
     final watching = s.videos.where((v) => v.processing).toList();
     final ready = s.videos.where((v) => v.status == 'READY').toList();
     final newest = ready.firstOrNull;
+    final fresh = [for (final v in ready) if (s.isNewReview(v)) v];
+    final seen = [for (final v in ready) if (!s.isNewReview(v)) v];
+    final saved = [for (final v in ready) if (v.reviewSaved) v];
+    final shownTab = tab ?? (fresh.isNotEmpty ? 'new' : 'seen');
     // The tip from the newest review if there is one, else the newest tip.
     final tip = tips?.where((t) => t.videoId == newest?.id).firstOrNull ?? tips?.firstOrNull;
     void go(Widget p) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => p));
     return BPage(
       eyebrow: 'Pep',
-      title: 'Video feedback',
-      sub: "What I saw in the videos you sent me: what went well and one thing to try next.",
+      title: 'Feedback',
+      sub: 'What Pep saw in your videos: what went well and one thing to try next.',
       // Stage 7b: the main action stays at the bottom of the screen.
       bottom: BCta('Send Pep a video', onTap: () => openUpload(context, review: true)),
       children: [
@@ -367,17 +376,39 @@ class _ReviewsScreenState extends State<ReviewsScreen> {
               FilmTip('clock', 'Up to 3 minutes', 'One drill, or a short passage of a match'),
             ]),
           ),
-        if (newest != null) ...[
-          const BLab('Newest'),
-          _ReviewRow(newest, fresh: s.isNewReview(newest)),
-        ],
-        if (tip != null) ...[
-          BLab('One thing to try', link: 'All tips', onLink: () => go(const TipsScreen())),
-          TipCard(tip: tip, showClip: true),
-        ],
-        if (ready.length > 1) ...[
-          const BLab('Earlier'),
-          for (final v in ready.skip(1)) _ReviewRow(v),
+        // Stage 7f: three tabs. New until you've opened it; then Reviewed;
+        // Saved is the ones you bookmarked on the review.
+        if (ready.isNotEmpty) ...[
+          UnderlineTabs<String>(
+            options: {
+              'new': fresh.isEmpty ? 'New' : 'New (${fresh.length})',
+              'seen': 'Reviewed',
+              'saved': 'Saved',
+            },
+            value: shownTab,
+            onChanged: (t) => setState(() => tab = t),
+          ),
+          ...switch (shownTab) {
+            'new' => [
+                if (fresh.isEmpty)
+                  const EmptyState(compact: true, tone: StateKind.pep, icon: 'pep', title: "You're up to date", message: "You've opened every review. New ones show here first."),
+                for (final v in fresh) _ReviewRow(v, fresh: true),
+                if (tip != null) ...[
+                  BLab('One thing to try', link: 'All tips', onLink: () => go(const TipsScreen())),
+                  TipCard(tip: tip, showClip: true),
+                ],
+              ],
+            'seen' => [
+                if (seen.isEmpty)
+                  const EmptyState(compact: true, tone: StateKind.pep, icon: 'clip', title: 'Nothing reviewed yet', message: "Reviews you've opened move here, newest first."),
+                for (final v in seen) _ReviewRow(v),
+              ],
+            _ => [
+                if (saved.isEmpty)
+                  const EmptyState(compact: true, tone: StateKind.pep, icon: 'bookmark', title: 'No saved reviews', message: 'Open a review and tap the bookmark to keep it here.'),
+                for (final v in saved) _ReviewRow(v),
+              ],
+          },
         ],
         const InfoNote(InfoNote.pep),
       ],
@@ -450,7 +481,7 @@ class _TipsScreenState extends State<TipsScreen> {
         return BPage(
           eyebrow: 'Pep',
           title: 'Tips from your videos',
-          sub: 'Things to try next time, each one taken from a real moment in one of your videos.',
+          sub: 'Things to try next time, each from a real moment in your videos.',
           gap: 14,
           children: [
             if (snap.hasError)
@@ -459,7 +490,14 @@ class _TipsScreenState extends State<TipsScreen> {
               const Skeleton(height: 220),
               const Skeleton(height: 220),
             ] else if (all.isEmpty)
-              const EmptyNote('No tips yet.')
+              EmptyState(
+                tone: StateKind.pep,
+                icon: 'pep',
+                title: 'No tips yet',
+                message: "Send Pep a video. He'll find one thing you do well and one thing to try next.",
+                actionLabel: 'Send Pep a video',
+                onAction: () => openUpload(context, review: true),
+              )
             else ...[
               if (groups.length > 3)
                 DropdownField<String>(label: 'Show', options: {for (final g in groups) g: g}, value: _group, onChanged: (g) => setState(() => _group = g))

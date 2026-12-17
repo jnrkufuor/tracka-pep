@@ -194,8 +194,8 @@ class SmoothPageTransitionsBuilder extends PageTransitionsBuilder {
     // Round 5 (motion review): one move for every page. It fades in and
     // rises 8 px, quick (the route's own timing), and the page under it dims
     // a touch. Only swipe-back moves sideways.
-    final a = CurvedAnimation(parent: animation, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInCubic);
-    final under = CurvedAnimation(parent: secondary, curve: Curves.easeOutCubic);
+    final a = CurvedAnimation(parent: animation, curve: Motion.arrive, reverseCurve: Curves.easeInCubic);
+    final under = CurvedAnimation(parent: secondary, curve: Motion.arrive);
     return FadeTransition(
       opacity: Tween(begin: 1.0, end: .6).animate(under),
       child: FadeTransition(
@@ -222,8 +222,8 @@ class FadeInPageTransitionsBuilder extends PageTransitionsBuilder {
     // Feedback: "more fluid". The new screen glides in from the right as it
     // fades up, and the one under it drifts a little left, so you feel where
     // you went (and Back reverses it). easeOutCubic: fast start, soft landing.
-    final a = CurvedAnimation(parent: animation, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInCubic);
-    final under = CurvedAnimation(parent: secondary, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInCubic);
+    final a = CurvedAnimation(parent: animation, curve: Motion.arrive, reverseCurve: Curves.easeInCubic);
+    final under = CurvedAnimation(parent: secondary, curve: Motion.arrive, reverseCurve: Curves.easeInCubic);
     return SlideTransition(
       position: Tween(begin: Offset.zero, end: const Offset(-.06, 0)).animate(under),
       child: FadeTransition(

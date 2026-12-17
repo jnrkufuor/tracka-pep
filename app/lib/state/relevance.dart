@@ -46,6 +46,7 @@ class HomeFacts {
     this.hasFocus = false,
     this.planOn,
     this.hasFeedback = false,
+    this.newReview = false,
     this.measurements = 0,
     this.videos = 0,
     this.portfolio = 0,
@@ -106,6 +107,10 @@ class HomeFacts {
   /// The player turned the plan on or off; null = the goal's default.
   final bool? planOn;
   final bool hasFeedback;
+
+  /// Pep's latest review hasn't been opened yet. Only then can feedback be
+  /// the big top card (Stage 7f: a review you've already read isn't news).
+  final bool newReview;
   final int measurements;
   final int videos;
   final int portfolio;
@@ -299,6 +304,9 @@ bool starter(String card, HomeFacts f) {
     HomeCard.week => f.planActive || c?.plan == PlanActivation.optIn,
     HomeCard.community => true, // open Pitchside
     HomeCard.nearby => true, // find football near you (permissions still apply)
+    // Stage 7f: Explore's Your game has a Saved tile even before you save
+    // anything (it says how).
+    HomeCard.saved => c?.card(HomeCard.saved) == Prominence.prominent,
     _ => false,
   };
 }
@@ -343,6 +351,7 @@ HomePlan resolveHome(HomeFacts f) {
   String? primary;
   for (final k in c.primaryOrder) {
     if (f.hurt && _active.contains(k)) continue;
+    if (k == HomeCard.feedback && !f.newReview) continue;
     if (candidates.contains(k) && !starters.contains(k) && (k != HomeCard.trial || _trialAhead(f))) {
       primary = k;
       break;

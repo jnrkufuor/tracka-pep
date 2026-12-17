@@ -42,9 +42,7 @@ class _SavedScreenState extends State<SavedScreen> {
     }
   }
 
-  void _open(int i) => Navigator.of(context)
-      .push(MaterialPageRoute(builder: (_) => FeedScreen(posts: posts, startAt: i)))
-      .then((_) => _load()); // un-saved in the player: it leaves the list
+  void _open(int i) => openPage<void>(context, FeedScreen(posts: posts, startAt: i)).then((_) => _load()); // un-saved in the player: it leaves the list
 
   @override
   Widget build(BuildContext context) {
@@ -61,10 +59,15 @@ class _SavedScreenState extends State<SavedScreen> {
           })
         else if (p == null)
           const Skeleton(height: 240)
-        else if (p.isEmpty) ...[
-          const EmptyNote('Nothing saved yet. Tap Save on a video in the feed and it shows here.'),
-          BCta('Open the feed', onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const FeedScreen()))),
-        ] else
+        else if (p.isEmpty)
+          EmptyState(
+            icon: 'bookmark',
+            title: 'Nothing saved yet',
+            message: 'Tap Save on a video in the feed and it waits for you here. Only you see what you saved.',
+            actionLabel: 'Open the feed',
+            onAction: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const FeedScreen())),
+          )
+        else
           LayoutBuilder(builder: (context, box) {
             final w = (box.maxWidth - 10) / 2;
             return Wrap(spacing: 10, runSpacing: 10, children: [

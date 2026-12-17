@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:flutter/services.dart' show SystemNavigator;
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -59,7 +60,7 @@ class ShellState extends State<Shell> with SingleTickerProviderStateMixin {
 
   /// Switching tabs: the old tab slides out and the new one slides in
   /// beside it, like turning a page (0.34 s, fast start and a soft stop).
-  late final AnimationController _fade = AnimationController(vsync: this, duration: const Duration(milliseconds: 160), value: 1)
+  late final AnimationController _fade = AnimationController(vsync: this, duration: Motion.component, value: 1)
     ..addStatusListener((st) {
       if (st == AnimationStatus.completed && mounted) setState(() => _prev = null);
     });
@@ -80,15 +81,16 @@ class ShellState extends State<Shell> with SingleTickerProviderStateMixin {
   /// One key per tab, so a tab's scroll can be found and reset.
   final _tabKeys = List.generate(4, (_) => GlobalKey());
 
-  /// Opening a tab starts it at the top (feedback: don't come back halfway
-  /// down). The tab keeps its data, so it's there at once, just scrolled up.
-  void _toTop(int i) {
+  /// Back to the top of a tab (tapping the tab you're already on).
+  void _toTop(int i, {bool animate = false}) {
     final ctx = _tabKeys[i].currentContext;
     if (ctx == null) return;
     void visit(Element e) {
       if (e is StatefulElement && e.state is ScrollableState) {
         final p = (e.state as ScrollableState).position;
-        if (p.axis == Axis.vertical && p.hasPixels && p.pixels != 0) p.jumpTo(0);
+        if (p.axis == Axis.vertical && p.hasPixels && p.pixels != 0) {
+          animate && !Motion.reduced(context) ? p.animateTo(0, duration: Motion.spatial, curve: Motion.emphasized) : p.jumpTo(0);
+        }
         return; // the first vertical list is the page; leave inner lists alone
       }
       e.visitChildren(visit);
@@ -98,8 +100,14 @@ class ShellState extends State<Shell> with SingleTickerProviderStateMixin {
   }
 
   void go(int i) {
-    if (i == index) return;
-    _toTop(i);
+    // Stage 7f (motion brief): each tab keeps its scroll position and state
+    // when you switch away and back. Tapping the tab you're already on
+    // takes it back to the top, as in most apps.
+    if (i == index) {
+      _toTop(i, animate: true);
+      return;
+    }
+    Haptic.tick();
     final reduced = Motion.reduced(context);
     setState(() {
       _prev = reduced ? null : index;
@@ -109,8 +117,49 @@ class ShellState extends State<Shell> with SingleTickerProviderStateMixin {
     if (!reduced) _fade.forward(from: 0);
   }
 
+  /// The tab the app opens on for this goal (Home, or Pitchside for Explore).
+  int get _landing => (goalConfig(context.read<AppState>().me?.profile.goal)?.landingTab ?? 0).clamp(0, 3);
+
+  /// When back was last pressed on the landing tab (for "press again").
+  DateTime? _backAt;
+
+  /// Android back on the tabs (Stage 7f: the app closed far too easily).
+  /// Another tab: back takes you to the landing tab first. On the landing
+  /// tab: the first back only says "Press back again to close Tracka";
+  /// a second one within 2 seconds closes the app. Many apps do this
+  /// (handbook ch. 9, workbook): one stray swipe never throws you out.
+  void _back() {
+    if (index != _landing) {
+      go(_landing);
+      return;
+    }
+    final now = DateTime.now();
+    if (_backAt != null && now.difference(_backAt!) < const Duration(seconds: 2)) {
+      SystemNavigator.pop();
+      return;
+    }
+    _backAt = now;
+    Haptic.tick();
+    showToast(context, 'Press back again to close Tracka');
+  }
+
+  /// Swiping sideways on a tab moves to the tab beside it (Stage 7f, as
+  /// in many apps). Only a quick, clear flick counts, and a sideways list
+  /// under your finger (a carousel, the clip row) wins first, because the
+  /// innermost scroller joins the gesture first and takes the drag.
+  void _swipe(DragEndDetails d) {
+    final v = d.primaryVelocity ?? 0;
+    if (v.abs() < 700) return;
+    final next = index + (v < 0 ? 1 : -1);
+    if (next < 0 || next > 3) return;
+    go(next);
+  }
+
   /// The + button (canvas: The + button): what do you want to do?
-  void _add() => showPlusSheet(context);
+  void _add() {
+    Haptic.confirm();
+    showPlusSheet(context);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -126,7 +175,10 @@ class ShellState extends State<Shell> with SingleTickerProviderStateMixin {
     final scaffold = Scaffold(
       // The tab bar is frosted glass, so the screens scroll on under it.
       extendBody: true,
-      body: ClipRect(
+      body: GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        onHorizontalDragEnd: s.tourPending ? null : _swipe,
+        child: ClipRect(
         child: LayoutBuilder(builder: (context, box) {
           final tabs = [HomeScreen(onOpenTab: go), const PitchsideScreen(), const PepScreen(), const ProfileScreen()];
           // The incoming tab paints on top of the one leaving.
@@ -147,9 +199,12 @@ class ShellState extends State<Shell> with SingleTickerProviderStateMixin {
                       // Round 5 (motion review): bottom tabs cross-fade in
                       // place, like Airbnb. Nothing slides sideways; only
                       // "back" moves sideways, under your finger.
-                      final t = Curves.easeOut.transform(_fade.value);
+                      // Stage 7f: the new tab also settles from 98.5% to full
+                      // size as it fades in (a hint of depth, nothing moves sideways).
+                      final t = Motion.arrive.transform(_fade.value);
                       final o = i == index ? t : (i == _prev ? 1 - t : 0.0);
-                      return Opacity(opacity: o, child: child);
+                      final sc = i == index ? .985 + .015 * t : 1.0;
+                      return Opacity(opacity: o, child: Transform.scale(scale: sc, child: child));
                     },
                     child: RepaintBoundary(child: TabVisit(visit: _visits[i], child: KeyedSubtree(key: _tabKeys[i], child: tabs[i]))),
                   ),
@@ -158,11 +213,19 @@ class ShellState extends State<Shell> with SingleTickerProviderStateMixin {
           ]);
         }),
       ),
+      ),
       bottomNavigationBar: TabBarT(index: index, onTab: go, onAdd: _add),
     );
-    if (!s.tourPending) return scaffold;
+    final guarded = PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _back();
+      },
+      child: scaffold,
+    );
+    if (!s.tourPending) return guarded;
     if (index != 0) WidgetsBinding.instance.addPostFrameCallback((_) => go(0));
-    return Stack(children: [scaffold, Positioned.fill(child: TourOverlay(onDone: s.endTour))]);
+    return Stack(children: [guarded, Positioned.fill(child: TourOverlay(onDone: s.endTour))]);
   }
 }
 
@@ -177,7 +240,7 @@ class TabBarT extends StatelessWidget {
   final ValueChanged<int> onTab;
   final VoidCallback onAdd;
 
-  static const _tabs = [('home', 'Home'), ('clip', 'Pitchside'), ('pep', 'Pep'), ('you', 'Me')];
+  static const _tabs = [('home', 'Home'), ('pitch', 'Pitchside'), ('pep', 'Pep'), ('you', 'Me')];
 
   /// Tabs not open: the canvas's #A7AC9C.
   static const _off = Tk.muted;
@@ -283,7 +346,7 @@ class _TabIcon extends StatefulWidget {
 }
 
 class _TabIconState extends State<_TabIcon> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, value: 1, duration: const Duration(milliseconds: 520));
+  late final AnimationController _c = AnimationController(vsync: this, value: 1, duration: Motion.spatial);
 
   @override
   void didUpdateWidget(_TabIcon old) {
@@ -301,17 +364,17 @@ class _TabIconState extends State<_TabIcon> with SingleTickerProviderStateMixin 
   Widget build(BuildContext context) {
     final icon = AnimatedSwitcher(
       duration: Motion.of(context, Motion.select),
-      // The open tab's icon is the filled version (home-on, clip-on, you-on).
+      // The open tab's icon is the filled version (home-on, pitch-on, you-on).
       child: TIcon(widget.on ? '${widget.name}-on' : widget.name, key: ValueKey(widget.on), size: 22, color: widget.colour, stroke: 3.4),
     );
     return AnimatedBuilder(
       animation: _c,
       builder: (_, child) {
-        // A spring: up fast, settle with a small overshoot (elasticOut).
-        final t = Curves.elasticOut.transform(_c.value);
+        // Stage 7f: up fast and settle softly, no wobble (was elasticOut).
+        final t = Motion.emphasized.transform(_c.value);
         final bump = math.sin(_c.value * math.pi); // 0 → 1 → 0
         return switch (widget.name) {
-          'clip' => Transform.rotate(angle: -0.25 * bump, child: Transform.scale(scale: 0.85 + 0.15 * t, child: child)),
+          'pitch' => Transform.rotate(angle: -0.25 * bump, child: Transform.scale(scale: 0.85 + 0.15 * t, child: child)),
           'you' => Transform.translate(offset: Offset(0, -5 * bump), child: Transform.scale(scale: 0.9 + 0.1 * t, child: child)),
           _ => Transform.translate(offset: Offset(0, -6 * bump), child: Transform.scale(scale: 0.8 + 0.2 * t, child: child)),
         };

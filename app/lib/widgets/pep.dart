@@ -362,13 +362,30 @@ class PepFace extends StatefulWidget {
   /// and tests that wait for every animation to finish would wait forever.
   static bool breathing = true;
 
+  /// Stage 7f: one small hop from every Pep on screen (see [Moments]).
+  static void cheer() => Moments.cheer();
+
   @override
   State<PepFace> createState() => _PepFaceState();
 }
 
-class _PepFaceState extends State<PepFace> with SingleTickerProviderStateMixin {
+class _PepFaceState extends State<PepFace> with TickerProviderStateMixin {
   final _t = ValueNotifier<double>(0);
   late final Ticker _ticker = createTicker((d) => _t.value = d.inMicroseconds / 1e6);
+
+  /// The hop when Pep cheers (0 → 1 once).
+  late final AnimationController _hop = AnimationController(vsync: this, duration: Motion.spatial);
+
+  @override
+  void initState() {
+    super.initState();
+    Moments.cheers.addListener(_cheer);
+  }
+
+  void _cheer() {
+    if (!mounted || Motion.reduced(context)) return;
+    _hop.forward(from: 0);
+  }
 
   bool get _alive => widget.breathe && PepFace.breathing && !Motion.reduced(context);
 
@@ -394,13 +411,45 @@ class _PepFaceState extends State<PepFace> with SingleTickerProviderStateMixin {
 
   @override
   void dispose() {
+    Moments.cheers.removeListener(_cheer);
+    _hop.dispose();
     _ticker.dispose();
     _t.dispose();
     super.dispose();
   }
 
+  // Stage 7f: a new mood fades in over the old one and Pep settles into it
+  // (a touch small to full size), instead of snapping; a cheer is one quick
+  // hop up and a soft landing.
   @override
   Widget build(BuildContext context) {
+    // Reduced motion (or a still Pep): no fades, no hop, just the face.
+    if (Motion.reduced(context) || !widget.breathe) return _face(context);
+    final face = AnimatedSwitcher(
+      duration: Motion.of(context, Motion.component),
+      switchInCurve: Motion.arrive,
+      switchOutCurve: Motion.leave,
+      transitionBuilder: (child, a) => FadeTransition(
+        opacity: a,
+        child: ScaleTransition(scale: Tween(begin: .9, end: 1.0).animate(a), child: child),
+      ),
+      layoutBuilder: (current, previous) => Stack(alignment: Alignment.center, children: [...previous, if (current != null) current]),
+      child: KeyedSubtree(key: ValueKey(widget.mood), child: _face(context)),
+    );
+    return AnimatedBuilder(
+      animation: _hop,
+      child: face,
+      builder: (_, child) {
+        final h = math.sin(_hop.value * math.pi); // 0 → 1 → 0
+        return Transform.translate(
+          offset: Offset(0, -.22 * widget.size * Motion.emphasized.transform(h.clamp(0.0, 1.0))),
+          child: Transform.scale(scale: 1 + .08 * h, child: child),
+        );
+      },
+    );
+  }
+
+  Widget _face(BuildContext context) {
     final size = widget.size;
     var (layers, whole) = _mood(widget.mood);
     if (widget.wake && widget.mood == PepMood.justHere) {

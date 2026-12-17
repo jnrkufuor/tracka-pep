@@ -41,7 +41,7 @@ class PhotoActivityCard extends StatelessWidget {
     this.details = const [],
     this.icon = 'chevron',
     this.actionLabel = 'Open',
-    this.height = 156,
+    this.height = CardSize.card,
   });
 
   /// A bundled photo (assets/photos), used when there's no [url] or it fails.
@@ -77,7 +77,8 @@ class PhotoActivityCard extends StatelessWidget {
           child: SizedBox(
             height: height,
             child: Stack(fit: StackFit.expand, children: [
-              if (url != null) Image.network(url!, fit: BoxFit.cover, errorBuilder: (_, __, ___) => fallback) else fallback,
+              // Stage 7f: the photo drifts a little as the page scrolls.
+              Parallax(child: url != null ? Image.network(url!, fit: BoxFit.cover, errorBuilder: (_, __, ___) => fallback) : fallback),
               // A 25% veil (Stage 7b) so the photo still brings the life, and a soft
               // shade rising from the bottom behind the words only, so white
               // type stays readable on bright grass, kits and sky.
@@ -213,9 +214,10 @@ class VisualTile extends StatelessWidget {
       width: size,
       height: size,
       alignment: Alignment.center,
-      decoration: GlassCircle.decoration,
+      // Round 9: a solid circle of the card's colour, icon in white.
+      decoration: JobCircle.of(colour),
       // Pep himself is always alive (he breathes), like everywhere else.
-      child: pep != null ? PepFace(pep!, size: size * .62, color: Tk.pep) : TIcon(icon, size: size * .42, color: _label),
+      child: pep != null ? PepFace(pep!, size: size * .62, color: Colors.white) : TIcon(icon, size: size * .42, color: JobCircle.on(colour)),
     );
     final words = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
       if (eyebrow != null) ...[
@@ -257,12 +259,7 @@ class VisualTile extends StatelessWidget {
       excludeSemantics: true,
       child: Pressable(
         // Remember where the card is, so the page can grow out of it.
-        onTap: onTap == null
-            ? null
-            : () {
-                ExpandRoute.remember(context);
-                onTap!();
-              },
+        onTap: onTap,
         child: Stack(clipBehavior: Clip.none, fit: StackFit.passthrough, children: [
           Container(
             constraints: BoxConstraints(minHeight: wide ? 0 : (compact ? (sub.isEmpty ? 112 : 132) : (sub.isEmpty ? 132 : 168))),
@@ -278,7 +275,9 @@ class VisualTile extends StatelessWidget {
           ),
           // Round 5: the dot floats on the card's top-right corner, like a
           // badge, with a black ring so it reads against the card's edge.
-          if (status != null)
+          // Stage 7f: only a dot when something is new (owner: no grey or
+          // white dots for "nothing yet" and "something here").
+          if (status == TileStatus.fresh)
             Positioned(
               top: -2,
               right: -2,

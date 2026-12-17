@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
@@ -11,7 +12,7 @@ import '../theme/theme.dart';
 import '../widgets/board.dart';
 import '../widgets/ds.dart';
 import '../widgets/pep.dart';
-import 'card_screens.dart' show PrivacyScreen;
+import 'card_screens.dart' show CardLook, PrivacyScreen, WarmMesh;
 import 'guardian_screens.dart';
 import 'home_screen.dart' show CustomiseHomeScreen;
 import 'notifications_screen.dart' show NotificationSettingsScreen;
@@ -19,21 +20,19 @@ import 'profile_screen.dart' show EditProfileScreen, MainColourPicker;
 
 /// Opens Settings as a sheet over Me (canvas: Settings: grabber, round close
 /// button, big title). Swipe down or tap the close button to go back.
-Future<void> showSettingsSheet(BuildContext context) => showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      backgroundColor: Tk.bg,
-      barrierColor: Colors.black,
-      sheetAnimationStyle: Motion.reduced(context)
-          ? const AnimationStyle(duration: Duration.zero, reverseDuration: Duration.zero)
-          : const AnimationStyle(duration: Motion.sheet, reverseDuration: Motion.select),
-      builder: (_) => const SettingsScreen(),
+Future<void> showSettingsSheet(BuildContext context) => showSheet<void>(
+      context,
+      barrier: Colors.black,
+      // Settings is a tall sheet on the plain background, rounded at the top.
+      builder: (_) => ClipRRect(
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(Tk.rSheet)),
+        child: ColoredBox(color: Tk.bg, child: SizedBox(height: MediaQuery.sizeOf(context).height * .94, child: const SettingsScreen())),
+      ),
     );
 
 /// Settings (canvas: Settings and its sections). Every switch saves as you go.
 ///
-///   Your app          Home screen, Notifications, Main colour, Accessibility,
+///   Your app          Customise (colours, Home), Notifications, Accessibility,
 ///                     How Pep talks to you
 ///   Privacy and data  Privacy and safety, Your guardian, Your data
 ///   Help and legal    Help, report a problem, terms, privacy, licences
@@ -53,7 +52,6 @@ class SettingsScreen extends StatelessWidget {
     final a = context.accent;
     final minor = p?.age != null && p!.age! < 18;
     final initials = (p?.displayName ?? '?').split(' ').where((w) => w.isNotEmpty).map((w) => w[0]).take(2).join().toUpperCase();
-    final colour = MainColour.fromName(st.mainColour);
     // Canvas "Settings": a page; you first, then rows that say what's set
     // now on the right, with a chevron to open them.
     Widget group(List<BRow> rows) => Panel(flat: true, 
@@ -123,21 +121,16 @@ class SettingsScreen extends StatelessWidget {
             const TIcon('chevron', size: 12, color: Tk.faint),
           ]),
         ),
-        const BLab('Your app'),
+        const BLab('Your app', list: true),
         group([
-          BRow(icon: 'home', title: 'Home screen', value: 'Your cards', onTap: () => _go(context, const CustomiseHomeScreen())),
+          // Round 11: one Customise row holds how the app looks: both colours
+          // and the Home screen (owner: "a parent that branches to that").
+          BRow(icon: 'spot', title: 'Customise', value: 'Colours, Home', leading: const BColourWheel(), onTap: () => _go(context, const CustomiseScreen())),
           BRow(icon: 'bell', title: 'Notifications', value: quiet ? 'Quiet 9 pm' : 'On', onTap: () => _go(context, const NotificationSettingsScreen())),
-          BRow(
-            icon: 'spot',
-            title: 'Main colour',
-            value: colour.label,
-            leading: const BColourWheel(),
-            onTap: () => showEditSheet<void>(context, title: 'Main colour', child: const MainColourPicker()),
-          ),
           BRow(icon: 'text', title: 'Accessibility', value: 'Text ${st.textSize.toUpperCase()}', onTap: () => _go(context, const AccessibilityScreen())),
           BRow(icon: 'pep', title: 'How Pep talks to you', value: st.pepVoice == 'street' ? 'Street talk' : 'Plain words', onTap: () => _go(context, const VoiceScreen())),
         ]),
-        const BLab('Privacy and data'),
+        const BLab('Privacy and data', list: true),
         group([
           BRow(icon: 'shield', title: 'Privacy and safety', value: st.shareWithScouts ? 'Scouts can see' : 'Link only', onTap: () => _go(context, const PrivacyScreen())),
           if (minor)
@@ -149,7 +142,7 @@ class SettingsScreen extends StatelessWidget {
             ),
           BRow(icon: 'download', title: 'Your data', value: '${s.videos.length} video${s.videos.length == 1 ? '' : 's'}', onTap: () => _go(context, const DataScreen())),
         ]),
-        const BLab('Help'),
+        const BLab('Help', list: true),
         group([
           BRow(icon: 'help', title: 'Help and legal', onTap: () => _go(context, const HelpScreen())),
         ]),
@@ -165,6 +158,136 @@ class SettingsScreen extends StatelessWidget {
 }
 
 /// Settings › Accessibility.
+/// Settings › Customise (round 11): how Tracka looks for you. The app's
+/// colour and the card's colour sit together, each opening its own sheet;
+/// the Home screen is below. Two colours, not one, because the card is the
+/// part other people see: a player may want a calm app and a loud card.
+class CustomiseScreen extends StatelessWidget {
+  const CustomiseScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final st = context.watch<AppState>().settings;
+    final app = MainColour.fromName(st.mainColour);
+    return BPage(
+      title: 'Customise',
+      sub: 'How Tracka looks for you.',
+      children: [
+        const BLab('Colours', list: true),
+        BGroup([
+          BRow(
+            icon: 'spot',
+            title: 'App colour',
+            value: app.label,
+            chevron: true,
+            leading: Container(width: 38, height: 38, decoration: BoxDecoration(shape: BoxShape.circle, color: app.main)),
+            onTap: () => showEditSheet<void>(context, title: 'App colour', child: const MainColourPicker()),
+          ),
+          BRow(
+            icon: 'you',
+            title: 'Card colour',
+            value: st.cardColour == 'app' ? 'Same as app' : CardLook.label(st.cardColour),
+            chevron: true,
+            divider: false,
+            leading: _CardSwatch(look: st.cardLook, width: 31, height: 38, radius: 9),
+            onTap: () => showEditSheet<void>(context, title: 'Card colour', child: const CardColourPicker()),
+          ),
+        ]),
+        const BLab('Home', list: true),
+        BGroup([
+          BRow(
+            icon: 'home',
+            title: 'Home screen',
+            value: 'Your cards',
+            chevron: true,
+            divider: false,
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CustomiseHomeScreen())),
+          ),
+        ]),
+      ],
+    );
+  }
+}
+
+/// A small still of the card's mesh, for the picker and the Customise row.
+class _CardSwatch extends StatelessWidget {
+  const _CardSwatch({required this.look, this.width = 76, this.height = 92, this.radius = 14});
+
+  final String look;
+  final double width, height, radius;
+
+  @override
+  Widget build(BuildContext context) => ClipRRect(
+        borderRadius: BorderRadius.circular(radius),
+        // Still, not drifting: seven moving cards in one sheet is too busy.
+        child: SizedBox(width: width, height: height, child: MediaQuery(data: MediaQuery.of(context).copyWith(disableAnimations: true), child: WarmMesh(look: look))),
+      );
+}
+
+/// Settings › Customise › Card colour (round 11): warm (the original), the
+/// same as your app colour, or any of the five colours. Tap one and the card
+/// changes at once (like the app colour); people with your card's link see
+/// the same colour.
+class CardColourPicker extends StatelessWidget {
+  const CardColourPicker({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    final current = s.settings.cardColour;
+    final options = <(String, String, String)>[
+      ('warm', 'Warm', 'warm'),
+      ('app', 'Same as app', s.settings.mainColour),
+      for (final c in MainColour.values) (c.name, c.label, c.name),
+    ];
+    Future<void> pick(String name) async {
+      try {
+        await s.saveSettings({'cardColour': name});
+      } catch (_) {
+        if (context.mounted) {
+          showToast(context, "Couldn't save that", detail: 'Check your connection and try again.', aboveTabs: false, ok: false);
+        }
+      }
+    }
+
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const Text('Your player card, front and back. People you share it with see this colour too.', style: TextStyle(fontSize: 14, color: Tk.muted, height: 1.45)),
+      const SizedBox(height: 18),
+      Wrap(spacing: 12, runSpacing: 14, children: [
+        for (final (name, label, look) in options)
+          Semantics(
+            button: true,
+            selected: name == current,
+            label: label,
+            excludeSemantics: true,
+            child: Pressable(
+              onTap: () => pick(name),
+              child: SizedBox(
+                width: 76,
+                child: Column(children: [
+                  AnimatedContainer(
+                    duration: Motion.of(context, Motion.select),
+                    padding: const EdgeInsets.all(3),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(17),
+                      border: Border.all(color: name == current ? Tk.ink : Colors.transparent, width: 2),
+                    ),
+                    child: _CardSwatch(look: look, width: 64, height: 78, radius: 12),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(label,
+                      textAlign: TextAlign.center,
+                      maxLines: 2,
+                      style: TextStyle(fontSize: 11.5, color: name == current ? Tk.ink : Tk.muted, fontWeight: name == current ? FontWeight.w600 : FontWeight.w500)),
+                ]),
+              ),
+            ),
+          ),
+      ]),
+    ]);
+  }
+}
+
 class AccessibilityScreen extends StatelessWidget {
   const AccessibilityScreen({super.key});
 
@@ -175,7 +298,7 @@ class AccessibilityScreen extends StatelessWidget {
     return BPage(
       title: 'Accessibility',
       children: [
-        const BLab('Text size'),
+        const BLab('Text size', list: true),
         BSeg<String>(options: const {'s': 'S', 'm': 'M', 'l': 'L', 'xl': 'XL'}, value: st.textSize, onChanged: (v) => s.saveSettings({'textSize': v})),
         const Panel(child: Text('Look over your shoulder before the ball comes.', style: TextStyle(fontSize: 15, color: Tk.ink))),
         BGroup([
@@ -184,6 +307,16 @@ class AccessibilityScreen extends StatelessWidget {
             sub: 'Turn off moving Pep and fades',
             toggle: st.reduceMotion,
             onToggle: (v) => s.saveSettings({'reduceMotion': v}),
+          ),
+          BSettingRow(
+            title: 'Vibrate on tap',
+            sub: 'A small buzz when you tap or pick something',
+            toggle: st.haptics,
+            onToggle: (v) {
+              s.saveSettings({'haptics': v});
+              // Feel it once when you turn it on.
+              if (v) HapticFeedback.selectionClick();
+            },
           ),
           BSettingRow(
             title: 'Higher contrast',
@@ -210,7 +343,7 @@ class VoiceScreen extends StatelessWidget {
     return BPage(
       title: 'How Pep talks to you',
       children: [
-        const BLab('Voice'),
+        const BLab('Voice', list: true),
         BSeg<String>(options: const {'street': 'Street talk', 'coach': 'Coach talk'}, value: st.pepVoice, onChanged: (v) => s.saveSettings({'pepVoice': v})),
         BPepNote(
           mood: PepMood.listening,

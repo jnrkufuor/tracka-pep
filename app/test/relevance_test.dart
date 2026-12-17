@@ -22,6 +22,7 @@ HomeFacts _full(String goal, {bool minor = false, Map<String, bool> perms = cons
       hasSession: true,
       hasFocus: true,
       hasFeedback: true,
+      newReview: true,
       measurements: 3,
       videos: 4,
       portfolio: 2,
@@ -42,6 +43,7 @@ extension on HomeFacts {
         hasSession: hasSession,
         hasFocus: hasFocus,
         hasFeedback: hasFeedback,
+        newReview: newReview,
         measurements: measurements,
         videos: videos,
         portfolio: portfolio,
@@ -192,10 +194,10 @@ void main() {
   });
 
   group('home plan per goal', () {
-    test('Casual: a real game first, then nearby; never the plan by default', () {
-      expect(resolveHome(_full('fun')).primary, HomeCard.game);
-      final noGame = HomeFacts(goal: 'fun', today: _today, hasNearby: true, hasCommunity: true, hasChallenge: true);
-      expect(resolveHome(noGame).primary, HomeCard.nearby);
+    test('Casual: this week\'s challenge first, then a game; never the plan by default', () {
+      expect(resolveHome(_full('fun')).primary, HomeCard.challenge);
+      final noChallenge = HomeFacts(goal: 'fun', today: _today, hasNearby: true, hasCommunity: true, hasGame: true);
+      expect(resolveHome(noChallenge).primary, HomeCard.game);
       // Stage 7d: never a plan by default; only the offer, as a starter.
       final plan = resolveHome(_full('fun'));
       for (final k in _planCards) {
@@ -267,14 +269,27 @@ void main() {
       expect(resolveHome(_full('better')).primary, HomeCard.focus);
     });
 
-    test('Explore: saved posts first, no plan at all', () {
+    test('Explore: no top card (it opens on Pitchside), Saved is a tile, no plan at all', () {
       final plan = resolveHome(_full('looking'));
-      expect(plan.primary, HomeCard.saved);
+      expect(plan.primary, isNull);
+      expect(plan.all, contains(HomeCard.saved));
       for (final k in _planCards) {
         expect(plan.all, isNot(contains(k)));
       }
       final fresh = HomeFacts(goal: 'looking', today: _today, hasCommunity: true, dayOne: true);
-      expect(resolveHome(fresh).primary, HomeCard.community);
+      expect(resolveHome(fresh).primary, isNull);
+    });
+
+    test('Get discovered: a review leads only while it is new', () {
+      final read = HomeFacts(goal: 'discover', today: _today, hasFeedback: true, hasGame: true, hasCommunity: true, videos: 2, roadFinished: true);
+      expect(resolveHome(read).primary, isNot(HomeCard.feedback));
+      expect(resolveHome(read).primary, HomeCard.game);
+      final fresh = HomeFacts(goal: 'discover', today: _today, hasFeedback: true, newReview: true, hasGame: true, videos: 2, roadFinished: true);
+      expect(resolveHome(fresh).primary, HomeCard.feedback);
+    });
+
+    test('Find my game: this week\'s challenge on top', () {
+      expect(goalConfigs['play']!.primaryOrder.first, HomeCard.challenge);
     });
 
     test('Explore: Pep feedback shows (the goal sets order, not access); with none, only as a starter', () {
@@ -358,11 +373,11 @@ void main() {
     });
 
     test("with the games yes, games come back", () {
-      expect(resolveHome(_full('fun', minor: true, perms: const {'games': true})).primary, HomeCard.game);
+      expect(resolveHome(_full('fun', minor: true, perms: const {'games': true})).all, contains(HomeCard.game));
     });
 
     test('adults are not affected by the permission map', () {
-      expect(resolveHome(_full('fun', perms: const {'games': false})).primary, HomeCard.game);
+      expect(resolveHome(_full('fun', perms: const {'games': false})).all, contains(HomeCard.game));
     });
   });
 

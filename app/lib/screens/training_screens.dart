@@ -9,8 +9,10 @@ import '../state/app_state.dart';
 import '../theme/theme.dart';
 import '../widgets/board.dart';
 import '../widgets/ds.dart';
+import '../widgets/home_parts.dart' show scheduleColour;
 import '../widgets/pep.dart';
-import 'home_screen.dart' show TodayHero, showCountdownSheet;
+import 'home_screen.dart' show showCountdownSheet;
+import 'pitchside_screen.dart' show ChallengeRecordScreen;
 import 'upload_screen.dart';
 
 /// Training screens (canvas: Pep › Schedule, Sessions, In a session, Training
@@ -108,6 +110,18 @@ class _WeekScreenState extends State<WeekScreen> {
   String? _error;
   bool _month = false; // Stage 7b: the month at a glance
 
+  /// This week's challenge (round 10): its last day shows on the schedule,
+  /// the same as on Home's week strip, so the two always agree.
+  WeeklyChallenge? _challenge;
+
+  @override
+  void initState() {
+    super.initState();
+    context.read<AppState>().api.challenges().then((c) {
+      if (mounted) setState(() => _challenge = c.thisWeek);
+    }).catchError((_) {});
+  }
+
   Future<void> _load(DateTime? start) async {
     final s = context.read<AppState>();
     setState(() {
@@ -152,13 +166,14 @@ class _WeekScreenState extends State<WeekScreen> {
     return BPage(
       eyebrow: 'Pep',
       title: 'Your schedule',
-      sub: 'Your week of training, matches and tests in one place. Tap a day to change it, or hold a Pep session and drag it to another day.',
+      sub: 'Your training, matches and tests in one place. Tap a day to change it.',
       topNote: '${w.start.day} – ${_dayLabel(w.start.add(const Duration(days: 6)))}',
       children: [
         UnderlineTabs<bool>(options: const {false: 'Week', true: 'Month'}, value: _month, onChanged: (v) => setState(() => _month = v)),
         if (_month)
           MonthView(
             around: w.start,
+            challenge: _challenge,
             onPick: (day) {
               setState(() => _month = false);
               final monday = DateTime(day.year, day.month, day.day - (day.weekday - 1));
@@ -172,6 +187,7 @@ class _WeekScreenState extends State<WeekScreen> {
           legend(a.main, 'Team'),
           legend(Tk.gold, 'Match or event'),
           legend(Tk.stone, 'School'),
+          if (_challenge != null) legend(Tk.orange, 'Challenge'),
         ]),
         Row(children: [
           BRoundButton(icon: 'back', label: 'Week before', onTap: () => _loading ? null : _load(w.start.subtract(const Duration(days: 7)))),
@@ -182,15 +198,12 @@ class _WeekScreenState extends State<WeekScreen> {
           BRoundButton(icon: 'chevron', label: 'Week after', onTap: () => _loading ? null : _load(w.start.add(const Duration(days: 7)))),
         ]),
         for (final (i, d) in w.days.indexed)
-          _DayBlock(day: d, past: d.date.isBefore(w.today) && !d.isToday, last: i == w.days.length - 1, onChanged: () => _load(_start), onAdd: () => add('team')),
+          _DayBlock(day: d, past: d.date.isBefore(w.today) && !d.isToday, last: i == w.days.length - 1, challenge: _challenge != null && DateUtils.isSameDay(_challenge!.endsOn, d.date) ? _challenge : null, onChanged: () => _load(_start), onAdd: () => add('team')),
         ],
-        const BLab('Add to your schedule'),
-        Wrap(spacing: 8, runSpacing: 8, children: [
-          BGhostChip(icon: 'calendar', label: 'School', onTap: () => add('school')),
-          BGhostChip(icon: 'calendar', label: 'Team training', onTap: () => add('team')),
-          BGhostChip(icon: 'flag', label: 'Match', onTap: () => add('match')),
-          BGhostChip(icon: 'flag', label: 'Event', onTap: () => add('other')),
-        ]),
+        // Stage 7f: one button; the sheet asks what it is (the four chips
+        // all opened the same sheet).
+        const SizedBox(height: 4),
+        BCta('Add to your schedule', ghost: true, onTap: () => add('team')),
         const BPepNote(
           mood: PepMood.reading,
           title: 'I plan around your life',
@@ -202,9 +215,12 @@ class _WeekScreenState extends State<WeekScreen> {
 }
 
 class _DayBlock extends StatelessWidget {
-  const _DayBlock({required this.day, required this.past, required this.last, required this.onChanged, required this.onAdd});
+  const _DayBlock({required this.day, required this.past, required this.last, required this.onChanged, required this.onAdd, this.challenge});
 
   final WeekDay day;
+
+  /// This week's challenge, when this is its last day.
+  final WeeklyChallenge? challenge;
   final bool past;
   final bool last;
   final VoidCallback onChanged;
@@ -248,7 +264,7 @@ class _DayBlock extends StatelessWidget {
       Padding(
         padding: const EdgeInsets.fromLTRB(4, 4, 4, 8),
         child: Row(children: [
-          Text(label, style: TType.rowTitle.copyWith(fontSize: 14, color: past ? Tk.faint : Tk.ink)),
+          Text(label, style: TType.rowTitle.copyWith(fontSize: 14, color: past ? Tk.off : Tk.ink)),
           if (day.isToday) ...[
             const SizedBox(width: 8),
             Container(
@@ -275,7 +291,18 @@ class _DayBlock extends StatelessWidget {
         ),
         if (day.items.isNotEmpty) const SizedBox(height: 6),
       ],
-      if (day.items.isEmpty && day.countdown == null)
+      if (challenge != null) ...[
+        BBlock(
+          title: challenge!.name,
+          sub: "Last day for this week's challenge",
+          edge: Tk.orange,
+          fill: Tk.field,
+          faded: past,
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ChallengeRecordScreen(challenge: challenge!))),
+        ),
+        if (day.items.isNotEmpty) const SizedBox(height: 6),
+      ],
+      if (day.items.isEmpty && day.countdown == null && challenge == null)
         Pressable(
           onTap: past ? null : onAdd,
           semanticLabel: 'Nothing planned on $label. Add something',
@@ -323,14 +350,9 @@ class _ItemRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final a = context.accent;
-    final (edge, fill) = switch (item.kind) {
-      'pep' when item.mode == 'rest' => (Tk.faint, Tk.field),
-      'pep' || 'test' => (Tk.pep, Tk.field),
-      'team' || 'game' => (a.main, Tk.field),
-      'match' || 'other' => (Tk.gold, Tk.field),
-      'rest' => (Tk.faint, Tk.field),
-      _ => (Tk.stone, Tk.field),
-    };
+    // Stage 7f: the same colours as the legend, the month and Home.
+    final edge = scheduleColour(item.kind, team: a.main, mode: item.mode) ?? Tk.faint;
+    const fill = Tk.field;
     final line = [_itemLine(item), if (item.isPep && item.mode != 'rest') 'Pep', if (item.status == 'skipped') 'skipped'].where((x) => x.isNotEmpty).join(' · ');
     final block = BBlock(
       title: item.title,
@@ -404,11 +426,12 @@ Future<void> showSessionActions(BuildContext context, WeekItem item, WeekDay day
             Navigator.of(ctx).pop();
             Navigator.of(context).push(MaterialPageRoute(builder: (_) => SessionScreen(sessionKey: item.id)));
           },
-          child: const Text('Start training'),
+          // A later day: look at it now, start it on the day (Stage 7f).
+          child: Text(_later(day.date) ? 'See the session' : 'Start training'),
         ),
         const SizedBox(height: 22),
         if (options.isNotEmpty) ...[
-          const SectionLabel('Move it to'),
+          const BLab('Move it to', list: true),
           const SizedBox(height: 8),
           Wrap(spacing: 8, runSpacing: 8, children: [
             for (final d in options)
@@ -501,6 +524,19 @@ class _SessionScreenState extends State<SessionScreen> {
     if (_at >= p.steps.length) _finish(p);
   }
 
+  /// Stage 7f: go back a drill (a tap on "Next" by mistake), or jump to any
+  /// drill by tapping it in the list. The clock starts fresh for that drill.
+  void _goTo(SessionPlan p, int i) {
+    if (i < 0 || i >= p.steps.length || i == _at) return;
+    _tick?.cancel();
+    Haptic.tick();
+    setState(() {
+      _running = false;
+      _at = i;
+      _left = null;
+    });
+  }
+
   Future<void> _finish(SessionPlan p) async {
     final ok = await showDoneSheet(context, p.key, title: p.title, minutes: p.minutes);
     if (ok && mounted) Navigator.of(context).pop();
@@ -576,6 +612,10 @@ class _SessionScreenState extends State<SessionScreen> {
                       Text(step.how, textAlign: TextAlign.center, style: bNote.copyWith(fontSize: 13)),
                       const SizedBox(height: 14),
                       Row(children: [
+                        if (at > 0) ...[
+                          BRoundButton(icon: 'back', label: 'Previous drill', onTap: () => _goTo(p, at - 1)),
+                          const SizedBox(width: 10),
+                        ],
                         Expanded(child: BCta(_running ? 'Pause' : (_left == null ? 'Start' : 'Go on'), ghost: true, height: Tk.btnInCard, onTap: () => _toggle(p))),
                         const SizedBox(width: 10),
                         Expanded(child: BCta(at < p.steps.length - 1 ? 'Next drill' : 'Finish', height: Tk.btnInCard, onTap: () => _next(p))),
@@ -584,10 +624,15 @@ class _SessionScreenState extends State<SessionScreen> {
                   ),
                 if (step != null && live) const SizedBox(height: 18),
                 Panel(
+                  flat: true,
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
                   child: Column(children: [
                     for (final (i, x) in p.steps.indexed)
-                      Container(
+                      Pressable(
+                        // Stage 7f: tap a drill to go to it.
+                        onTap: live && i != at ? () => _goTo(p, i) : null,
+                        semanticLabel: live && i != at ? 'Go to ${x.name}' : null,
+                        child: Container(
                         padding: const EdgeInsets.symmetric(vertical: 12),
                         decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Tk.line))),
                         child: Row(children: [
@@ -604,6 +649,7 @@ class _SessionScreenState extends State<SessionScreen> {
                           const SizedBox(width: 8),
                           Text('${x.minutes} min', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: Tk.muted)),
                         ]),
+                      ),
                       ),
                   ]),
                 ),
@@ -634,7 +680,15 @@ class _SessionScreenState extends State<SessionScreen> {
                   child: film != null
                       ? BCta('Film: ${film.name}', icon: 'camera',
                           onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => UploadScreen(drill: film.film))))
-                      : BCta(p.date.isAfter(DateTime.now()) ? 'Coming up' : 'Start', onTap: p.date.isAfter(DateTime.now()) ? null : () => _toggle(p)),
+                      // Stage 7f: a session on a later day can be read but
+                      // not started yet; say when, instead of a dead button.
+                      : _later(p.date)
+                          ? Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 10),
+                              child: Text('On ${DateFormat('EEEE d MMM').format(p.date)}. You can start it on the day.',
+                                  textAlign: TextAlign.center, style: bNote),
+                            )
+                          : BCta('Start', onTap: () => _toggle(p)),
                 )
               : null,
         );
@@ -700,15 +754,23 @@ class _SessionDoneScreenState extends State<SessionDoneScreen> {
     final s = context.read<AppState>();
     setState(() => saving = true);
     try {
-      final next = await s.api.finishSession(widget.sessionKey, effort: effort, hurt: hurt);
-      await s.loadWeek();
+      // Stage 7f: never stuck on "Saving…": give up after 20 s and say so,
+      // and don't wait for the week to reload before leaving.
+      final next = await s.api.finishSession(widget.sessionKey, effort: effort, hurt: hurt).timeout(const Duration(seconds: 20));
+      unawaited(s.loadWeek());
       if (!mounted) return;
       Navigator.of(context).pop(true);
       showToast(context, 'Training logged', detail: next);
+      // Stage 7f: Pep gives one small hop (not when something hurts).
+      if (!hurt) {
+        PepFace.cheer();
+      } else {
+        Haptic.confirm();
+      }
     } catch (e) {
       if (!mounted) return;
       setState(() => saving = false);
-      showToast(context, "Couldn't save it", detail: '$e', ok: false, aboveTabs: false);
+      showToast(context, "Couldn't save it", detail: e is TimeoutException ? 'The connection is slow. Try Done again.' : '$e', ok: false, aboveTabs: false);
     }
   }
 
@@ -728,6 +790,7 @@ class _SessionDoneScreenState extends State<SessionDoneScreen> {
                 Text('${line.isEmpty ? '' : '$line. '}It\'s saved in your schedule.', textAlign: TextAlign.center, style: bNote.copyWith(fontSize: 14)),
                 const SizedBox(height: 20),
                 Panel(
+                  flat: true,
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     const Padding(
@@ -829,7 +892,7 @@ class HealthScreen extends StatelessWidget {
     return BPage(
       eyebrow: 'Pep',
       title: 'Health',
-      sub: "I'm an AI guide for football, not a doctor. Here's what to do, and who can help.",
+      sub: 'What to do if something hurts, and who can help. Pep is a guide, not a doctor.',
       children: [
         Container(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
@@ -849,7 +912,7 @@ class HealthScreen extends StatelessWidget {
           ]),
         ),
         const SafetyNote("If it's serious, like a head injury or a lot of pain, get help straight away.", icon: 'info'),
-        const BLab('Your plan while you recover'),
+        const BLab('Your plan while you recover', list: true),
         Panel(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             BSeg<String>(options: const {'keep': 'Keep', 'easier': 'Simplify', 'pause': 'Pause'}, value: plan, onChanged: set),
@@ -864,7 +927,7 @@ class HealthScreen extends StatelessWidget {
             ),
           ]),
         ),
-        const BLab('Food and water'),
+        const BLab('Food and water', list: true),
         const Panel(flat: true, 
           padding: EdgeInsets.symmetric(horizontal: 16, vertical: 2),
           child: Column(children: [
@@ -905,11 +968,14 @@ class SessionsScreen extends StatelessWidget {
     return BPage(
       eyebrow: 'Pep',
       title: 'Sessions',
-      sub: 'Short training sessions I build for you around your schedule, each one aimed at the skills you are working on.',
+      sub: 'Short sessions Pep fits around your week, aimed at what you are working on.',
       children: [
-        if (w != null) TodayHero(week: w) else const TrainingCard(),
+        // Round 11: the next session looks the same here as on My plan (one
+        // component for one thing), under the same label.
+        BLab('Next session', sub: next == null ? null : 'Picked from your goal and your latest videos'),
+        const TrainingCard(),
         if (coming.isNotEmpty) ...[
-          const BLab('Coming up'),
+          const BLab('Coming up', list: true),
           Panel(flat: true, 
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
             child: Column(children: [
@@ -926,7 +992,7 @@ class SessionsScreen extends StatelessWidget {
           ),
         ],
         if (done.isNotEmpty) ...[
-          const BLab('Done lately'),
+          const BLab('Done lately', list: true),
           Panel(flat: true, 
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
             child: Column(children: [
@@ -947,7 +1013,11 @@ class SessionsScreen extends StatelessWidget {
             ]),
           ),
         ],
-        BCta('See your schedule', ghost: true, onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const WeekScreen()))),
+        // Links to other pages sit in a list at the end, like My focus.
+        const BLab('More', list: true),
+        BGroup([
+          BRow(icon: 'calendar', title: 'Schedule', sub: 'Your week: your football and Pep\'s sessions', chevron: true, divider: false, onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const WeekScreen()))),
+        ]),
       ],
     );
   }
@@ -965,22 +1035,38 @@ class TrainingCard extends StatelessWidget {
     void go(Widget p) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => p));
     final open = next == null ? () => go(const WeekScreen()) : () => go(SessionScreen(sessionKey: next.$2.id));
     // Sessions are green (colour jobs): the same aura card as challenges and tests.
-    return AuraCard(
+    // Round 10: with no session left, the same card greyed out, so it's
+    // plainly "nothing to do now" rather than a bright card to tap.
+    final card = AuraCard(
       aura: Aura.green,
       icon: 'cone',
       image: Modules.photos['training'],
       label: next == null ? 'This week' : (next.$1.isToday ? "Today's training" : 'Next · ${next.$1.weekday}'),
-      title: next?.$2.title ?? 'All sessions done',
+      title: next?.$2.title ?? 'No session left this week',
       details: [
         if (next != null && (next.$2.durationMin ?? 0) > 0) ('clock', '${next.$2.durationMin} min'),
         if (next != null && next.$2.mode == 'light') ('info', 'Easy, before your match'),
       ],
-      body: Text(
-        next == null ? "You've done this week's sessions. Rest well, and I'll plan next week." : 'I picked this from your goal and your latest videos.',
-        style: const TextStyle(fontSize: 14, height: 1.45),
-      ),
+      // Stage 7f: Pep's line sits under the title, never as a loose
+      // paragraph at the bottom of the card; why he picked it goes in the
+      // section's subtext, outside the card.
+      sub: next == null ? "You've done this week's sessions. Rest well." : null,
       trailing: next == null ? null : GlassButton(icon: 'play', label: 'Start training', size: 48, onTap: open),
       onTap: open,
+    );
+    if (next != null) return card;
+    return Opacity(
+      opacity: .5,
+      child: ColorFiltered(
+        // Greyscale: the luminance weights of red, green and blue.
+        colorFilter: const ColorFilter.matrix([
+          .2126, .7152, .0722, 0, 0, //
+          .2126, .7152, .0722, 0, 0, //
+          .2126, .7152, .0722, 0, 0, //
+          0, 0, 0, 1, 0,
+        ]),
+        child: card,
+      ),
     );
   }
 }
@@ -1006,14 +1092,22 @@ Future<void> showEventSheet(BuildContext context, {String? eventId, String? init
   final time = TextEditingController(text: existing?.time ?? '16:00');
   var saving = false;
   const names = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  // Stage 7f: every week (on some days) or just once (on one date).
+  var once = existing?.onDate != null;
+  var onDate = existing?.onDate ?? DateUtils.dateOnly(DateTime.now());
+
+  bool ready() => once || days.isNotEmpty;
 
   Map<String, dynamic> body() {
     final t = time.text.trim();
-    return {'weekdays': days.toList()..sort(), if (RegExp(r'^\d\d:\d\d$').hasMatch(t)) 'time': t};
+    return {
+      if (once) 'onDate': DateFormat('yyyy-MM-dd').format(onDate) else 'weekdays': days.toList()..sort(),
+      if (RegExp(r'^\d\d:\d\d$').hasMatch(t)) 'time': t,
+    };
   }
 
   Future<void> saveExisting() async {
-    if (existing == null || days.isEmpty) return;
+    if (existing == null || !ready()) return;
     try {
       await s.api.updateEvent(existing.id, body());
       await s.loadWeek();
@@ -1028,30 +1122,72 @@ Future<void> showEventSheet(BuildContext context, {String? eventId, String? init
     child: StatefulBuilder(
       builder: (ctx, setState) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         if (existing == null) ...[
-          const SectionLabel('What is it?'),
+          const BLab('What is it?', list: true),
           const SizedBox(height: 8),
           SingleChips<String>(
-            options: const {'team': 'Team training', 'match': 'Match', 'school': 'School training', 'game': 'Game with friends'},
+            options: const {'team': 'Team training', 'match': 'Match', 'school': 'School training', 'game': 'Game with friends', 'other': 'Another event'},
             value: kind,
             onChanged: (v) => setState(() => kind = v),
             scroll: false,
           ),
           const SizedBox(height: 20),
         ],
-        const SectionLabel('Which days, every week?'),
+        const BLab('How often?', list: true),
         const SizedBox(height: 8),
-        MultiChips<int>(
-          options: {for (var i = 0; i < 7; i++) i: names[i]},
-          values: days,
+        SingleChips<bool>(
+          options: const {false: 'Every week', true: 'Just once'},
+          value: once,
           onChanged: (v) {
-            setState(() {
-              days
-                ..clear()
-                ..addAll(v);
-            });
+            setState(() => once = v);
             saveExisting();
           },
+          scroll: false,
         ),
+        const SizedBox(height: 20),
+        if (once) ...[
+          const BLab('Which day?', list: true),
+          const SizedBox(height: 8),
+          Pressable(
+            onTap: () async {
+              final d = await showDatePicker(
+                context: ctx,
+                initialDate: onDate,
+                firstDate: DateUtils.dateOnly(DateTime.now()).subtract(const Duration(days: 30)),
+                lastDate: DateTime.now().add(const Duration(days: 365)),
+              );
+              if (d == null) return;
+              setState(() => onDate = d);
+              saveExisting();
+            },
+            semanticLabel: 'Pick the day',
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              decoration: BoxDecoration(color: Tk.field, borderRadius: BorderRadius.circular(Tk.rTile)),
+              child: Row(children: [
+                const TIcon('calendar', size: 18, color: Tk.muted),
+                const SizedBox(width: 12),
+                Expanded(child: Text(DateFormat('EEEE d MMMM').format(onDate), style: const TextStyle(fontSize: 16, color: Tk.ink))),
+                const Text('Change', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: Tk.inkSoft)),
+              ]),
+            ),
+          ),
+        ] else ...[
+          const BLab('Which days?', list: true),
+          const SizedBox(height: 8),
+          MultiChips<int>(
+            options: {for (var i = 0; i < 7; i++) i: names[i]},
+            values: days,
+            onChanged: (v) {
+              setState(() {
+                days
+                  ..clear()
+                  ..addAll(v);
+              });
+              saveExisting();
+            },
+          ),
+        ],
         const SizedBox(height: 20),
         TextField(
           controller: time,
@@ -1064,7 +1200,7 @@ Future<void> showEventSheet(BuildContext context, {String? eventId, String? init
           SizedBox(
             width: double.infinity,
             child: FilledButton(
-              onPressed: saving || days.isEmpty
+              onPressed: saving || !ready()
                   ? null
                   : () async {
                       setState(() => saving = true);
@@ -1086,7 +1222,9 @@ Future<void> showEventSheet(BuildContext context, {String? eventId, String? init
             child: TextButton(
               onPressed: () async {
                 final sure = await confirmSheet(ctx,
-                    title: 'Remove ${existing.title}?', text: 'It comes off your schedule every week. Pep fits your week again.', action: 'Remove it');
+                    title: 'Remove ${existing.title}?',
+                    text: existing.onDate != null ? 'It comes off your schedule. Pep fits your week again.' : 'It comes off your schedule every week. Pep fits your week again.',
+                    action: 'Remove it');
                 if (!sure) return;
                 try {
                   await s.api.deleteEvent(existing.id);
@@ -1113,10 +1251,13 @@ Future<void> showEventSheet(BuildContext context, {String? eventId, String? init
 /// to open its week. Built from the same weeks the week view shows, one
 /// request per week, so it never disagrees with them.
 class MonthView extends StatefulWidget {
-  const MonthView({super.key, required this.around, required this.onPick});
+  const MonthView({super.key, required this.around, required this.onPick, this.challenge});
 
   /// Any day in the month to show first.
   final DateTime around;
+
+  /// This week's challenge: an orange dot on its last day.
+  final WeeklyChallenge? challenge;
   final ValueChanged<DateTime> onPick;
 
   @override
@@ -1134,13 +1275,16 @@ class _MonthViewState extends State<MonthView> {
     _load();
   }
 
-  DateTime get _gridStart => _first.subtract(Duration(days: _first.weekday - 1));
+  DateTime get _gridStart => DateTime(_first.year, _first.month, 1 - (_first.weekday - 1));
 
   Future<void> _load() async {
     final s = context.read<AppState>();
     setState(() => _loading = true);
     try {
-      for (var m = _gridStart; m.isBefore(DateTime(_first.year, _first.month + 1)); m = m.add(const Duration(days: 7))) {
+      // Stage 7f: step by calendar days, not by 7 x 24 hours: across the
+      // clocks changing, adding hours lands on the wrong day (November
+      // showed the same week twice).
+      for (var m = _gridStart; m.isBefore(DateTime(_first.year, _first.month + 1)); m = DateTime(m.year, m.month, m.day + 7)) {
         final week = await s.api.week(start: m);
         for (final d in week.days) {
           _days[DateUtils.dateOnly(d.date)] = d;
@@ -1164,13 +1308,7 @@ class _MonthViewState extends State<MonthView> {
   Widget build(BuildContext context) {
     final a = context.accent;
     final today = DateUtils.dateOnly(DateTime.now());
-    Color? colour(String kind) => switch (kind) {
-          'pep' || 'test' => Tk.pep,
-          'team' => a.main,
-          'match' || 'game' || 'other' => Tk.gold,
-          'school' => Tk.stone,
-          _ => null,
-        };
+    Color? colour(String kind) => scheduleColour(kind, team: a.main);
     // Whole weeks from the Monday on or before the 1st to the Sunday on or
     // after the month's last day.
     final weeks = ((_first.weekday - 1) + DateUtils.getDaysInMonth(_first.year, _first.month) + 6) ~/ 7;
@@ -1199,10 +1337,14 @@ class _MonthViewState extends State<MonthView> {
             for (final d in cells)
               Builder(builder: (_) {
                 final inMonth = d.month == _first.month;
+                // Stage 7f: past days show only what you actually did (no
+                // plan drawn back over weeks before you had one).
+                final past = d.isBefore(today);
                 final kinds = {
                   if (_days[d]?.countdown != null) Tk.gold,
+                  if (widget.challenge != null && DateUtils.isSameDay(widget.challenge!.endsOn, d)) Tk.orange,
                   for (final i in _days[d]?.items ?? const <WeekItem>[])
-                    if (i.mode != 'rest') colour(i.kind),
+                    if (i.mode != 'rest' && (!past || i.status == 'done')) colour(i.kind),
                 }.whereType<Color>().toList();
                 final isToday = d == today;
                 return Pressable(
@@ -1215,7 +1357,7 @@ class _MonthViewState extends State<MonthView> {
                       alignment: Alignment.center,
                       decoration: isToday ? BoxDecoration(color: a.main, shape: BoxShape.circle) : null,
                       child: Text('${d.day}',
-                          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: isToday ? a.on : (inMonth ? Tk.ink : Tk.faint))),
+                          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: isToday ? a.on : (inMonth ? (past ? Tk.muted : Tk.ink) : Tk.off))),
                     ),
                     const SizedBox(height: 3),
                     SizedBox(
@@ -1234,4 +1376,10 @@ class _MonthViewState extends State<MonthView> {
       ]),
     );
   }
+}
+
+/// A day after today (sessions on it can be read, not started).
+bool _later(DateTime d) {
+  final now = DateTime.now();
+  return DateTime(d.year, d.month, d.day).isAfter(DateTime(now.year, now.month, now.day));
 }

@@ -264,6 +264,10 @@ LINE_ICONS: dict[str, str] = {
     "check": '<path d="M10 25 L20 35 L38 13"/>',
     "chevron": '<path d="M18 12 L30 24 L18 36"/>',
     "clip": '<rect x="7" y="11" width="34" height="26" rx="4"/><path d="M21 18 L30 24 L21 30 Z" fill="C" stroke="none"/>',
+    # Round 10: Pitchside's tab, a football pitch seen from above, no goal
+    # boxes (owner: simpler). (The old
+    # tab icon, a video frame, looked too like the portfolio).
+    "pitch": '<rect x="6" y="9" width="36" height="30" rx="3"/><path d="M24 9 V39"/><circle cx="24" cy="24" r="6"/>',
     # Round 5: the portfolio, a small stack of your best videos.
     "portfolio": '<path d="M13 9 H37 Q41 9 41 13"/><rect x="7" y="15" width="34" height="24" rx="4"/><path d="M21 21 L30 27 L21 33 Z" fill="C" stroke="none"/>',
     "clock": '<circle cx="24" cy="24" r="16"/><path d="M24 15 V24 H32"/>',
@@ -321,6 +325,7 @@ LINE_ICONS: dict[str, str] = {
     # Filled versions for the open tab in the navbar (feedback 8): same outline,
     # solid inside; the door and the play mark are cut out (evenodd).
     "home-on": '<path d="M9 22 L24 9 L39 22 V39 H28 V29 H20 V39 H9 Z" fill="C"/>',
+    "pitch-on": '<path fill="C" stroke="none" fill-rule="evenodd" d="M9 9 H39 Q43 9 43 13 V35 Q43 39 39 39 H9 Q5 39 5 35 V13 Q5 9 9 9 Z M23 9 H25 V39 H23 Z M30 24 A6 6 0 1 0 18 24 A6 6 0 1 0 30 24 Z"/>',
     "clip-on": '<path fill="C" stroke="none" fill-rule="evenodd" d="M9 9 H39 Q43 9 43 13 V35 Q43 39 39 39 H9 Q5 39 5 35 V13 Q5 9 9 9 Z M20 17 V31 L31 24 Z"/>',
     "you-on": '<circle cx="24" cy="17" r="7" fill="C"/><path d="M10 40 A14 13 0 0 1 38 40 Z" fill="C"/>',
     # Stage 7d: liked and saved, filled in (same outline, solid inside).

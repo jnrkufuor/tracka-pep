@@ -165,7 +165,7 @@ final Map<String, GoalConfig> _legacyConfigs = {
       HomeCard.session: _a, HomeCard.focus: _a, HomeCard.feedback: _a, HomeCard.progress: _a,
       HomeCard.saved: _a, HomeCard.pepIntro: _a, HomeCard.videos: _a,
     },
-    primaryOrder: [HomeCard.game, HomeCard.nearby, HomeCard.challenge, HomeCard.community],
+    primaryOrder: [HomeCard.challenge, HomeCard.game, HomeCard.nearby, HomeCard.community],
     plan: PlanActivation.optIn,
     features: {
       Feature.feed: _h, Feature.games: _h, Feature.challenges: _h, Feature.playerCard: _h, Feature.videoLibrary: _h, //
@@ -285,7 +285,9 @@ final Map<String, GoalConfig> _legacyConfigs = {
       HomeCard.saved: _h, HomeCard.community: _h, HomeCard.challenge: _h, //
       HomeCard.nearby: _a, HomeCard.feedback: _a, HomeCard.pepIntro: _a, HomeCard.videos: _a,
     },
-    primaryOrder: [HomeCard.saved, HomeCard.community, HomeCard.challenge],
+    // Stage 7f (owner): Explore opens on Pitchside, with no big card on
+    // top; Saved is a tile in Your game, never the top card.
+    primaryOrder: [],
     plan: PlanActivation.off,
     landingTab: 1,
     features: {
@@ -325,7 +327,9 @@ final Map<String, GoalConfig> goalConfigs = {
       HomeCard.feedback: _h, HomeCard.community: _h, HomeCard.challenge: _h, HomeCard.progress: _a, HomeCard.nearby: _a,
       HomeCard.game: _a, HomeCard.session: _a, HomeCard.focus: _a, HomeCard.week: _a, HomeCard.trial: _a, HomeCard.saved: _a,
     },
-    primaryOrder: [HomeCard.pathway, HomeCard.feedback, HomeCard.community, HomeCard.portfolio],
+    // Stage 7f: a review leads only while it's new; after that, what's
+    // coming up next (a trial date, a game), then Pitchside.
+    primaryOrder: [HomeCard.pathway, HomeCard.feedback, HomeCard.trial, HomeCard.game, HomeCard.community, HomeCard.portfolio],
     plan: PlanActivation.optIn,
     features: {
       Feature.playerCard: _h, Feature.portfolio: _h, Feature.cardShare: _h, Feature.profilePreparation: _h, //
@@ -360,6 +364,9 @@ final Map<String, GoalConfig> goalConfigs = {
     goalConfigsBase['fun']!,
     id: 'play',
     label: 'Find my game',
+    // Stage 7f (owner): this week's challenge is the big card on top, then
+    // a game to join.
+    primaryOrder: const [HomeCard.challenge, HomeCard.game, HomeCard.nearby, HomeCard.community],
     line: 'Games near you, challenges, Pitchside',
     mode: 'Casual mode',
     modeText: goalConfigsBase['fun']!.modeText,
@@ -430,7 +437,7 @@ GoalConfig _improve(GoalContext ctx) {
 }
 
 /// A copy of [b] under another id and name that behaves like [b].
-GoalConfig _as(GoalConfig b, {required String id, required String label, required String line, required String mode, required String modeText}) => GoalConfig(
+GoalConfig _as(GoalConfig b, {required String id, required String label, required String line, required String mode, required String modeText, List<String>? primaryOrder}) => GoalConfig(
       id: id,
       label: label,
       line: line,
@@ -440,7 +447,7 @@ GoalConfig _as(GoalConfig b, {required String id, required String label, require
       modeText: modeText,
       homeDefaults: b.homeDefaults,
       home: b.home,
-      primaryOrder: b.primaryOrder,
+      primaryOrder: primaryOrder ?? b.primaryOrder,
       plan: b.plan,
       features: b.features,
       landingTab: b.landingTab,

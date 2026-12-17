@@ -98,8 +98,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                     // before the notifications (they're activity too).
                     ..._now(context),
                     ..._grouped(all.where((n) => filter == 'all' || n.group == filter).toList()),
-                    const SizedBox(height: 14),
-                    const InfoNote('Quiet hours: no notifications 9 pm to 7 am.'),
+                    // Stage 7f: no quiet-hours banner on the list; it's a
+                    // setting (Settings › Notifications), not news.
                   ]),
                 ),
     );
@@ -126,7 +126,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     ];
     if (rows.isEmpty) return const [];
     return [
-      const SectionLabel('Now'),
+      const BLab('Now', list: true),
       Panel(flat: true, padding: EdgeInsets.zero, child: Column(children: rows)),
       const SizedBox(height: 16),
     ];
@@ -134,7 +134,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
   List<Widget> _grouped(List<AppNotification> list) {
     if (list.isEmpty) {
-      return const [EmptyNote('Nothing here yet.')];
+      return const [EmptyState(icon: 'bell', title: "You're all caught up", message: "Pep's feedback, games you joined and replies show here.")];
     }
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
@@ -145,7 +145,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     void flush() {
       if (group.isEmpty) return;
       out
-        ..add(SectionLabel(current!))
+        ..add(BLab(current!, list: true))
         ..add(Panel(flat: true, 
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
           child: Column(children: [for (final (i, n) in group.indexed) _row(n, last: i == group.length - 1)]),

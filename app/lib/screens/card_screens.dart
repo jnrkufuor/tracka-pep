@@ -47,6 +47,7 @@ class PlayerCardView extends StatelessWidget {
         photo: c.photoUrl,
         style: c.style,
         strengths: c.pepSees,
+        look: c.cardColour,
       ),
       if (c.bio != null) ...[
         const SizedBox(height: 14),
@@ -63,7 +64,7 @@ class PlayerCardView extends StatelessWidget {
       ]),
       if (full && c.clips.isNotEmpty) ...[
         const SizedBox(height: 18),
-        const SectionLabel('Watch me play'),
+        const BLab('Watch me play'),
         SizedBox(
           height: 220,
           child: ListView.separated(
@@ -106,8 +107,9 @@ class PlayerCardView extends StatelessWidget {
       ],
       if (full && c.skills.isNotEmpty) ...[
         const SizedBox(height: 18),
-        const SectionLabel('My skills summary'),
+        const BLab('My skills summary', list: true),
         Panel(
+          flat: true,
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
           child: Column(children: [
             for (final sk in c.skills)
@@ -128,8 +130,9 @@ class PlayerCardView extends StatelessWidget {
       ],
       if (full && c.bests.isNotEmpty) ...[
         const SizedBox(height: 18),
-        const SectionLabel('Bests'),
+        const BLab('Bests', list: true),
         Panel(
+          flat: true,
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
           child: Column(children: [
             for (final b in c.bests)
@@ -249,6 +252,7 @@ class _ShareCardScreenState extends State<ShareCardScreen> {
                     position: v.card.positions.isEmpty ? null : v.card.positions.first,
                     line: [if (v.card.level != null) v.card.level!, if (v.card.region != null) v.card.region!].join(', '),
                     photo: v.card.photoUrl,
+                    look: s.settings.cardLook,
                     flippable: false,
                   );
                 }),
@@ -317,7 +321,7 @@ class _ShareCardScreenState extends State<ShareCardScreen> {
           ]),
         ],
         const SizedBox(height: 18),
-        const BLab('Show on your card'),
+        const BLab('Show on your card', list: true),
         const SizedBox(height: 10),
         BGroup([
           for (final (k, t) in [if (!minor) ('photo', 'Your photo'), ('bests', 'Your bests'), ('skills', 'Measured skills'), ('clips', 'Portfolio videos')])
@@ -402,10 +406,15 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
         BLab('Your videos', note: p == null ? null : '${p.length} of 6 picked'),
         if (p == null)
           const Skeleton(height: 240)
-        else if (clips.isEmpty) ...[
-          const EmptyNote('No videos yet. Add one, then pick it here.'),
-          BCta('Add a video', onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const UploadScreen()))),
-        ] else
+        else if (clips.isEmpty)
+          EmptyState(
+            icon: 'portfolio',
+            title: 'Your portfolio',
+            message: 'Add a video first. Then pick up to 6 that show your best; they go with your card when you share it.',
+            actionLabel: 'Add a video',
+            onAction: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const UploadScreen())),
+          )
+        else
           GridView.count(
             crossAxisCount: 3,
             shrinkWrap: true,
@@ -607,7 +616,7 @@ class _PrivacyScreenState extends State<PrivacyScreen> {
             },
           ),
         ]),
-        const BLab('Always private'),
+        const BLab('Always private', list: true),
         BGroup([
           const BSettingRow(title: 'Full name and date of birth', sub: 'People see your shirt name and age group', always: true),
           const BSettingRow(title: 'Exact location', sub: 'Only your region is shown', always: true),
@@ -645,7 +654,12 @@ class PlayerCardHero extends StatefulWidget {
     this.flippable = true,
     this.age,
     this.facts = const [],
+    this.look = 'warm',
   });
+
+  /// The card's colour (round 11): "warm" or a main colour's name. Your own
+  /// card reads it from Settings; a shared card gets it from the server.
+  final String look;
 
   /// Shown after the name on the front: just the number ("K. ASANTE, 16").
   final int? age;
@@ -672,7 +686,50 @@ class PlayerCardHero extends StatefulWidget {
 }
 
 class _PlayerCardHeroState extends State<PlayerCardHero> with SingleTickerProviderStateMixin {
-  late final _flip = AnimationController(vsync: this, duration: const Duration(milliseconds: 600));
+  // Stage 7f: the turn runs on a SPRING (no fixed time), so a tap and a
+  // drag let go halfway both settle the same natural way. 0 front, 1 back.
+  late final _flip = AnimationController.unbounded(vsync: this);
+
+  /// Where the card is heading (0 front, 1 back).
+  double _to = 0;
+
+  /// Round 10 (owner: "don't let the text show and the photo pop in half a
+  /// second later"): the card waits for its photo, then shows whole, in one
+  /// fade. If the photo is slow (over 4 s) or fails, the card shows anyway.
+  bool _ready = false;
+  String? _waitingFor;
+
+  void _waitForPhoto() {
+    final url = widget.photo;
+    if (url == _waitingFor && (_ready || url != null)) return;
+    _waitingFor = url;
+    if (url == null) {
+      _ready = true;
+      return;
+    }
+    _ready = false;
+    var done = false;
+    void show() {
+      if (done || !mounted || _waitingFor != url) return;
+      done = true;
+      setState(() => _ready = true);
+    }
+
+    precacheImage(NetworkImage(url), context, onError: (_, __) => show()).then((_) => show());
+    Future.delayed(const Duration(seconds: 4), show);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _waitForPhoto();
+  }
+
+  @override
+  void didUpdateWidget(PlayerCardHero old) {
+    super.didUpdateWidget(old);
+    if (old.photo != widget.photo) _waitForPhoto();
+  }
 
   @override
   void dispose() {
@@ -680,7 +737,28 @@ class _PlayerCardHeroState extends State<PlayerCardHero> with SingleTickerProvid
     super.dispose();
   }
 
-  void _turn() => _flip.status == AnimationStatus.completed || _flip.status == AnimationStatus.forward ? _flip.reverse() : _flip.forward();
+  void _settle(double to, {double velocity = 0}) {
+    if (to != _to) Haptic.tick();
+    _to = to;
+    Motion.springTo(context, _flip, to, spring: MotionSprings.card, velocity: velocity);
+  }
+
+  void _turn() => _settle(_to == 0 ? 1 : 0);
+
+  /// Turning it with a finger: a full card width is half a turn. The card
+  /// follows the finger, then settles on the nearer face (or the flicked one).
+  void _drag(DragUpdateDetails d, double width) {
+    _flip.stop();
+    final dir = _to == 0 ? -1 : 1; // swipe left to see the back, right to come back
+    _flip.value = (_flip.value + dir * d.delta.dx / width).clamp(-.05, 1.05);
+  }
+
+  void _dragEnd(DragEndDetails d, double width) {
+    final dir = _to == 0 ? -1.0 : 1.0; // same sign as in _drag
+    final v = dir * d.velocity.pixelsPerSecond.dx / width;
+    final to = v.abs() > 1.2 ? (v > 0 ? 1.0 : 0.0) : (_flip.value > .5 ? 1.0 : 0.0);
+    _settle(to, velocity: v);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -692,27 +770,57 @@ class _PlayerCardHeroState extends State<PlayerCardHero> with SingleTickerProvid
         child: AnimatedBuilder(
           animation: _flip,
           builder: (_, __) {
-            final t = Curves.easeInOutCubic.transform(_flip.value);
+            final t = _flip.value;
             final back = t > .5;
+            // Depth: the card dips back a little mid-turn (scale) and the
+            // face turning away from the light darkens, as a real card would.
+            final edge = math.sin(t.clamp(0.0, 1.0) * math.pi); // 0 flat, 1 edge-on
+            final face = back
+                ? Transform(alignment: Alignment.center, transform: Matrix4.identity()..rotateY(math.pi), child: _back())
+                : _front();
             return Transform(
               alignment: Alignment.center,
               transform: Matrix4.identity()
-                ..setEntry(3, 2, .0012)
+                ..setEntry(3, 2, .0014)
+                ..multiply(Matrix4.diagonal3Values(1 - .05 * edge, 1 - .05 * edge, 1))
                 ..rotateY(t * math.pi),
-              child: back
-                  ? Transform(alignment: Alignment.center, transform: Matrix4.identity()..rotateY(math.pi), child: _back())
-                  : _front(),
+              // Always the same tree (face + shade), so the face is never
+              // rebuilt from scratch mid-turn; the shade is clear when flat.
+              child: Stack(fit: StackFit.passthrough, children: [
+                face,
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(Tk.rCard),
+                        color: Colors.black.withValues(alpha: .38 * edge),
+                      ),
+                    ),
+                  ),
+                ),
+              ]),
             );
           },
         ),
       ),
     );
+    // Everything at once: a quiet placeholder of the same size until the
+    // photo is in, then the whole card fades in together.
+    final shown = AnimatedOpacity(opacity: _ready ? 1 : 0, duration: Motion.of(context, Motion.component), curve: Motion.arrive, child: card);
     return Semantics(
       label: [if (w.first != null) w.first!, w.last, if (w.position != null) w.position!, if (w.number != null) 'number ${w.number}'].join(', '),
       hint: w.flippable ? 'Tap to turn the card over' : null,
       excludeSemantics: true,
       button: w.flippable,
-      child: w.flippable ? Pressable(onTap: _turn, child: card) : card,
+      child: w.flippable
+          ? LayoutBuilder(
+              builder: (context, box) => GestureDetector(
+                onHorizontalDragUpdate: (d) => _drag(d, box.maxWidth),
+                onHorizontalDragEnd: (d) => _dragEnd(d, box.maxWidth),
+                child: Pressable(onTap: _turn, child: shown),
+              ),
+            )
+          : shown,
     );
   }
 
@@ -744,7 +852,7 @@ class _PlayerCardHeroState extends State<PlayerCardHero> with SingleTickerProvid
                   colors: [const Color(0x00000000), hasPhoto ? const Color(0xB3000000) : const Color(0xFF000000)],
                   stops: hasPhoto ? const [0, .75] : const [0, .6],
                 ).createShader(r),
-                child: const WarmMesh(),
+                child: WarmMesh(look: w.look),
               ),
             ),
           ),
@@ -800,49 +908,52 @@ class _PlayerCardHeroState extends State<PlayerCardHero> with SingleTickerProvid
 
   Widget _back() {
     final w = widget;
-    Widget label(String t) => Text(t.toUpperCase(), style: const TextStyle(fontFamily: TType.display, fontSize: 11, letterSpacing: 1.1, fontWeight: FontWeight.w600, color: Color(0xBFFFFFFF)));
+    const labelStyle = TextStyle(fontFamily: TType.display, fontSize: 11, letterSpacing: 1.1, fontWeight: FontWeight.w600, color: Color(0xBFFFFFFF));
+    // Round 11 (owner's pick, "kit tag, no lines"): the back reads like the
+    // tag inside a shirt. Your style big at the top, then one fact per row,
+    // the label on the left and the value on the right. No lines between
+    // rows: the space does that job.
     return ClipRRect(
       borderRadius: BorderRadius.circular(Tk.rCard),
       child: Stack(fit: StackFit.expand, children: [
-        const WarmMesh(),
+        WarmMesh(look: w.look),
         _turnIcon(),
         Padding(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            label('Style'),
+            Text('STYLE', style: labelStyle),
             const SizedBox(height: 4),
-            Text(w.style ?? 'Not picked yet', style: const TextStyle(fontFamily: TType.display, fontSize: 28, height: 1, fontWeight: FontWeight.w600, color: Colors.white)),
-            const SizedBox(height: 18),
-            // The player's details, two to a row (Stage 7b: moved here from
-            // the grid under the card).
-            // Round 5: rows of two that grow with their words, so a long club
-            // or academy name wraps onto a second line instead of being cut.
+            Padding(
+              padding: const EdgeInsets.only(right: 36), // clear of the turn icon
+              child: Text(w.style ?? 'Not picked yet', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontFamily: TType.display, fontSize: 28, height: 1.05, fontWeight: FontWeight.w600, color: Colors.white)),
+            ),
+            const SizedBox(height: 12),
+            // Many facts or very large text: the rows scroll inside the card
+            // instead of being cut off.
             Expanded(
               child: SingleChildScrollView(
                 physics: const ClampingScrollPhysics(),
                 child: Column(children: [
-                  for (var i = 0; i < w.facts.length; i += 2)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 14),
-                      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        for (final (k, v) in w.facts.sublist(i, (i + 2).clamp(0, w.facts.length)))
+                  for (final (k, v) in w.facts)
+                    Semantics(
+                      label: '$k: ${k == 'Weaker foot' && int.tryParse(v) != null ? '$v of 5' : v}',
+                      excludeSemantics: true,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+                          Text(k.toUpperCase(), style: labelStyle),
+                          const SizedBox(width: 16),
                           Expanded(
-                            child: Padding(
-                              padding: const EdgeInsets.only(right: 10),
-                              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                                label(k),
-                                const SizedBox(height: 3),
-                                // Round 6: the weaker foot as five dots, filled up to
-                                // the player's level ("5 of 5" read oddly).
-                                if (k == 'Weaker foot' && int.tryParse(v) != null)
-                                  FootDots(level: int.parse(v))
-                                else
-                                  Text(v, maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15.5, height: 1.25, fontWeight: FontWeight.w600, color: Colors.white)),
-                              ]),
+                            child: Align(
+                              alignment: Alignment.centerRight,
+                              // Round 6: the weaker foot as five dots.
+                              child: k == 'Weaker foot' && int.tryParse(v) != null
+                                  ? FootDots(level: int.parse(v))
+                                  : Text(v, textAlign: TextAlign.right, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15, height: 1.2, fontWeight: FontWeight.w600, color: Colors.white)),
                             ),
                           ),
-                        if (i + 1 >= w.facts.length) const Spacer(),
-                      ]),
+                        ]),
+                      ),
                     ),
                 ]),
               ),
@@ -854,11 +965,47 @@ class _PlayerCardHeroState extends State<PlayerCardHero> with SingleTickerProvid
   }
 }
 
+/// The card's colours (round 11, Settings › Customise › Card colour): a dark
+/// base and four soft blobs. "warm" is the original brick, amber, wine and
+/// rose. A main colour makes its own set from that one colour: the same hue
+/// and its neighbours (a few degrees either way), at different depths, so
+/// the card glows in your colour but stays dark enough for white words.
+class CardLook {
+  static const names = ['warm', 'volt', 'blue', 'pink', 'ice', 'aqua'];
+
+  static const warm = [Color(0xFF33140F), Color(0xFFA64030), Color(0xFFC66839), Color(0xFF7E253A), Color(0xFFC9745F)];
+
+  static List<Color> of(String name) {
+    if (!names.contains(name) || name == 'warm') return warm;
+    final h = HSLColor.fromColor(MainColour.fromName(name).main);
+    // Yellow-greens look much brighter than blues at the same lightness, so
+    // each tone is darkened until its luminance is at most .28: white words
+    // stay readable on every colour.
+    Color tone(double turn, double sat, double light) {
+      var l = light;
+      var c = h.withHue((h.hue + turn) % 360).withSaturation((h.saturation * sat).clamp(0, 1)).withLightness(l).toColor();
+      while (c.computeLuminance() > .28 && l > .05) {
+        l -= .02;
+        c = h.withHue((h.hue + turn) % 360).withSaturation((h.saturation * sat).clamp(0, 1)).withLightness(l).toColor();
+      }
+      return c;
+    }
+
+    return [tone(0, .7, .07), tone(-10, .8, .34), tone(12, .75, .4), tone(-22, .85, .2), tone(6, .6, .42)];
+  }
+
+  /// What the player sees in the picker.
+  static String label(String name) => name == 'warm' ? 'Warm' : MainColour.fromName(name).label;
+}
+
 /// The warm mesh behind the player card (canvas "v-mesh"): four soft blobs
 /// of brick, amber, wine and rose on a dark brown, drifting slowly. Drawn as
 /// radial gradients, not a blur filter, so it stays cheap to animate.
 class WarmMesh extends StatefulWidget {
-  const WarmMesh({super.key});
+  const WarmMesh({super.key, this.look = 'warm'});
+
+  /// "warm" or a main colour's name (see [CardLook]).
+  final String look;
 
   @override
   State<WarmMesh> createState() => _WarmMeshState();
@@ -875,30 +1022,34 @@ class _WarmMeshState extends State<WarmMesh> with SingleTickerProviderStateMixin
 
   @override
   Widget build(BuildContext context) => RepaintBoundary(
-        child: CustomPaint(painter: _MeshPainter(MediaQuery.of(context).disableAnimations ? const AlwaysStoppedAnimation(.5) : _t), size: Size.infinite),
+        child: CustomPaint(painter: _MeshPainter(MediaQuery.of(context).disableAnimations ? const AlwaysStoppedAnimation(.5) : _t, CardLook.of(widget.look)), size: Size.infinite),
       );
 }
 
 class _MeshPainter extends CustomPainter {
-  _MeshPainter(this.t) : super(repaint: t);
+  _MeshPainter(this.t, this.colours) : super(repaint: t);
 
   final Animation<double> t;
 
+  /// The base, then the four blobs' colours ([CardLook.of]).
+  final List<Color> colours;
+
   static const blobs = [
-    // x, y (0..1), radius (× width), colour, drift x, drift y
-    (.14, .2, .75, Color(0xFFA64030), .11, -.1),
-    (.84, .15, .75, Color(0xFFC66839), -.11, -.1),
-    (.7, .9, .85, Color(0xFF7E253A), .11, .1),
-    (.2, .85, .72, Color(0xFFC9745F), -.11, .1),
+    // x, y (0..1), radius (× width), which colour, drift x, drift y
+    (.14, .2, .75, 1, .11, -.1),
+    (.84, .15, .75, 2, -.11, -.1),
+    (.7, .9, .85, 3, .11, .1),
+    (.2, .85, .72, 4, -.11, .1),
   ];
 
   @override
   void paint(Canvas canvas, Size size) {
     // Stay inside the box: the blobs are bigger than it and would spill over.
     canvas.clipRect(Offset.zero & size);
-    canvas.drawRect(Offset.zero & size, Paint()..color = const Color(0xFF33140F));
+    canvas.drawRect(Offset.zero & size, Paint()..color = colours[0]);
     final v = Curves.easeInOut.transform(t.value);
-    for (final (x, y, r, c, dx, dy) in blobs) {
+    for (final (x, y, r, i, dx, dy) in blobs) {
+      final c = colours[i];
       final centre = Offset((x + dx * v) * size.width, (y + dy * v) * size.height);
       final radius = r * size.width;
       canvas.drawCircle(
@@ -912,7 +1063,14 @@ class _MeshPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_MeshPainter old) => false;
+  bool shouldRepaint(_MeshPainter old) {
+    // Repaint when the player picks another colour (the drift repaints on its own).
+    if (old.colours.length != colours.length) return true;
+    for (var i = 0; i < colours.length; i++) {
+      if (old.colours[i] != colours[i]) return true;
+    }
+    return false;
+  }
 }
 
 /// Three-column facts (canvas: age, foot, height / club, positions, style).

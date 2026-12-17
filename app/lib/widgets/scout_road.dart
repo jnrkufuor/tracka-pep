@@ -163,7 +163,7 @@ class ScoutRoad extends StatelessWidget {
         // Expands in place (Stage 7b), no new page.
         AnimatedSize(
           duration: Motion.of(context, const Duration(milliseconds: 260)),
-          curve: Curves.easeInOutCubic,
+          curve: Motion.change,
           alignment: Alignment.topCenter,
           child: Column(children: [
             // Round 5: only what's still to do. Done steps drop off the
@@ -255,7 +255,7 @@ class _Ring extends StatelessWidget {
         child: TweenAnimationBuilder<double>(
           tween: Tween(begin: 0, end: value),
           duration: Motion.of(context, const Duration(milliseconds: 700)),
-          curve: Curves.easeOutCubic,
+          curve: Motion.arrive,
           builder: (_, v, __) => CustomPaint(
             painter: _RingPaint(v, colour),
             child: Center(child: Text(label, style: TType.rowTitle.copyWith(fontSize: 13, color: Tk.ink))),

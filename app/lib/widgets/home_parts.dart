@@ -20,14 +20,36 @@ import 'ds.dart';
 
 /// What a day item is, as a colour and a word. One meaning per colour,
 /// everywhere: green Pep, red team, blue games, orange tests and challenges.
-(Color, String)? weekKind(WeekItem i) => switch (i.kind) {
-      'pep' => (Tk.green, 'Pep session'),
-      'team' || 'school' => (Tk.red, 'Team'),
-      'match' || 'game' => (Tk.blue, 'Game'),
-      'test' => (Tk.orange, 'Test'),
-      'other' => (Tk.stone, 'Football'),
-      _ => null, // rest days: nothing to show
+/// One colour per kind of thing, everywhere the schedule shows (Stage 7f:
+/// Home's week strip, the week list and the month all match the legend):
+/// Pep purple, team your colour, matches and games gold, school stone.
+Color? scheduleColour(String kind, {required Color team, String? mode}) => switch (kind) {
+      'pep' when mode == 'rest' => null,
+      'pep' || 'test' => Tk.pep,
+      'team' => team,
+      'match' || 'game' || 'other' || 'countdown' => Tk.gold,
+      'school' => Tk.stone,
+      _ => null,
     };
+
+/// A thing on the week, as (colour, words), for the week strip. Null for
+/// rest days (nothing to show).
+(Color, String)? weekKind(WeekItem i, {Color team = Tk.stone}) {
+  final c = scheduleColour(i.kind, team: team, mode: i.mode);
+  if (c == null) return null;
+  return (
+    c,
+    switch (i.kind) {
+      'pep' => 'Pep session',
+      'test' => 'Test',
+      'team' => 'Team',
+      'school' => 'School',
+      'match' => 'Match',
+      'game' => 'Game',
+      _ => i.title,
+    },
+  );
+}
 
 /// The week as seven small days. Each day shows a dot per thing on it; under
 /// the strip, the words for today (or the day you tapped). Tapping the day
@@ -54,7 +76,7 @@ class _WeekStripState extends State<WeekStrip> {
     // Stage 7e: the countdown day first, in gold (as on the calendar).
     final out = <(Color, String)>[if (d.countdown != null) (Tk.gold, d.countdown!)];
     for (final i in d.items) {
-      final k = weekKind(i);
+      final k = weekKind(i, team: context.accent.main);
       if (k != null && !out.any((o) => o.$2 == k.$2)) out.add(k);
     }
     final ends = widget.challengeEnds;
@@ -155,11 +177,11 @@ class MiniTile extends StatelessWidget {
           child: Stack(clipBehavior: Clip.none, children: [
             Container(
               // At least 68 tall; it grows with large text instead of overflowing.
-              constraints: const BoxConstraints(minHeight: 68),
+              constraints: const BoxConstraints(minHeight: CardSize.tile),
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               decoration: BoxDecoration(color: Tk.card, borderRadius: BorderRadius.circular(20)),
               child: Row(children: [
-                Container(width: 36, height: 36, alignment: Alignment.center, decoration: GlassCircle.decoration, child: TIcon(icon, size: 16, color: colour)),
+                Container(width: 36, height: 36, alignment: Alignment.center, decoration: JobCircle.of(colour), child: TIcon(icon, size: 16, color: JobCircle.on(colour))),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -196,15 +218,22 @@ class MiniGrid extends StatelessWidget {
 
   final List<Widget> tiles;
 
+  // Stage 7f: fluid. Tiles go two to a row, the same height; an odd one
+  // out at the end takes the whole row instead of leaving a gap.
   @override
-  Widget build(BuildContext context) => Column(children: [
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         for (var i = 0; i < tiles.length; i += 2) ...[
           if (i > 0) const SizedBox(height: 8),
-          Row(children: [
-            Expanded(child: tiles[i]),
-            const SizedBox(width: 8),
-            Expanded(child: i + 1 < tiles.length ? tiles[i + 1] : const SizedBox()),
-          ]),
+          if (i + 1 < tiles.length)
+            IntrinsicHeight(
+              child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Expanded(child: tiles[i]),
+                const SizedBox(width: 8),
+                Expanded(child: tiles[i + 1]),
+              ]),
+            )
+          else
+            tiles[i],
         ],
       ]);
 }
@@ -233,7 +262,7 @@ class PortfolioCard extends StatelessWidget {
           decoration: BoxDecoration(color: Tk.card, borderRadius: BorderRadius.circular(26)),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Row(children: [
-              Container(width: 38, height: 38, alignment: Alignment.center, decoration: GlassCircle.decoration, child: TIcon('portfolio', size: 17, color: a.main)),
+              Container(width: 38, height: 38, alignment: Alignment.center, decoration: JobCircle.of(a.main), child: TIcon('portfolio', size: 17, color: JobCircle.on(a.main))),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -295,7 +324,7 @@ class CompactGameCard extends StatelessWidget {
           child: ClipRRect(
             borderRadius: BorderRadius.circular(24),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 104),
+              constraints: const BoxConstraints(minHeight: CardSize.compact),
               child: Stack(children: [
                 Positioned.fill(child: Image.asset(Modules.photos['pitch']!, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const ColoredBox(color: Tk.card))),
                 const Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(colors: [Color(0xCC000000), Color(0x59000000)])))),
