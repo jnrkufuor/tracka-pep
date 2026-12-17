@@ -242,7 +242,9 @@ void main() {
       await tester.scrollUntilVisible(find.text('How you usually play'), 200, scrollable: find.byType(Scrollable).first);
       expect(find.text('How you usually play'), findsOneWidget);
       sentRequests.clear();
-      // The button sits under the screen's footer in a test window, so call it.
+      // The button sits under the screen's footer in a test window, so
+      // scroll it into the built part of the list, then call it.
+      await tester.scrollUntilVisible(find.text('Turn the plan off', skipOffstage: false), 200, scrollable: find.byType(Scrollable).first);
       tester.widget<BCta>(find.widgetWithText(BCta, 'Turn the plan off', skipOffstage: false)).onTap!();
       for (var i = 0; i < 6; i++) {
         await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 40)));
