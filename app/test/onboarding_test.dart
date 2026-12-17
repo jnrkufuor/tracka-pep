@@ -48,6 +48,7 @@ void main() {
     await tester.tap(find.text('DM'));
     await tester.pumpAndSettle();
     expect(picked, ['CDM', 'CM']);
-    expect(find.text('Main · Defensive midfielder'), findsOneWidget);
+    // Round 10: "Main", a dot, then the code in a circle (read out in full).
+    expect(find.bySemanticsLabel('Main position: Defensive midfielder'), findsOneWidget);
   });
 }
