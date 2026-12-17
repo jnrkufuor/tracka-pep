@@ -255,7 +255,10 @@ class _BRoundButtonState extends State<BRoundButton> with SingleTickerProviderSt
         child: Center(child: _move(TIcon(icon, size: 18, color: Tk.ink))),
       ),
     );
+    // Its own node for screen readers (container), so it's never merged
+    // with the title beside it ("Pitchside, Saved posts").
     return Semantics(
+      container: true,
       button: true,
       label: label,
       excludeSemantics: true,
