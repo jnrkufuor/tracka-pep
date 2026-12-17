@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
@@ -182,6 +183,16 @@ class AccessibilityScreen extends StatelessWidget {
             sub: 'Turn off moving Pep and fades',
             toggle: st.reduceMotion,
             onToggle: (v) => s.saveSettings({'reduceMotion': v}),
+          ),
+          BSettingRow(
+            title: 'Vibrate on tap',
+            sub: 'A small buzz when you tap or pick something',
+            toggle: st.haptics,
+            onToggle: (v) {
+              s.saveSettings({'haptics': v});
+              // Feel it once when you turn it on.
+              if (v) HapticFeedback.selectionClick();
+            },
           ),
           BSettingRow(
             title: 'Higher contrast',

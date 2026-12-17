@@ -108,6 +108,7 @@ class AppSettings {
     this.shareWithScouts = false,
     this.mainColour = 'volt',
     this.reduceMotion = false,
+    this.haptics = false,
     this.uploadOnWifiOnly = true,
     this.findable = false,
     this.notifyOpportunities = false,
@@ -138,6 +139,9 @@ class AppSettings {
 
   /// Settings › Accessibility: less movement, on top of the phone's own setting.
   final bool reduceMotion;
+
+  /// Settings › Accessibility: a small buzz on taps. Off unless turned on.
+  final bool haptics;
 
   /// Settings › Your data: clips wait for Wi-Fi unless the player chooses mobile data.
   final bool uploadOnWifiOnly;
@@ -196,6 +200,7 @@ class AppSettings {
         shareWithScouts: j['shareWithScouts'] as bool? ?? false,
         mainColour: j['mainColour'] as String? ?? 'volt',
         reduceMotion: j['reduceMotion'] as bool? ?? false,
+        haptics: j['haptics'] as bool? ?? false,
         uploadOnWifiOnly: j['uploadOnWifiOnly'] as bool? ?? true,
         findable: j['findable'] as bool? ?? false,
         notifyOpportunities: j['notifyOpportunities'] as bool? ?? false,

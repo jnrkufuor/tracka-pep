@@ -261,7 +261,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
             BRow(icon: icon, iconColor: colour, title: title, sub: sub, chevron: true, divider: k < rows.length - 1, onTap: go),
         ]),
       ),
-      const InfoNote('Only you see your activity.'),
     ];
   }
 

@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/physics.dart' show SpringSimulation, Tolerance;
 
@@ -306,44 +305,37 @@ class Glass extends StatelessWidget {
   final bool strong;
 
   // Stage 7f (owner, after trying liquid glass: "go back to the frosted"):
-  // lightly frosted glass. A slight blur of what's behind, a soft white
-  // frost brighter at the top, and a hairline rim. Every glass icon button
-  // uses this.
+  // lightly frosted glass: a soft dark tint, a white frost brighter at the
+  // top, and a hairline rim. Every glass icon button uses this.
   //
-  // Each one reads its OWN backdrop (a plain BackdropFilter). We tried
-  // sharing one read between all the glass on screen (BackdropFilter.grouped)
-  // to save work, but the shared copy is taken once, so it could miss the
-  // page as it scrolls and anything drawn on top (a sheet, a dimmed
-  // overlay): the owner saw "something behind the button" whose colour
-  // jumped while scrolling. Correct first, then cheap. A dark tint under
-  // the frost keeps the button steady over bright photos (handbook ch. 9,
-  // workbook).
+  // No real blur on these small buttons. We tried a BackdropFilter (first
+  // shared between buttons, then one each), and on the owner's Android
+  // phone it showed things that weren't there: a colour that jumped while
+  // scrolling and, on the pitch, a mirrored "DW" from the next label
+  // inside the GK circle. A 44 px circle over a dark page gains almost
+  // nothing from a blur, so it's painted frost: correct on every phone,
+  // and cheaper too. The big glass (the tab bar, the goal list) still
+  // blurs. Handbook ch. 9, workbook 61.
   @override
   Widget build(BuildContext context) => frosted(Padding(padding: padding, child: child), radius: radius, strong: strong);
 
   /// The frosted look, for anything that needs it (Glass, the goal pill).
-  static Widget frosted(Widget child, {double radius = 999, bool strong = false}) => ClipRRect(
-        borderRadius: BorderRadius.circular(radius),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-          child: ColoredBox(
-            color: const Color(0x59101010),
-            child: DecoratedBox(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(radius),
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: strong
-                    ? const [Color(0x33FFFFFF), Color(0x1AFFFFFF), Color(0x24FFFFFF)]
-                    : const [Color(0x24FFFFFF), Color(0x10FFFFFF), Color(0x18FFFFFF)],
-                stops: const [0, .5, 1],
-              ),
-              border: Border.all(color: const Color(0x33FFFFFF), width: .8),
+  static Widget frosted(Widget child, {double radius = 999, bool strong = false}) => DecoratedBox(
+        decoration: BoxDecoration(color: const Color(0x8C161616), borderRadius: BorderRadius.circular(radius)),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(radius),
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: strong
+                  ? const [Color(0x38FFFFFF), Color(0x1AFFFFFF), Color(0x24FFFFFF)]
+                  : const [Color(0x26FFFFFF), Color(0x10FFFFFF), Color(0x18FFFFFF)],
+              stops: const [0, .5, 1],
             ),
-            child: child,
+            border: Border.all(color: const Color(0x33FFFFFF), width: .8),
           ),
-          ),
+          child: child,
         ),
       );
 }
@@ -1320,6 +1312,10 @@ void showToast(BuildContext context, String title,
     {String? detail, String? actionLabel, VoidCallback? onAction, bool aboveTabs = true, bool ok = true}) {
   final a = context.accent;
   final messenger = ScaffoldMessenger.of(context);
+  // Stage 7f: the toast in the new look, solid (never see-through, so it
+  // reads over anything): a dark card with the page's rounded corners and a
+  // hairline edge, a solid round badge (your colour for done, gold for a
+  // warning), and the title in the header font like every card title.
   messenger
     ..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(
@@ -1327,20 +1323,29 @@ void showToast(BuildContext context, String title,
       // The Scaffold already lifts a toast above the tab bar, so a small gap
       // is enough: it sits at the bottom like a normal toast.
       margin: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-      padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
+      padding: const EdgeInsets.fromLTRB(12, 12, 10, 12),
+      backgroundColor: const Color(0xFF1C1C1C),
+      elevation: 8,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(Tk.rCard),
+        side: const BorderSide(color: Color(0x1FFFFFFF), width: .8),
+      ),
       content: Row(children: [
         Container(
           width: 36,
           height: 36,
-          decoration: GlassCircle.decoration,
+          decoration: BoxDecoration(shape: BoxShape.circle, color: ok ? a.main : Tk.gold),
           alignment: Alignment.center,
-          child: ok ? TIcon('check', size: 18, color: a.main, stroke: 5) : const TIcon('info', size: 18, color: Tk.gold),
+          child: TIcon(ok ? 'check' : 'info', size: 18, color: ok ? a.on : Colors.black, stroke: 5),
         ),
         const SizedBox(width: 12),
         Expanded(
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Tk.ink)),
-            if (detail != null) Text(detail, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w400, color: Tk.muted)),
+            Text(title, style: const TextStyle(fontFamily: TType.display, fontSize: 15, fontWeight: FontWeight.w600, color: Tk.ink)),
+            if (detail != null) ...[
+              const SizedBox(height: 2),
+              Text(detail, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w400, color: Tk.muted)),
+            ],
           ]),
         ),
       ]),

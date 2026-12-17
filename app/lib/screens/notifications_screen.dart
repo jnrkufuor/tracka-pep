@@ -98,8 +98,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                     // before the notifications (they're activity too).
                     ..._now(context),
                     ..._grouped(all.where((n) => filter == 'all' || n.group == filter).toList()),
-                    const SizedBox(height: 14),
-                    const InfoNote('Quiet hours: no notifications 9 pm to 7 am.'),
+                    // Stage 7f: no quiet-hours banner on the list; it's a
+                    // setting (Settings › Notifications), not news.
                   ]),
                 ),
     );

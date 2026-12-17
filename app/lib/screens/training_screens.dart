@@ -397,7 +397,8 @@ Future<void> showSessionActions(BuildContext context, WeekItem item, WeekDay day
             Navigator.of(ctx).pop();
             Navigator.of(context).push(MaterialPageRoute(builder: (_) => SessionScreen(sessionKey: item.id)));
           },
-          child: const Text('Start training'),
+          // A later day: look at it now, start it on the day (Stage 7f).
+          child: Text(_later(day.date) ? 'See the session' : 'Start training'),
         ),
         const SizedBox(height: 22),
         if (options.isNotEmpty) ...[
@@ -649,7 +650,15 @@ class _SessionScreenState extends State<SessionScreen> {
                   child: film != null
                       ? BCta('Film: ${film.name}', icon: 'camera',
                           onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => UploadScreen(drill: film.film))))
-                      : BCta(p.date.isAfter(DateTime.now()) ? 'Coming up' : 'Start', onTap: p.date.isAfter(DateTime.now()) ? null : () => _toggle(p)),
+                      // Stage 7f: a session on a later day can be read but
+                      // not started yet; say when, instead of a dead button.
+                      : _later(p.date)
+                          ? Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 10),
+                              child: Text('On ${DateFormat('EEEE d MMM').format(p.date)}. You can start it on the day.',
+                                  textAlign: TextAlign.center, style: bNote),
+                            )
+                          : BCta('Start', onTap: () => _toggle(p)),
                 )
               : null,
         );
@@ -998,10 +1007,10 @@ class TrainingCard extends StatelessWidget {
         if (next != null && (next.$2.durationMin ?? 0) > 0) ('clock', '${next.$2.durationMin} min'),
         if (next != null && next.$2.mode == 'light') ('info', 'Easy, before your match'),
       ],
-      body: Text(
-        next == null ? "You've done this week's sessions. Rest well, and I'll plan next week." : 'I picked this from your goal and your latest videos.',
-        style: const TextStyle(fontSize: 14, height: 1.45),
-      ),
+      // Stage 7f: Pep's line sits under the title, never as a loose
+      // paragraph at the bottom of the card; why he picked it goes in the
+      // section's subtext, outside the card.
+      sub: next == null ? "You've done this week's sessions. Rest well." : null,
       trailing: next == null ? null : GlassButton(icon: 'play', label: 'Start training', size: 48, onTap: open),
       onTap: open,
     );
@@ -1309,4 +1318,10 @@ class _MonthViewState extends State<MonthView> {
       ]),
     );
   }
+}
+
+/// A day after today (sessions on it can be read, not started).
+bool _later(DateTime d) {
+  final now = DateTime.now();
+  return DateTime(d.year, d.month, d.day).isAfter(DateTime(now.year, now.month, now.day));
 }

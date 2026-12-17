@@ -191,6 +191,9 @@ class SettingsIn(Body):
     # Settings › Accessibility
     text_size: Literal["s", "m", "l", "xl"] | None = None
     high_contrast: bool | None = None
+    # Settings › Accessibility: a small buzz on taps. Off by default (Stage 7f:
+    # the owner doesn't like it, and many players won't either).
+    haptics: bool | None = None
     tour_seen: bool | None = None  # Pep's tour ("Show me around") was shown
     # Stage 7, Improve my game: how the player usually plays. Pep picks Steady,
     # Push or Trial-ready from this and the countdown; nothing is set if skipped.

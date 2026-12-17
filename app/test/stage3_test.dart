@@ -163,20 +163,23 @@ void main() {
       });
     }
 
-    testWidgets('My plan: sessions paused, team days still listed', (tester) async {
+    testWidgets('My plan: sessions paused, the week (with team days) still shown', (tester) async {
       final s = await _pump(tester, const MyPlanScreen(), goal: 'standout', extra: {'/v1/health': {'status': 'pain'}});
       expect(find.textContaining('paused'), findsWidgets);
       expect(find.text('Next session'), findsNothing);
-      expect(find.text('Your team this week'), findsOneWidget);
+      // Stage 7f: team days live on the week; no separate list.
+      expect(find.text('Your team this week'), findsNothing);
+      expect(find.text('This week'), findsWidgets);
       await _done(tester, s);
     });
   });
 
   group('the four destinations', () {
-    testWidgets('My plan: the team first, then the next session and the schedule', (tester) async {
+    testWidgets('My plan: the week, then the next session and the schedule', (tester) async {
       final s = await _pump(tester, const MyPlanScreen(), goal: 'standout');
       expect(find.text('My plan'), findsOneWidget);
-      expect(find.text('Your team this week'), findsOneWidget);
+      expect(find.text('Your team this week'), findsNothing);
+      expect(find.text('Picked from your goal and your latest videos'), findsOneWidget);
       await _see(tester, find.text('Sessions'));
       // The week widget has a Schedule link of its own too.
       expect(find.text('Schedule'), findsWidgets);

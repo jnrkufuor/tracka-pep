@@ -110,8 +110,9 @@ class PitchPicker extends StatelessWidget {
         if (positions.isEmpty)
           const Text('Tap your main position', style: TextStyle(fontSize: 13.5, color: Tk.muted))
         else ...[
+          // Stage 7f: just your main position, in the same colours as its
+          // circle on the pitch. The others you play are already marked there.
           _Tag('Main · ${nameOf(positions.first)}', main: true),
-          for (final p in positions.skip(1)) _Tag('Also · ${nameOf(p)}'),
         ],
       ]),
     ]);
@@ -128,9 +129,9 @@ class _Tag extends StatelessWidget {
   Widget build(BuildContext context) {
     final a = context.accent;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(color: main ? a.tile : Tk.field, borderRadius: BorderRadius.circular(999)),
-      child: Text(text, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: main ? a.main : Tk.inkSoft)),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      decoration: BoxDecoration(color: main ? a.main : Tk.field, borderRadius: BorderRadius.circular(999)),
+      child: Text(text, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: main ? a.on : Tk.inkSoft)),
     );
   }
 }
@@ -207,10 +208,11 @@ class _Spot extends StatelessWidget {
             fontWeight: FontWeight.w600,
             color: switch (state) { _SpotState.main => a.on, _SpotState.also => a.main, _SpotState.off => Colors.white },
           ));
-    // Stage 7f: open positions are frosted glass, like the icon buttons.
-    if (state == _SpotState.off) {
-      return SizedBox(width: size, height: size, child: Glass(child: Center(child: label)));
-    }
+    // Stage 7f: no real blur here. The pitch is flat dark green, so a
+    // backdrop blur has nothing to soften, and on some Android phones it
+    // drew a mirrored ghost of the next label inside the circle (the owner
+    // saw "DW" under GK). The gradient-and-rim recipe gives the same
+    // frosted look without reading the screen behind it.
     return AnimatedContainer(
       duration: Motion.of(context, Motion.select),
       width: size,

@@ -77,7 +77,6 @@ class MyPlanScreen extends StatelessWidget {
     final goal = cfg?.behaviour;
     final on = planIsOn(s);
     final w = s.week;
-    final team = teamThisWeek(w);
     final hurt = const ['pain', 'injured'].contains(s.health?.status ?? w?.health);
     void go(Widget p) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => p));
     final sub = switch (goal) {
@@ -109,30 +108,15 @@ class MyPlanScreen extends StatelessWidget {
             const BLab('This week'),
             const _PlanWeek(),
           ],
-          if (team.isNotEmpty) ...[
-            const BLab('Your team this week'),
-            Panel(flat: true, 
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
-              child: Column(children: [
-                for (final (k, (d, i)) in team.indexed)
-                  BRow(
-                    icon: i.kind == 'match' ? 'calendar' : 'users',
-                    iconColor: Tk.blue,
-                    title: i.title,
-                    sub: [d.isToday ? 'Today' : DateFormat('EEEE').format(d.date), if (i.time != null) i.time!].join(' · '),
-                    divider: k < team.length - 1,
-                  ),
-              ]),
-            ),
-            const InfoNote('Pep never adds a session on a team day, and keeps the days around a match light.'),
-          ],
+          // Stage 7f: no separate "Your team this week" list. Matches and
+          // team training are already on the week above (tap a day).
           if (hurt)
             Pressable(
               onTap: () => go(const HealthScreen()),
               child: const SafetyNote('Resting: your sessions are paused until you feel better. Your team days stay on your schedule; tell your coach if something hurts.', icon: 'shield'),
             )
           else ...[
-            const BLab('Next session'),
+            BLab('Next session', sub: s.week?.nextSession == null ? null : 'Picked from your goal and your latest videos'),
             const TrainingCard(),
           ],
           Panel(flat: true, 

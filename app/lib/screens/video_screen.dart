@@ -220,11 +220,19 @@ class _VideoScreenState extends State<VideoScreen> {
       appBar: GlassAppBar(
         title: Text(v?.displayTitle ?? ''),
         actions: [
-          // Stage 7f: keep this review under Video feedback > Saved.
-          if (v != null && v.review != null)
-            BRoundButton(icon: v.reviewSaved ? 'bookmark-on' : 'bookmark', label: v.reviewSaved ? 'Saved review' : 'Save this review', onTap: () => _saveReview(v)),
-          if (v != null && v.review != null) const SizedBox(width: 8),
           if (v != null) BRoundButton(icon: 'settings', label: 'More', onTap: () => _more(v)),
+          // Stage 7f: keep this review under Video feedback > Saved. The
+          // bookmark sits on the far right and turns gold when saved, the
+          // same place and colour as on Pitchside and the feed.
+          if (v != null && v.review != null) ...[
+            const SizedBox(width: 8),
+            BRoundButton(
+              icon: v.reviewSaved ? 'bookmark-on' : 'bookmark',
+              colour: v.reviewSaved ? Tk.gold : null,
+              label: v.reviewSaved ? 'Saved review' : 'Save this review',
+              onTap: () => _saveReview(v),
+            ),
+          ],
         ],
       ),
       body: v == null

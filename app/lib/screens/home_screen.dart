@@ -1559,7 +1559,11 @@ class WeekCard extends StatelessWidget {
     final day = week.days.where((d) => DateUtils.isSameDay(d.date, sel)).firstOrNull ?? week.days.first;
     final (item, kind) = _todayItem(week, day: day);
     void go(Widget p) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => p));
-    final canStart = item != null && item.isPep && item.mode != 'rest' && item.status == 'planned' && !day.date.isBefore(week.today);
+    // Stage 7f: Start only on the day itself. A later day's session can be
+    // looked at (tap the row) but not started; a done one can be opened
+    // again to see what you did.
+    final canStart = item != null && item.isPep && item.mode != 'rest' && item.status == 'planned' && day.isToday;
+    final canOpen = item != null && item.isPep && item.mode != 'rest' && !canStart;
     return Panel(
       padding: const EdgeInsets.all(18),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -1610,7 +1614,10 @@ class WeekCard extends StatelessWidget {
             ),
         ]),
         const SizedBox(height: 12),
-        Container(
+        Pressable(
+          onTap: canOpen ? () => go(SessionScreen(sessionKey: item.id)) : null,
+          semanticLabel: canOpen ? 'Open ${item.title}' : null,
+          child: Container(
           constraints: const BoxConstraints(minHeight: 72),
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(color: const Color(0xFF1A1A1A), borderRadius: BorderRadius.circular(Tk.rTile)),
@@ -1644,8 +1651,11 @@ class WeekCard extends StatelessWidget {
                 TIcon('check', size: 14, color: a.main, stroke: 6),
                 const SizedBox(width: 6),
                 Text('Done', style: TextStyle(fontSize: 13, color: a.main)),
-              ]),
+              ])
+            else if (canOpen)
+              const TIcon('chevron', size: 16, color: Tk.muted),
           ]),
+        ),
         ),
         if (week.health != 'fine') ...[
           const SizedBox(height: 12),

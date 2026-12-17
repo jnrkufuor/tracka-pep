@@ -104,7 +104,11 @@ class MotionSprings {
 class Haptic {
   Haptic._();
 
-  static bool get _on => !Motion.appSetting;
+  /// Settings › Accessibility › Vibrate on tap. Off by default (Stage 7f:
+  /// a buzz on every tap is not for everyone), and never with Less motion.
+  static bool enabled = false;
+
+  static bool get _on => enabled && !Motion.appSetting;
 
   /// Picking: a chip, a tab, a day, a position.
   static void tick() {

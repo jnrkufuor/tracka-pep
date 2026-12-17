@@ -615,9 +615,13 @@ Exercises added as features were built. Each one points at real code.
    *Answer:* A shared read is one snapshot for the whole group, so it
    can be out of step with what is really under each button (the page
    mid-scroll, a sheet or dimmed overlay drawn on top). Each button now
-   blurs its own backdrop with a plain `BackdropFilter`. It costs a
-   little more GPU, but it's correct; with only a handful of small
-   buttons the cost is small. Correct first, then cheap.
+   blurred its own backdrop with a plain `BackdropFilter`, but on the
+   owner's Android phone a mirrored ghost of a nearby label still showed
+   inside a circle. So the small buttons are now painted frost (a dark
+   tint, a white gradient and a rim) with no blur at all. On a dark page
+   a 44 px circle gains almost nothing from a blur. The big glass (tab
+   bar, goal list) still blurs. Correct first, then cheap: here the
+   correct one was also the cheap one.
 
 62. On Android, back on the landing tab now asks "Press back again to
    close Tracka", and swiping sideways on a tab moves to the next tab.
@@ -627,3 +631,15 @@ Exercises added as features were built. Each one points at real code.
    joins, deepest first. When two want the same sideways drag, the
    first one that joined (the carousel, deeper in the tree) wins, so the
    tab swipe only happens where nothing else scrolls sideways.
+
+63. A disabled "Coming up" button filled the whole screen when it sat in a
+   page's bottom bar, but looked fine everywhere else. The button was a
+   `Container` with `alignment: Alignment.center`. Why did that matter?
+   *Answer:* A Container with an alignment sizes itself to all the room
+   its parent allows. In a list that room is just the content, so it
+   looked normal; a Scaffold's bottom bar allows up to the whole screen,
+   so it grew to fill it. `Center(heightFactor: 1)` centres the label but
+   sizes to the content. Layout rule: constraints go down, sizes go up,
+   and a widget that "expands to fit" only looks right while its parent
+   is tight. (We also stopped showing a dead button for a later day: the
+   page now says when you can start it.)

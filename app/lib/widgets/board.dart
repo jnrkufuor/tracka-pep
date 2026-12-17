@@ -42,23 +42,32 @@ class BHead extends StatelessWidget {
 
 /// A section label with an optional note or link on the right (canvas `.lab`).
 class BLab extends StatelessWidget {
-  const BLab(this.text, {super.key, this.note, this.link, this.onLink});
+  const BLab(this.text, {super.key, this.note, this.link, this.onLink, this.sub});
 
   final String text;
   final String? note;
+
+  /// A short line under the title (Stage 7f: "Picked from your goal and
+  /// your latest videos" sits here, outside the card, not inside it).
+  final String? sub;
   final String? link;
   final VoidCallback? onLink;
 
   @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(top: 10),
-        child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-          // Canvas .v-sec: a white Clash title; a lime link on the right that opens the page.
-          Expanded(child: Text(text, style: const TextStyle(fontFamily: TType.display, fontSize: 18, fontWeight: FontWeight.w600, color: Tk.ink))),
-          if (note != null) Flexible(child: Text(note!, textAlign: TextAlign.right, style: bNote)),
-          if (link != null) SeeAll(link!, onTap: onLink ?? () {}),
-        ]),
-      );
+  Widget build(BuildContext context) {
+    final row = Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+      // Canvas .v-sec: a white Clash title; a lime link on the right that opens the page.
+      Expanded(child: Text(text, style: const TextStyle(fontFamily: TType.display, fontSize: 18, fontWeight: FontWeight.w600, color: Tk.ink))),
+      if (note != null) Flexible(child: Text(note!, textAlign: TextAlign.right, style: bNote)),
+      if (link != null) SeeAll(link!, onTap: onLink ?? () {}),
+    ]);
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: sub == null
+          ? row
+          : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [row, const SizedBox(height: 2), Text(sub!, style: bNote)]),
+    );
+  }
 }
 
 /// A card (#0F0F0F, corners 28).
@@ -176,9 +185,12 @@ class BChip extends StatelessWidget {
 /// The round button at the top of a screen (settings, bell, share).
 /// [count] puts a small number on it (the bell): hidden at 0, "9+" from 10.
 class BRoundButton extends StatefulWidget {
-  const BRoundButton({super.key, required this.icon, required this.label, required this.onTap, this.dot = false, this.count = 0, this.glass = false});
+  const BRoundButton({super.key, required this.icon, required this.label, required this.onTap, this.dot = false, this.count = 0, this.glass = false, this.colour});
 
   final String icon;
+
+  /// The icon's colour when it isn't white (a saved bookmark is gold, as on Pitchside).
+  final Color? colour;
   final String label;
   final VoidCallback onTap;
 
@@ -251,7 +263,7 @@ class _BRoundButtonState extends State<BRoundButton> with SingleTickerProviderSt
           color: _held ? const Color(0x1FFFFFFF) : Colors.transparent,
           boxShadow: _held ? const [BoxShadow(color: Color(0x66000000), blurRadius: 6, spreadRadius: -2, offset: Offset(0, 2))] : null,
         ),
-        child: Center(child: _move(TIcon(icon, size: 18, color: Tk.ink))),
+        child: Center(child: _move(TIcon(icon, size: 18, color: w.colour ?? Tk.ink))),
       ),
     );
     // Its own node for screen readers (container), so it's never merged
@@ -320,23 +332,29 @@ class BCta extends StatelessWidget {
         onTap: onTap,
         child: Opacity(
           opacity: onTap == null ? .4 : 1,
+          // Stage 7f: no `alignment` here. A Container with an alignment
+          // grows to all the room it's given, so in a page's bottom bar (a
+          // loose box the height of the screen) the button filled the
+          // whole screen. Its own height, centred, instead.
           child: Container(
             constraints: BoxConstraints(minHeight: height),
             width: double.infinity,
-            alignment: Alignment.center,
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
             decoration: BoxDecoration(
               color: ghost ? Tk.pill : a.main,
               borderRadius: BorderRadius.circular(999),
             ),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              if (icon != null) ...[TIcon(icon!, size: 16, color: fg), const SizedBox(width: 8)],
-              Flexible(
-                child: Text(label,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontFamily: TType.display, fontSize: height < Tk.btnMain ? 15 : 16, fontWeight: FontWeight.w600, color: fg)),
-              ),
-            ]),
+            child: Center(
+              heightFactor: 1,
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                if (icon != null) ...[TIcon(icon!, size: 16, color: fg), const SizedBox(width: 8)],
+                Flexible(
+                  child: Text(label,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontFamily: TType.display, fontSize: height < Tk.btnMain ? 15 : 16, fontWeight: FontWeight.w600, color: fg)),
+                ),
+              ]),
+            ),
           ),
         ),
       ),
