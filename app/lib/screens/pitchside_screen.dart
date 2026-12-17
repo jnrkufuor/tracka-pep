@@ -97,8 +97,6 @@ class _PitchsideScreenState extends State<PitchsideScreen> {
                 Row(children: [
                   Expanded(child: EnterFade(child: Text('Pitchside', style: Theme.of(context).textTheme.headlineLarge?.copyWith(fontSize: 30)))),
                   BRoundButton(icon: 'bookmark', label: 'Saved posts', onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SavedScreen()))),
-                  const SizedBox(width: 8),
-                  BRoundButton(icon: 'search', label: 'Search players', onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SearchScreen()))),
                 ]),
                 const SizedBox(height: 14),
                 // Videos first (Reels-style): the real feed, swiped sideways.
@@ -155,6 +153,21 @@ class _PitchsideScreenState extends State<PitchsideScreen> {
                   ),
                 ],
               ]),
+            ),
+          ),
+          // Stage 7f: search floats at the bottom right, in liquid glass,
+          // where your thumb is (above the tab bar).
+          Positioned(
+            right: 16,
+            bottom: 96 + MediaQuery.paddingOf(context).bottom,
+            child: Pressable(
+              onTap: () => openPage<void>(context, const SearchScreen()),
+              semanticLabel: 'Search players',
+              child: const SizedBox(
+                width: 58,
+                height: 58,
+                child: Glass(strong: true, child: Center(child: TIcon('search', size: 22, color: Colors.white, stroke: 4.5))),
+              ),
             ),
           ),
         ]),
@@ -311,7 +324,7 @@ class _EventsNearYouState extends State<EventsNearYou> {
     final g = games;
     if (g == null) return const Skeleton(height: 80);
     if (g.isEmpty) {
-      return const EmptyNote('Nothing yet');
+      return const EmptyState(compact: true, icon: 'calendar', title: 'No events near you yet', message: 'Games and events around you show here as people put them on.');
     }
     return Column(children: [for (final x in g) Padding(padding: const EdgeInsets.only(bottom: 8), child: EventRow(game: x, onBack: _load))]);
   }
@@ -395,7 +408,10 @@ class _AllChallengesScreenState extends State<AllChallengesScreen> {
         else ...[
           ChallengeList(state: x, reload: _load, funTitle: 'Just for fun', list: true),
           const BLab('Your past challenges'),
-          if (x.past.isEmpty) const EmptyNote('None yet.') else PastChallenges(past: x.past),
+          if (x.past.isEmpty)
+            const EmptyState(compact: true, icon: 'trophy', title: 'No past challenges yet', message: "Your best from each week's challenge stays here.")
+          else
+            PastChallenges(past: x.past),
           const InfoNote('Your best from your own attempts. Your attempts stay private unless you post them.'),
         ],
       ],
@@ -573,7 +589,7 @@ class _Near extends StatelessWidget {
       const SizedBox(height: 20),
       SectionLabel(region == null ? 'Places to play' : 'Places to play · $region'),
       if (p.isEmpty)
-        const EmptyNote('Nothing yet'),
+        const EmptyState(compact: true, icon: 'pin', title: 'No places listed yet', message: 'Pitches and places to play near you show here.'),
       for (final x in p)
         Padding(
           padding: const EdgeInsets.only(bottom: 8),

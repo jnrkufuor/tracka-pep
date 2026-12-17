@@ -351,3 +351,21 @@ class GlassCircle {
     border: Border.fromBorderSide(BorderSide(color: Color(0x0DFFFFFF))),
   );
 }
+
+/// Card sizes (Stage 7f card audit, docs/CARDS.md). Four sizes, so a card's
+/// size says how important it is:
+///
+///   feature  the one big card at the top of a screen (photo, 320 tall)
+///   card     a standard card in a section (photo or aura, 156 tall)
+///   compact  a card in a sideways carousel (104 tall, 80% of the width)
+///   tile     a small fact in a grid of two (68 tall)
+///
+/// Rows (lists) and notes (Pep, info, safety) take the height of their words.
+class CardSize {
+  CardSize._();
+
+  static const double feature = 320;
+  static const double card = 156;
+  static const double compact = 104;
+  static const double tile = 68;
+}

@@ -6,6 +6,7 @@ import 'package:flutter/physics.dart' show SpringSimulation, Tolerance;
 import 'package:flutter_svg/flutter_svg.dart';
 
 import '../theme/theme.dart';
+import 'liquid_glass.dart';
 import 'line_icons.g.dart';
 
 // The design system's shared pieces, built once and used on every screen.
@@ -305,7 +306,16 @@ class Glass extends StatelessWidget {
   final bool strong;
 
   @override
-  Widget build(BuildContext context) => ClipRRect(
+  Widget build(BuildContext context) {
+    // Stage 7f: real liquid glass where the phone can draw it: what's behind
+    // bends at the rim instead of only blurring (widgets/liquid_glass.dart).
+    if (LiquidGlass.ready) {
+      return LiquidGlass(radius: radius, tint: strong ? .6 : .4, child: Padding(padding: padding, child: child));
+    }
+    return _blurred();
+  }
+
+  Widget _blurred() => ClipRRect(
         borderRadius: BorderRadius.circular(radius),
         // Stage 7c: clear glass, not milky frost. A light blur so what's
         // behind still shows through, a bright top edge, a hairline rim and
@@ -1381,40 +1391,154 @@ class StateView extends StatelessWidget {
         onAction: onRetry,
       );
 
+  // Stage 7f: the same design as [EmptyState]. On a full screen it sits in
+  // the middle; inside a list (no fixed height) it simply takes its own
+  // height. (A list used to give it "infinite" room, and only the icon drew.)
   @override
   Widget build(BuildContext context) {
-    final (fg, bg) = switch (kind) {
-      StateKind.neutral => (Tk.stone, Tk.stoneTile),
-      StateKind.watchOut => (Tk.gold, Tk.goldTile),
-      StateKind.pep => (Tk.pep, Tk.pepTile),
-      StateKind.you => (context.accent.main, context.accent.tile),
-    };
+    final body = EmptyState(
+      icon: icon,
+      title: title,
+      message: message,
+      actionLabel: actionLabel,
+      onAction: onAction,
+      secondaryLabel: secondaryLabel,
+      onSecondary: onSecondary,
+      tone: kind,
+      extra: extra,
+    );
     return LayoutBuilder(
-      builder: (ctx, box) => SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(24, 24, 24, 32),
-        child: ConstrainedBox(
-          constraints: BoxConstraints(minHeight: box.maxHeight - 56),
-          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-            Container(
-              width: 76,
-              height: 76,
-              decoration: GlassCircle.decoration,
-              alignment: Alignment.center,
-              child: TIcon(icon, size: 34, color: fg),
+      builder: (ctx, box) => !box.hasBoundedHeight
+          ? body
+          : SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(24, 24, 24, 32),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: (box.maxHeight - 56).clamp(0, double.infinity)),
+                child: Center(child: body),
+              ),
             ),
-            const SizedBox(height: 16),
-            Text(title, textAlign: TextAlign.center, style: Theme.of(ctx).textTheme.headlineMedium),
-            const SizedBox(height: 10),
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 320),
-              child: Text(message, textAlign: TextAlign.center, style: const TextStyle(fontSize: 14.5, height: 1.5, color: Tk.muted)),
+    );
+  }
+}
+
+/// An empty state (Stage 7f): what a player sees where there's nothing yet.
+/// One recipe everywhere, so "empty" always looks deliberate, never broken:
+///
+///   a glass circle with the subject's icon, softly lit in its colour
+///   a short title that says what will be here ("Your tests and drills")
+///   one line on how it fills up, in plain words
+///   ONE next step (a pill button), when there's something to do about it
+///
+/// No card around it (an empty card looks flat). [compact] for a small
+/// section inside a page; the full size for a page or tab of its own.
+///
+/// Concept: an EMPTY STATE is the first thing a new player sees on most
+/// screens, so it should teach and invite, not just report "nothing".
+class EmptyState extends StatelessWidget {
+  const EmptyState({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.message,
+    this.actionLabel,
+    this.onAction,
+    this.secondaryLabel,
+    this.onSecondary,
+    this.tone = StateKind.neutral,
+    this.compact = false,
+    this.extra,
+  });
+
+  final String icon;
+  final String title;
+  final String message;
+  final String? actionLabel;
+  final VoidCallback? onAction;
+  final String? secondaryLabel;
+  final VoidCallback? onSecondary;
+  final StateKind tone;
+  final bool compact;
+  final Widget? extra;
+
+  @override
+  Widget build(BuildContext context) {
+    final a = context.accent;
+    final fg = switch (tone) {
+      StateKind.neutral => Tk.inkSoft,
+      StateKind.watchOut => Tk.gold,
+      StateKind.pep => Tk.pep,
+      StateKind.you => a.main,
+    };
+    final glow = switch (tone) {
+      StateKind.neutral => a.main,
+      StateKind.watchOut => Tk.gold,
+      StateKind.pep => Tk.pep,
+      StateKind.you => a.main,
+    };
+    final ring = compact ? 56.0 : 72.0;
+    return Semantics(
+      container: true,
+      child: Padding(
+        padding: EdgeInsets.symmetric(vertical: compact ? 18 : 28, horizontal: 8),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          // A soft light in the subject's colour behind the glass circle.
+          SizedBox(
+            width: ring + 40,
+            height: ring + 24,
+            child: Stack(alignment: Alignment.center, children: [
+              Container(
+                width: ring + 40,
+                height: ring + 24,
+                decoration: BoxDecoration(
+                  gradient: RadialGradient(colors: [glow.withValues(alpha: .16), glow.withValues(alpha: 0)]),
+                ),
+              ),
+              Container(
+                width: ring,
+                height: ring,
+                alignment: Alignment.center,
+                decoration: GlassCircle.decoration,
+                child: TIcon(icon, size: ring * .42, color: fg),
+              ),
+            ]),
+          ),
+          SizedBox(height: compact ? 10 : 14),
+          Text(title,
+              textAlign: TextAlign.center,
+              style: TextStyle(fontFamily: TType.display, fontSize: compact ? 17 : 21, fontWeight: FontWeight.w600, color: Tk.ink, height: 1.2)),
+          const SizedBox(height: 6),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 300),
+            child: Text(message, textAlign: TextAlign.center, style: TextStyle(fontSize: compact ? 13.5 : 14.5, height: 1.45, color: Tk.muted)),
+          ),
+          if (extra != null) ...[const SizedBox(height: 18), extra!],
+          if (actionLabel != null && onAction != null) ...[
+            SizedBox(height: compact ? 14 : 20),
+            Pressable(
+              onTap: onAction,
+              semanticLabel: actionLabel,
+              child: Container(
+                height: compact ? 42 : 48,
+                padding: const EdgeInsets.symmetric(horizontal: 22),
+                decoration: BoxDecoration(color: a.main, borderRadius: BorderRadius.circular(999)),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Text(actionLabel!, style: TextStyle(fontFamily: TType.display, fontSize: 15, fontWeight: FontWeight.w600, color: a.on)),
+                ]),
+              ),
             ),
-            if (extra != null) ...[const SizedBox(height: 20), extra!],
-            const SizedBox(height: 28),
-            SizedBox(width: double.infinity, child: FilledButton(onPressed: onAction, child: Text(actionLabel))),
-            if (secondaryLabel != null) TextButton(onPressed: onSecondary, child: Text(secondaryLabel!)),
-          ]),
-        ),
+          ],
+          if (secondaryLabel != null && onSecondary != null) ...[
+            const SizedBox(height: 6),
+            Pressable(
+              onTap: onSecondary,
+              semanticLabel: secondaryLabel,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                child: Text(secondaryLabel!, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Tk.inkSoft)),
+              ),
+            ),
+          ],
+        ]),
       ),
     );
   }

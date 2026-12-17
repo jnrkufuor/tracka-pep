@@ -134,7 +134,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
   List<Widget> _grouped(List<AppNotification> list) {
     if (list.isEmpty) {
-      return const [EmptyNote('Nothing here yet.')];
+      return const [EmptyState(icon: 'bell', title: "You're all caught up", message: "Pep's feedback, games you joined and replies show here.")];
     }
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);

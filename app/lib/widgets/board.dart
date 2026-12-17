@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../theme/theme.dart';
 import 'ds.dart';
+import 'liquid_glass.dart';
 import 'pep.dart';
 
 /// The canvas's building blocks, one widget each, with the board's numbers.
@@ -265,7 +266,9 @@ class _BRoundButtonState extends State<BRoundButton> with SingleTickerProviderSt
         },
         child: Stack(clipBehavior: Clip.none, children: [
           // Stage 7b: the same subtle glass as every icon circle (GlassCircle).
-          if (glass) Glass(child: face) else DecoratedBox(decoration: GlassCircle.decoration, child: face),
+          // Stage 7f: liquid glass for every round icon button, on photos and
+          // on the page (on black it's the lit rim and the slight lens).
+          if (glass || LiquidGlass.ready) Glass(child: face) else DecoratedBox(decoration: GlassCircle.decoration, child: face),
           if (count > 0)
             Positioned(
               right: -4,
@@ -695,42 +698,9 @@ class BSwitch extends StatelessWidget {
   final bool value;
   final ValueChanged<bool>? onChanged;
 
+  // Stage 7f: the knob is liquid glass while it moves (widgets/liquid_glass.dart).
   @override
-  Widget build(BuildContext context) {
-    final a = context.accent;
-    final d = Motion.of(context, Motion.toggle);
-    return Semantics(
-      toggled: value,
-      enabled: onChanged != null,
-      child: GestureDetector(
-        onTap: onChanged == null ? null : () => onChanged!(!value),
-        child: Opacity(
-          opacity: onChanged == null ? .5 : 1,
-          child: AnimatedContainer(
-            duration: d,
-            curve: Motion.change,
-            width: 48,
-            height: 28,
-            decoration: BoxDecoration(color: value ? a.main : const Color(0xFF2A2A2A), borderRadius: BorderRadius.circular(999)),
-            child: Stack(children: [
-              AnimatedPositioned(
-                duration: d,
-                curve: Motion.change,
-                left: value ? 23 : 3,
-                top: 3,
-                child: AnimatedContainer(
-                  duration: d,
-                  width: 22,
-                  height: 22,
-                  decoration: BoxDecoration(shape: BoxShape.circle, color: value ? a.on : const Color(0xFF8A8F80)),
-                ),
-              ),
-            ]),
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => LiquidSwitch(value: value, onChanged: onChanged);
 }
 
 /// One settings row: title, a note, and a switch, a value,

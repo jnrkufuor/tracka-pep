@@ -155,7 +155,7 @@ class MiniTile extends StatelessWidget {
           child: Stack(clipBehavior: Clip.none, children: [
             Container(
               // At least 68 tall; it grows with large text instead of overflowing.
-              constraints: const BoxConstraints(minHeight: 68),
+              constraints: const BoxConstraints(minHeight: CardSize.tile),
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               decoration: BoxDecoration(color: Tk.card, borderRadius: BorderRadius.circular(20)),
               child: Row(children: [
@@ -295,7 +295,7 @@ class CompactGameCard extends StatelessWidget {
           child: ClipRRect(
             borderRadius: BorderRadius.circular(24),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 104),
+              constraints: const BoxConstraints(minHeight: CardSize.compact),
               child: Stack(children: [
                 Positioned.fill(child: Image.asset(Modules.photos['pitch']!, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const ColoredBox(color: Tk.card))),
                 const Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(colors: [Color(0xCC000000), Color(0x59000000)])))),

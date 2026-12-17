@@ -459,7 +459,14 @@ class _TipsScreenState extends State<TipsScreen> {
               const Skeleton(height: 220),
               const Skeleton(height: 220),
             ] else if (all.isEmpty)
-              const EmptyNote('No tips yet.')
+              EmptyState(
+                tone: StateKind.pep,
+                icon: 'pep',
+                title: 'No tips yet',
+                message: "Send Pep a video. He'll find one thing you do well and one thing to try next.",
+                actionLabel: 'Send Pep a video',
+                onAction: () => openUpload(context, review: true),
+              )
             else ...[
               if (groups.length > 3)
                 DropdownField<String>(label: 'Show', options: {for (final g in groups) g: g}, value: _group, onChanged: (g) => setState(() => _group = g))

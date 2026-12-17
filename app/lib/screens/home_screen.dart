@@ -182,7 +182,10 @@ class _HomeScreenState extends State<HomeScreen> {
       for (final k in _tileOrder)
         if (ids.contains(k) && !(bigPortfolio && k == HomeCard.portfolio)) ...[cards.mini(k, starter: plan.starters.contains(k))].whereType<Widget>(),
     ];
-    final rest = [for (final k in ids) if (!_tileOrder.contains(k) && k != HomeCard.portfolio) k];
+    // Stage 7f: nothing twice. The focus card at the top already leads into
+    // today's session, so the session card doesn't follow it here.
+    final carried = plan.primary == HomeCard.focus && cards.focusSession() != null;
+    final rest = [for (final k in ids) if (!_tileOrder.contains(k) && k != HomeCard.portfolio && !(carried && k == HomeCard.session)) k];
     final game = <Widget>[
       if (tiles.isNotEmpty || bigPortfolio || rest.isNotEmpty) BLab('Your game', link: 'Customise', onLink: () => _go(const CustomiseHomeScreen())),
       // Dated and team things first (a session, the countdown, your team):
@@ -465,6 +468,15 @@ class _HomeCards {
       };
 
   /// The big card for the one next action.
+  /// Today's Pep session, not done yet, while it isn't a rest or a hurt day:
+  /// the session the focus card leads into (Stage 7f).
+  WeekItem? focusSession() {
+    final w = s.week;
+    if (w == null || const ['pain', 'injured'].contains(s.health?.status ?? w.health)) return null;
+    final it = w.todayDay?.items.where((i) => i.kind == 'pep' && i.mode != 'rest' && i.status != 'done').firstOrNull;
+    return it;
+  }
+
   Widget primary(String card) {
     final p = h.progress;
     switch (card) {
@@ -522,7 +534,14 @@ class _HomeCards {
       }
       case HomeCard.focus: {
         final f = h.focus!.focus.first;
-        return _FocusHero(item: f, onTap: () => _go(const FocusScreen()));
+        // Stage 7f: today's Pep session trains this focus, so the top card
+        // carries it (and Your game doesn't show it again): play starts it.
+        final today = focusSession();
+        return _FocusHero(
+          item: f,
+          session: today,
+          onTap: today == null ? () => _go(const FocusScreen()) : () => _go(SessionScreen(sessionKey: today.id)),
+        );
       }
       case HomeCard.week: {
         return WeekCard(week: s.week!, picked: h.picked, onPick: h._pick);
@@ -604,7 +623,7 @@ class _HomeCards {
     if (goal == 'improve' || const ['better', 'push', 'school', 'academy', 'standout'].contains(b)) {
       return PhotoActivityCard(
         photo: Modules.photos['training'],
-        height: 200,
+        height: CardSize.feature,
         eyebrow: 'First step',
         title: 'Show Pep how you play',
         details: const [('camera', 'Send one short video'), ('target', 'Pep picks your focus')],
@@ -616,7 +635,7 @@ class _HomeCards {
     if (goal == 'play' || b == 'fun') {
       return PhotoActivityCard(
         photo: Modules.photos['pitch'],
-        height: 200,
+        height: CardSize.feature,
         eyebrow: 'First step',
         title: 'Find your game',
         details: const [('pin', 'Games and pitches near you'), ('trophy', 'Challenges to try')],
@@ -627,7 +646,7 @@ class _HomeCards {
     }
     return PhotoActivityCard(
       photo: Modules.photos['match'],
-      height: 200,
+      height: CardSize.feature,
       eyebrow: 'Pitchside',
       title: 'Have a look on Pitchside',
       details: const [('play', 'Videos from players your age'), ('trophy', 'Challenges')],
@@ -1138,20 +1157,29 @@ class _HomeCards {
 
 /// The skill being worked on, as the next action (Steady, Trial-ready).
 class _FocusHero extends StatelessWidget {
-  const _FocusHero({required this.item, required this.onTap});
+  const _FocusHero({required this.item, required this.onTap, this.session});
 
   final AreaLine item;
   final VoidCallback onTap;
 
-  // Round 7: the focus on a photo, like every other top card.
+  /// Today's Pep session for this focus, when there is one.
+  final WeekItem? session;
+
+  // Round 7: the focus on a photo, like every other top card. Stage 7f: a
+  // Feature card (the big size, as the game and today cards), and with
+  // today's session folded in: one card, not two of the same thing.
   @override
   Widget build(BuildContext context) => PhotoActivityCard(
         photo: Modules.photoFor(item.name),
-        eyebrow: "THIS WEEK'S FOCUS",
+        height: CardSize.feature,
+        eyebrow: session == null ? "THIS WEEK'S FOCUS" : "TODAY · THIS WEEK'S FOCUS",
         title: item.name,
-        details: [('chart', item.trendWords)],
+        details: [
+          if (session != null) ('clock', '${session!.durationMin ?? 30} min session'),
+          ('chart', item.trendWords),
+        ],
         icon: 'play',
-        actionLabel: 'Open my focus',
+        actionLabel: session == null ? 'Open my focus' : "Start today's session",
         onTap: onTap,
       );
 }
@@ -1324,7 +1352,7 @@ class TodayHero extends StatelessWidget {
         child: ClipRRect(
           borderRadius: BorderRadius.circular(Tk.rCard),
           child: SizedBox(
-            height: 320,
+            height: CardSize.feature,
             child: Stack(fit: StackFit.expand, children: [
               Parallax(child: Image.asset(photo, fit: BoxFit.cover)),
               const DecoratedBox(
@@ -1408,7 +1436,7 @@ extension on TodayHero {
         child: ClipRRect(
           borderRadius: BorderRadius.circular(Tk.rCard),
           child: SizedBox(
-            height: 320,
+            height: CardSize.feature,
             child: Stack(fit: StackFit.expand, children: [
               Parallax(child: Image.asset(Modules.photos[match ? 'match' : 'training']!, fit: BoxFit.cover)),
               const DecoratedBox(
@@ -1474,7 +1502,7 @@ class _NextGameHero extends StatelessWidget {
       child: ClipRRect(
         borderRadius: BorderRadius.circular(Tk.rCard),
         child: SizedBox(
-          height: 300,
+          height: CardSize.feature,
           child: Stack(fit: StackFit.expand, children: [
             Parallax(child: Image.asset(Modules.photos['pitch']!, fit: BoxFit.cover)),
             const DecoratedBox(
@@ -1940,7 +1968,7 @@ class _CustomiseHomeScreenState extends State<CustomiseHomeScreen> {
               Text(info.$2, style: bNote),
             ]),
           ),
-          Switch(value: isOn, onChanged: (v) => set(v ? [...on, id] : on.where((c) => c != id).toList())),
+          BSwitch(value: isOn, onChanged: (v) => set(v ? [...on, id] : on.where((c) => c != id).toList())),
         ]),
       );
       // Hold anywhere on the card to pick it up (or drag the grip straight away).

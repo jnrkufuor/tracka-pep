@@ -24,7 +24,7 @@ class UploadsScreen extends StatelessWidget {
       title: 'Uploads',
       children: [
         if (s.offline) const OfflineBanner(),
-        if (items.isEmpty) const EmptyNote('Nothing waiting.'),
+        if (items.isEmpty) const EmptyState(compact: true, icon: 'upload', title: 'Nothing uploading', message: "Videos you add wait here until they're up, even when you're offline."),
         for (final it in items) UploadRow(item: it),
         BGroup([
           BSettingRow(

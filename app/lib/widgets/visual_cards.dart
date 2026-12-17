@@ -41,7 +41,7 @@ class PhotoActivityCard extends StatelessWidget {
     this.details = const [],
     this.icon = 'chevron',
     this.actionLabel = 'Open',
-    this.height = 156,
+    this.height = CardSize.card,
   });
 
   /// A bundled photo (assets/photos), used when there's no [url] or it fails.

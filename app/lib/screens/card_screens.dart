@@ -402,10 +402,15 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
         BLab('Your videos', note: p == null ? null : '${p.length} of 6 picked'),
         if (p == null)
           const Skeleton(height: 240)
-        else if (clips.isEmpty) ...[
-          const EmptyNote('No videos yet. Add one, then pick it here.'),
-          BCta('Add a video', onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const UploadScreen()))),
-        ] else
+        else if (clips.isEmpty)
+          EmptyState(
+            icon: 'portfolio',
+            title: 'Your portfolio',
+            message: 'Add a video first. Then pick up to 6 that show your best; they go with your card when you share it.',
+            actionLabel: 'Add a video',
+            onAction: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const UploadScreen())),
+          )
+        else
           GridView.count(
             crossAxisCount: 3,
             shrinkWrap: true,

@@ -560,3 +560,15 @@ Exercises added as features were built. Each one points at real code.
    separately: five glass buttons, five expensive passes a frame. Grouped,
    they share ONE read of the backdrop, so the cost hardly grows with the
    number of buttons and the feed stays at 60 frames a second.
+
+56. Stage 7f's liquid glass is a FRAGMENT SHADER used as a BACKDROP filter:
+   for every pixel of a glass button it reads what's behind from a slightly
+   different place (nearer the middle at the rim), so the picture bends like
+   through a lens. Why does the app keep the old blur as a fallback, and why
+   is liquid glass kept to small things?
+   *Answer:* Shader backdrop filters only run on Impeller, Flutter's newer
+   graphics engine; older phones, tests and the web don't have it, so
+   without a fallback the glass would vanish or crash. And every glass
+   piece reads and redraws the screen behind it on every frame: a few small
+   buttons are cheap, a whole screen of it would cost frames on an ordinary
+   Android phone.
