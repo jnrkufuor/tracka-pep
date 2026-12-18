@@ -13,13 +13,28 @@ APK=$1
 OUT=${2:-recordings}
 mkdir -p "$OUT"
 adb install -r "$APK" >/dev/null
+# A fresh emulator is busy for a while after boot (the launcher may even
+# show "isn't responding"). Let it settle, close any system dialog, and do one
+# throwaway start so the first recorded start isn't the very first run.
+calm() {
+  adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null 2>&1 || true
+  adb shell input keyevent KEYCODE_HOME
+  sleep 2
+  adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null 2>&1 || true
+}
+until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; do sleep 2; done
+sleep 60
+calm
+adb shell am start -W -n $PKG/.MainActivity >/dev/null; sleep 8
+adb shell am force-stop $PKG
+calm
 adb shell settings put global window_animation_scale 1
 adb shell settings put global transition_animation_scale 1
 adb shell settings put global animator_duration_scale 1
 
 take() { # name seconds
   adb shell am force-stop $PKG
-  sleep 1
+  calm
   adb shell screenrecord --time-limit "$2" --bit-rate 8000000 "/sdcard/$1.mp4" &
   rec=$!
   sleep 1
