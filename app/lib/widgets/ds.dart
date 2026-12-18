@@ -8,6 +8,7 @@ import 'package:flutter/physics.dart' show SpringSimulation, Tolerance;
 import 'package:flutter_svg/flutter_svg.dart';
 
 import '../theme/theme.dart';
+import 'icon_packs.g.dart';
 import 'line_icons.g.dart';
 
 // The design system's shared pieces, built once and used on every screen.
@@ -34,6 +35,9 @@ class TIcon extends StatelessWidget {
   final double stroke;
   final String? semanticLabel;
 
+  /// PREVIEW ONLY: which candidate icon pack to draw (null = today's icons).
+  static String? pack;
+
   /// Every icon name the pack has (handy in tests and pickers).
   static Iterable<String> get names => linePaths.keys;
 
@@ -41,7 +45,9 @@ class TIcon extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = color ?? IconTheme.of(context).color ?? Tk.ink;
     final hex = '#${(c.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0')}';
-    final body = (linePaths[name] ?? linePaths['info']!).replaceAll('"C"', '"$hex"');
+    // PREVIEW ONLY (branch icon-packs-preview): a candidate glyph style.
+    final packed = pack == null ? null : (iconPacks[pack]?[name] ?? iconPacks[pack]?[name.replaceAll('-on', '')]);
+    final body = (packed ?? linePaths[name] ?? linePaths['info']!).replaceAll('"C"', '"$hex"');
     final svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none" stroke="$hex" '
         'stroke-width="$stroke" stroke-linecap="square" stroke-linejoin="miter">$body</svg>';
     return SvgPicture.string(

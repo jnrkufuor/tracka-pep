@@ -236,6 +236,14 @@ void main() {
     '13-pep': () => const Shell(initialTab: 2),
     '14-me': () => const Shell(initialTab: 3),
     '15-settings': () => const SettingsScreen(),
+    // PREVIEW ONLY: the six candidate icon packs on the real Home, Settings,
+    // Pep and Me (TIcon.pack is set from the name, below).
+    for (final p in ['loop', 'duo', 'block', 'solid', 'soft', 'sticker']) ...{
+      'pk-$p-home': () => const Shell(),
+      'pk-$p-settings': () => const SettingsScreen(),
+      'pk-$p-pep': () => const Shell(initialTab: 2),
+      'pk-$p-me': () => const Shell(initialTab: 3),
+    },
     '16-home-day-one': () => const Shell(),
     '17-pep-day-one': () => const Shell(initialTab: 2),
     '18-me-day-one': () => const Shell(initialTab: 3),
@@ -425,6 +433,8 @@ void main() {
 
   for (final MapEntry(key: name, value: make) in shots.entries) {
     testWidgets('picture: $name', (tester) async {
+      TIcon.pack = name.startsWith('pk-') ? name.split('-')[1] : null;
+      addTearDown(() => TIcon.pack = null);
       tester.view.physicalSize = Size(390 * 3, (name.contains('home-full') ? 2000 : 844) * 3);
       tester.view.devicePixelRatio = 3;
       addTearDown(tester.view.reset);
