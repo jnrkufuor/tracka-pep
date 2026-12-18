@@ -66,7 +66,7 @@ jobs:
           path: app/test/shots/*.png
           retention-days: 90
       - name: Save the pictures to this branch's picture branch
-        if: steps.mode.outputs.wip != 'true' && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)
+        if: steps.mode.outputs.wip != 'true' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository)
         run: |
           src="${GITHUB_HEAD_REF:-$GITHUB_REF_NAME}"
           if [ "$src" = "main" ]; then dest=app-shots; else dest="app-shots-$(echo "$src" | tr -c 'A-Za-z0-9._-' '-' | sed 's/-*$//')"; fi
