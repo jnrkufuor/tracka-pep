@@ -200,6 +200,9 @@ class _PepScreenState extends State<PepScreen> {
     // The one next step, small: Home already shows the big card. Owner,
     // after round 13: the compact aura card (the challenge form: round
     // photo, eyebrow, title, one line) for every goal, not a photo card.
+    final next = w?.nextSession;
+    final firstTeam = team.firstOrNull;
+    String day(WeekDay d) => d.isToday ? 'Today' : DateFormat('EEEE').format(d.date);
     final Widget nextCard = switch (goal) {
       // The team's day in the team's blue: purple is only Pep.
       'standout' when firstTeam != null => AuraCard(
