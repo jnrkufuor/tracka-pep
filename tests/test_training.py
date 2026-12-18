@@ -229,8 +229,13 @@ def test_the_player_chooses_their_focus_and_can_hand_it_back():
         assert after["focus"][0]["reason"] == "chosen"
 
         # Three is too many; a skill with no drills is refused.
-        assert client.put("/v1/focus", json={"skills": ids[:3]}, headers=headers(h)).status_code == 422 or len(ids) < 3
-        assert client.put("/v1/focus", json={"skills": ["not-a-skill"]}, headers=headers(h)).status_code == 422
+        assert (
+            client.put("/v1/focus", json={"skills": ids[:3]}, headers=headers(h)).status_code == 422
+            or len(ids) < 3
+        )
+        assert (
+            client.put("/v1/focus", json={"skills": ["not-a-skill"]}, headers=headers(h)).status_code == 422
+        )
 
         # Another player is untouched.
         h2 = signup(client, "choose2@example.com")
