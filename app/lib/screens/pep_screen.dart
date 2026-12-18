@@ -212,15 +212,17 @@ class _PepScreenState extends State<PepScreen> {
           actionLabel: 'My plan',
           onTap: () => _go(const MyPlanScreen()),
         ),
-      // Owner (Stage 7g): the words matter here, not the photo. Blurred under
-      // Pep's tint, thinner, no extra line.
-      'better' when (f?.focus.isNotEmpty ?? false) => PhotoActivityCard(
-          height: 132,
-          tint: Tk.pep,
-          photo: Modules.photoFor(f!.focus.first.name),
-          eyebrow: "This week's focus",
-          title: f.focus.first.name,
-          actionLabel: 'My focus',
+      // Round 3 (owner's pick, Focus B): the compact aura card in Pep's
+      // violet with a small drawn planner. The one line only when it's true.
+      'better' when (f?.focus.isNotEmpty ?? false) => AuraCard(
+          aura: Aura.pep,
+          leading: const PlannerMark(),
+          label: "This week's focus",
+          title: f!.focus.first.name,
+          details: [
+            if (w?.todayDay?.items.any((i) => i.kind == 'pep' && i.mode == 'normal' && i.status == 'planned' && i.focus.any((x) => x.id == f.focus.first.id)) ?? false)
+              ('pep', "Today's session trains it"),
+          ],
           onTap: () => _go(const FocusScreen()),
         ),
       _ when next != null => PhotoActivityCard(

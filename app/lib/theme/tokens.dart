@@ -112,7 +112,9 @@ enum Aura {
   indigo(Color(0xFF7C8BFF), Color(0xFF4552D9), Color(0xFF1E2470), Color(0xFFE0E4FF), Color(0xFFF2F4FF)),
   cyan(Color(0xFF3FD3F0), Color(0xFF1597B8), Color(0xFF0A4F63), Color(0xFFD6F7FF), Color(0xFFEFFCFF)),
   magenta(Color(0xFFE36BFF), Color(0xFFB12DD6), Color(0xFF5A1170), Color(0xFFF7DBFF), Color(0xFFFCF0FF)),
-  crimson(Color(0xFFFF5A6E), Color(0xFFC81E3A), Color(0xFF6A0A1C), Color(0xFFFFDCE1), Color(0xFFFFF0F2));
+  crimson(Color(0xFFFF5A6E), Color(0xFFC81E3A), Color(0xFF6A0A1C), Color(0xFFFFDCE1), Color(0xFFFFF0F2)),
+  // Stage 7g round 3: your trial (Kinds.trial), never a challenge colour.
+  apricot(Color(0xFFFFB15C), Color(0xFFE0751A), Color(0xFF7A3305), Color(0xFFFFE8D1), Color(0xFFFFF4EA));
 
   const Aura(this.bright, this.mid, this.deep, this.label, this.detail);
 
@@ -188,7 +190,9 @@ class Modules {
   static Aura challengeAt(int i) => challengeColours[i % challengeColours.length];
 
   static Aura challenge(String name) => _challenges[name] ?? _challengePool[_hash(name) % _challengePool.length];
-  static Aura skill(String name) => _skills[name] ?? Aura.values[_hash(name) % Aura.values.length];
+  // Purple is Pep's and apricot is the trial's: never a skill's colour.
+  static final _skillPool = [for (final a in Aura.values) if (a != Aura.pep && a != Aura.apricot) a];
+  static Aura skill(String name) => _skills[name] ?? _skillPool[_hash(name) % _skillPool.length];
 
   // A small, stable string hash (String.hashCode can change between runs on web).
   static int _hash(String s) => s.codeUnits.fold(7, (h, c) => (h * 31 + c) & 0x7fffffff);

@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:tracka/screens/home_screen.dart' show CountdownCard, TodayHero;
+import 'package:tracka/screens/home_screen.dart' show TodayHero;
 import 'package:tracka/screens/pep_screen.dart';
 import 'package:tracka/screens/pitchside_screen.dart' show PitchsideScreen;
 import 'package:tracka/screens/shell.dart';
@@ -124,7 +124,7 @@ void main() {
       (p['countdown'] as Map<String, dynamic>)['date'] = soon.toIso8601String().substring(0, 10);
       (p['countdown'] as Map<String, dynamic>)['daysLeft'] = 1;
       final s = await _pump(tester, const Shell(initialTab: 0), goal: 'school', extra: {'/v1/progress': p.cast<String, Object>()});
-      expect(find.byType(CountdownCard), findsOneWidget);
+      expect(find.byType(TrialCard), findsOneWidget);
       expect(find.byType(PhotoActivityCard), findsWidgets);
       await _done(tester, s);
     });

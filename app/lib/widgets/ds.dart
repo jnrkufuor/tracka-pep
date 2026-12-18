@@ -495,11 +495,15 @@ class AuraCard extends StatelessWidget {
     this.trailing,
     this.onTap,
     this.big = false,
+    this.leading,
   });
 
   final Aura aura;
   final String label;
   final String title;
+
+  /// Something else in the round place (a countdown ring, a drawn mark).
+  final Widget? leading;
 
   /// A network photo (round). Falls back to [icon] in a frosted circle.
   final String? image;
@@ -523,7 +527,7 @@ class AuraCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final photo = big ? 88.0 : 64.0;
-    final round = ClipOval(
+    final round = leading != null ? SizedBox(width: photo, height: photo, child: leading) : ClipOval(
       child: SizedBox(
         width: photo,
         height: photo,

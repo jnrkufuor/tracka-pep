@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:tracka/screens/home_screen.dart';
+import 'package:tracka/widgets/visual_cards.dart' show TrialCard;
 import 'package:tracka/screens/onboarding_screen.dart';
 import 'package:tracka/screens/pitchside_screen.dart' show ChallengeAura;
 import 'package:tracka/screens/shell.dart';
@@ -96,7 +97,7 @@ void main() {
     testWidgets('a goal never invents a trial: the countdown is only the date the player set', (tester) async {
       final noDate = _copy('/v1/progress', (m) => m.remove('countdown'));
       final s = await _pump(tester, const Shell(initialTab: 0), goal: 'school', extra: {'/v1/progress': noDate});
-      expect(find.byType(CountdownCard), findsNothing);
+      expect(find.byType(TrialCard), findsNothing);
       expect(find.byType(TodayHero), findsOneWidget);
       // ...but adding one is easy to find.
       expect(find.text('Add your trial date'), findsOneWidget);

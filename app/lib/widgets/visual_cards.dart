@@ -357,3 +357,121 @@ class TileGrid extends StatelessWidget {
 /// What a status dot says (Stage 7c): nothing yet, something there (or
 /// being worked on), or something new.
 enum TileStatus { empty, some, fresh }
+
+/// Stage 7g round 3 (owner's picks, board "Round 13 · Compact cards"):
+/// major cards in the compact challenge form ([AuraCard]), without the
+/// clutter. Trial: option C, a ring that fills as the day gets close, with
+/// the real days left in it. Focus: option B, Pep's violet (Pep picked it)
+/// with a very small drawn planner mark, no photo.
+
+/// Your trial as the compact aura card, with the countdown ring.
+class TrialCard extends StatelessWidget {
+  const TrialCard({super.key, required this.title, required this.date, required this.daysLeft, this.onTap});
+
+  final String title;
+  final DateTime date;
+  final int daysLeft;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => AuraCard(
+        aura: Aura.apricot,
+        leading: CountdownRing(daysLeft: daysLeft),
+        label: 'Your trial',
+        title: title,
+        details: [('clock', daysLeft == 0 ? "It's today" : '${_d(date)} · ${daysLeft == 1 ? 'tomorrow' : 'in $daysLeft days'}')],
+        onTap: onTap,
+      );
+
+  static String _d(DateTime d) {
+    const w = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    const m = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    return '${w[d.weekday - 1]} ${d.day} ${m[d.month - 1]}';
+  }
+}
+
+/// The days left in a ring that fills over the last three weeks. The
+/// number is the real count; the ring only shows how close it is.
+class CountdownRing extends StatelessWidget {
+  const CountdownRing({super.key, required this.daysLeft, this.window = 21});
+
+  final int daysLeft;
+  final int window;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        label: daysLeft == 0 ? 'Today' : '$daysLeft days left',
+        child: CustomPaint(
+          painter: _RingPainter((1 - daysLeft / window).clamp(0.04, 1.0)),
+          child: Center(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Text(daysLeft == 0 ? 'Today' : '$daysLeft',
+                  style: TextStyle(fontFamily: TType.display, fontSize: daysLeft == 0 ? 13 : 19, fontWeight: FontWeight.w600, color: Colors.white, height: 1)),
+              if (daysLeft > 0) const Text('DAYS', style: TextStyle(fontSize: 8.5, fontWeight: FontWeight.w600, letterSpacing: .6, color: Color(0xD9FFFFFF))),
+            ]),
+          ),
+        ),
+      );
+}
+
+class _RingPainter extends CustomPainter {
+  _RingPainter(this.f);
+
+  final double f;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = size.center(Offset.zero);
+    final r = size.shortestSide / 2 - 5;
+    final p = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 6
+      ..strokeCap = StrokeCap.round;
+    canvas.drawCircle(c, r, p..color = const Color(0x38FFFFFF));
+    canvas.drawArc(Rect.fromCircle(center: c, radius: r), -1.5708, 6.2832 * f, false, p..color = Colors.white);
+  }
+
+  @override
+  bool shouldRepaint(_RingPainter old) => old.f != f;
+}
+
+/// A very small drawn planner (no photo): a page, three lines and a tick,
+/// in white on a soft circle. Concept: an ICON-SCALE ILLUSTRATION says
+/// "plan" without the noise or the stock-photo look of a picture.
+class PlannerMark extends StatelessWidget {
+  const PlannerMark({super.key});
+
+  @override
+  Widget build(BuildContext context) => Container(
+        decoration: const BoxDecoration(shape: BoxShape.circle, color: Color(0x2EFFFFFF)),
+        alignment: Alignment.center,
+        child: CustomPaint(size: const Size(30, 34), painter: _PlannerPainter()),
+      );
+}
+
+class _PlannerPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size s) {
+    final p = Paint()
+      ..color = Colors.white
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.2
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(1, 3, s.width - 2, s.height - 4), const Radius.circular(4)), p);
+    for (final x in [s.width * .33, s.width * .67]) {
+      canvas.drawLine(Offset(x, 0), Offset(x, 6), p);
+    }
+    for (final y in [.42, .6, .78]) {
+      canvas.drawLine(Offset(s.width * .26, s.height * y), Offset(s.width * (y == .42 ? .5 : .74), s.height * y), p);
+    }
+    final tick = Path()
+      ..moveTo(s.width * .58, s.height * .42)
+      ..lineTo(s.width * .66, s.height * .49)
+      ..lineTo(s.width * .8, s.height * .34);
+    canvas.drawPath(tick, p);
+  }
+
+  @override
+  bool shouldRepaint(_PlannerPainter old) => false;
+}

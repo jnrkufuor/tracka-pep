@@ -531,7 +531,9 @@ class _HomeCards {
     final p = h.progress;
     switch (card) {
       case HomeCard.trial: {
-        return CountdownCard(c: p!.countdown!);
+        // Round 3 (owner's pick, Trial C): the compact aura card with a ring.
+        final c = p!.countdown!;
+        return TrialCard(title: c.title, date: c.date, daysLeft: c.daysLeft, onTap: () => showCountdownSheet(context));
       }
       case HomeCard.game: {
         return _NextGameHero(game: myGame!, label: 'YOUR NEXT GAME');

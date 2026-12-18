@@ -192,6 +192,10 @@ The same SVGs work in the Flutter app (`flutter_svg`) and in slides.
 - Purple is only ever Pep, and a purple icon is always his eye. Other
   icons that used to be violet (vision, spot, the "Looking around"
   module, magenta challenges) have their own colours now.
+- Major cards use the compact challenge form (`AuraCard`): the trial is
+  `TrialCard` (apricot, a ring filling over the last three weeks with the
+  real days left); Pep home's focus is an `AuraCard` in Pep's violet with
+  the small drawn `PlannerMark`, no photo (owner's picks, Round 13).
 - A trial is football too: it shows on its day, in Coming up (even when
   it's after this week), as a calendar dot, and saving it says so.
 - Coming up lists real things only; with nothing, a compact `EmptyState`.
