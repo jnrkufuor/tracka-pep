@@ -35,6 +35,9 @@ jobs:
       - run: ./tool/ci_mirrors.sh
       # Recording build only (never shipped): plain http to the runner.
       - run: perl -pi -e 's|<application|<application android:usesCleartextTraffic="true"|' android/app/src/main/AndroidManifest.xml
+      # The emulator has no real GPU; Flutter's newer renderer (Impeller) draws
+      # nothing on its software GL. Recording build only: use Skia instead.
+      - run: perl -0pi -e 's|(<activity[^>]*>)|$1\n            <meta-data android:name="io.flutter.embedding.android.EnableImpeller" android:value="false"/>|' android/app/src/main/AndroidManifest.xml && grep -n EnableImpeller android/app/src/main/AndroidManifest.xml
       - name: Build the emulator APK
         run: |
           for i in 1 2 3; do
@@ -81,4 +84,4 @@ jobs:
           git add . && git commit -qm "Splash recording of ${GITHUB_SHA::7}"
           git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" splash-recording
       - if: always()
-        run: cat /tmp/startup.log || true
+        run: cat /tmp/startup.log; tail -120 /tmp/rec/logcat.txt || true

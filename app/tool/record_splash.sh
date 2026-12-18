@@ -51,4 +51,5 @@ take 2-slow 16
 adb shell settings put global animator_duration_scale 0
 take 3-still 7
 adb shell settings put global animator_duration_scale 1
+adb logcat -d -s flutter:V AndroidRuntime:E ActivityTaskManager:I > "$OUT/logcat.txt" 2>&1 || true
 ls -la "$OUT"
