@@ -391,6 +391,9 @@ HomePlan resolveHome(HomeFacts f) {
   String? primary;
   String? why;
   if (f.hurt) return _finish(f, c, lay, candidates, starters, null, safety: true, why: 'safety');
+  // Explore has no top card at all (it opens on Pitchside, Stage 7f): the
+  // ladder is for the goals that have a priority.
+  if (c.primaryOrder.isEmpty) return _finish(f, c, lay, candidates, starters, null);
   final trialToday = f.trialDate != null && f.today != null && _day(f.trialDate!) == _day(f.today!);
   final trialSoon = f.trialDate != null && f.today != null && !trialToday && _trialAhead(f) && _day(f.trialDate!).difference(_day(f.today!)).inDays <= 2;
   for (final (rung, k, on) in [
@@ -408,6 +411,13 @@ HomePlan resolveHome(HomeFacts f) {
       why = rung;
       break;
     }
+  }
+  // Today's session: where the goal leads with the focus (Steady), the
+  // focus card carries today's session (Stage 7f), so it takes the slot.
+  if (primary == HomeCard.session) {
+    final fi = c.primaryOrder.indexOf(HomeCard.focus);
+    final si = c.primaryOrder.indexOf(HomeCard.session);
+    if (fi >= 0 && (si < 0 || fi < si) && real(HomeCard.focus)) primary = HomeCard.focus;
   }
   if (primary != null) return _finish(f, c, lay, candidates, starters, primary, why: why);
 

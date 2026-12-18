@@ -22,7 +22,9 @@ HomeFacts _full(String goal, {bool minor = false, Map<String, bool> perms = cons
       hasSession: true,
       hasFocus: true,
       hasFeedback: true,
-      newReview: true,
+      // Stage 7g: a review that's already been read. A NEW one is a rung of
+      // the priority ladder and would lead for every goal (tested below).
+      newReview: false,
       measurements: 3,
       videos: 4,
       portfolio: 2,
@@ -466,7 +468,7 @@ void main() {
 
   // Stage 7g: one priority ladder for every goal.
   group('priority ladder', () {
-    const goals = ['discover', 'improve', 'school', 'play', 'looking', 'fun'];
+    const goals = ['discover', 'improve', 'school', 'play', 'fun'];
     HomeFacts busy(String g, {bool match = false, bool team = false, bool session = false, bool soon = false, bool review = false, bool hurt = false, DateTime? trial, bool gameToday = false}) => HomeFacts(
           goal: g,
           today: _today,
@@ -525,6 +527,22 @@ void main() {
         layout: const HomeLayout(hidden: [HomeCard.team]),
       );
       expect(resolveHome(hidden).primary, isNot(HomeCard.team));
+    });
+
+    test('a new review beats the goal\'s own priority', () {
+      for (final g in ['fun', 'academy', 'standout', 'better']) {
+        final f = _full(g);
+        final withNew = HomeFacts(
+          goal: g, today: _today, hasGame: f.hasGame, hasNearby: f.hasNearby, hasSession: f.hasSession, hasFocus: f.hasFocus, //
+          hasFeedback: true, newReview: true, measurements: 3, videos: 4, hasChallenge: true, hasCommunity: true,
+        );
+        expect(resolveHome(withNew).primary, HomeCard.feedback, reason: g);
+      }
+    });
+
+    test('Explore keeps no top card: it opens on Pitchside (safety still shows)', () {
+      expect(resolveHome(busy('looking', match: true, review: true)).primary, isNull);
+      expect(resolveHome(busy('looking', hurt: true)).safety, isTrue);
     });
 
     test('nothing scheduled: the goal decides, as before', () {
