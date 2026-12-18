@@ -41,7 +41,7 @@ add_plist NSCameraUsageDescription "Record a clip or a drill for Pep to coach yo
 add_plist NSMicrophoneUsageDescription "Video recordings include sound."
 perl -0pi -e 's|(<key>CFBundleDisplayName</key>\s*<string>)[^<]*|${1}Tracka|' "$P"
 
-echo "▶ Icons and web shell"
+echo "▶ Icons, launch screen (black + the mark) and web shell"
 cp -R platform_overlay/. .
 # iOS icons: resize the 1024 px master into every size Xcode's icon set asks for.
 ICONS=ios/Runner/Assets.xcassets/AppIcon.appiconset
@@ -52,6 +52,8 @@ if [ -d "$ICONS" ] && command -v convert >/dev/null; then
   done
 fi
 perl -pi -e 's|<title>[^<]*</title>|<title>Tracka</title>|; s|content="#[0-9A-Fa-f]{6}"|content="#0A0B09"|g' web/index.html
+# Black while the web app loads (the splash, Tracka Midnight, starts on black).
+grep -q 'background:#000' web/index.html || perl -pi -e 's|</head>|  <style>html,body{background:#000}</style>\n</head>|' web/index.html
 [ -f web/manifest.json ] && perl -pi -e 's/"name": "[^"]*"/"name": "Tracka"/; s/"short_name": "[^"]*"/"short_name": "Tracka"/; s/"background_color": "[^"]*"/"background_color": "#0A0B09"/; s/"theme_color": "[^"]*"/"theme_color": "#E5FF00"/' web/manifest.json
 
 flutter pub get

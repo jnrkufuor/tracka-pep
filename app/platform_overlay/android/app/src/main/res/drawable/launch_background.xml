@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Before Android 12: black, with the still lime mark in the middle (Midnight). -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+  <item android:drawable="@android:color/black"/>
+  <item android:gravity="center" android:width="92dp" android:height="97.47dp" android:drawable="@drawable/launch_mark"/>
+</layer-list>
