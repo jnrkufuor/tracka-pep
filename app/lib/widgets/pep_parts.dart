@@ -215,7 +215,7 @@ class _ChartPainter extends CustomPainter {
   }
 
   TextPainter _label(String t, {double size = 10.5, Color colour = Tk.muted}) =>
-      TextPainter(text: TextSpan(text: t, style: TextStyle(fontSize: size, color: colour)), textDirection: TextDirection.ltr)..layout();
+      TextPainter(text: TextSpan(text: t, style: TextStyle(fontFamily: TType.text, fontSize: size, color: colour)), textDirection: TextDirection.ltr)..layout();
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -514,9 +514,10 @@ class DayItemCard extends StatelessWidget {
     final meta = [if (item.time != null) item.time!, if (item.durationMin != null && item.durationMin! > 0) '${item.durationMin} min'].join(' · ');
     switch (kind) {
       case 'pep':
-        final trains = item.focus.isEmpty
-            ? (item.mode == 'light' ? 'Light: keeps you fresh' : 'Ball work')
-            : 'Trains ${item.focus.first.name.toLowerCase()}';
+        // What it trains, only when the server says (never a guess).
+        final String? trains = item.focus.isNotEmpty
+            ? 'Trains ${item.focus.first.name.toLowerCase()}'
+            : (item.mode == 'light' ? 'Light: keeps you fresh' : null);
         if (big) {
           final today = day.isToday;
           return PhotoSessionCard(
@@ -529,7 +530,7 @@ class DayItemCard extends StatelessWidget {
             onTap: onOpen,
           );
         }
-        return _Row(colour: Tk.green, icon: 'cone', eyebrow: _when, title: item.title, sub: [meta, trains].where((x) => x.isNotEmpty).join(' · '), onTap: onOpen);
+        return _Row(colour: Tk.green, icon: 'cone', eyebrow: _when, title: item.title, sub: [meta, if (trains != null) trains].where((x) => x.isNotEmpty).join(' · '), onTap: onOpen);
       case 'test':
         return _Row(colour: Tk.green, icon: 'target', eyebrow: '$_when · Pep test', title: item.title, sub: 'A few minutes, filmed', onTap: onOpen);
       case 'match' || 'game':

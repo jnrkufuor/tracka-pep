@@ -427,8 +427,10 @@ class _FeedbackState extends State<ReviewsScreen> {
         onTap: () => go(VideoScreen(videoId: v.id)),
         onTime: (t) => go(VideoScreen(videoId: v.id, startAt: t)),
       ),
-      if (r != null) PepLine(r.text.isNotEmpty ? r.text : r.title),
-      if (r == null && latest == null) const Skeleton(height: 120),
+      if (r != null)
+        PepLine(r.text.isNotEmpty ? r.text : r.title)
+      else if (v.reviewNote != null)
+        PepLine(v.reviewNote!),
       // Not enough in this clip to say much: say so, never guess.
       if (r != null && moments.isEmpty)
         const Text("Not enough in this clip for Pep to point at moments. He'll look again in your next one before changing anything in your plan.", style: TextStyle(fontSize: 13.5, height: 1.45, color: Tk.muted)),

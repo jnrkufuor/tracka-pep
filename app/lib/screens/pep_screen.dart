@@ -663,13 +663,13 @@ class _NumbersScreenState extends State<NumbersScreen> {
               Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
                 Text(lead.show(lead.latest), style: TType.stat.copyWith(fontSize: 48, color: Tk.ink)),
                 const SizedBox(width: 8),
-                Flexible(child: Text(lead.unit.isEmpty ? lead.label.toLowerCase() : '${lead.unit} · ${lead.label.toLowerCase()}', style: const TextStyle(fontSize: 13, color: Tk.muted))),
+                if (lead.unit.isNotEmpty) Flexible(child: Text(lead.unit, style: const TextStyle(fontSize: 14, color: Tk.muted))),
               ]),
               const SizedBox(height: 6),
               Text(
                 one
-                    ? 'Your starting point · ${fmt.format(lead.results.first.date)} · ${lead.conditionsLabel.toLowerCase()}'
-                    : '${changeWords(lead)} · ${lead.results.length} comparable results · ${lead.conditionsLabel.toLowerCase()}',
+                    ? 'Your starting point · ${fmt.format(lead.results.first.date)} · ${lead.conditionsLabel}'
+                    : '${changeWords(lead)} · ${lead.results.length} comparable results · ${lead.conditionsLabel}',
                 style: const TextStyle(fontSize: 13, height: 1.4, color: Tk.inkSoft),
               ),
               if (lead.results.length >= 3) ...[
