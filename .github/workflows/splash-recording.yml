@@ -49,9 +49,12 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - name: Record
+        continue-on-error: true
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 34
+          api-level: 31
+          ram-size: 4096M
+          cores: 4
           arch: x86_64
           target: google_apis
           profile: pixel_6
@@ -63,9 +66,10 @@ jobs:
         run: |
           cd /tmp/rec
           for f in 1-fast 2-slow 3-still; do
+            [ -f $f.mp4 ] || continue
             ffmpeg -loglevel error -y -i $f.mp4 -vf "scale=540:-2,fps=60,format=yuv420p" -c:v libx264 -preset veryfast -crf 18 -an $f.n.mp4
           done
-          printf "file '%s'\n" 1-fast.n.mp4 2-slow.n.mp4 3-still.n.mp4 > list.txt
+          ls *.n.mp4 | sed "s/.*/file '&'/" > list.txt
           ffmpeg -loglevel error -y -f concat -safe 0 -i list.txt -c copy splash-recording.mp4
           ls -la
       - name: Save to the splash-recording branch

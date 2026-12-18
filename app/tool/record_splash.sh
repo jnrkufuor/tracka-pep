@@ -7,7 +7,7 @@
 #   3. still   the phone's "remove animations" on → a still mark and ring
 # Each start is a cold start (app killed first), so the phone's own launch
 # screen hands over to Flutter's first frame on camera.
-set -euo pipefail
+set -uo pipefail
 PKG=app.tracka.tracka
 APK=$1
 OUT=${2:-recordings}
