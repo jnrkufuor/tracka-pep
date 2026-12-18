@@ -974,9 +974,10 @@ class _HomeCards {
         return (wide) => VisualTile(
               wide: wide,
               compact: !wide,
-              icon: 'flag',
-              colour: VisualTile.dates,
-              eyebrow: 'Countdown',
+              // The trial's own icon and colour, everywhere (Kinds).
+              icon: Kinds.icon('trial'),
+              colour: Kinds.trial,
+              eyebrow: 'Your trial',
               title: c.title,
               sub: '',
               tag: c.daysLeft == 0 ? 'Today' : (c.daysLeft == 1 ? '1 day' : '${c.daysLeft} days'),
@@ -1096,9 +1097,9 @@ class _HomeCards {
         final c = p?.countdown;
         // Trial-ready with no date yet: make adding one easy to find.
         if (c == null) {
-          return (icon: 'flag', colour: Tk.gold, title: 'Add your trial date', sub: 'Pep plans your preparation around it', go: () => showCountdownSheet(context));
+          return (icon: Kinds.icon('trial'), colour: Kinds.trial, title: 'Add your trial date', sub: 'Pep plans your preparation around it', go: () => showCountdownSheet(context));
         }
-        return (icon: 'flag', colour: Tk.gold, title: c.title, sub: c.daysLeft == 0 ? "It's today" : '${c.daysLeft} days to go', go: () => showCountdownSheet(context));
+        return (icon: Kinds.icon('trial'), colour: Kinds.trial, title: c.title, sub: c.daysLeft == 0 ? "It's today" : '${c.daysLeft} days to go', go: () => showCountdownSheet(context));
       }
       case HomeCard.team: {
         final t = s.week == null ? null : nextTeam(s.week!);

@@ -454,7 +454,7 @@ class _PepScreenState extends State<PepScreen> {
       Column(children: [
         Text('PEP', style: TType.eyebrow.copyWith(color: Tk.pep)),
         const SizedBox(height: 6),
-        Text("Hi, I'm Pep", textAlign: TextAlign.center, style: Theme.of(context).textTheme.headlineLarge),
+        Text("Hey, I'm Pep", textAlign: TextAlign.center, style: Theme.of(context).textTheme.headlineLarge),
         const SizedBox(height: 6),
         // Round 3 (owner): plain, natural words, like a person.
         const Text(
