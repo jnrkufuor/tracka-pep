@@ -963,7 +963,6 @@ class HealthScreen extends StatelessWidget {
                   iconColor: e.key == plan ? context.accent.main : Tk.grey,
                   title: e.value.$1,
                   sub: e.value.$2,
-                  trailing: e.key == plan ? TIcon('check', size: 16, color: context.accent.main) : null,
                   onTap: e.key == plan ? null : () => set(e.key),
                 ),
               ),

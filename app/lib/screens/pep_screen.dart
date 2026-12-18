@@ -214,7 +214,7 @@ class _PepScreenState extends State<PepScreen> {
       // Owner (Stage 7g): the words matter here, not the photo. Blurred under
       // Pep's tint, thinner, no extra line.
       'better' when (f?.focus.isNotEmpty ?? false) => PhotoActivityCard(
-          height: 112,
+          height: 132,
           tint: Tk.pep,
           photo: Modules.photoFor(f!.focus.first.name),
           eyebrow: "This week's focus",

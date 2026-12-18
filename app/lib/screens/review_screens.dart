@@ -436,7 +436,7 @@ class _FeedbackState extends State<ReviewsScreen> {
       // last few as the app's small cards, and See all for every one.
       BLab('Past reviews', link: 'See all', onLink: () => go(const AllReviewsScreen())),
       if (earlier.isEmpty)
-        const DayCard(icon: 'pep', colour: Tk.pep, eyebrow: 'Past reviews', title: 'Only this one so far', sub: 'Every review Pep writes is kept here')
+        const DayCard(icon: 'pep', colour: Tk.pep, eyebrow: 'Earlier', title: 'Only this one so far', sub: 'Every review Pep writes is kept here')
       else
         for (final e in earlier.take(3)) _PastReview(video: e, onTap: () => go(VideoScreen(videoId: e.id))),
       Panel(

@@ -91,7 +91,7 @@ class PhotoActivityCard extends StatelessWidget {
               else ...[
                 // Blurred once, not every frame: no parallax under a blur.
                 ImageFiltered(imageFilter: ImageFilter.blur(sigmaX: 22, sigmaY: 22, tileMode: TileMode.decal), child: fallback),
-                ColoredBox(color: Color.lerp(Tk.bg, tint!, 0.55)!.withValues(alpha: 0.78)),
+                ColoredBox(color: Color.lerp(Tk.bg, tint!, 0.5)!.withValues(alpha: 0.86)),
               ],
               // A 25% veil (Stage 7b) so the photo still brings the life, and a soft
               // shade rising from the bottom behind the words only, so white
@@ -118,7 +118,8 @@ class PhotoActivityCard extends StatelessWidget {
                     child: Column(mainAxisAlignment: MainAxisAlignment.end, crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Flexible(
                         child: Text(title,
-                            maxLines: height < 140 ? 1 : 2,
+                            // Text-led (tinted) cards are about the words: two lines.
+                            maxLines: height < 140 && tint == null ? 1 : 2,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(fontFamily: TType.display, fontSize: 21, height: 1.08, fontWeight: FontWeight.w600, color: Colors.white, shadows: _shadow)),
                       ),

@@ -72,7 +72,8 @@ class BLab extends StatelessWidget {
     final row = Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
       // Canvas .v-sec: a white Clash title; a lime link on the right that opens the page.
       Expanded(child: Text(text, style: const TextStyle(fontFamily: TType.display, fontSize: 18, fontWeight: FontWeight.w600, color: Tk.ink))),
-      if (note != null) Flexible(child: Text(note!, textAlign: TextAlign.right, style: bNote)),
+      // The note sits at the right edge, however short it is.
+      if (note != null) Flexible(child: Align(alignment: Alignment.centerRight, child: Text(note!, textAlign: TextAlign.right, style: bNote))),
       if (link != null) SeeAll(link!, onTap: onLink ?? () {}),
     ]);
     return Padding(
