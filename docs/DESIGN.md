@@ -181,6 +181,26 @@ circle, kicking "7" body, ball) traced from the original PNG. Outputs in
 
 The same SVGs work in the Flutter app (`flutter_svg`) and in slides.
 
+## Splash: Tracka Midnight, Living Neon (Stage 7i)
+
+Approved design. Pure black; the Tracka mark (the brand SVG, unchanged)
+perfectly still in the centre, 184/720 of the phone's width (at most 128);
+light moving inside it; a small ring at 90.28% of the height (above the
+gesture bar). No words, zoom, bounce or glow.
+
+- **Motion**: the design's maths (`widgets/midnight.dart`, ported from the
+  reference renderer). Lime, then three radial glows (#8BE500, #BDFF00,
+  #FAFF81) whose centres move on cos/sin of one four-second phase, all
+  clipped to the mark. It loops without a seam.
+- **Ring**: track #282E09, lime arc; it means "waiting", never a percentage.
+- **Never waits for itself**: the app leaves the splash the moment
+  `AppState.stage` moves on, even mid-loop. No minimum time.
+- **Native launch** (Android): black with the same still mark, same size
+  and place, so the hand-over to Flutter doesn't jump. Android 12+ shows it
+  through its own splash API (no icon circle).
+- **Reduce motion**: still mark, still ring, "Loading Tracka" for screen
+  readers. Backgrounded: no frames.
+
 ## Touchline: Tracka's icons (Stage 7h)
 
 Touchline is the one icon language for Tracka, now and for every future

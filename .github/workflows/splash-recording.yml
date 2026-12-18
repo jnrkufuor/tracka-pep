@@ -1,0 +1,80 @@
+# A real-time recording of the splash on an Android emulator, for review.
+#
+# Builds a release APK for the emulator (x86_64) that talks to a pretend API
+# on the runner (app/tool/startup_server.py), then records three cold starts
+# with the emulator's own screen recorder (app/tool/record_splash.sh): fast,
+# slow-then-failing, and with animations removed. The videos are joined and
+# saved to the `splash-recording` branch. Run it by hand, or push to the
+# splash branch.
+name: Splash recording
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [midnight-splash]
+    paths: ["app/lib/screens/splash_screen.dart", "app/lib/widgets/midnight.dart", "app/platform_overlay/**", "app/tool/record_splash.sh", ".github/workflows/splash-recording.yml"]
+
+permissions:
+  contents: write
+
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "21" }
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable, cache: true }
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: ./tool/setup_platforms.sh
+      - run: ./tool/ci_mirrors.sh
+      # Recording build only (never shipped): plain http to the runner.
+      - run: perl -pi -e 's|<application|<application android:usesCleartextTraffic="true"|' android/app/src/main/AndroidManifest.xml
+      - name: Build the emulator APK
+        run: |
+          for i in 1 2 3; do
+            flutter build apk --release --target-platform android-x64 --dart-define=PEP_API_URL=http://10.0.2.2:8080 && exit 0
+            sleep $((i * 45))
+          done
+          exit 1
+      - run: nohup python3 tool/startup_server.py > /tmp/startup.log 2>&1 &
+      - name: Enable KVM
+        working-directory: .
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Record
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          disable-animations: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          working-directory: app
+          script: ./tool/record_splash.sh build/app/outputs/flutter-apk/app-release.apk /tmp/rec
+      - name: Join the three starts
+        run: |
+          cd /tmp/rec
+          for f in 1-fast 2-slow 3-still; do
+            ffmpeg -loglevel error -y -i $f.mp4 -vf "scale=540:-2,fps=60,format=yuv420p" -c:v libx264 -preset veryfast -crf 18 -an $f.n.mp4
+          done
+          printf "file '%s'\n" 1-fast.n.mp4 2-slow.n.mp4 3-still.n.mp4 > list.txt
+          ffmpeg -loglevel error -y -f concat -safe 0 -i list.txt -c copy splash-recording.mp4
+          ls -la
+      - name: Save to the splash-recording branch
+        run: |
+          mkdir -p /tmp/out && cp /tmp/rec/*.mp4 /tmp/out/ && cd /tmp/out
+          git init -q -b splash-recording
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add . && git commit -qm "Splash recording of ${GITHUB_SHA::7}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" splash-recording
+      - if: always()
+        run: cat /tmp/startup.log || true

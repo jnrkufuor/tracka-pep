@@ -820,3 +820,16 @@ Exercises added as features were built. Each one points at real code.
    then calls `AppState.scheduleEdited()` so every open page reloads. Only
    skills Pep has drills for are offered, so a choice always becomes real
    training, and "Let Pep choose" (an empty list) hands it back.
+
+80. The splash's light moves on four-second loops forever, yet nobody can
+   see where one loop ends. And a fast phone may see only a few frames of it.
+   Why is that fine, and how is it cheap?
+   *Answer:* Every moving value is cos/sin of `a = 2πp` (or of 2a, 3a), so
+   when `p` wraps from 1 back to 0 every value is exactly where it started:
+   a *periodic* function has no seam. The splash never decides when to leave
+   (the app's startup does), so an animation can't hold the player back.
+   It's cheap because the painters listen to the controller directly
+   (`CustomPainter(repaint: animation)`): no widget rebuilds, no layout, only
+   a repaint inside a `RepaintBoundary`, and the logo's outline is parsed
+   once. Clipping to the logo instead of masking a layer saves an offscreen
+   buffer per frame, which low-end Android phones feel most.
