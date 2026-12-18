@@ -71,9 +71,14 @@ void main() {
         expect(door('Feedback').colour, VisualTile.feedback);
         expect(door('Feedback').status, TileStatus.fresh);
         expect(door('Progress').colour, VisualTile.progress);
-        // The focus is the compact aura card (round 13, Focus B), not Home's big hero.
-        expect(find.byType(AuraCard), findsWidgets);
-        expect(find.byType(PlannerMark), findsOneWidget);
+        // Steady's focus is the compact aura card (round 13, Focus B); the
+        // other goals' next step stays a compact photo card. Never Home's hero.
+        if (g == 'better') {
+          expect(find.byType(AuraCard), findsWidgets);
+          expect(find.byType(PlannerMark), findsOneWidget);
+        } else {
+          expect(find.byType(PhotoActivityCard), findsOneWidget);
+        }
         expect(find.byType(TodayHero), findsNothing);
         await _done(tester, s);
       });
