@@ -343,7 +343,14 @@ class IconTile extends StatelessWidget {
 /// the label stays readable on any picture. It costs GPU time, so keep glass
 /// to small pieces, never a whole screen of it (the tab bar is the exception).
 class Glass extends StatelessWidget {
-  const Glass({super.key, required this.child, this.radius = 999, this.padding = EdgeInsets.zero, this.strong = false, this.dark = false});
+  const Glass({super.key, required this.child, this.radius = 999, this.padding = EdgeInsets.zero, this.strong = false, this.dark = false, this.clear = false});
+
+  /// Stage 7g: clear glass for a control floating over busy content (the
+  /// Pitchside search button). Barely tinted, a slightly stronger blur so the
+  /// colours behind show through softly, a faint dark base for contrast,
+  /// and a thin bright rim only along the top edge: polished glass, not
+  /// frosted plastic.
+  final bool clear;
 
   final Widget child;
   final double radius;
@@ -368,7 +375,38 @@ class Glass extends StatelessWidget {
   // TileMode.clamp repeats the edge pixel instead, so nothing can appear
   // mirrored (handbook ch. 9, workbook 61 and 67).
   @override
-  Widget build(BuildContext context) => frosted(Padding(padding: padding, child: child), radius: radius, strong: strong, dark: dark);
+  Widget build(BuildContext context) => clear ? clearGlass(Padding(padding: padding, child: child), radius: radius) : frosted(Padding(padding: padding, child: child), radius: radius, strong: strong, dark: dark);
+
+  /// The clear look ([clear]).
+  static Widget clearGlass(Widget child, {double radius = 999}) => ClipRRect(
+        borderRadius: BorderRadius.circular(radius),
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 9, sigmaY: 9, tileMode: TileMode.clamp),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(radius),
+              // Neutral, mostly see-through: a whisper of light at the top,
+              // a little shade at the bottom so the white icon reads on
+              // light pictures too.
+              gradient: const LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Color(0x1FFFFFFF), Color(0x0DFFFFFF), Color(0x33000000)],
+                stops: [0, .45, 1],
+              ),
+            ),
+            child: DecoratedBox(
+              // The rim: bright along the top, fading out round the sides.
+              position: DecorationPosition.foreground,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(radius),
+                border: const GradientBoxBorderLite(),
+              ),
+              child: child,
+            ),
+          ),
+        ),
+      );
 
   /// The frosted look, for anything that needs it (Glass, the goal pill).
   static Widget frosted(Widget child, {double radius = 999, bool strong = false, bool dark = false}) => ClipRRect(
@@ -2612,4 +2650,44 @@ class WideCardButton extends StatelessWidget {
           ]),
         ),
       );
+}
+
+
+/// A hairline rim that's brightest at the top and fades round the sides
+/// (Stage 7g, clear glass). Flutter's [Border] is one colour all round, so
+/// this paints the rounded outline with a vertical gradient instead.
+class GradientBoxBorderLite extends BoxBorder {
+  const GradientBoxBorderLite({this.width = .8});
+
+  final double width;
+
+  @override
+  BorderSide get top => BorderSide.none;
+  @override
+  BorderSide get bottom => BorderSide.none;
+  @override
+  bool get isUniform => true;
+  @override
+  EdgeInsetsGeometry get dimensions => EdgeInsets.all(width);
+  @override
+  ShapeBorder scale(double t) => GradientBoxBorderLite(width: width * t);
+
+  @override
+  void paint(Canvas canvas, Rect rect, {TextDirection? textDirection, BoxShape shape = BoxShape.rectangle, BorderRadius? borderRadius}) {
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = width
+      ..shader = const LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [Color(0x66FFFFFF), Color(0x14FFFFFF), Color(0x0AFFFFFF)],
+        stops: [0, .5, 1],
+      ).createShader(rect);
+    final r = rect.deflate(width / 2);
+    if (shape == BoxShape.circle) {
+      canvas.drawCircle(r.center, r.shortestSide / 2, paint);
+    } else {
+      canvas.drawRRect((borderRadius ?? BorderRadius.zero).toRRect(r), paint);
+    }
+  }
 }

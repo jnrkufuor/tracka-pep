@@ -176,7 +176,9 @@ class _PitchsideScreenState extends State<PitchsideScreen> {
               child: const SizedBox(
                 width: 58,
                 height: 58,
-                child: Glass(strong: true, child: Center(child: TIcon('search', size: 22, color: Colors.white, stroke: 4.5))),
+                // Stage 7g: clear glass (not the white frost): the page's
+                // colours show through, a thin bright rim on top.
+                child: Glass(clear: true, child: Center(child: TIcon('search', size: 22, color: Colors.white, stroke: 4.5))),
               ),
             ),
           ),

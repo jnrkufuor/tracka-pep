@@ -72,6 +72,58 @@ down describe the first version and apply only to the Lab (staff console).
   colour) and the card colour (warm, same as app, or any main colour;
   `CardLook`). The card's colour also shows to people with its link.
 
+## Interaction conventions (Stage 7g)
+
+Every screen inherits these. A screen overrides one only for a usability
+reason written next to the code (and listed here).
+
+- **Navigation and back** (`screens/shell.dart`): detail pages are pushed
+  on the app's navigator, above the tabs, so back closes them and you're
+  where you were, scroll included. Sheets and dialogs are routes too, so
+  back closes them first. Back on a main tab goes to the main tab you came
+  from, then the landing tab, then "Press back again to close". Each main
+  tab keeps its scroll and state (IndexedStack). `popUntil(isFirst)` only
+  after finishing a flow (an upload, a goal change, signing in), never as
+  a way back. A link or notification that opens a page directly has no
+  previous page: back from it lands on the landing tab.
+- **Tabs** (`widgets/swipe_tabs.dart`, `SwipeTabs`): every set of peer tabs.
+  Tap or swipe; the page follows your finger, the indicator moves with it,
+  a swipe can be reversed mid-way. Visited tabs stay alive (state and
+  scroll kept), the next tab is prepared, nothing heavy is preloaded. A
+  swipe past the first or last tab moves to the next main tab. Inner
+  sideways lists win the drag first. *Exception:* sign in's Phone/Email
+  switch stays tap only: it switches a form's fields, and a half-swiped
+  form is confusing.
+- **Motion** (`theme/motion.dart`): durations and curves come from
+  `Motion` (tap 120 ms, component 250, screen 340, spatial 450; `arrive`,
+  `change`, `leave`), springs from `MotionSprings`. Gestures move things
+  directly (no delay before the finger takes over); animations never
+  block a tap. `Motion.of(context, d)` and `Motion.reduced` respect
+  reduced motion: the change happens at once.
+- **Touch** (`Pressable`): anything tappable shrinks to 97% while held;
+  `Haptic` ticks on selection only when Vibrate on tap is on (off by
+  default). Touch targets are at least 44 × 44.
+- **Overlays** (`showEditSheet`): sheets slide up, close by dragging down,
+  tapping outside or back. One sheet at a time.
+- **Materials**: dark smoked `Glass(dark)` for page buttons, `Glass(strong)`
+  for buttons on photos, `Glass(clear)` only for the Pitchside search
+  button; the tab bar is the only large glass. Gradients are opaque mixes
+  of the card and a colour (see-through colours fading to the card go
+  grey); glows ease out over many steps, no hard stops. Cards don't cast
+  shadows; depth comes from the surface colour.
+- **Accessibility**: text and icons keep 4.5:1 contrast on their surface
+  (white on card colours: `CardLook` caps luminance); every control has a
+  semantics label; reduced motion as above.
+- **Performance**: lazy lists and pages (builders), `RepaintBoundary` on
+  animating parts, `const` widgets, keep-alive instead of reloading, blur
+  only on small pieces, videos play only when in view.
+- **Home priority** (`state/relevance.dart`, `resolveHome`): one item at
+  the top, picked by one ladder for every goal: safety → match today →
+  trial today → team training today → a match or trial in the next two
+  days → today's Pep session → a new review → the goal's own priority →
+  a next action. Only things the player scheduled; done items drop out.
+  Whatever is on top is not repeated below it.
+
 
 **Brief:** YesBut's design language, turned to *night-match* mode. A darker,
 sportier Tracka, still with the neon.

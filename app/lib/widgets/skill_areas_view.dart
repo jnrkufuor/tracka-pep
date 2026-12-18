@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../api/models.dart';
 import '../theme/theme.dart';
 import 'board.dart';
+import 'swipe_tabs.dart';
 import 'ds.dart';
 
 /// Me › Growth: "What scouts look for", group by group (canvas: Me, and the
@@ -150,6 +151,26 @@ class SkillScreen extends StatefulWidget {
   /// The five levels, lowest first: Pep's bands (theme/tokens.dart, [Band]).
   static const levels = [Band.below, Band.average, Band.above, Band.strong, Band.standout];
 
+  /// The corner glow as a gradient: [glow] strength at the corner, easing
+  /// out to the plain card (smoothstep, squared, so the edge has no visible
+  /// boundary). Opaque at every step.
+  static RadialGradient glowGradient(Color colour, int level) {
+    final peak = glow(level) * 1.15;
+    const n = 9;
+    final stops = [for (var i = 0; i < n; i++) i / (n - 1)];
+    double ease(double t) {
+      final s = t * t * (3 - 2 * t); // smoothstep
+      return (1 - s) * (1 - s);
+    }
+
+    return RadialGradient(
+      center: const Alignment(1.05, -1.05),
+      radius: 1.45,
+      colors: [for (final t in stops) Color.lerp(Tk.card, colour, peak * ease(t))!],
+      stops: stops,
+    );
+  }
+
   /// How strong the corner glow is at each level (Low … Standout): one
   /// colour family, brighter as you go up.
   static double glow(int level) => const [.16, .24, .32, .40, .48][level.clamp(0, 4)];
@@ -216,7 +237,7 @@ class _SkillScreenState extends State<SkillScreen> {
       'how': 'How Pep checks',
     };
     final open = tabs.containsKey(tab) ? tab : tabs.keys.first;
-    final body = switch (open) {
+    String body(String open) => switch (open) {
       'what' => item.what!,
       'why' => item.why!,
       _ => item.state == 'coming_later' || item.state == 'cant_see'
@@ -241,9 +262,19 @@ class _SkillScreenState extends State<SkillScreen> {
         ]),
         Text(item.name, style: Theme.of(context).textTheme.headlineLarge),
         if (item.measured) _ResultCard(item: item, colour: colour, level: level) else _NotYetCard(item: item, onFilm: widget.onFilm),
-        UnderlineTabs<String>(options: tabs, value: open, onChanged: (v) => setState(() => tab = v), scroll: true, line: false),
-        Text(body, style: const TextStyle(fontSize: 15, height: 1.55, color: Tk.inkSoft)),
-        if (open == 'how') const InfoNote(InfoNote.measured),
+        // Stage 7g: swipeable tabs (widgets/swipe_tabs.dart).
+        SwipeTabs<String>(
+          tabs: tabs,
+          initial: open,
+          onChanged: (v) => tab = v,
+          scroll: true,
+          line: false,
+          gap: 16,
+          page: (context, t) => SwipeTabs.stack([
+            Text(body(t), style: const TextStyle(fontSize: 15, height: 1.55, color: Tk.inkSoft)),
+            if (t == 'how') const InfoNote(InfoNote.measured),
+          ], gap: 16),
+        ),
       ],
     );
   }
@@ -285,18 +316,14 @@ class _ResultCard extends StatelessWidget {
         // Round 11 (owner's pick, board "One colour, stronger each level"):
         // a soft glow in the level's colour from the top-right corner, a
         // little stronger at each level, fading into the card. No edge line.
+        // Stage 7g (gradient refinement): the glow fades along an eased
+        // curve over nine steps instead of three hard stops, and every step
+        // is an OPAQUE mix of the card and the colour. A see-through colour
+        // fading to the card passes through grey (the two are blended before
+        // the transparency is applied), which made the muddy ring.
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(28),
-          gradient: RadialGradient(
-            center: Alignment.topRight,
-            radius: 1.3,
-            colors: [
-              colour.withValues(alpha: SkillScreen.glow(level)),
-              colour.withValues(alpha: SkillScreen.glow(level) * .25),
-              Tk.card,
-            ],
-            stops: const [0, .45, .8],
-          ),
+          gradient: SkillScreen.glowGradient(colour, level),
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(crossAxisAlignment: CrossAxisAlignment.center, children: [

@@ -5,6 +5,7 @@ import '../api/models.dart';
 import '../state/app_state.dart';
 import '../theme/theme.dart';
 import '../widgets/board.dart';
+import '../widgets/swipe_tabs.dart';
 import '../widgets/ds.dart';
 import '../widgets/pep.dart';
 import 'home_screen.dart' show openUpload;
@@ -379,36 +380,37 @@ class _ReviewsScreenState extends State<ReviewsScreen> {
         // Stage 7f: three tabs. New until you've opened it; then Reviewed;
         // Saved is the ones you bookmarked on the review.
         if (ready.isNotEmpty) ...[
-          UnderlineTabs<String>(
-            options: {
+          // Stage 7g: swipeable tabs (widgets/swipe_tabs.dart).
+          SwipeTabs<String>(
+            initial: shownTab,
+            onChanged: (t) => tab = t,
+            tabs: {
               'new': fresh.isEmpty ? 'New' : 'New (${fresh.length})',
               'seen': 'Reviewed',
               'saved': 'Saved',
             },
-            value: shownTab,
-            onChanged: (t) => setState(() => tab = t),
-          ),
-          ...switch (shownTab) {
-            'new' => [
-                if (fresh.isEmpty)
-                  const EmptyState(compact: true, tone: StateKind.pep, icon: 'pep', title: "You're up to date", message: "You've opened every review. New ones show here first."),
-                for (final v in fresh) _ReviewRow(v, fresh: true),
-                if (tip != null) ...[
-                  BLab('One thing to try', link: 'All tips', onLink: () => go(const TipsScreen())),
-                  TipCard(tip: tip, showClip: true),
+            page: (context, t) => SwipeTabs.stack(switch (t) {
+              'new' => [
+                  if (fresh.isEmpty)
+                    const EmptyState(compact: true, tone: StateKind.pep, icon: 'pep', title: "You're up to date", message: "You've opened every review. New ones show here first."),
+                  for (final v in fresh) _ReviewRow(v, fresh: true),
+                  if (tip != null) ...[
+                    BLab('One thing to try', link: 'All tips', onLink: () => go(const TipsScreen())),
+                    TipCard(tip: tip, showClip: true),
+                  ],
                 ],
-              ],
-            'seen' => [
-                if (seen.isEmpty)
-                  const EmptyState(compact: true, tone: StateKind.pep, icon: 'clip', title: 'Nothing reviewed yet', message: "Reviews you've opened move here, newest first."),
-                for (final v in seen) _ReviewRow(v),
-              ],
-            _ => [
-                if (saved.isEmpty)
-                  const EmptyState(compact: true, tone: StateKind.pep, icon: 'bookmark', title: 'No saved reviews', message: 'Open a review and tap the bookmark to keep it here.'),
-                for (final v in saved) _ReviewRow(v),
-              ],
-          },
+              'seen' => [
+                  if (seen.isEmpty)
+                    const EmptyState(compact: true, tone: StateKind.pep, icon: 'clip', title: 'Nothing reviewed yet', message: "Reviews you've opened move here, newest first."),
+                  for (final v in seen) _ReviewRow(v),
+                ],
+              _ => [
+                  if (saved.isEmpty)
+                    const EmptyState(compact: true, tone: StateKind.pep, icon: 'bookmark', title: 'No saved reviews', message: 'Open a review and tap the bookmark to keep it here.'),
+                  for (final v in saved) _ReviewRow(v),
+                ],
+            }),
+          ),
         ],
         const InfoNote(InfoNote.pep),
       ],

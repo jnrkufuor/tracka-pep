@@ -729,3 +729,26 @@ Exercises added as features were built. Each one points at real code.
    designed, and the person using the app learns the pattern once. The
    general idea: consistency is a feature, and removing duplicates is how
    you keep it.
+
+72. Stage 7g replaced every `if (tab == …)` with one `SwipeTabs`
+   component. Name three things it does that the old tabs didn't, and the
+   idea behind each.
+   *Answer:* (1) The page follows your finger (a `PageView`): *direct
+   manipulation*, so a swipe can stop or reverse at any moment. (2) The
+   indicator reads the page position every frame, so it moves *with* the
+   gesture, not after it. (3) Visited tabs are kept alive
+   (`AutomaticKeepAliveClientMixin`), so state, loaded data and scroll
+   survive a switch: *state retention* instead of rebuilding. Bonus: the
+   height follows the page, and a swipe past the last tab is passed up as a
+   `TabEdgeSwipe` notification (an *event bubbling* up the widget tree).
+
+73. Home's top card is now chosen by one *priority ladder* (safety → match
+   today → trial today → team training today → a match soon → today's
+   session → a new review → the goal's own priority). Why one ladder for
+   every goal instead of letting each goal decide?
+   *Answer:* Some things matter more than any goal: a match today is the
+   most important thing in a player's football day whether they want to be
+   discovered or just improve. Putting those rungs first, in one pure
+   function (`resolveHome`), makes the rule the same everywhere and easy to
+   test (test/relevance_test.dart › priority ladder). The goal still
+   decides when nothing scheduled is happening.

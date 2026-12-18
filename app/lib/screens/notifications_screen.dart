@@ -5,6 +5,7 @@ import '../api/models.dart';
 import '../state/app_state.dart';
 import '../theme/theme.dart';
 import '../widgets/board.dart';
+import '../widgets/swipe_tabs.dart';
 import '../state/upload_queue.dart';
 import '../widgets/ds.dart';
 import 'guardian_screens.dart';
@@ -87,17 +88,19 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                   child: ListView(padding: const EdgeInsets.fromLTRB(20, 0, 20, 32), children: [
                     Text('Notifications', style: Theme.of(context).textTheme.headlineLarge),
                     const SizedBox(height: 14),
-                    // Round 5: underline tabs, like every other tab switch.
-                    UnderlineTabs<String>(
-                      options: const {'all': 'All', 'pep': 'From Pep', 'activity': 'Activity'},
-                      value: filter,
-                      onChanged: (v) => setState(() => filter = v),
+                    // Stage 7g: swipeable tabs (widgets/swipe_tabs.dart).
+                    SwipeTabs<String>(
+                      tabs: const {'all': 'All', 'pep': 'From Pep', 'activity': 'Activity'},
+                      initial: filter,
+                      onChanged: (v) => filter = v,
+                      gap: 16,
+                      page: (context, f) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                        // Happening now: uploads and clips Pep is watching,
+                        // live, before the notifications (they're activity too).
+                        if (f != 'pep') ..._now(context),
+                        ..._grouped(all.where((n) => f == 'all' || n.group == f).toList()),
+                      ]),
                     ),
-                    const SizedBox(height: 16),
-                    // Happening now: uploads and clips Pep is watching, live,
-                    // before the notifications (they're activity too).
-                    ..._now(context),
-                    ..._grouped(all.where((n) => filter == 'all' || n.group == filter).toList()),
                     // Stage 7f: no quiet-hours banner on the list; it's a
                     // setting (Settings › Notifications), not news.
                   ]),

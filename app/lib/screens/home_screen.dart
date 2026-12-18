@@ -333,7 +333,15 @@ class _HomeScreenState extends State<HomeScreen> {
     // allowed → real → one next action → up to three summaries → the rest.
     final layouts = {for (final e in s.homeLayouts.entries) e.key: HomeLayout.fromJson(e.value)};
     final hurt = const ['pain', 'injured'].contains(s.health?.status ?? s.week?.health);
+    // Stage 7g: today's football, for the priority ladder.
+    final on = todayFacts(s.week?.days ?? const [], now);
+    bool sameDay(DateTime a, DateTime b) => a.year == b.year && a.month == b.month && a.day == b.day;
     final facts = HomeFacts(
+      matchToday: on.match,
+      teamToday: on.team,
+      sessionToday: on.session,
+      commitmentSoon: on.soon,
+      gameToday: myGame != null && sameDay(myGame.startsAt.toLocal(), now),
       goal: goal,
       roadFinished: s.roadFinishPressed && roadSteps(s, go: const {}).every((x) => x.done),
       level: level,
@@ -375,12 +383,6 @@ class _HomeScreenState extends State<HomeScreen> {
       // Account and safety notices stand apart from the cards (spec §3).
       const GuardianCard(),
       _top(s, name, welcome: dayOne),
-      // Pain pauses training everywhere (Home, Pep, My plan, reminders).
-      if (hurt)
-        Pressable(
-          onTap: () => _go(const HealthScreen()),
-          child: const SafetyNote('You said something hurts. Rest first: Pep has paused your sessions. Tap to update how you feel.', icon: 'shield'),
-        ),
       _GoalPill(goal: goal),
       // Your video's progress: uploading, Pep watching, ready (it changes by itself).
       if (s.queue.active.isNotEmpty || s.videos.any((v) => v.processing) || s.doneToShow != null) const UploadsCard(),
@@ -389,14 +391,24 @@ class _HomeScreenState extends State<HomeScreen> {
       // key), instead of cutting over.
       // A new top card (goal or date changed) cross-fades the same way.
       // Stage 7f: Explore has no top card; it opens on Pitchside.
-      if (!(_loaded && plan.primary == null && goal == 'looking'))
+      if (!(_loaded && plan.primary == null && !plan.safety && goal == 'looking'))
       KeyedSubtree(
         key: TourKeys.road,
         child: Reveal(
           loading: !_loaded,
-          contentKey: '${plan.primary ?? 'first-step'}|$goal',
+          contentKey: '${plan.safety ? 'safety' : plan.primary ?? 'first-step'}|$goal',
           skeleton: const Skeleton(height: 260, radius: Tk.rCard),
-          child: !_loaded ? const SizedBox() : (plan.primary != null ? cards.primary(plan.primary!) : cards.fallback(goal)),
+          // Stage 7g: one item in the priority slot. Safety first: pain
+          // pauses training everywhere (Home, Pep, My plan, reminders), and
+          // the rest card IS the priority.
+          child: !_loaded
+              ? const SizedBox()
+              : plan.safety
+                  ? Pressable(
+                      onTap: () => _go(const HealthScreen()),
+                      child: const SafetyNote('You said something hurts. Rest first: Pep has paused your sessions. Tap to update how you feel.', icon: 'shield'),
+                    )
+                  : (plan.primary != null ? cards.primary(plan.primary!) : cards.fallback(goal)),
         ),
       ),
       // Round 7: the sections under the top card, in a fixed shape. The

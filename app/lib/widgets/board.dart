@@ -795,7 +795,12 @@ class BGroup extends StatelessWidget {
 /// option A): quieter than pills, so it reads as parts of one page rather
 /// than buttons. The words share the width; the bar slides to the open tab.
 class UnderlineTabs<V> extends StatelessWidget {
-  const UnderlineTabs({super.key, required this.options, required this.value, required this.onChanged, this.scroll = false, this.line = true});
+  const UnderlineTabs({super.key, required this.options, required this.value, required this.onChanged, this.scroll = false, this.line = true, this.controller});
+
+  /// Stage 7g: the pages under the tabs ([SwipeTabs]). When set, the
+  /// indicator and the label colours follow the page's position every
+  /// frame, so they move WITH a swipe instead of after it.
+  final PageController? controller;
 
   /// The thin line under all the tabs. Off on the skill page (Stage 7f,
   /// owner: "I don't like that divider line"); only the open tab's bar shows.
@@ -811,6 +816,9 @@ class UnderlineTabs<V> extends StatelessWidget {
 
   Widget _scrolling(BuildContext context) {
     final a = context.accent;
+    final keys = options.keys.toList();
+    final at = _at(keys);
+    final following = controller != null;
     return SizedBox(
       height: 48,
       child: Stack(children: [
@@ -832,16 +840,23 @@ class UnderlineTabs<V> extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 12),
                   child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
                     AnimatedDefaultTextStyle(
-                      duration: Motion.of(context, Motion.select),
-                      style: TextStyle(fontFamily: TType.display, fontSize: 15.5, fontWeight: FontWeight.w600, color: k == value ? Tk.ink : Tk.muted),
+                      duration: following ? Duration.zero : Motion.of(context, Motion.select),
+                      style: TextStyle(
+                        fontFamily: TType.display,
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.w600,
+                        color: following ? Color.lerp(Tk.muted, Tk.ink, _open(at, keys.indexOf(k)))! : (k == value ? Tk.ink : Tk.muted),
+                      ),
                       child: Text(options[k]!),
                     ),
                     const SizedBox(height: 12),
                     AnimatedContainer(
-                      duration: Motion.of(context, Motion.component),
+                      duration: following ? Duration.zero : Motion.of(context, Motion.component),
                       curve: Motion.emphasized,
                       height: 3,
-                      width: k == value ? 28 : 0,
+                      // Following a swipe, the bar shrinks under the tab you
+                      // leave and grows under the one you're moving to.
+                      width: following ? 28 * _open(at, keys.indexOf(k)) : (k == value ? 28 : 0),
                       decoration: BoxDecoration(color: a.main, borderRadius: BorderRadius.circular(999)),
                     ),
                   ]),
@@ -853,12 +868,30 @@ class UnderlineTabs<V> extends StatelessWidget {
     );
   }
 
+  /// Where the pages are: a fractional tab index (1.5 = halfway between the
+  /// second and third tab). Without a controller, the open tab.
+  double _at(List<V> keys) {
+    final c = controller;
+    if (c != null && c.hasClients && c.position.haveDimensions && c.page != null) return c.page!;
+    return keys.indexOf(value).clamp(0, keys.length - 1).toDouble();
+  }
+
+  /// How "open" tab [i] is right now (1 open, 0 not), for colour blending.
+  double _open(double at, int i) => (1 - (at - i).abs()).clamp(0.0, 1.0);
+
   @override
   Widget build(BuildContext context) {
+    final c = controller;
+    if (c == null) return _build(context);
+    return AnimatedBuilder(animation: c, builder: (context, _) => _build(context));
+  }
+
+  Widget _build(BuildContext context) {
     if (scroll) return _scrolling(context);
     final a = context.accent;
     final keys = options.keys.toList();
-    final at = keys.indexOf(value).clamp(0, keys.length - 1);
+    final at = _at(keys);
+    final following = controller != null;
     return LayoutBuilder(builder: (context, box) {
       final w = box.maxWidth / keys.length;
       return SizedBox(
@@ -881,8 +914,13 @@ class UnderlineTabs<V> extends StatelessWidget {
                     },
                     child: Center(
                       child: AnimatedDefaultTextStyle(
-                        duration: Motion.of(context, Motion.select),
-                        style: TextStyle(fontFamily: TType.display, fontSize: 15.5, fontWeight: FontWeight.w600, color: k == value ? Tk.ink : Tk.muted),
+                        duration: following ? Duration.zero : Motion.of(context, Motion.select),
+                        style: TextStyle(
+                          fontFamily: TType.display,
+                          fontSize: 15.5,
+                          fontWeight: FontWeight.w600,
+                          color: following ? Color.lerp(Tk.muted, Tk.ink, _open(at, keys.indexOf(k)))! : (k == value ? Tk.ink : Tk.muted),
+                        ),
                         child: Text(options[k]!, maxLines: 1, overflow: TextOverflow.ellipsis),
                       ),
                     ),
@@ -891,7 +929,8 @@ class UnderlineTabs<V> extends StatelessWidget {
               ),
           ]),
           AnimatedPositioned(
-            duration: Motion.of(context, Motion.component),
+            // Following a swipe: no extra animation, it IS the finger.
+            duration: following ? Duration.zero : Motion.of(context, Motion.component),
             curve: Motion.emphasized,
             left: at * w + w * .3,
             width: w * .4,

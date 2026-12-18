@@ -8,6 +8,7 @@ import '../api/models.dart';
 import '../state/app_state.dart';
 import '../theme/theme.dart';
 import '../widgets/board.dart';
+import '../widgets/swipe_tabs.dart';
 import '../widgets/ds.dart';
 import '../widgets/pep.dart';
 import '../widgets/scout_road.dart';
@@ -594,7 +595,6 @@ class NumbersScreen extends StatefulWidget {
 
 class _NumbersScreenState extends State<NumbersScreen> {
   List<NumberSeries>? nums;
-  String area = 'All';
 
   @override
   void initState() {
@@ -610,8 +610,34 @@ class _NumbersScreenState extends State<NumbersScreen> {
   Widget build(BuildContext context) {
     final n = nums;
     final areas = {for (final x in n ?? const <NumberSeries>[]) x.area};
-    final shown = [for (final x in n ?? const <NumberSeries>[]) if (area == 'All' || x.area == area) x];
-    final better = shown.where((x) => x.better).length;
+
+    // One tab's page: a one-line summary, then the results by area.
+    Widget page(BuildContext context, String area) {
+      final all = n ?? const <NumberSeries>[];
+      final shown = [for (final x in all) if (area == 'All' || x.area == area) x];
+      final better = shown.where((x) => x.better).length;
+      return SwipeTabs.stack([
+        // The page in one line: how many results, how many are better than
+        // your first (counted, never guessed).
+        Text(
+          better == 0 ? '${shown.length} ${shown.length == 1 ? 'result' : 'results'} so far' : '$better of ${shown.length} better than your first',
+          style: TType.rowTitle.copyWith(fontSize: 16, color: better == 0 ? Tk.inkSoft : Tk.green),
+        ),
+        for (final a in areas)
+          if (area == 'All' || area == a) ...[
+            BLab(a, list: true),
+            BGroup([
+              for (final (i, x) in all.where((x) => x.area == a).indexed)
+                NumberRow(
+                  n: x,
+                  divider: i < all.where((x) => x.area == a).length - 1,
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => NumberScreen(n: x))),
+                ),
+            ]),
+          ],
+      ]);
+    }
+
     return BPage(
       eyebrow: 'Pep',
       title: 'Progress',
@@ -627,26 +653,11 @@ class _NumbersScreenState extends State<NumbersScreen> {
             text: "Do a test or send a video and I'll show your first result here. One result is your starting point; with two or more you'll see how it changes.",
           )
         else ...[
-          // Round 10: tabs like every other page, not pills.
-          if (areas.length > 1) UnderlineTabs<String>(options: {'All': 'All', for (final a in areas) a: a}, value: area, onChanged: (v) => setState(() => area = v), scroll: areas.length > 2),
-          // The page in one line: how many results, how many are better
-          // than your first (counted, never guessed).
-          Text(
-            better == 0 ? '${shown.length} ${shown.length == 1 ? 'result' : 'results'} so far' : '$better of ${shown.length} better than your first',
-            style: TType.rowTitle.copyWith(fontSize: 16, color: better == 0 ? Tk.inkSoft : Tk.green),
-          ),
-          for (final a in areas)
-            if (area == 'All' || area == a) ...[
-              BLab(a, list: true),
-              BGroup([
-                for (final (i, x) in n.where((x) => x.area == a).indexed)
-                  NumberRow(
-                    n: x,
-                    divider: i < n.where((x) => x.area == a).length - 1,
-                    onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => NumberScreen(n: x))),
-                  ),
-              ]),
-            ],
+          // Stage 7g: swipeable tabs (widgets/swipe_tabs.dart).
+          if (areas.length > 1)
+            SwipeTabs<String>(tabs: {'All': 'All', for (final a in areas) a: a}, scroll: areas.length > 2, page: page)
+          else
+            page(context, 'All'),
           const InfoNote('Only numbers Pep measured from your videos. Nothing here is guessed.'),
         ],
       ],
@@ -970,7 +981,6 @@ class _FocusChips extends StatefulWidget {
 }
 
 class _FocusChipsState extends State<_FocusChips> {
-  String? open;
 
   @override
   Widget build(BuildContext context) {
@@ -982,18 +992,12 @@ class _FocusChipsState extends State<_FocusChips> {
           ? 'Pep checks it in your videos (${x.group.toLowerCase()}). Your own trend, never a comparison.'
           : "Pep hasn't seen this yet. Send a video and he will.",
     };
-    final at = open != null && parts.containsKey(open) ? open! : parts.keys.first;
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      UnderlineTabs<String>(options: {for (final k in parts.keys) k: k}, value: at, onChanged: (k) => setState(() => open = k), scroll: parts.length > 2),
-      const SizedBox(height: 14),
-      AnimatedSwitcher(
-        duration: Motion.of(context, Motion.component),
-        switchInCurve: Motion.arrive,
-        switchOutCurve: Motion.leave,
-        layoutBuilder: (current, previous) => Stack(alignment: Alignment.topLeft, children: [...previous, if (current != null) current]),
-        child: Text(parts[at]!, key: ValueKey(at), style: const TextStyle(fontSize: 15, height: 1.55, color: Tk.inkSoft)),
-      ),
-    ]);
+    // Stage 7g: swipeable, like every set of tabs (widgets/swipe_tabs.dart).
+    return SwipeTabs<String>(
+      tabs: {for (final k in parts.keys) k: k},
+      scroll: parts.length > 2,
+      page: (context, k) => Text(parts[k]!, style: const TextStyle(fontSize: 15, height: 1.55, color: Tk.inkSoft)),
+    );
   }
 }
 

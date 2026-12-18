@@ -8,6 +8,7 @@ import '../api/models.dart';
 import '../state/app_state.dart';
 import '../theme/theme.dart';
 import '../widgets/board.dart';
+import '../widgets/swipe_tabs.dart';
 import '../widgets/ds.dart';
 import '../widgets/home_parts.dart' show scheduleColour;
 import '../widgets/pep.dart';
@@ -169,37 +170,42 @@ class _WeekScreenState extends State<WeekScreen> {
       sub: 'Your training, matches and tests in one place. Tap a day to change it.',
       topNote: '${w.start.day} – ${_dayLabel(w.start.add(const Duration(days: 6)))}',
       children: [
-        UnderlineTabs<bool>(options: const {false: 'Week', true: 'Month'}, value: _month, onChanged: (v) => setState(() => _month = v)),
-        if (_month)
-          MonthView(
-            around: w.start,
-            challenge: _challenge,
-            onPick: (day) {
-              setState(() => _month = false);
-              final monday = DateTime(day.year, day.month, day.day - (day.weekday - 1));
-              final thisMonday = DateTime(w.today.year, w.today.month, w.today.day - (w.today.weekday - 1));
-              _load(DateUtils.isSameDay(monday, thisMonday) ? null : monday);
-            },
-          )
-        else ...[
-        Wrap(spacing: 14, runSpacing: 8, children: [
-          legend(Tk.pep, 'Pep'),
-          legend(a.main, 'Team'),
-          legend(Tk.gold, 'Match or event'),
-          legend(Tk.stone, 'School'),
-          if (_challenge != null) legend(Tk.orange, 'Challenge'),
-        ]),
-        Row(children: [
-          BRoundButton(icon: 'back', label: 'Week before', onTap: () => _loading ? null : _load(w.start.subtract(const Duration(days: 7)))),
-          Expanded(
-            child: Text(_start == null ? 'This week' : '${_dayLabel(w.start)} – ${_dayLabel(w.start.add(const Duration(days: 6)))}',
-                textAlign: TextAlign.center, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Tk.lab)),
-          ),
-          BRoundButton(icon: 'chevron', label: 'Week after', onTap: () => _loading ? null : _load(w.start.add(const Duration(days: 7)))),
-        ]),
-        for (final (i, d) in w.days.indexed)
-          _DayBlock(day: d, past: d.date.isBefore(w.today) && !d.isToday, last: i == w.days.length - 1, challenge: _challenge != null && DateUtils.isSameDay(_challenge!.endsOn, d.date) ? _challenge : null, onChanged: () => _load(_start), onAdd: () => add('team')),
-        ],
+        // Stage 7g: swipe between Week and Month (widgets/swipe_tabs.dart).
+        SwipeTabs<bool>(
+          tabs: const {false: 'Week', true: 'Month'},
+          value: _month,
+          onChanged: (v) => _month = v,
+          page: (context, month) => month
+              ? MonthView(
+                  around: w.start,
+                  challenge: _challenge,
+                  onPick: (day) {
+                    setState(() => _month = false);
+                    final monday = DateTime(day.year, day.month, day.day - (day.weekday - 1));
+                    final thisMonday = DateTime(w.today.year, w.today.month, w.today.day - (w.today.weekday - 1));
+                    _load(DateUtils.isSameDay(monday, thisMonday) ? null : monday);
+                  },
+                )
+              : SwipeTabs.stack([
+                  Wrap(spacing: 14, runSpacing: 8, children: [
+                    legend(Tk.pep, 'Pep'),
+                    legend(a.main, 'Team'),
+                    legend(Tk.gold, 'Match or event'),
+                    legend(Tk.stone, 'School'),
+                    if (_challenge != null) legend(Tk.orange, 'Challenge'),
+                  ]),
+                  Row(children: [
+                    BRoundButton(icon: 'back', label: 'Week before', onTap: () => _loading ? null : _load(w.start.subtract(const Duration(days: 7)))),
+                    Expanded(
+                      child: Text(_start == null ? 'This week' : '${_dayLabel(w.start)} – ${_dayLabel(w.start.add(const Duration(days: 6)))}',
+                          textAlign: TextAlign.center, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Tk.lab)),
+                    ),
+                    BRoundButton(icon: 'chevron', label: 'Week after', onTap: () => _loading ? null : _load(w.start.add(const Duration(days: 7)))),
+                  ]),
+                  for (final (i, d) in w.days.indexed)
+                    _DayBlock(day: d, past: d.date.isBefore(w.today) && !d.isToday, last: i == w.days.length - 1, challenge: _challenge != null && DateUtils.isSameDay(_challenge!.endsOn, d.date) ? _challenge : null, onChanged: () => _load(_start), onAdd: () => add('team')),
+                ]),
+        ),
         // Stage 7f: one button; the sheet asks what it is (the four chips
         // all opened the same sheet).
         const SizedBox(height: 4),
