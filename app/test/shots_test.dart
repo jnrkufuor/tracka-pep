@@ -44,7 +44,7 @@ import 'package:tracka/widgets/home_parts.dart' show MiniTile;
 import 'package:tracka/widgets/reels_row.dart' show ReelCard;
 import 'package:tracka/widgets/tour.dart' show TourKeys;
 
-import 'screens_test.dart' show fixtures, meWith, readyState, weekFor;
+import 'screens_test.dart' show fixtures, meWith, noReviews, quietWeek, readyState, weekFor;
 
 Map<String, Object> _withCountdown(String title, String kind) {
   final p = jsonDecode(jsonEncode(fixtures['/v1/progress'])) as Map<String, dynamic>;
@@ -416,6 +416,13 @@ void main() {
     shots['g-$g-home-full-switched'] = () => const Shell(initialTab: 0);
   }
 
+  // Stage 7g: Home's priority ladder, one picture per rung (Improve, tall).
+  for (final rung in ['safety', 'match', 'team', 'soon', 'session', 'review', 'goal']) {
+    shots['g-improve-home-full-priority-$rung'] = () => const Shell(initialTab: 0);
+  }
+  // The same rule for Get discovered: a match today beats profile preparation.
+  shots['g-discover-home-full-priority-match'] = () => const Shell(initialTab: 0);
+
   for (final MapEntry(key: name, value: make) in shots.entries) {
     testWidgets('picture: $name', (tester) async {
       tester.view.physicalSize = Size(390 * 3, (name.contains('home-full') ? 2000 : 844) * 3);
@@ -434,6 +441,8 @@ void main() {
               // A Stage 7 server offers the launch goals.
               if (launched) '/v1/meta': _launchMeta(),
               if (name == 'g-improve-home-team') '/v1/me': _meWithSettings('improve', {'playsWith': 'team'}),
+              // Stage 7g priority pictures: one rung each.
+              if (name.contains('-priority-')) ..._priority(goal!, name.split('-priority-').last),
               // Just switched: the account's videos and Pitchside, but no focus
               // or results for this goal yet; Improve's plan freshly on.
               if (name.endsWith('home-full-switched')) '/v1/focus': {'focus': <Object>[]},
@@ -577,6 +586,57 @@ void main() {
       await close(t, s);
     });
 
+    // Stage 7g: tabs follow the finger. Drag halfway, reverse, then flick
+    // through; the page and the indicator move with the finger.
+    testWidgets('motion: swipe tabs', (t) async {
+      final s = await open(t, const Shell(initialTab: 3));
+      final pages = find.byType(PageView).first;
+      final g = await t.startGesture(t.getCenter(pages));
+      await rec(t, 'swipe-tabs', 2);
+      for (var i = 0; i < 6; i++) {
+        await g.moveBy(const Offset(-30, 0));
+        await rec(t, 'swipe-tabs', 1);
+      }
+      for (var i = 0; i < 4; i++) {
+        await g.moveBy(const Offset(30, 0));
+        await rec(t, 'swipe-tabs', 1);
+      }
+      for (var i = 0; i < 6; i++) {
+        await g.moveBy(const Offset(-45, 0));
+        await rec(t, 'swipe-tabs', 1);
+      }
+      await g.up();
+      await rec(t, 'swipe-tabs', 14);
+      await close(t, s);
+    });
+
+    // Stage 7g: back goes to the tab you came from. Home → Pep → Me, then
+    // back (Me → Pep), back again (Pep → Home).
+    testWidgets('motion: back between tabs', (t) async {
+      final s = await open(t, const Shell());
+      await rec(t, 'back-tabs', 2);
+      await t.tap(find.text('Pep').last, warnIfMissed: false);
+      await rec(t, 'back-tabs', 10);
+      await t.tap(find.text('Me').last, warnIfMissed: false);
+      await rec(t, 'back-tabs', 10);
+      await t.binding.handlePopRoute();
+      await rec(t, 'back-tabs', 10);
+      await t.binding.handlePopRoute();
+      await rec(t, 'back-tabs', 10);
+      await close(t, s);
+    });
+
+    // Stage 7g: a page opened from a tab; back closes it and you're where
+    // you were (Pep, same scroll), not on Home.
+    testWidgets('motion: back from a page', (t) async {
+      final s = await open(t, const Shell(initialTab: 2));
+      await t.tap(find.text('My focus').first, warnIfMissed: false);
+      await rec(t, 'back-page', 12);
+      await t.binding.handlePopRoute();
+      await rec(t, 'back-page', 12);
+      await close(t, s);
+    });
+
     testWidgets('motion: card flip', (t) async {
       final s = await open(t, const Shell(initialTab: 3));
       await t.tap(find.byType(PlayerCardHero).first, warnIfMissed: false);
@@ -660,3 +720,28 @@ class _SheetOver extends StatelessWidget {
       ]);
 }
 
+
+
+/// Stage 7g: the fixtures for one rung of Home's priority ladder.
+Map<String, Object> _priority(String goal, String rung) {
+  final week = quietWeek(goal);
+  final today = ((week['days'] as List).cast<Map<String, dynamic>>()).firstWhere((d) => d['isToday'] == true);
+  final items = today['items'] as List;
+  final tomorrow = ((week['days'] as List).cast<Map<String, dynamic>>()).where((d) => d['isToday'] != true && DateTime.parse(d['date'] as String).isAfter(DateTime.now())).firstOrNull;
+  switch (rung) {
+    case 'match':
+      items.add({'id': 'm-today', 'kind': 'match', 'title': 'League match vs Kotoko U17', 'status': 'planned', 'time': '15:00'});
+      items.add({'id': 'pep-today', 'kind': 'pep', 'title': 'Scanning rondo and turns', 'status': 'planned', 'durationMin': 20, 'mode': 'light'});
+    case 'team':
+      items.add({'id': 't-today', 'kind': 'team', 'title': 'Team training', 'status': 'planned', 'time': '17:00'});
+    case 'soon':
+      (tomorrow?['items'] as List?)?.add({'id': 'm-soon', 'kind': 'match', 'title': 'League match vs Kotoko U17', 'status': 'planned', 'time': '15:00'});
+    case 'session':
+      items.add({'id': 'pep-today', 'kind': 'pep', 'title': 'Scanning rondo and turns', 'status': 'planned', 'durationMin': 30, 'mode': 'normal'});
+  }
+  return {
+    '/v1/week': week,
+    if (rung != 'review') ...noReviews,
+    if (rung == 'safety') '/v1/health': {'status': 'pain'},
+  };
+}
