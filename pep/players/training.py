@@ -390,7 +390,8 @@ def week(
         )
 
     # One timed test a week, on the next normal session from today.
-    due = tests_due(videos, today, [f["id"] for f in focus_for(uid, videos)])
+    focus = focus_for(uid, videos)
+    due = tests_due(videos, today, [f["id"] for f in focus])
     test_on: tuple[date, str] | None = None
     if due:
         for d in days:
@@ -424,6 +425,13 @@ def week(
                     "mode": s["mode"],
                     "status": s["status"],
                     "moved": s["moved"],
+                    # Stage 7g (added field): the skills a normal session
+                    # trains, the same focus session_plan() picks drills for,
+                    # so My plan can say "Trains looking around". Light and
+                    # rest days train nothing in particular.
+                    "focus": [{"id": f["id"], "name": f["name"]} for f in focus]
+                    if s["mode"] == "normal"
+                    else [],
                 }
             )
         if test_on and test_on[0] == d:

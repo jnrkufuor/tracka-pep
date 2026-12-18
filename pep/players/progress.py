@@ -237,6 +237,13 @@ def conditions_of(v: dict) -> tuple[str, str, str]:
     return f"video:{kind}", label, note
 
 
+def skills_of(metric: str) -> list[str]:
+    """The skill ids whose measurements include [metric] (the catalogue)."""
+    from .skill_areas import catalogue
+
+    return [i["id"] for g in catalogue()["groups"] for i in g["items"] if metric in i.get("metrics", [])]
+
+
 def numbers(videos: list[dict]) -> list[dict]:
     """
     Your numbers (Pep › Progress and "One number"): every result Pep measured,
@@ -276,6 +283,10 @@ def numbers(videos: list[dict]) -> list[dict]:
                     "unit": unit,
                     "lower": lower,
                     "area": AREA_OF.get(metric, "Skills"),
+                    # Stage 7g (added field): the skills this measurement
+                    # feeds (skill_areas.json), so the app can find the
+                    # results for the player's focus.
+                    "skills": skills_of(metric),
                     "latest": values[-1],
                     "best": min(values) if lower else max(values),
                     "first": values[0],
@@ -298,6 +309,9 @@ def progress(user: dict = Depends(auth.current_user)) -> dict:
     return {
         "rings": rings(uid, today, per_week, videos),
         "numbers": numbers(videos),
+        # Stage 7g (added field): the player's focus skills, so Progress can
+        # lead with the results that measure them.
+        "focus": [{"id": f["id"], "name": f["name"]} for f in training.focus_for(uid, videos)],
         "countdown": countdown(settings, today),
         "tests": test_progress(videos),
         "streak": streak(uid, today, per_week, videos),

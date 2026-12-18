@@ -180,3 +180,29 @@ circle, kicking "7" body, ball) traced from the original PNG. Outputs in
 - `favicon.svg`.
 
 The same SVGs work in the Flutter app (`flutter_svg`) and in slides.
+
+## Pep pages (Stage 7g)
+
+The four Pep pages are views of one player's development and share one
+set of parts (`app/lib/widgets/pep_parts.dart`):
+
+- **My focus**: the skill on a photo card (labelled *Seen in your videos*
+  or *Starter focus*), a small preview of its results inside the card when
+  there are any, Pep's one line on why, the session that trains it as the
+  photo card to act on, the test as an optional chip, and the details
+  behind "About this skill".
+- **My plan**: `PlanCalendar` (the week, a dot per kind of day), the picked
+  day in `DayItemCard`s (a Pep session as the photo card, a match with its
+  photo, your team with a blue edge, recovery quiet), what's coming up, and
+  small `PepChip`s for the schedule and preferences. Plan off shows your
+  football only and an offer.
+- **Video feedback**: the latest clip big, Pep's line, the moments (tap to
+  open the video at that second), the link to your focus and its session,
+  earlier reviews in a row, + at the top to send another. Watching, couldn't
+  read it, and not enough in the clip each have their own state.
+- **Progress**: nothing measured → one test to start; one result → a
+  starting point; more → the focus chart (`ResultsChart`, real axes,
+  dates, your first result dashed) with a 1M/3M/All range once there's
+  history; `ResultCard`s for tests and for video measurements in separate
+  sections; showing up in its own card. Changes are said in units, never
+  as "improving".

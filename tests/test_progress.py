@@ -34,6 +34,8 @@ def test_progress_route_and_readiness_start_empty():
         complete_profile(client, h, consent=True)
         r = client.get("/v1/progress", headers=headers(h)).json()
         assert r["tests"] == [] and r["streak"]["weeks"] == 0
+        # Stage 7g: the focus comes with Progress (from onboarding alone).
+        assert r["focus"] and {"id", "name"} <= set(r["focus"][0])
         assert r["readiness"]["done"] == 0 and r["readiness"]["next"] == "Baseline tests"
         client.patch(
             "/v1/me", json={"settings": {"homeCards": ["road", "today", "noticed"]}}, headers=headers(h)
@@ -43,3 +45,11 @@ def test_progress_route_and_readiness_start_empty():
             "today",
             "noticed",
         ]
+
+
+def test_each_result_names_the_skills_it_measures():
+    """Stage 7g: a measurement lists the skills it feeds, from the catalogue."""
+    from pep.players.progress import skills_of
+
+    assert skills_of("sprint_30m_s"), "the sprint feeds at least one skill"
+    assert skills_of("not_a_metric") == []

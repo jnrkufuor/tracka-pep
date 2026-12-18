@@ -907,7 +907,13 @@ class WeekItem {
     this.moved = false,
     this.repeats = false,
     this.drill,
+    this.focus = const [],
   });
+
+  /// Stage 7g: the skills a normal Pep session trains (the player's focus),
+  /// so My plan can say "Trains looking around". Empty for team days,
+  /// matches, light and rest days.
+  final List<({String id, String name})> focus;
 
   final String id;
 
@@ -942,6 +948,10 @@ class WeekItem {
         moved: j['moved'] as bool? ?? false,
         repeats: j['repeats'] as bool? ?? false,
         drill: j['drill'] as String?,
+        focus: [
+          for (final f in (j['focus'] as List? ?? const []))
+            if (f is Map) (id: f['id'] as String? ?? '', name: f['name'] as String? ?? ''),
+        ],
       );
 }
 
@@ -1542,7 +1552,17 @@ class FocusState {
 
 /// GET /v1/progress: Home's progress cards (pep/players/progress.py).
 class ProgressState {
-  ProgressState({this.rings = const [], this.numbers = const [], this.countdown, this.tests = const [], this.streakWeeks = 0, this.bestStreak = 0, this.weekDone = 0, this.weekPlanned = 0, this.readyDone = 0, this.readyTotal = 5, this.readyNext, this.readySteps = const [], this.nextRetest});
+  ProgressState({this.rings = const [], this.numbers = const [], this.countdown, this.tests = const [], this.streakWeeks = 0, this.bestStreak = 0, this.weekDone = 0, this.weekPlanned = 0, this.readyDone = 0, this.readyTotal = 5, this.readyNext, this.readySteps = const [], this.nextRetest, this.focus = const []});
+
+  /// Stage 7g: the player's focus skills, so Progress leads with the results
+  /// that measure them ([NumberSeries.skills]).
+  final List<({String id, String name})> focus;
+
+  /// The results that measure the focus, the one with most results first.
+  List<NumberSeries> get focusSeries {
+    final ids = {for (final f in focus) f.id};
+    return [for (final n in numbers) if (n.skills.any(ids.contains)) n]..sort((a, b) => b.results.length.compareTo(a.results.length));
+  }
 
   /// "Your progress" rings: one per kind the player planned (Train, Pep tests, Matches).
   final List<Ring> rings;
@@ -1594,6 +1614,10 @@ class ProgressState {
       readyNext: r['next'] as String?,
       readySteps: [for (final x in (r['steps'] as List? ?? const [])) (name: (x as Map)['name'] as String, done: x['done'] as bool? ?? false)],
       nextRetest: j['nextRetest'] as String?,
+      focus: [
+        for (final f in (j['focus'] as List? ?? const []))
+          if (f is Map) (id: f['id'] as String? ?? '', name: f['name'] as String? ?? ''),
+      ],
     );
   }
 }
@@ -1786,7 +1810,13 @@ class TryResult {
 
 /// One measurement over time (Pep › Your numbers): every result, oldest first.
 class NumberSeries {
-  NumberSeries({required this.metric, required this.label, required this.unit, required this.lower, required this.area, required this.latest, required this.best, required this.first, this.results = const [], this.conditions = 'test', this.conditionsNote = '', this.conditionsLabelFromServer});
+  NumberSeries({required this.metric, required this.label, required this.unit, required this.lower, required this.area, required this.latest, required this.best, required this.first, this.results = const [], this.conditions = 'test', this.conditionsNote = '', this.conditionsLabelFromServer, this.skills = const []});
+
+  /// Stage 7g: the skill ids this measurement feeds (skill_areas.json).
+  final List<String> skills;
+
+  /// A standard Pep test (same drill, same set-up), not a video.
+  bool get isTest => !conditions.startsWith('video');
 
   /// How the results were taken: "test" (a standard Pep test, same set-up each
   /// time) or "video" (match and training videos). A series only ever holds
@@ -1835,6 +1865,7 @@ class NumberSeries {
         conditions: j['conditions'] as String? ?? 'test',
         conditionsNote: j['conditionsNote'] as String? ?? '',
         conditionsLabelFromServer: j['conditionsLabel'] as String?,
+        skills: [for (final x in (j['skills'] as List? ?? const [])) if (x is String) x],
         results: [
           for (final r in (j['results'] as List? ?? const []))
             (date: DateTime.parse((r as Map)['date'] as String), value: (r['value'] as num).toDouble(), source: r['source'] as String? ?? 'clip'),

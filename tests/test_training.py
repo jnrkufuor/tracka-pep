@@ -99,6 +99,11 @@ def test_week_events_sessions_move_skip_done_and_health():
         assert wk["start"] == MON.isoformat() and len(wk["days"]) == 7 and wk["days"][0]["isToday"]
         sessions = [i for d in wk["days"] for i in d["items"] if i["kind"] == "pep"]
         assert len(sessions) == 3 and wk["days"][5]["matchDay"]
+        # Stage 7g: a normal session says which skills it trains (the focus);
+        # light and rest days train nothing in particular.
+        for s in sessions:
+            assert s["focus"] if s["mode"] == "normal" else s["focus"] == []
+        assert all({"id", "name"} <= set(f) for s in sessions for f in s["focus"])
         # A test is due (none done yet): it sits on the first session from today.
         assert any(i["kind"] == "test" for d in wk["days"] for i in d["items"])
 

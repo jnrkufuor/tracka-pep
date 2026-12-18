@@ -8,13 +8,15 @@ import '../api/models.dart';
 import '../state/app_state.dart';
 import '../theme/theme.dart';
 import '../widgets/board.dart';
-import '../widgets/swipe_tabs.dart';
+import '../widgets/pep_parts.dart';
+import '../widgets/pitch_picker.dart' show PitchPicker;
 import '../widgets/ds.dart';
 import '../widgets/pep.dart';
 import '../widgets/scout_road.dart';
 import '../widgets/visual_cards.dart';
 import '../state/goal_config.dart';
 import 'home_screen.dart' show openUpload, showCountdownSheet;
+import 'video_screen.dart' show VideoScreen;
 import 'pep_destinations.dart';
 import 'pitchside_screen.dart' show AllChallengesScreen;
 import 'profile_screen.dart' show EditProfileScreen;
@@ -541,48 +543,6 @@ class NumberRow extends StatelessWidget {
   }
 }
 
-/// A small line of results (higher is better; times are drawn upside down so
-/// "up" still means better).
-class _Spark extends CustomPainter {
-  _Spark(this.values, {required this.colour, this.invert = false, this.dots = false});
-
-  final List<double> values;
-  final Color colour;
-  final bool invert;
-  final bool dots;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (values.isEmpty) return;
-    final lo = values.reduce(math.min), hi = values.reduce(math.max);
-    final span = hi - lo == 0 ? 1 : hi - lo;
-    Offset at(int i) {
-      final x = values.length == 1 ? size.width : size.width * i / (values.length - 1);
-      var t = (values[i] - lo) / span;
-      if (invert) t = 1 - t;
-      return Offset(x, size.height - 3 - t * (size.height - 6));
-    }
-
-    final path = Path()..moveTo(at(0).dx, at(0).dy);
-    for (var i = 1; i < values.length; i++) {
-      path.lineTo(at(i).dx, at(i).dy);
-    }
-    canvas.drawPath(path, Paint()
-      ..color = colour
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = dots ? 2.5 : 2
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round);
-    if (dots) {
-      for (var i = 0; i < values.length; i++) {
-        canvas.drawCircle(at(i), 4, Paint()..color = colour);
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(_Spark old) => old.values != values;
-}
 
 /// Your numbers (canvas "Your numbers (see all)"): everything Pep has measured,
 /// by area. Tap one to see every result.
@@ -594,75 +554,195 @@ class NumbersScreen extends StatefulWidget {
 }
 
 class _NumbersScreenState extends State<NumbersScreen> {
-  List<NumberSeries>? nums;
+  ProgressState? p;
+  FocusState? focus;
+  bool failed = false;
+
+  /// The chart's date range (only offered once there's history to pick from).
+  String range = 'All';
 
   @override
   void initState() {
     super.initState();
-    context.read<AppState>().api.progress().then((p) {
-      if (mounted) setState(() => nums = p.numbers);
-    }).catchError((_) {
-      if (mounted) setState(() => nums = const []);
-    });
+    _load();
   }
 
+  Future<void> _load() async {
+    final api = context.read<AppState>().api;
+    try {
+      final v = await api.progress();
+      if (mounted) setState(() => p = v);
+    } catch (_) {
+      if (mounted) setState(() => failed = true);
+    }
+    try {
+      final f = await api.focus();
+      if (mounted) setState(() => focus = f);
+    } catch (_) {}
+  }
+
+  // Stage 7g (board "Pep v2 · Progress"): a development dashboard once there
+  // is data, one clear action before that. Four states: nothing measured,
+  // a first result (a starting point, never a change), a few results, and a
+  // history (range picker, best). Tests and video measurements are kept
+  // apart; showing up is its own card and never mixed with skill.
   @override
   Widget build(BuildContext context) {
-    final n = nums;
-    final areas = {for (final x in n ?? const <NumberSeries>[]) x.area};
-
-    // One tab's page: a one-line summary, then the results by area.
-    Widget page(BuildContext context, String area) {
-      final all = n ?? const <NumberSeries>[];
-      final shown = [for (final x in all) if (area == 'All' || x.area == area) x];
-      final better = shown.where((x) => x.better).length;
-      return SwipeTabs.stack([
-        // The page in one line: how many results, how many are better than
-        // your first (counted, never guessed).
-        Text(
-          better == 0 ? '${shown.length} ${shown.length == 1 ? 'result' : 'results'} so far' : '$better of ${shown.length} better than your first',
-          style: TType.rowTitle.copyWith(fontSize: 16, color: better == 0 ? Tk.inkSoft : Tk.green),
-        ),
-        for (final a in areas)
-          if (area == 'All' || area == a) ...[
-            BLab(a, list: true),
-            BGroup([
-              for (final (i, x) in all.where((x) => x.area == a).indexed)
-                NumberRow(
-                  n: x,
-                  divider: i < all.where((x) => x.area == a).length - 1,
-                  onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => NumberScreen(n: x))),
-                ),
-            ]),
-          ],
+    final v = p;
+    void go(Widget page) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
+    if (failed || v == null) {
+      return BPage(eyebrow: 'Pep', title: 'Progress', children: [
+        if (failed) StateView.error(onRetry: _load) else ...[const Skeleton(height: 320), const Skeleton(height: 140)],
       ]);
     }
+    final n = v.numbers;
+    final test = focus?.nextTest;
+    if (n.isEmpty) {
+      return BPage(eyebrow: 'Pep', title: 'Progress', children: [
+        PhotoSessionCard(
+          photo: Modules.photos['wall']!,
+          height: 340,
+          eyebrow: 'Your starting point',
+          title: test?.name ?? 'Do a Pep test',
+          line: 'A few minutes, just you and your phone',
+          action: 'Do the test',
+          onTap: test == null ? () => openUpload(context) : () => go(TestScreen(drill: test.drill, name: test.name)),
+        ),
+        PepLine('Or send me a match clip: I measure some skills from that too.', link: 'Send a clip', onLink: () => openUpload(context, review: true)),
+      ]);
+    }
+    final lead = v.focusSeries.firstOrNull ?? ([...n]..sort((a, b) => b.results.length.compareTo(a.results.length))).first;
+    final isFocus = v.focusSeries.contains(lead);
+    final focusName = isFocus ? v.focus.where((f) => lead.skills.contains(f.id)).firstOrNull?.name : null;
+    final rest = [for (final x in n) if (x != lead) x];
+    final tests = [for (final x in rest) if (x.isTest) x];
+    final videos = [for (final x in rest) if (!x.isTest) x];
+    final span = lead.results.length < 2 ? 0 : lead.results.last.date.difference(lead.results.first.date).inDays;
+    final ranged = lead.results.length >= 4 && span > 45;
+    final since = !ranged || range == 'All' ? null : DateTime.now().subtract(Duration(days: range == '1M' ? 31 : 92));
+    final fmt = DateFormat('d MMM');
+    final a = context.accent;
 
+    Widget grid(List<NumberSeries> xs) => LayoutBuilder(builder: (context, box) {
+          final w = (box.maxWidth - 10) / 2;
+          return Wrap(spacing: 10, runSpacing: 10, children: [
+            for (final x in xs) SizedBox(width: w, child: ResultCard(n: x, onTap: () => go(NumberScreen(n: x)))),
+          ]);
+        });
+    Widget head(String t, String note) => Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+          Expanded(child: Text(t, style: TType.rowTitle.copyWith(fontSize: 19, color: Tk.ink))),
+          Text(note, style: const TextStyle(fontSize: 12.5, color: Tk.muted)),
+        ]);
+
+    final one = lead.results.length == 1;
     return BPage(
       eyebrow: 'Pep',
       title: 'Progress',
-      // Round 10: one short line on what this page is (like Schedule).
-      sub: 'Everything Pep has measured, compared only with your own earlier results.',
       children: [
-        if (n == null)
-          const Skeleton(height: 200)
-        else if (n.isEmpty)
-          const BPepNote(
-            mood: PepMood.watching,
-            title: 'Nothing measured yet',
-            text: "Do a test or send a video and I'll show your first result here. One result is your starting point; with two or more you'll see how it changes.",
-          )
-        else ...[
-          // Stage 7g: swipeable tabs (widgets/swipe_tabs.dart).
-          if (areas.length > 1)
-            SwipeTabs<String>(tabs: {'All': 'All', for (final a in areas) a: a}, scroll: areas.length > 2, page: page)
-          else
-            page(context, 'All'),
-          const InfoNote('Only numbers Pep measured from your videos. Nothing here is guessed.'),
-        ],
+        // The lead card: your focus (or your longest history), big.
+        Pressable(
+          onTap: () => go(NumberScreen(n: lead)),
+          semanticLabel: '${lead.label}: open every result',
+          child: Container(
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(Tk.rCard),
+              gradient: RadialGradient(
+                center: const Alignment(1.1, -1.1),
+                radius: 1.4,
+                colors: [Color.lerp(Tk.card, a.main, .14)!, Color.lerp(Tk.card, a.main, .04)!, Tk.card],
+                stops: const [0, .45, 1],
+              ),
+            ),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Expanded(child: Text((isFocus ? 'Your focus · ${focusName ?? lead.label}' : lead.label).toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: TType.eyebrow.copyWith(color: a.main))),
+                if (ranged) _Range(value: range, onChanged: (r) => setState(() => range = r)),
+              ]),
+              const SizedBox(height: 10),
+              Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+                Text(lead.show(lead.latest), style: TType.stat.copyWith(fontSize: 48, color: Tk.ink)),
+                const SizedBox(width: 8),
+                Flexible(child: Text(lead.unit.isEmpty ? lead.label.toLowerCase() : '${lead.unit} · ${lead.label.toLowerCase()}', style: const TextStyle(fontSize: 13, color: Tk.muted))),
+              ]),
+              const SizedBox(height: 6),
+              Text(
+                one
+                    ? 'Your starting point · ${fmt.format(lead.results.first.date)} · ${lead.conditionsLabel.toLowerCase()}'
+                    : '${changeWords(lead)} · ${lead.results.length} comparable results · ${lead.conditionsLabel.toLowerCase()}',
+                style: const TextStyle(fontSize: 13, height: 1.4, color: Tk.inkSoft),
+              ),
+              if (lead.results.length >= 3) ...[
+                const SizedBox(height: 4),
+                Text('Best ${lead.show(lead.best)}${lead.unit.isEmpty ? '' : ' ${lead.unit}'} · ${fmt.format(lead.results.firstWhere((r) => r.value == lead.best).date)}', style: const TextStyle(fontSize: 13, color: Tk.inkSoft)),
+              ],
+              const SizedBox(height: 14),
+              if (one)
+                Text(lead.isTest ? 'Do the same test again to see how it changes.' : 'Send another match clip to see how it changes.', style: const TextStyle(fontSize: 13, color: Tk.muted))
+              else ...[
+                ResultsChart(n: lead, since: since),
+                if (!lead.isTest) ...[
+                  const SizedBox(height: 8),
+                  const Text('Match clips differ, so read the trend, not one clip.', style: TextStyle(fontSize: 12, color: Tk.muted)),
+                ],
+              ],
+            ]),
+          ),
+        ),
+        if (tests.isNotEmpty) ...[head('Tests', 'Same drill, same set-up'), grid(tests)],
+        if (videos.isNotEmpty) ...[head('From your videos', 'Conditions vary'), grid(videos)],
+        // Showing up: how often you train, kept apart from skill.
+        if (v.streakWeeks > 0 || v.weekPlanned > 0)
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(color: Tk.card, borderRadius: BorderRadius.circular(Tk.rCard)),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Expanded(child: Text('Showing up', style: TType.rowTitle.copyWith(fontSize: 16, color: Tk.ink))),
+                if (v.weekPlanned > 0) Text('This week ${v.weekDone} of ${v.weekPlanned}', style: const TextStyle(fontSize: 12.5, color: Tk.muted)),
+              ]),
+              const SizedBox(height: 8),
+              Text(v.streakWeeks == 1 ? '1 week in a row with a session' : '${v.streakWeeks} weeks in a row with a session', style: TType.stat.copyWith(fontSize: 22, color: Tk.ink)),
+              const SizedBox(height: 6),
+              const Text('How often you train, not how good you are.', style: TextStyle(fontSize: 12.5, color: Tk.muted)),
+            ]),
+          ),
+        const InfoNote('Only numbers Pep measured. Nothing here is guessed.'),
       ],
     );
   }
+}
+
+/// 1M · 3M · All, for the chart (only with enough history).
+class _Range extends StatelessWidget {
+  const _Range({required this.value, required this.onChanged});
+
+  final String value;
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.all(3),
+        decoration: BoxDecoration(color: const Color(0xFF151515), borderRadius: BorderRadius.circular(999)),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          for (final r in const ['1M', '3M', 'All'])
+            Semantics(
+              button: true,
+              selected: r == value,
+              label: r == '1M' ? 'Last month' : r == '3M' ? 'Last three months' : 'All results',
+              excludeSemantics: true,
+              child: Pressable(
+                onTap: () => onChanged(r),
+                child: AnimatedContainer(
+                  duration: Motion.of(context, Motion.component),
+                  padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+                  decoration: BoxDecoration(color: r == value ? const Color(0xFF2A2A2A) : null, borderRadius: BorderRadius.circular(999)),
+                  child: Text(r, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: r == value ? Tk.ink : Tk.muted)),
+                ),
+              ),
+            ),
+        ]),
+      );
 }
 
 /// One number (canvas "One number: 30 m sprint"): the latest value big, your
@@ -699,9 +779,10 @@ class NumberScreen extends StatelessWidget {
         const BLab('Over time'),
         Panel(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            SizedBox(height: 150, child: CustomPaint(size: Size.infinite, painter: _Spark([for (final r in n.results) r.value], colour: a.main, invert: n.lower, dots: true))),
+            // Stage 7g: the same chart as Progress, with its axes and dates.
+            ResultsChart(n: n),
             const SizedBox(height: 10),
-            Text(n.lower ? 'Lower is better, so the line goes up as you get quicker.' : 'Higher is better.', style: bNote),
+            Text(n.lower ? 'For a time, lower means quicker.' : 'Your own results only, in the order you did them.', style: bNote),
           ]),
         ),
         const BLab('Every result', list: true),
@@ -828,6 +909,7 @@ class FocusScreen extends StatefulWidget {
 
 class _FocusScreenState extends State<FocusScreen> {
   FocusState? f;
+  ProgressState? p;
   bool failed = false;
 
   @override
@@ -837,82 +919,110 @@ class _FocusScreenState extends State<FocusScreen> {
   }
 
   Future<void> _load() async {
+    final api = context.read<AppState>().api;
     try {
-      final v = await context.read<AppState>().api.focus();
+      final v = await api.focus();
       if (mounted) setState(() => f = v);
     } catch (_) {
       if (mounted) setState(() => failed = true);
     }
+    // The progress preview is a bonus: without it the page still works.
+    try {
+      final pr = await api.progress();
+      if (mounted) setState(() => p = pr);
+    } catch (_) {}
   }
 
   @override
   Widget build(BuildContext context) {
     final v = f;
     final s = context.watch<AppState>();
-    final goal = s.goalCfg?.behaviour;
     if (failed || v == null) {
       return BPage(eyebrow: 'Pep', title: 'My focus', children: [
-        if (failed) StateView.error(onRetry: _load) else ...[const Skeleton(height: 180), const Skeleton(height: 140)],
+        if (failed) StateView.error(onRetry: _load) else ...[const Skeleton(height: 360), const Skeleton(height: 120)],
       ]);
     }
-    // Tests per goal (spec §7): optional for Steady, on demand for Casual,
-    // relevant or targeted for the others.
-    final testLabel = switch (goal) {
-      'better' || 'discover' => 'Optional test',
-      'fun' => 'A test, if you want one',
-      _ => 'Next test',
-    };
-    void go(Widget p) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => p));
-    // Round 7: one skill at a time, on a photo, with its growth and one
-    // line of why. The details sit behind three chips; the second focus is
-    // one row.
+    void go(Widget page) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
     final first = v.focus.firstOrNull;
-    final second = v.focus.length > 1 ? v.focus[1] : null;
-    // Round 10 (owner: "you don't know what you're looking at, or what to
-    // do"): one short line on what the page is, then three plain steps in
-    // order. What you're working on → how to check it → about the skill.
-    // What comes after, and the links, sit at the end.
+    if (first == null) {
+      return BPage(eyebrow: 'Pep', title: 'My focus', children: [
+        PepLine("I'll pick a skill once you've told me your position or sent me a clip.", link: 'Send a clip', onLink: () => openUpload(context, review: true)),
+      ]);
+    }
+    // Stage 7g (board "Pep v2 · My focus"): one photo card, one note from
+    // Pep, one thing to do. The test and the skill's details are secondary.
+    // What Pep saw vs. a starting point is always said plainly: a focus
+    // picked from your position never claims Pep noticed a weakness.
+    final seen = first.reason == 'review' || first.reason == 'video';
+    final pos = s.me?.profile.positions.firstOrNull;
+    final latestReview = s.videos.where((x) => x.status == 'READY').firstOrNull;
+    final why = first.why ?? '';
+    final (note, link, onLink) = switch (first.reason) {
+      'review' => ("Your latest review said to work on this. $why", 'See the review', latestReview == null ? null : () => go(VideoScreen(videoId: latestReview.id))),
+      'video' => ("I've measured it in your videos${first.average != null ? ': ${first.average!.toLowerCase()}' : ''}. $why", null, null),
+      'position' => (
+          "${pos == null ? 'A key skill for your position' : 'A key skill for a ${PitchPicker.nameOf(pos).toLowerCase()}'}. ${s.videos.isEmpty ? "I haven't seen you play yet, so this is a starting point. Send me a match clip and I'll check it." : why}",
+          s.videos.isEmpty ? 'Send a clip' : null,
+          s.videos.isEmpty ? () => openUpload(context, review: true) : null,
+        ),
+      _ => ("A good first skill for anyone. $why", 'Send a clip', () => openUpload(context, review: true)),
+    };
+    // The results that measure this skill (same conditions only).
+    final series = p?.focusSeries.where((n) => n.skills.contains(first.id)).firstOrNull;
+    // The next Pep session that trains it (normal sessions train the focus).
+    final w = s.week;
+    final next = planIsOn(s) && w != null
+        ? [
+            for (final d in w.days)
+              if (!d.date.isBefore(w.today))
+                for (final i in d.items)
+                  if (i.kind == 'pep' && i.mode == 'normal' && i.status == 'planned') (d, i),
+          ].firstOrNull
+        : null;
     return BPage(
       eyebrow: 'Pep',
       title: 'My focus',
-      sub: 'The skill Pep has you working on now, and how to check it.',
       children: [
-        if (first == null)
-          const BPepNote(mood: PepMood.watching, text: "I couldn't load your focus. Pull down to try again.")
-        else ...[
-          const BLab('Working on now', list: true),
-          _FocusHero(item: first),
-        ],
-        if (v.nextTest != null) ...[
-          BLab(testLabel == 'Next test' ? "Check how you're doing" : testLabel, list: true),
-          NextTestCard(test: v.nextTest!, onTap: () => go(TestScreen(drill: v.nextTest!.drill, name: v.nextTest!.name))),
-        ],
-        if (first != null) ...[
-          const BLab('About this skill', list: true),
-          _FocusChips(item: first),
-        ],
-        if (second != null) ...[
-          const BLab('After this', list: true),
-          BGroup([
-            BRow(icon: _areaIcon(second.group), title: second.name, sub: second.trendWords, divider: false),
-          ]),
-        ],
-        // Results live in Progress, the skill list in Me: linked, not copied.
-        const BLab('More', list: true),
-        BGroup([
-          BRow(icon: 'chart', iconColor: Tk.gold, title: 'Progress', sub: 'Everything Pep has measured', chevron: true, onTap: () => go(const NumbersScreen())),
-          BRow(
-            icon: 'you',
-            title: 'All your skills',
-            sub: 'What Pep has seen so far, on your profile',
-            chevron: true,
-            divider: false,
-            onTap: () {
-              Navigator.of(context).popUntil((r) => r.isFirst);
-              s.openTab(3);
-            },
+        _FocusHero(item: first, chip: seen ? 'Seen in your videos' : (first.reason == 'position' && pos != null ? 'Starter focus · for your position' : 'Starter focus'), seen: seen, series: series),
+        PepLine(note.trim(), link: onLink == null ? null : link, onLink: onLink),
+        // The one thing to do: the session that trains it, as a photo card.
+        if (next != null)
+          DayItemCard(day: next.$1, item: next.$2, big: true, onOpen: () => go(SessionScreen(sessionKey: next.$2.id)))
+        else
+          PhotoSessionCard(
+            photo: Modules.photos['match']!,
+            eyebrow: seen ? 'Keep Pep up to date' : 'Let Pep see it',
+            title: 'Film a match clip',
+            line: 'Pep checks ${first.name.toLowerCase()} in it',
+            action: 'Send a clip',
+            actionIcon: 'plus',
+            onTap: () => openUpload(context, review: true),
           ),
-        ]),
+        if (v.nextTest != null)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: PepChip('Optional test · ${v.nextTest!.name}', icon: 'target', onTap: () => go(TestScreen(drill: v.nextTest!.drill, name: v.nextTest!.name))),
+          ),
+        PepMore(
+          title: 'About this skill',
+          sub: 'What it is, and how Pep measures it',
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            if (first.what != null) Text(first.what!, style: const TextStyle(fontSize: 14.5, height: 1.5, color: Tk.inkSoft)),
+            const SizedBox(height: 10),
+            Text(
+              first.state == 'measured' ? 'Pep measures it in your videos (${first.group.toLowerCase()}), and compares you only with your own earlier results.' : "Pep hasn't measured it yet. Send a match clip and he will.",
+              style: const TextStyle(fontSize: 13.5, height: 1.5, color: Tk.muted),
+            ),
+            if (series != null) ...[
+              const SizedBox(height: 10),
+              Pressable(
+                onTap: () => go(const NumbersScreen()),
+                semanticLabel: 'See it in Progress',
+                child: Text('See it in Progress', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: context.accent.main)),
+              ),
+            ],
+          ]),
+        ),
       ],
     );
   }
@@ -921,33 +1031,66 @@ class _FocusScreenState extends State<FocusScreen> {
 /// The focus skill on a photo (Round 7; Stage 7f: just a quiet label and
 /// the name at the bottom, nothing else on the picture).
 class _FocusHero extends StatelessWidget {
-  const _FocusHero({required this.item});
+  const _FocusHero({required this.item, this.chip, this.seen = false, this.series});
 
   final AreaLine item;
 
+  /// Stage 7g: what this focus is based on ("Seen in your videos", "Starter
+  /// focus"), so a starting point is never mistaken for something Pep saw.
+  final String? chip;
+  final bool seen;
+
+  /// The results that measure it: a small preview inside the photo, only
+  /// when there are real results.
+  final NumberSeries? series;
+
   @override
-  Widget build(BuildContext context) => ClipRRect(
+  Widget build(BuildContext context) {
+    final n = series;
+    return Semantics(
+      container: true,
+      label: '${chip ?? ''}. ${item.group}: ${item.name}${n == null ? '' : '. Latest ${n.show(n.latest)} ${n.unit}, ${n.conditionsLabel}'}',
+      excludeSemantics: true,
+      child: ClipRRect(
         borderRadius: BorderRadius.circular(Tk.rCard),
         child: SizedBox(
-          height: 250,
+          height: n == null ? 340 : 380,
           child: Stack(fit: StackFit.expand, children: [
             Parallax(child: Image.asset(Modules.photoFor(item.name), fit: BoxFit.cover, errorBuilder: (_, __, ___) => const ColoredBox(color: Tk.card))),
             const DecoratedBox(
-              decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, stops: [.35, 1], colors: [Color(0x00000000), Color(0xE6000000)])),
+              decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, stops: [.25, .55, 1], colors: [Color(0x14000000), Color(0x59000000), Color(0xEB000000)])),
             ),
             Positioned(
               left: 18,
               right: 18,
               bottom: 18,
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                FocusProgress(item),
-                const SizedBox(height: 8),
-                Text(item.name, style: TType.cardTitle.copyWith(fontSize: 24, height: 1.1, color: Colors.white)),
+                if (chip != null) ...[photoChip(context, chip!, lime: seen), const SizedBox(height: 10)],
+                Text(item.group.toUpperCase(), style: TType.eyebrow.copyWith(color: Colors.white70)),
+                const SizedBox(height: 4),
+                Text(item.name, style: TType.cardTitle.copyWith(fontSize: 26, height: 1.08, color: Colors.white)),
+                if (n != null) ...[
+                  const SizedBox(height: 12),
+                  Container(height: 1, color: const Color(0x2EFFFFFF)),
+                  const SizedBox(height: 12),
+                  Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(n.show(n.latest), style: TType.stat.copyWith(fontSize: 28, color: Colors.white)),
+                        const SizedBox(height: 2),
+                        Text('${n.unit.isEmpty ? n.label.toLowerCase() : n.unit} · ${n.conditionsLabel.toLowerCase()}', style: const TextStyle(fontSize: 12, color: Color(0xCCFFFFFF))),
+                      ]),
+                    ),
+                    SizedBox(width: 96, child: MiniSpark([for (final r in n.results) r.value], height: 34)),
+                  ]),
+                ],
               ]),
             ),
           ]),
         ),
-      );
+      ),
+    );
+  }
 }
 
 /// How far along a skill is, quietly (Stage 7f, replacing the pill with
@@ -966,38 +1109,6 @@ class FocusProgress extends StatelessWidget {
       const SizedBox(width: 8),
       Text(a.trendWords.toUpperCase(), style: TType.eyebrow.copyWith(color: Colors.white.withValues(alpha: .85))),
     ]);
-  }
-}
-
-/// What it is, why it matters, how Pep checks: three tabs with the words
-/// under them (Stage 7f: tabs, not chips that open a box).
-class _FocusChips extends StatefulWidget {
-  const _FocusChips({required this.item});
-
-  final AreaLine item;
-
-  @override
-  State<_FocusChips> createState() => _FocusChipsState();
-}
-
-class _FocusChipsState extends State<_FocusChips> {
-
-  @override
-  Widget build(BuildContext context) {
-    final x = widget.item;
-    final parts = {
-      if (x.what != null) 'What it is': x.what!,
-      if (x.why != null) 'Why': x.why!,
-      'How Pep checks': x.state == 'measured'
-          ? 'Pep checks it in your videos (${x.group.toLowerCase()}). Your own trend, never a comparison.'
-          : "Pep hasn't seen this yet. Send a video and he will.",
-    };
-    // Stage 7g: swipeable, like every set of tabs (widgets/swipe_tabs.dart).
-    return SwipeTabs<String>(
-      tabs: {for (final k in parts.keys) k: k},
-      scroll: parts.length > 2,
-      page: (context, k) => Text(parts[k]!, style: const TextStyle(fontSize: 15, height: 1.55, color: Tk.inkSoft)),
-    );
   }
 }
 

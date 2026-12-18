@@ -752,3 +752,15 @@ Exercises added as features were built. Each one points at real code.
    function (`resolveHome`), makes the rule the same everywhere and easy to
    test (test/relevance_test.dart › priority ladder). The goal still
    decides when nothing scheduled is happening.
+
+74. The Pep pages (Stage 7g) all say whether a focus was *seen* in your
+   videos or is a *starter* picked from your position, and Progress never
+   says "improving". Why be so careful with the words?
+   *Answer:* A coach's credibility is only as good as its honesty about
+   evidence. Saying "Pep noticed you don't look around" when Pep never saw
+   you play is a false claim; a starter focus is a sensible guess and says
+   so. Likewise a number going up isn't always a player getting better (a
+   time going up is slower; match clips vary), so Progress shows the change
+   in plain units ("0.18 s quicker") and keeps tests apart from match clips.
+   The general idea: *evidence labelling* — every claim carries where it
+   came from, so the reader can judge how much to trust it.

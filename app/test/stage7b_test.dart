@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tracka/api/models.dart';
 import 'package:tracka/screens/card_screens.dart' show PlayerCardHero;
 import 'package:tracka/screens/pep_destinations.dart' show MyPlanScreen;
+import 'package:tracka/widgets/pep_parts.dart' show PlanCalendar;
 import 'package:tracka/screens/profile_screen.dart';
 import 'package:tracka/screens/training_screens.dart' show HealthScreen, MonthView, WeekScreen;
 import 'package:tracka/screens/upload_screen.dart';
@@ -159,7 +160,7 @@ void main() {
 
     testWidgets('My plan shows the week', (tester) async {
       final s = await _pump(tester, const MyPlanScreen(), goal: 'academy');
-      expect(find.text('This week'), findsWidgets);
+      expect(find.byType(PlanCalendar), findsOneWidget);
       await _done(tester, s);
     });
   });

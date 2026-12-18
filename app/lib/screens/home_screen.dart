@@ -1490,7 +1490,8 @@ extension on TodayHero {
                       const SizedBox(height: 12),
                       Wrap(spacing: 14, runSpacing: 4, children: [
                         IconDetail('calendar', teamWhen(d, item), color: Colors.white, size: 13.5),
-                        IconDetail('pep', match ? 'Pep keeps the day before light' : 'Pep plans around it', color: Colors.white, size: 13.5),
+                        // Stage 7g: on match day itself, a line about today, not "the day before".
+                        IconDetail('pep', !match ? 'Pep plans around it' : (d.isToday ? 'Film it for Pep' : 'Pep keeps the day before light'), color: Colors.white, size: 13.5),
                       ]),
                     ]),
                   ),

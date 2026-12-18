@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tracka/widgets/pep_parts.dart' show PlanCalendar, ResultsChart;
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:tracka/screens/home_screen.dart' show TodayHero;
@@ -166,10 +167,9 @@ void main() {
     testWidgets('My plan: sessions paused, the week (with team days) still shown', (tester) async {
       final s = await _pump(tester, const MyPlanScreen(), goal: 'standout', extra: {'/v1/health': {'status': 'pain'}});
       expect(find.textContaining('paused'), findsWidgets);
-      expect(find.text('Next session'), findsNothing);
-      // Stage 7f: team days live on the week; no separate list.
-      expect(find.text('Your team this week'), findsNothing);
-      expect(find.text('This week'), findsWidgets);
+      // Stage 7g: the week calendar stays, with team days; no session card.
+      expect(find.byType(PlanCalendar), findsOneWidget);
+      expect(find.text('Start'), findsNothing);
       await _done(tester, s);
     });
   });
@@ -178,19 +178,20 @@ void main() {
     testWidgets('My plan: the week, then the next session and the schedule', (tester) async {
       final s = await _pump(tester, const MyPlanScreen(), goal: 'standout');
       expect(find.text('My plan'), findsOneWidget);
-      expect(find.text('Your team this week'), findsNothing);
-      expect(find.text('Picked from your goal and your latest videos'), findsOneWidget);
-      await _see(tester, find.text('Sessions'));
-      // The week widget has a Schedule link of its own too.
-      expect(find.text('Schedule'), findsWidgets);
+      // Stage 7g: a week you can tap, then the day, then small chips.
+      expect(find.byType(PlanCalendar), findsOneWidget);
+      await _see(tester, find.text('Full schedule'));
+      expect(find.text('Full schedule'), findsOneWidget);
       expect(find.text('Sessions'), findsOneWidget);
       await _done(tester, s);
     });
 
     testWidgets('My plan, Casual without a plan: an honest empty state', (tester) async {
       final s = await _pump(tester, const MyPlanScreen(), goal: 'fun', fresh: true);
-      expect(find.text('No plan yet'), findsOneWidget);
-      expect(find.text('Turn on a plan', skipOffstage: false), findsOneWidget);
+      // Stage 7g: your football only, and an offer (never forced).
+      expect(find.byType(PlanCalendar), findsOneWidget);
+      await _see(tester, find.text('Want sessions between your games?'));
+      expect(find.text('Want sessions between your games?'), findsOneWidget);
       await _done(tester, s);
     });
 
@@ -205,7 +206,7 @@ void main() {
     testWidgets('My focus, Steady: the test is optional', (tester) async {
       final s = await _pump(tester, const FocusScreen(), goal: 'better');
       // Round 11: the section label is in small caps (OPTIONAL TEST).
-      final optional = find.textContaining(RegExp('optional', caseSensitive: false));
+      final optional = find.textContaining('Optional test');
       await _see(tester, optional);
       expect(optional, findsWidgets);
       await _done(tester, s);
@@ -214,23 +215,27 @@ void main() {
     testWidgets('My focus, fresh: a real starting focus from onboarding, and a related test', (tester) async {
       final s = await _pump(tester, const FocusScreen(), goal: 'school', fresh: true);
       expect(find.text('Passing forward'), findsOneWidget);
-      // Stage 7f: no "why now" line on the photo (the owner asked for it gone).
-      await _see(tester, find.textContaining('Measures passing forward'));
-      expect(find.textContaining('Measures passing forward'), findsOneWidget);
+      // Stage 7g: said plainly that it's a starting point, not something
+      // Pep saw; the related test is a small optional chip.
+      expect(find.textContaining('Starter focus'), findsOneWidget);
+      await _see(tester, find.textContaining('Optional test'));
+      expect(find.textContaining('Optional test'), findsOneWidget);
       await _done(tester, s);
     });
 
     testWidgets('Video feedback: newest review, a related tip, then the history', (tester) async {
       final s = await _pump(tester, const ReviewsScreen(), goal: 'academy');
-      expect(find.text('Feedback'), findsOneWidget);
-      expect(find.text('Look before you get the ball'), findsOneWidget);
+      // Stage 7g: the latest review's footage first, then Pep's line.
+      expect(find.text('Video feedback'), findsOneWidget);
+      expect(find.textContaining('LATEST'), findsOneWidget);
       await _done(tester, s);
     });
 
     testWidgets('Progress: tests and match videos are separate, each labelled', (tester) async {
       final s = await _pump(tester, const NumbersScreen(), goal: 'school');
-      expect(find.textContaining('Pep test'), findsWidgets);
-      expect(find.textContaining('From videos'), findsWidgets);
+      // Stage 7g: tests and videos in their own sections, each labelled.
+      await _see(tester, find.text('Tests'));
+      expect(find.textContaining(RegExp('pep test', caseSensitive: false)), findsWidgets);
       await _done(tester, s);
     });
 
@@ -249,7 +254,9 @@ void main() {
 
     testWidgets('Progress, fresh: nothing measured, nothing invented', (tester) async {
       final s = await _pump(tester, const NumbersScreen(), goal: 'better', fresh: true);
-      expect(find.textContaining('Nothing measured yet'), findsOneWidget);
+      // Stage 7g: no empty dashboard, one way to get a starting point.
+      expect(find.textContaining(RegExp('your starting point', caseSensitive: false)), findsOneWidget);
+      expect(find.byType(ResultsChart), findsNothing);
       await _done(tester, s);
     });
   });
