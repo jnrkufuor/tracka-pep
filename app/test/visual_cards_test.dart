@@ -14,6 +14,7 @@ import 'package:tracka/widgets/pep.dart';
 import 'package:tracka/widgets/reels_row.dart';
 import 'package:tracka/widgets/home_parts.dart' show MiniTile;
 import 'package:tracka/widgets/tour.dart' show TourKeys;
+import 'package:tracka/widgets/ds.dart' show AuraCard;
 import 'package:tracka/widgets/visual_cards.dart';
 
 import 'screens_test.dart' show fixtures, readyState;
