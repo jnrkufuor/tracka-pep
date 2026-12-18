@@ -1519,7 +1519,7 @@ class AreaLine {
 
 /// GET /v1/focus: what the sessions work on, the next test, your bests, what's growing.
 class FocusState {
-  FocusState({this.focus = const [], this.growing = const [], this.nextTest, this.bests = const [], this.comparedWith = ''});
+  FocusState({this.focus = const [], this.growing = const [], this.nextTest, this.bests = const [], this.comparedWith = '', this.chosen = false, this.max = 2, this.choices = const []});
 
   final List<AreaLine> focus;
   final List<AreaLine> growing;
@@ -1527,6 +1527,15 @@ class FocusState {
   final ({String drill, String name, DateTime? date, String? purpose})? nextTest;
   final List<({String metric, String label, String value, String unit})> bests;
   final String comparedWith;
+
+  /// The player chose the focus themselves (My focus › Focus), not Pep.
+  final bool chosen;
+
+  /// How many skills can be the focus at once.
+  final int max;
+
+  /// The skills the player can choose from (only ones Pep has drills for).
+  final List<({String id, String name, String group})> choices;
 
   factory FocusState.fromJson(Map<String, dynamic> j) {
     final t = j['nextTest'] as Map<String, dynamic>?;
@@ -1546,6 +1555,12 @@ class FocusState {
           (metric: (b as Map)['metric'] as String, label: b['label'] as String, value: b['value'] as String, unit: b['unit'] as String? ?? ''),
       ],
       comparedWith: j['comparedWith'] as String? ?? '',
+      chosen: j['chosen'] as bool? ?? false,
+      max: (j['max'] as num?)?.toInt() ?? 2,
+      choices: [
+        for (final c in (j['choices'] as List? ?? const []))
+          (id: (c as Map)['id'] as String, name: c['name'] as String, group: c['group'] as String? ?? ''),
+      ],
     );
   }
 }

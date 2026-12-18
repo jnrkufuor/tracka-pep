@@ -112,7 +112,21 @@ health = Table(
     Column("updated_at", DateTime(timezone=True), nullable=False),
 )
 
-TABLES = (events, session_changes, training_log, health)
+# The skills the player chose to work on (My focus › Focus). A new table
+# that points at users, so nothing about a profile changes. Empty means
+# "Pep picks" (the review, then the position). At most FOCUS_MAX rows.
+focus_picks = Table(
+    "focus_picks",
+    db.metadata,
+    Column("user_id", String(36), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True),
+    Column("skill_id", String(40), primary_key=True),
+    Column("place", Integer, nullable=False, default=0),
+    Column("created_at", DateTime(timezone=True), nullable=False),
+)
+
+FOCUS_MAX = 2
+
+TABLES = (events, session_changes, training_log, health, focus_picks)
 
 
 @cache
@@ -241,6 +255,30 @@ def set_health(uid: str, status: str, area: str | None) -> dict:
     return get_health(uid)
 
 
+def get_focus_picks(uid: str) -> list[str]:
+    """The skills the player chose, in their order. [] means Pep picks."""
+    rows = _rows(select(focus_picks).where(focus_picks.c.user_id == uid).order_by(focus_picks.c.place))
+    return [r["skill_id"] for r in rows]
+
+
+def set_focus_picks(uid: str, skill_ids: list[str]) -> list[str]:
+    """
+    Replace the player's choice (one write: delete then insert, in one
+    transaction, so a half-saved choice can't exist). [] hands it back to Pep.
+    """
+    ids = list(dict.fromkeys(skill_ids))[:FOCUS_MAX]
+    with db.engine().begin() as c:
+        c.execute(delete(focus_picks).where(focus_picks.c.user_id == uid))
+        for i, s in enumerate(ids):
+            c.execute(insert(focus_picks).values(user_id=uid, skill_id=s, place=i, created_at=db.now()))
+    return get_focus_picks(uid)
+
+
+def trainable_areas() -> set[str]:
+    """Skills Pep has drills for: only these can be a focus."""
+    return {a for d in library()["drills"] for a in d["areas"]}
+
+
 def delete_all(uid: str) -> None:
     """Used when an account is deleted (store.delete_user)."""
     with db.engine().begin() as c:
@@ -341,6 +379,10 @@ def focus_for(uid: str, videos: list[dict]) -> list[dict]:
 
     p = store.get_profile(uid)
     areas = skill_areas(videos, p["positions"], store.age_on(p["birth_date"]), p["sex"])
+    chosen = get_focus_picks(uid)
+    if chosen:
+        # The player's own choice wins (My focus › Focus): just those skills.
+        return focus_areas(areas, limit=len(chosen), chosen=chosen)
     return focus_areas(areas, prefer=review.recent_work_on(videos))
 
 
@@ -512,20 +554,27 @@ def session_minutes(mode: str) -> int:
     return 30
 
 
-def focus_areas(areas: dict, limit: int = 2, prefer: list[str] | None = None) -> list[dict]:
+def focus_areas(
+    areas: dict, limit: int = 2, prefer: list[str] | None = None, chosen: list[str] | None = None
+) -> list[dict]:
     """
-    The areas a session works on: what Pep's latest review said to work on (`prefer`)
-    first, then the weakest key areas, then key areas not measured yet. That's how a
-    tip in a review becomes "New drill in your plan" (pep/players/review.py).
+    The areas a session works on: the skills the player chose (`chosen`) if any;
+    otherwise what Pep's latest review said to work on (`prefer`) first, then the
+    weakest key areas, then key areas not measured yet. That's how a tip in a
+    review becomes "New drill in your plan" (pep/players/review.py).
+
+    Concept: THE PLAYER IS IN CHARGE. Pep suggests; a choice the player makes
+    is never overridden by a ranking (handbook chapter 09, exercise 79).
     """
-    prefer = prefer or []
+    chosen = chosen or []
+    prefer = chosen or prefer or []
     items = [
         i
         for g in areas.get("groups", [])
         for i in g["items"]
-        if i["state"] in ("measured", "not_seen") or i["id"] in prefer
+        if (not chosen and i["state"] in ("measured", "not_seen")) or i["id"] in prefer
     ]
-    trainable = {a for d in library()["drills"] for a in d["areas"]}
+    trainable = trainable_areas()
     items = [i for i in items if i["id"] in trainable]
 
     def rank(i: dict) -> tuple:
@@ -535,6 +584,8 @@ def focus_areas(areas: dict, limit: int = 2, prefer: list[str] | None = None) ->
 
     def reason(i: dict) -> str:
         # Why this skill now, in words the app can show (no band, no comparison).
+        if i["id"] in chosen:
+            return "chosen"  # the player picked it (My focus › Focus)
         if i["id"] in prefer:
             return "review"  # Pep's newest review said to work on it
         if i["key"]:

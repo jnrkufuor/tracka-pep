@@ -798,3 +798,25 @@ Exercises added as features were built. Each one points at real code.
    start-up on cheap Android phones with little storage. Checking the
    result pixel by pixel against the originals (at most 4 pixels differ in
    a 96 px icon) is how we know "smaller" didn't mean "worse".
+
+78. The trial, Pep's next step and the skill in focus used to be three
+   different cards: a tile, a photo card and a plain card. Now all three
+   are the same `AuraCard`, and the focus one only adds `roomy: true` to
+   be a little taller. Why add a size flag instead of a new "FocusCard"?
+   *Answer:* A new card would be a fourth look the player has to learn, and
+   a fourth thing to keep in step when the design changes. One card with a
+   few sizes (a *variant*, the same idea as `big`) keeps every major card
+   reading the same: round picture, eyebrow, title, one line. The size says
+   how important it is; the shape says what kind of thing it is.
+
+79. Pep picks a focus from your latest review and your position. Now the
+   player can choose up to two skills instead (Me › Skills › Focus). Where
+   does the choice live, and why does the plan change straight away?
+   *Answer:* On the server, in a new table `focus_picks` that points at
+   `users` (nothing about the profile changes). Every place that needs the
+   focus (the week, each session's drills, which test is due, My focus)
+   calls the same `focus_for()`, which returns the player's choice when there
+   is one. One source of truth means one change updates them all; the app
+   then calls `AppState.scheduleEdited()` so every open page reloads. Only
+   skills Pep has drills for are offered, so a choice always becomes real
+   training, and "Let Pep choose" (an empty list) hands it back.

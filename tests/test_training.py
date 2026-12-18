@@ -208,3 +208,39 @@ def test_focus_and_tests_view():
         assert len(f["focus"]) >= 1 and all("band" in x for x in f["focus"])
         assert f["nextTest"]["drill"] in ("sprint_30m", "agility_5105", "juggling", "wall_passes")
         assert f["bests"] == [] and "score" not in str(f).lower()
+
+
+def test_the_player_chooses_their_focus_and_can_hand_it_back():
+    """My focus › Focus: up to two skills the player picks; [] gives it back to Pep."""
+    with TestClient(app) as client:
+        h = signup(client, "choose@example.com")
+        complete_profile(client, h, consent=True)
+        before = client.get("/v1/focus", headers=headers(h)).json()
+        assert before["chosen"] is False and before["max"] == 2
+        ids = [c["id"] for c in before["choices"]]
+        assert ids and set(ids) <= training.trainable_areas()
+        pick = [i for i in ids if i not in [f["id"] for f in before["focus"]]][:1] or ids[:1]
+
+        r = client.put("/v1/focus", json={"skills": pick}, headers=headers(h))
+        assert r.status_code == 200
+        after = r.json()
+        assert after["chosen"] is True
+        assert [f["id"] for f in after["focus"]] == pick
+        assert after["focus"][0]["reason"] == "chosen"
+
+        # Three is too many; a skill with no drills is refused.
+        assert (
+            client.put("/v1/focus", json={"skills": ids[:3]}, headers=headers(h)).status_code == 422
+            or len(ids) < 3
+        )
+        assert (
+            client.put("/v1/focus", json={"skills": ["not-a-skill"]}, headers=headers(h)).status_code == 422
+        )
+
+        # Another player is untouched.
+        h2 = signup(client, "choose2@example.com")
+        complete_profile(client, h2, consent=True)
+        assert client.get("/v1/focus", headers=headers(h2)).json()["chosen"] is False
+
+        back = client.put("/v1/focus", json={"skills": []}, headers=headers(h)).json()
+        assert back["chosen"] is False and back["focus"] == before["focus"]
