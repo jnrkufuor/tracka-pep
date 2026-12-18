@@ -14,6 +14,7 @@ import '../widgets/swipe_tabs.dart';
 import '../widgets/clip_card.dart';
 import '../widgets/goal_switch.dart';
 import '../widgets/ds.dart';
+import '../widgets/focus_picker.dart' show pickFocus;
 import '../widgets/pep.dart';
 import '../widgets/pitch_picker.dart';
 import '../widgets/profile_fields.dart';
@@ -350,7 +351,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final bests = focus?.bests ?? const [];
     return [
       if (areas != null) ...[
-        BLab('Your skill profile', link: 'About', onLink: () => _go(const AreasScreen())),
+        // Owner, Stage 7h: change what Pep works on right here (Focus, top
+        // right). About moves under the skills, where it explains them.
+        BLab('Your skill profile', link: 'Focus', onLink: () async {
+          if (await pickFocus(context)) _load();
+        }),
         // Round 3, option C: the main position as a row, like the goal pill
         // and other rows: a glass circle with the short code, the name, a
         // chevron. It decides which skills Pep rates.
@@ -386,6 +391,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           );
         }),
         SkillAreasView(areas: areas, onOpen: (i) => _openSkill(areas, i)),
+        Center(child: TextButton(onPressed: () => _go(const AreasScreen()), child: const Text('About your skill profile'))),
       ],
       if (bests.isNotEmpty) ...[
         BLab('Your bests', link: 'Progress', onLink: () => _go(const NumbersScreen())),

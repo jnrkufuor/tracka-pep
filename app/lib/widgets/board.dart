@@ -134,7 +134,7 @@ class EmptyNote extends StatelessWidget {
 
 /// Pep's note: a violet aura card (Pep's colour) with his face, a line and his words.
 class BPepNote extends StatelessWidget {
-  const BPepNote({super.key, required this.mood, this.title, required this.text, this.onTap, this.chip});
+  const BPepNote({super.key, required this.mood, this.title, required this.text, this.onTap, this.chip, this.dark = false});
 
   final PepMood mood;
   final String? title;
@@ -142,23 +142,31 @@ class BPepNote extends StatelessWidget {
   final VoidCallback? onTap;
   final String? chip;
 
+  /// The dark card (Tk.card) with only Pep's eye, his words and the button in
+  /// his purple. For a page that already has a violet card above it (My
+  /// focus), so two big violet blocks never stack (owner, Stage 7h).
+  final bool dark;
+
   @override
   Widget build(BuildContext context) {
+    final ink = dark ? Tk.pep : Colors.white;
     final box = Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      decoration: BoxDecoration(gradient: Aura.pep.gradient, borderRadius: BorderRadius.circular(Tk.rCard)),
+      decoration: dark
+          ? BoxDecoration(color: Tk.card, borderRadius: BorderRadius.circular(Tk.rCard))
+          : BoxDecoration(gradient: Aura.pep.gradient, borderRadius: BorderRadius.circular(Tk.rCard)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Padding(padding: const EdgeInsets.only(top: 2), child: PepFace(mood, size: 24, color: Colors.white)),
+          Padding(padding: const EdgeInsets.only(top: 2), child: PepFace(mood, size: 24, color: ink)),
           const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               if (title != null) ...[
-                Text(title!, style: const TextStyle(fontFamily: TType.display, fontSize: 16, fontWeight: FontWeight.w600, color: Colors.white)),
+                Text(title!, style: TextStyle(fontFamily: TType.display, fontSize: 16, fontWeight: FontWeight.w600, color: ink)),
                 const SizedBox(height: 2),
               ],
-              Text(text, style: const TextStyle(fontSize: 14, height: 1.45, color: Color(0xFFEDE6FF))),
+              Text(text, style: TextStyle(fontSize: 14, height: 1.45, color: dark ? Tk.pep : const Color(0xFFEDE6FF))),
             ]),
           ),
         ]),
@@ -169,7 +177,9 @@ class BPepNote extends StatelessWidget {
           Container(
             height: 52,
             alignment: Alignment.center,
-            decoration: BoxDecoration(color: const Color(0x33FFFFFF), borderRadius: BorderRadius.circular(999)),
+            decoration: dark
+                ? BoxDecoration(gradient: Aura.pep.gradient, borderRadius: BorderRadius.circular(999))
+                : BoxDecoration(color: const Color(0x33FFFFFF), borderRadius: BorderRadius.circular(999)),
             child: Text(chip!, style: const TextStyle(fontFamily: TType.display, fontSize: 16, fontWeight: FontWeight.w600, color: Colors.white)),
           ),
         ],

@@ -20,15 +20,18 @@ import 'pep.dart';
 /// is now just the app's Pep note (BPepNote), his violet card, with the
 /// link as the card's own button. One look for Pep everywhere.
 class PepLine extends StatelessWidget {
-  const PepLine(this.text, {super.key, this.link, this.onLink, this.mood = PepMood.calm});
+  const PepLine(this.text, {super.key, this.link, this.onLink, this.mood = PepMood.calm, this.dark = false});
 
   final String text;
   final String? link;
   final VoidCallback? onLink;
   final PepMood mood;
 
+  /// On the dark card instead of Pep's violet ([BPepNote.dark]).
+  final bool dark;
+
   @override
-  Widget build(BuildContext context) => BPepNote(mood: mood, text: text, chip: onLink == null ? null : link, onTap: onLink);
+  Widget build(BuildContext context) => BPepNote(mood: mood, text: text, chip: onLink == null ? null : link, onTap: onLink, dark: dark);
 }
 
 // ───────────────────────────── results

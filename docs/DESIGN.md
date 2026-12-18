@@ -228,6 +228,11 @@ for the adapted shapes). Build: `scripts/build_touchline.py` writes
   day in blue, and the skill in focus in violet, `roomy` (a little taller)
   with a minimal photo in the circle (`Modules.focusPhoto`). My focus opens
   with the same focus card (owner's picks, Round 13 and after).
+- Pep's note under a violet card (My focus) is `PepLine(dark: true)`: the
+  dark card, with only Pep's eye, words and button in purple, so two big
+  violet blocks never stack.
+- Focus (Me › Skills, top right) is where the player chooses what Pep works
+  on: up to two skills, only ones with drills, or "Let Pep choose".
 - A trial is football too: it shows on its day, in Coming up (even when
   it's after this week), as a calendar dot, and saving it says so.
 - Coming up lists real things only; with nothing, a compact `EmptyState`.

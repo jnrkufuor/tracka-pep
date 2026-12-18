@@ -205,6 +205,13 @@ final Map<String, Object> fixtures = {
        'what': 'Quick looks over your shoulder before the ball arrives.', 'why': 'You know your next move before the ball gets to you.'},
       {'id': 'weak_foot', 'name': 'Weak foot', 'group': 'Skills', 'trend': 'new', 'state': 'not_seen', 'reason': 'position'},
     ],
+    'chosen': false,
+    'max': 2,
+    'choices': [
+      {'id': 'scanning', 'name': 'Looking around before the ball comes', 'group': 'Reading the game'},
+      {'id': 'weak_foot', 'name': 'Weak foot', 'group': 'Skills'},
+      {'id': 'passing_forward', 'name': 'Passing forward', 'group': 'Skills'},
+    ],
     'growing': [
       {'id': 'scanning', 'name': 'Looking around before the ball comes', 'group': 'Reading the game', 'band': 'strong', 'trend': 'growing', 'state': 'measured'},
     ],

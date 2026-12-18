@@ -173,6 +173,23 @@ void main() {
       await _done(tester, s);
     });
 
+    testWidgets('Skills: Focus (top right) lets the player choose what Pep works on', (tester) async {
+      final s = await _pump(tester, const ProfileScreen(initialTab: 'growth'), goal: 'academy');
+      await tester.tap(find.text('Focus').first);
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 40)));
+      for (var i = 0; i < 8; i++) {
+        await tester.pump(const Duration(milliseconds: 200));
+      }
+      // The sheet lists only skills Pep has drills for, by group.
+      expect(find.text('Passing forward'), findsWidgets);
+      expect(find.text('Let Pep choose'), findsOneWidget);
+      await tester.tap(find.text('Passing forward').last);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('Save focus'), findsOneWidget);
+      expect(find.text('About your skill profile'), findsOneWidget);
+      await _done(tester, s);
+    });
+
     testWidgets('a multi-select dropdown picks several and shows them', (tester) async {
       var picked = <String>{};
       await tester.pumpWidget(MaterialApp(

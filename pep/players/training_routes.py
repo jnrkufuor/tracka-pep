@@ -13,6 +13,7 @@ The player's training API (Home's week, the Pep tab's schedule and sessions).
     DELETE /v1/events/{id}                remove it
     GET    /v1/health                     how your body feels
     PUT    /v1/health                     {"status": "fine"|"sore"|"pain"|"injured", "area": "left ankle"}
+    PUT    /v1/focus                      {"skills": ["scanning"]}: the player's own focus (up to 2; [] = Pep picks)
 
 Like every /v1 route, each query is filtered by the logged-in player (see
 tests/test_training.py, which checks one player can't touch another's events).
@@ -308,10 +309,38 @@ def focus(user: dict = Depends(auth.current_user)) -> dict:
         nxt = None
     if nxt:
         nxt["purpose"] = training.test_purpose(nxt["drill"], focus)
+    trainable = training.trainable_areas()
     return {
         "focus": now_on,
+        # Added (Stage 7h): whether the player chose the focus themselves, and
+        # the skills they can choose from (only ones Pep has drills for).
+        "chosen": bool(training.get_focus_picks(uid)),
+        "max": training.FOCUS_MAX,
+        "choices": [
+            {"id": i["id"], "name": i["name"], "group": i["group"]}
+            for i in items.values()
+            if i["id"] in trainable
+        ],
         "growing": growing,
         "nextTest": nxt,
         "bests": best_results(videos),
         "comparedWith": areas["comparedWith"],
     }
+
+
+class FocusIn(Body):
+    skills: list[str] = Field(default_factory=list, max_length=training.FOCUS_MAX)
+
+
+@router.put("/focus")
+def put_focus(body: FocusIn, user: dict = Depends(auth.current_user)) -> dict:
+    """
+    The player chooses what to work on (My focus › Focus). Only skills Pep has
+    drills for; an empty list hands the choice back to Pep. The plan, the
+    sessions and the tests all read the same focus, so they change together.
+    """
+    unknown = [s for s in body.skills if s not in training.trainable_areas()]
+    if unknown:
+        raise HTTPException(422, f"Pep has no drills for: {', '.join(unknown)}")
+    training.set_focus_picks(user["id"], body.skills)
+    return focus(user)

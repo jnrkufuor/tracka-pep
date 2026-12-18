@@ -305,6 +305,10 @@ class ApiClient {
 
   Future<FocusState> focus() async => FocusState.fromJson(await _send('GET', '/v1/focus') as Map<String, dynamic>);
 
+  /// The player's own focus (up to [FocusState.max] skills); [] hands it back to Pep.
+  Future<FocusState> setFocus(List<String> skills) async =>
+      FocusState.fromJson(await _send('PUT', '/v1/focus', body: {'skills': skills}) as Map<String, dynamic>);
+
   // ------------------------------------------------------------- notifications
 
   Future<({List<AppNotification> items, int unread, bool quietNow})> notifications() async {

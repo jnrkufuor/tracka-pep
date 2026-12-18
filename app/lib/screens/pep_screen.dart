@@ -11,6 +11,7 @@ import '../widgets/board.dart';
 import '../widgets/pep_parts.dart';
 import '../widgets/pitch_picker.dart' show PitchPicker;
 import '../widgets/ds.dart';
+import '../widgets/focus_picker.dart' show areaIcon;
 import '../widgets/pep.dart';
 import '../widgets/scout_road.dart';
 import '../widgets/visual_cards.dart';
@@ -530,7 +531,7 @@ class NumberRow extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 11),
           child: Row(children: [
-            IconTile(icon: _areaIcon(n.area), size: 40),
+            IconTile(icon: areaIcon(n.area), size: 40),
             const SizedBox(width: 12),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -963,6 +964,7 @@ class _FocusScreenState extends State<FocusScreen> {
     final latestReview = s.videos.where((x) => x.status == 'READY').firstOrNull;
     final why = first.why ?? '';
     final (note, link, onLink) = switch (first.reason) {
+      'chosen' => ("You chose this one, so I've built your sessions around it. $why", null, null),
       'review' => ("Your latest review said to work on this. $why", 'See the review', latestReview == null ? null : () => go(VideoScreen(videoId: latestReview.id))),
       'video' => ("I've measured it in your videos${first.average != null ? ': ${first.average!.toLowerCase()}' : ''}. $why", null, null),
       'position' => (
@@ -992,8 +994,10 @@ class _FocusScreenState extends State<FocusScreen> {
       title: 'My focus',
       sub: 'The skill Pep is helping you develop right now.',
       children: [
-        _FocusCard(item: first, chip: seen ? 'Seen in your videos' : 'Starter focus', seen: seen, series: series, onSeries: series == null ? null : () => go(NumberScreen(n: series))),
-        PepLine(note.trim(), link: onLink == null ? null : link, onLink: onLink),
+        _FocusCard(item: first, chip: first.reason == 'chosen' ? 'You chose this' : (seen ? 'Seen in your videos' : 'Starter focus'), seen: seen, series: series, onSeries: series == null ? null : () => go(NumberScreen(n: series))),
+        // Owner: two violet cards in a row was too much. Pep's note sits on
+        // the dark card; only his words and the button are in his purple.
+        PepLine(note.trim(), link: onLink == null ? null : link, onLink: onLink, dark: true),
         const BLab('Train it'),
         if (next != null)
           DayItemCard(day: next.$1, item: next.$2, onOpen: () => go(SessionScreen(sessionKey: next.$2.id)))
@@ -1085,13 +1089,6 @@ class FocusProgress extends StatelessWidget {
     ]);
   }
 }
-
-String _areaIcon(String group) => switch (group.toLowerCase()) {
-      'reading the game' => 'vision',
-      'body' => 'pace',
-      'attitude' => 'heart',
-      _ => 'ball',
-    };
 
 /// How fast an area is growing, as three little bars (canvas: Focus and tests).
 class TrendPill extends StatelessWidget {
