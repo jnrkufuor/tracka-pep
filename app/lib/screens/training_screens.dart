@@ -162,7 +162,6 @@ class _WeekScreenState extends State<WeekScreen> {
       }
     }
     final w = _other ?? s.week;
-    final a = context.accent;
     if (w == null) {
       return BPage(eyebrow: 'Pep', title: 'Your schedule', children: [
         if (_error != null) StateView.error(onRetry: () => _load(_start)) else const Skeleton(height: 320),
