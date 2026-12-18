@@ -417,8 +417,6 @@ class _Measured extends StatelessWidget {
                     style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: Tk.ink)),
               ]),
             ),
-          const SizedBox(height: 8),
-          const InfoNote(InfoNote.measured),
         ],
       ),
     );

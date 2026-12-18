@@ -17,6 +17,16 @@ Guidance for AI coding assistants working in this repo.
   teaching-style docstrings: explain *why*, name the concept, and point to
   the handbook chapter. When adding a feature, add a workbook exercise to
   the matching `docs/handbook/` chapter.
+- **Interaction conventions** (Stage 7g): navigation and back, tabs,
+  motion, touch, sheets, materials, accessibility, performance and Home's
+  priority ladder are written in `docs/DESIGN.md` › Interaction
+  conventions. New screens inherit them: use `SwipeTabs` for any tabs,
+  `Motion` for timing, `Pressable` for taps, `showEditSheet` for sheets,
+  `resolveHome` for what Home puts first, `DayItemCard`/`FreeDayCard` for
+  anything on a day, `EmptyState` for empty pages, `BPepNote` for Pep.
+  Home's priority is never repeated below it; schedule changes go through
+  `AppState.scheduleEdited()` so every page updates at once. Override only with a written
+  usability reason, next to the code and in DESIGN.md.
 - **Map**: `docs/CODEMAP.md`. Pipeline entry point: `pep/pipeline.py`.
 - **Checks before committing**: `ruff check pep tests scripts training deploy`,
   `ruff format --check …`, `mypy pep`, `pytest`; `pytest -m slow` for vision changes.

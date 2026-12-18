@@ -1,3 +1,4 @@
+import '../api/models.dart' show WeekDay;
 import 'goal_config.dart';
 
 /// The relevance resolver (UX spec v1.1 §3, Stage 1): what Home should put
@@ -55,7 +56,31 @@ class HomeFacts {
     this.hasCommunity = false,
     this.savedLayout,
     this.layout,
+    this.matchToday = false,
+    this.gameToday = false,
+    this.teamToday = false,
+    this.sessionToday = false,
+    this.commitmentSoon = false,
   });
+
+  // Stage 7g: what is happening TODAY (and in the next two days), from the
+  // week the player set up. Only things they scheduled themselves; done or
+  // skipped items don't count, so finishing something moves Home on.
+
+  /// Their team has a match today, still to play.
+  final bool matchToday;
+
+  /// A game they host or joined is today.
+  final bool gameToday;
+
+  /// Their team trains today (not a match).
+  final bool teamToday;
+
+  /// A Pep session is planned today (not a rest day), and the plan is on.
+  final bool sessionToday;
+
+  /// A match in the next two days (not today): time to get ready.
+  final bool commitmentSoon;
 
   final String? goal;
 
@@ -186,7 +211,15 @@ HomeLayout? layoutFor(String? goal, {Map<String, HomeLayout> layouts = const {},
 /// Pitchside. [starters] are cards shown in their starter state (no history
 /// yet): an action that begins it, never made-up content.
 class HomePlan {
-  const HomePlan({this.primary, this.football = const [], this.explore = const [], this.starters = const {}});
+  const HomePlan({this.primary, this.football = const [], this.explore = const [], this.starters = const {}, this.safety = false, this.why});
+
+  /// Stage 7g: the player said something hurts. Safety is the priority: Home
+  /// shows the rest card in the priority slot and nothing else there.
+  final bool safety;
+
+  /// Which rung of the priority ladder chose [primary] (for tests and
+  /// debugging): safety, match, trial, team, soon, session, review, goal.
+  final String? why;
 
   final String? primary;
   final List<String> football;
@@ -199,7 +232,7 @@ class HomePlan {
   List<String> get all => [if (primary != null) primary!, ...football, ...explore];
 
   @override
-  String toString() => 'HomePlan(primary: $primary, football: $football, explore: $explore, starters: $starters)';
+  String toString() => 'HomePlan(primary: $primary ($why), football: $football, explore: $explore, starters: $starters)';
 }
 
 /// Which layer a card belongs to. Everything not listed as Explore is the
@@ -346,18 +379,64 @@ HomePlan resolveHome(HomeFacts f) {
   final candidates = HomeCard.all.where(shows).toList();
   final starters = {for (final k in candidates) if (!available(k, f)) k};
 
-  // 1. Your priority: the goal's preference order, first with REAL content.
-  // The trial card only leads with a real date.
+  // 1. Your priority (Stage 7g): ONE ladder for every goal, then the goal's
+  // own order. Football the player actually scheduled outranks everything
+  // except safety: a match today beats profile preparation, a challenge or
+  // a suggestion, whatever the goal. Each rung only counts when its card
+  // can show (allowed, not taken off in Customise, real content).
+  //   safety → match today → trial today → team training today → a match
+  //   or trial in the next two days → today's Pep session → a new review →
+  //   the goal's own priority → (Home's fallback: a next action)
+  bool real(String k) => candidates.contains(k) && !starters.contains(k);
   String? primary;
+  String? why;
+  if (f.hurt) return _finish(f, c, lay, candidates, starters, null, safety: true, why: 'safety');
+  // Explore has no top card at all (it opens on Pitchside, Stage 7f): the
+  // ladder is for the goals that have a priority.
+  if (c.primaryOrder.isEmpty) return _finish(f, c, lay, candidates, starters, null);
+  final trialToday = f.trialDate != null && f.today != null && _day(f.trialDate!) == _day(f.today!);
+  final trialSoon = f.trialDate != null && f.today != null && !trialToday && _trialAhead(f) && _day(f.trialDate!).difference(_day(f.today!)).inDays <= 2;
+  for (final (rung, k, on) in [
+    ('match', HomeCard.team, f.matchToday),
+    ('match', HomeCard.game, f.gameToday),
+    ('trial', HomeCard.trial, trialToday),
+    ('team', HomeCard.team, f.teamToday),
+    ('soon', HomeCard.trial, trialSoon),
+    ('soon', HomeCard.team, f.commitmentSoon),
+    ('session', HomeCard.session, f.sessionToday),
+    ('review', HomeCard.feedback, f.newReview),
+  ]) {
+    if (on && real(k)) {
+      primary = k;
+      why = rung;
+      break;
+    }
+  }
+  // Today's session: where the goal leads with the focus (Steady), the
+  // focus card carries today's session (Stage 7f), so it takes the slot.
+  if (primary == HomeCard.session) {
+    final fi = c.primaryOrder.indexOf(HomeCard.focus);
+    final si = c.primaryOrder.indexOf(HomeCard.session);
+    if (fi >= 0 && (si < 0 || fi < si) && real(HomeCard.focus)) primary = HomeCard.focus;
+  }
+  if (primary != null) return _finish(f, c, lay, candidates, starters, primary, why: why);
+
+  // The goal's own priority: its preference order, first with REAL content.
+  // The trial card only leads with a real date.
   for (final k in c.primaryOrder) {
     if (f.hurt && _active.contains(k)) continue;
     if (k == HomeCard.feedback && !f.newReview) continue;
     if (candidates.contains(k) && !starters.contains(k) && (k != HomeCard.trial || _trialAhead(f))) {
       primary = k;
+      why = 'goal';
       break;
     }
   }
+  return _finish(f, c, lay, candidates, starters, primary, why: why);
+}
 
+/// Everything under the priority: the rest, ranked (relevance, not filter).
+HomePlan _finish(HomeFacts f, GoalConfig c, HomeLayout? lay, List<String> candidates, Set<String> starters, String? primary, {bool safety = false, String? why}) {
   final ordered = f.layout?.order.isNotEmpty ?? false;
   int rank(String k) => switch (c.card(k)) { Prominence.prominent => 0, Prominence.available => 1, Prominence.off => 2 };
   int position(String k) {
@@ -383,7 +462,7 @@ HomePlan resolveHome(HomeFacts f) {
   final rest = candidates.where((k) => k != primary).toList()..sort(compare);
   final football = rest.where((k) => !exploreCards.contains(k)).take(footballMax).toList();
   final explore = rest.where(exploreCards.contains).take(exploreMax).toList();
-  return HomePlan(primary: primary, football: football, explore: explore, starters: starters);
+  return HomePlan(primary: primary, football: football, explore: explore, starters: starters, safety: safety, why: why);
 }
 
 /// Cards that ask the player to train or play: never the lead card when hurt.
@@ -400,4 +479,25 @@ bool cardOn(String card, GoalConfig c, HomeLayout? own) {
   // Stage 7d: the goal sets order, not access. Every card is on unless the
   // player took it off; profile preparation belongs to the goals that have it.
   return !(card == HomeCard.pathway && c.card(card) == Prominence.off);
+}
+
+/// Stage 7g: what's on TODAY and in the next two days, read from the week
+/// the player set up (their team's days, Pep's sessions). Pure, so it's
+/// tested with any week. Only planned items count: once something is done or
+/// skipped it stops being the priority and Home moves on.
+({bool match, bool team, bool session, bool soon}) todayFacts(List<WeekDay> days, DateTime today) {
+  DateTime d(DateTime x) => DateTime(x.year, x.month, x.day);
+  final t = d(today);
+  bool has(WeekDay day, bool Function(String kind, String? mode) test) => day.items.any((i) => i.status == 'planned' && test(i.kind, i.mode));
+  final todays = days.where((x) => d(x.date) == t);
+  final soonDays = days.where((x) {
+    final gap = d(x.date).difference(t).inDays;
+    return gap >= 1 && gap <= 2;
+  });
+  return (
+    match: todays.any((x) => has(x, (k, _) => k == 'match')),
+    team: todays.any((x) => has(x, (k, _) => k == 'team')),
+    session: todays.any((x) => has(x, (k, m) => k == 'pep' && m != 'rest')),
+    soon: soonDays.any((x) => has(x, (k, _) => k == 'match')),
+  );
 }

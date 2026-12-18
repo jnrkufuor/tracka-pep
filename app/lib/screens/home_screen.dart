@@ -120,12 +120,14 @@ class _HomeScreenState extends State<HomeScreen> {
   /// plan state), and Improve's Focus and Today never showed.
   String? _loadedGoal;
   String? _loadedCountdown;
+  int? _loadedSchedule;
 
   Future<void> _load() async {
     final api = context.read<AppState>().api;
     _loadedGoal = context.read<AppState>().me?.profile.goal;
     final cd = context.read<AppState>().settings.countdown;
     _loadedCountdown = '${cd?['title']}|${cd?['date']}';
+    _loadedSchedule = context.read<AppState>().scheduleVersion;
     Future<T?> get<T>(Future<T> Function() f) async {
       try {
         return await f();
@@ -312,9 +314,10 @@ class _HomeScreenState extends State<HomeScreen> {
     // Stage 7e: the same for a new countdown day (the card, the order and
     // the tiles all follow it).
     final countdownKey = '${s.settings.countdown?['title']}|${s.settings.countdown?['date']}';
-    if (_loaded && (goal != _loadedGoal || countdownKey != _loadedCountdown)) {
+    if (_loaded && (goal != _loadedGoal || countdownKey != _loadedCountdown || s.scheduleVersion != _loadedSchedule)) {
       _loadedGoal = goal;
       _loadedCountdown = countdownKey;
+      _loadedSchedule = s.scheduleVersion;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _load();
       });
@@ -333,7 +336,15 @@ class _HomeScreenState extends State<HomeScreen> {
     // allowed → real → one next action → up to three summaries → the rest.
     final layouts = {for (final e in s.homeLayouts.entries) e.key: HomeLayout.fromJson(e.value)};
     final hurt = const ['pain', 'injured'].contains(s.health?.status ?? s.week?.health);
+    // Stage 7g: today's football, for the priority ladder.
+    final on = todayFacts(s.week?.days ?? const [], now);
+    bool sameDay(DateTime a, DateTime b) => a.year == b.year && a.month == b.month && a.day == b.day;
     final facts = HomeFacts(
+      matchToday: on.match,
+      teamToday: on.team,
+      sessionToday: on.session,
+      commitmentSoon: on.soon,
+      gameToday: myGame != null && sameDay(myGame.startsAt.toLocal(), now),
       goal: goal,
       roadFinished: s.roadFinishPressed && roadSteps(s, go: const {}).every((x) => x.done),
       level: level,
@@ -369,18 +380,13 @@ class _HomeScreenState extends State<HomeScreen> {
     );
     final plan = resolveHome(facts);
     final cards = _HomeCards(this, s, myGame: myGame, ready: ready, dayOne: dayOne);
+    cards.top = plan.safety ? null : plan.primary;
 
     final children = <Widget>[
       if (s.offline) const OfflineBanner(),
       // Account and safety notices stand apart from the cards (spec §3).
       const GuardianCard(),
       _top(s, name, welcome: dayOne),
-      // Pain pauses training everywhere (Home, Pep, My plan, reminders).
-      if (hurt)
-        Pressable(
-          onTap: () => _go(const HealthScreen()),
-          child: const SafetyNote('You said something hurts. Rest first: Pep has paused your sessions. Tap to update how you feel.', icon: 'shield'),
-        ),
       _GoalPill(goal: goal),
       // Your video's progress: uploading, Pep watching, ready (it changes by itself).
       if (s.queue.active.isNotEmpty || s.videos.any((v) => v.processing) || s.doneToShow != null) const UploadsCard(),
@@ -389,14 +395,24 @@ class _HomeScreenState extends State<HomeScreen> {
       // key), instead of cutting over.
       // A new top card (goal or date changed) cross-fades the same way.
       // Stage 7f: Explore has no top card; it opens on Pitchside.
-      if (!(_loaded && plan.primary == null && goal == 'looking'))
+      if (!(_loaded && plan.primary == null && !plan.safety && goal == 'looking'))
       KeyedSubtree(
         key: TourKeys.road,
         child: Reveal(
           loading: !_loaded,
-          contentKey: '${plan.primary ?? 'first-step'}|$goal',
+          contentKey: '${plan.safety ? 'safety' : plan.primary ?? 'first-step'}|$goal',
           skeleton: const Skeleton(height: 260, radius: Tk.rCard),
-          child: !_loaded ? const SizedBox() : (plan.primary != null ? cards.primary(plan.primary!) : cards.fallback(goal)),
+          // Stage 7g: one item in the priority slot. Safety first: pain
+          // pauses training everywhere (Home, Pep, My plan, reminders), and
+          // the rest card IS the priority.
+          child: !_loaded
+              ? const SizedBox()
+              : plan.safety
+                  ? Pressable(
+                      onTap: () => _go(const HealthScreen()),
+                      child: const SafetyNote('You said something hurts. Rest first: Pep has paused your sessions. Tap to update how you feel.', icon: 'shield'),
+                    )
+                  : (plan.primary != null ? cards.primary(plan.primary!) : cards.fallback(goal)),
         ),
       ),
       // Round 7: the sections under the top card, in a fixed shape. The
@@ -467,6 +483,24 @@ class _HomeCards {
   final Video? ready;
   final bool dayOne;
 
+  /// Stage 7g RULE "nothing twice": the card in the priority slot. Your game
+  /// never repeats what it shows (the same match, training, game or
+  /// session), in any form: photo card, row or tile.
+  String? top;
+
+  /// Your team's football (a match or team training) belongs to the team
+  /// card; when that card is the priority, nothing else may show it.
+  bool _teamOnTop(WeekItem it) => (top == HomeCard.team) && (it.kind == 'team' || it.kind == 'match');
+
+  /// The item the priority card is about, when it's one of the week's items.
+  WeekItem? get _topItem => switch (top) {
+        HomeCard.team => s.week == null ? null : nextTeam(s.week!)?.$2,
+        HomeCard.session => s.week == null ? null : _todayItem(s.week!).$1,
+        HomeCard.focus => focusSession(),
+        _ => null,
+      };
+  bool _onTop(WeekItem it) => _teamOnTop(it) || (_topItem?.id == it.id);
+
   BuildContext get context => h.context;
   void _go(Widget page) => h._go(page);
   void _tab(int i) => h.widget.onOpenTab(i);
@@ -497,7 +531,9 @@ class _HomeCards {
     final p = h.progress;
     switch (card) {
       case HomeCard.trial: {
-        return CountdownCard(c: p!.countdown!);
+        // Round 3 (owner's pick, Trial C): the compact aura card with a ring.
+        final c = p!.countdown!;
+        return TrialCard(title: c.title, date: c.date, daysLeft: c.daysLeft, onTap: () => showCountdownSheet(context));
       }
       case HomeCard.game: {
         return _NextGameHero(game: myGame!, label: 'YOUR NEXT GAME');
@@ -777,7 +813,7 @@ class _HomeCards {
           day = n?.$1;
         }
         final it = item;
-        if (it == null || it.kind == 'rest' || it.mode == 'rest' || it.kind == 'team') return null;
+        if (it == null || it.kind == 'rest' || it.mode == 'rest' || it.kind == 'team' || _onTop(it)) return null;
         final isToday = day?.isToday ?? true;
         final done = it.status == 'done';
         final when = isToday ? 'Today' : DateFormat('EEEE').format(day!.date);
@@ -938,9 +974,10 @@ class _HomeCards {
         return (wide) => VisualTile(
               wide: wide,
               compact: !wide,
-              icon: 'flag',
-              colour: VisualTile.dates,
-              eyebrow: 'Countdown',
+              // The trial's own icon and colour, everywhere (Kinds).
+              icon: Kinds.icon('trial'),
+              colour: Kinds.trial,
+              eyebrow: 'Your trial',
               title: c.title,
               sub: '',
               tag: c.daysLeft == 0 ? 'Today' : (c.daysLeft == 1 ? '1 day' : '${c.daysLeft} days'),
@@ -1060,9 +1097,9 @@ class _HomeCards {
         final c = p?.countdown;
         // Trial-ready with no date yet: make adding one easy to find.
         if (c == null) {
-          return (icon: 'flag', colour: Tk.gold, title: 'Add your trial date', sub: 'Pep plans your preparation around it', go: () => showCountdownSheet(context));
+          return (icon: Kinds.icon('trial'), colour: Kinds.trial, title: 'Add your trial date', sub: 'Pep plans your preparation around it', go: () => showCountdownSheet(context));
         }
-        return (icon: 'flag', colour: Tk.gold, title: c.title, sub: c.daysLeft == 0 ? "It's today" : '${c.daysLeft} days to go', go: () => showCountdownSheet(context));
+        return (icon: Kinds.icon('trial'), colour: Kinds.trial, title: c.title, sub: c.daysLeft == 0 ? "It's today" : '${c.daysLeft} days to go', go: () => showCountdownSheet(context));
       }
       case HomeCard.team: {
         final t = s.week == null ? null : nextTeam(s.week!);
@@ -1085,10 +1122,13 @@ class _HomeCards {
         if (w == null) return null;
         final hurt = const ['pain', 'injured'].contains(s.health?.status ?? w.health);
         final (item, kind) = _todayItem(w);
+        // A match or team training is the team card's (never twice), and
+        // anything the priority card already shows stays there.
+        if (item != null && (item.kind == 'team' || item.kind == 'match' || _onTop(item))) return null;
         final rest = item == null || kind == 'rest' || item.mode == 'rest';
         return (
-          icon: 'cone',
-          colour: Tk.green,
+          icon: rest ? Kinds.icon('rest') : Kinds.icon('pep'),
+          colour: rest ? Kinds.rest : Kinds.pep,
           title: item == null ? 'Plan your week' : rest ? (hurt ? 'Resting' : 'Rest day') : item.title,
           sub: item == null
               ? 'Pep fits sessions around your football'
@@ -1478,7 +1518,8 @@ extension on TodayHero {
                       const SizedBox(height: 12),
                       Wrap(spacing: 14, runSpacing: 4, children: [
                         IconDetail('calendar', teamWhen(d, item), color: Colors.white, size: 13.5),
-                        IconDetail('pep', match ? 'Pep keeps the day before light' : 'Pep plans around it', color: Colors.white, size: 13.5),
+                        // Stage 7g: on match day itself, a line about today, not "the day before".
+                        IconDetail('pep', !match ? 'Pep plans around it' : (d.isToday ? 'Film it for Pep' : 'Pep keeps the day before light'), color: Colors.white, size: 13.5),
                       ]),
                     ]),
                   ),
@@ -2204,12 +2245,12 @@ String countdownLine(int daysLeft, {String? health}) {
 }
 
 /// Set (or clear) the day the countdown card counts down to.
-Future<void> showCountdownSheet(BuildContext context) {
+Future<void> showCountdownSheet(BuildContext context, {String? kind, DateTime? date}) {
   final s = context.read<AppState>();
   final cur = (s.settings.countdown ?? const {});
   final title = TextEditingController(text: cur['title'] as String? ?? '');
-  var kind = cur['kind'] as String? ?? 'school';
-  var day = DateTime.tryParse(cur['date'] as String? ?? '') ?? DateUtils.dateOnly(DateTime.now()).add(const Duration(days: 14));
+  var kind0 = kind ?? cur['kind'] as String? ?? 'school';
+  var day = date ?? DateTime.tryParse(cur['date'] as String? ?? '') ?? DateUtils.dateOnly(DateTime.now()).add(const Duration(days: 14));
   return showEditSheet<void>(
     context,
     title: 'Count down to a day',
@@ -2218,8 +2259,8 @@ Future<void> showCountdownSheet(BuildContext context) {
         TextField(controller: title, maxLength: 60, decoration: const InputDecoration(labelText: 'What is it?', hintText: 'School team trials')),
         SingleChips<String>(
           options: const {'school': 'School team', 'academy': 'Academy', 'trial': 'Trial', 'match': 'Big match', 'other': 'Other'},
-          value: kind,
-          onChanged: (v) => set(() => kind = v),
+          value: kind0,
+          onChanged: (v) => set(() => kind0 = v),
           scroll: false,
         ),
         const SizedBox(height: 14),
@@ -2240,8 +2281,20 @@ Future<void> showCountdownSheet(BuildContext context) {
         const SizedBox(height: 18),
         BCta('Save', onTap: () async {
           final t = title.text.trim();
-          await s.saveSettings({'countdown': {'title': t, 'date': DateFormat('yyyy-MM-dd').format(day), 'kind': kind}});
+          // Round 3 (owner: "I added a trial and got nothing"): say it's
+          // saved and where it shows. scheduleEdited (via saveSettings)
+          // puts it on My plan, the schedule and Home at once.
+          final name = t.isEmpty ? 'Your trial' : t;
+          try {
+            await s.saveSettings({'countdown': {'title': name, 'date': DateFormat('yyyy-MM-dd').format(day), 'kind': kind0}});
+          } catch (e) {
+            if (ctx.mounted) showToast(ctx, "Couldn't save it", detail: '$e', ok: false, aboveTabs: false);
+            return;
+          }
           if (ctx.mounted) Navigator.of(ctx).pop();
+          if (context.mounted) {
+            showToast(context, '$name added for ${DateFormat('EEE d MMM').format(day)}', detail: "It's on My plan and your schedule. Pep keeps the days before it light.", aboveTabs: false);
+          }
         }),
         if ((cur['title'] as String? ?? '').isNotEmpty)
           TextButton(

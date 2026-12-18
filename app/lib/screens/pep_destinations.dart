@@ -1,3 +1,4 @@
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -6,10 +7,13 @@ import '../state/app_state.dart';
 import '../state/goal_config.dart';
 import '../theme/theme.dart';
 import '../widgets/board.dart';
+import '../widgets/pep_parts.dart';
 import '../widgets/ds.dart';
 import '../widgets/pep.dart';
+import '../widgets/tracka_switch.dart';
 import '../widgets/visual_cards.dart';
-import 'home_screen.dart' show WeekCard;
+import 'home_screen.dart' show showCountdownSheet;
+import 'pep_screen.dart' show TestScreen;
 import 'training_screens.dart';
 
 /// Pep's four destinations (UX spec v1.1 §7): My plan, My focus, Video
@@ -47,7 +51,7 @@ Future<void> setPlan(BuildContext context, {required bool on}) async {
   final improve = s.goalCfg?.id == 'improve';
   try {
     await s.saveSettings(improve ? {'sessionsPerWeek': on ? 3 : 0} : {'planOptIn': on, if (on) 'sessionsPerWeek': 1});
-    await s.loadWeek();
+    await s.scheduleEdited();
     if (context.mounted) {
       showToast(context, on ? (improve ? 'Plan on: three short sessions a week' : 'Plan on: one short session a week') : 'Plan off. Your results are kept.', aboveTabs: false);
     }
@@ -64,89 +68,149 @@ List<(WeekDay, WeekItem)> teamThisWeek(Week? w) => [
             if ((i.kind == 'team' || i.kind == 'match') && i.status != 'skipped') (d, i),
     ];
 
-/// My plan: the team first (Pep plans around it), the next session, then the
-/// two existing screens: the schedule and the sessions list.
-class MyPlanScreen extends StatelessWidget {
+/// My plan (Stage 7g, board "Pep v2 · My plan"): what to actually do, and
+/// when. A week you can tap; under it the picked day in the look of each
+/// kind (the next Pep session as a photo card that says which skill it
+/// trains, a match with its photo, your team with a blue edge, recovery
+/// quiet); then what's coming up. Managing the schedule and your training
+/// preferences are small chips at the end. The same week data as Home's
+/// priority and the schedule (GET /v1/week), so all three agree.
+class MyPlanScreen extends StatefulWidget {
   const MyPlanScreen({super.key});
+
+  @override
+  State<MyPlanScreen> createState() => _MyPlanScreenState();
+}
+
+class _MyPlanScreenState extends State<MyPlanScreen> {
+  DateTime? _picked;
 
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
     final cfg = s.goalCfg;
-    final goal = cfg?.behaviour;
     final on = planIsOn(s);
     final w = s.week;
     final hurt = const ['pain', 'injured'].contains(s.health?.status ?? w?.health);
     void go(Widget p) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => p));
-    final sub = switch (goal) {
-      'school' => 'Preparation around your days, aimed at the date you set. No date yet? A general plan for your position.',
-      'academy' => s.me?.profile.level == 'academy'
-          ? 'Extra work that fits around your academy sessions, never on top of them.'
-          : 'Sessions for the skills you are working on, around your own football.',
-      'standout' => 'Your team comes first. Pep adds short sessions on free days only, and keeps match weeks light.',
-      'better' => 'A few short sessions a week. Skip or move any of them; nothing piles up.',
-      'fun' => 'One short session a week to stay fit for your games. Turn it off any time.',
-      'discover' => 'Optional sessions you asked for, around your own football. Your profile never depends on them.',
-      _ => 'Your week with Pep.',
-    };
+    if (w == null) {
+      return const BPage(eyebrow: 'Pep', title: 'My plan', children: [Skeleton(height: 120), Skeleton(height: 210)]);
+    }
+    final picked = _picked ?? w.today;
+    final day = w.days.where((d) => DateUtils.isSameDay(d.date, picked)).firstOrNull ?? w.days.first;
+    bool shows(WeekItem i) => i.status != 'skipped' && (on || !(i.isPep || i.kind == 'test'));
+    final items = [for (final i in day.items) if (shows(i)) i];
+    // The day's Pep session leads as the photo card; everything else in
+    // its own look under it.
+    final session = items.where((i) => i.kind == 'pep' && i.mode != 'rest').firstOrNull;
+    // Coming up (round 3, owner): real things only, never free days. What's
+    // on after the picked day this week, then your trial if it's later.
+    final later = [
+      for (final d in w.days)
+        if (d.date.isAfter(day.date) && !d.date.isBefore(w.today)) ...[
+          if (d.countdown != null) (d, null as WeekItem?),
+          for (final i in d.items)
+            if (shows(i) && i.kind != 'rest' && i.mode != 'rest') (d, i),
+        ],
+    ].take(4).toList();
+    final trialDate = s.settings.countdownDate;
+    final trialTitle = s.settings.countdown?['title'] as String?;
+    final trialLater = trialDate != null && trialTitle != null && trialDate.isAfter(w.days.last.date) ? trialDate : null;
+    void open(WeekDay d, WeekItem i) {
+      if (i.isPep && i.mode != 'rest') {
+        go(SessionScreen(sessionKey: i.id));
+      } else if (i.kind == 'test') {
+        go(TestScreen(drill: i.drill ?? '', name: i.title));
+      } else {
+        go(const WeekScreen());
+      }
+    }
+
+    final label = day.isToday ? 'Today' : DateFormat('EEEE').format(day.date);
+    final canToggle = cfg?.plan == PlanActivation.optIn || cfg?.id == 'improve';
     return BPage(
       eyebrow: 'Pep',
       title: 'My plan',
-      sub: on ? sub : null,
+      // Stage 7g (owner): turning the plan on or off is a functional button
+      // at the top right, not a card or a chip in the page.
+      actions: [if (canToggle) PlanToggle(on: on)],
       children: [
-        if (!on) ...[
-          const BPepNote(
-            mood: PepMood.calm,
-            title: 'No plan yet',
-            text: "You don't need one to enjoy your football. If you'd like, I'll fit one short session a week around your games.",
+        if (hurt)
+          Pressable(
+            onTap: () => go(const HealthScreen()),
+            child: const SafetyNote('Resting: your sessions are paused until you feel better. Your team days stay on your schedule; tell your coach if something hurts.', icon: 'shield'),
           ),
-          if (cfg?.plan == PlanActivation.optIn || cfg?.id == 'improve') BCta('Turn on a plan', onTap: () => setPlan(context, on: true)),
-        ] else ...[
-          // Round 10 (owner): the next session first, then the week, then
-          // the buttons under their own small label.
-          if (hurt)
-            Pressable(
-              onTap: () => go(const HealthScreen()),
-              child: const SafetyNote('Resting: your sessions are paused until you feel better. Your team days stay on your schedule; tell your coach if something hurts.', icon: 'shield'),
-            )
-          else ...[
-            BLab('Next session', sub: s.week?.nextSession == null ? null : 'Picked from your goal and your latest videos'),
-            const TrainingCard(),
-          ],
-          // The week at a glance. Matches and team training are on it too
-          // (tap a day), so there's no separate team list.
-          if (w != null) const _PlanWeek(),
-          const BLab('Manage your plan', list: true),
-          Panel(flat: true, 
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
-            child: Column(children: [
-              BRow(icon: 'calendar', title: 'Schedule', sub: 'Your week: your football and Pep\'s sessions', chevron: true, onTap: () => go(const WeekScreen())),
-              BRow(
-                icon: 'cone',
-                iconColor: Tk.green,
-                title: 'Sessions',
-                sub: 'Coming up and done lately',
-                chevron: true,
-                divider: cfg?.id == 'improve',
-                onTap: () => go(const SessionsScreen()),
-              ),
-              // Improve my game: Pep reshapes the plan when this changes.
-              if (cfg?.id == 'improve')
-                BRow(
-                  icon: 'users',
-                  title: 'How you usually play',
-                  sub: _playsWords[s.settings.playsWith] ?? 'Not set: tell Pep',
-                  chevron: true,
-                  divider: false,
-                  onTap: () => showPlaysWithSheet(context),
-                ),
-            ]),
-          ),
-          if (cfg?.plan == PlanActivation.optIn || cfg?.id == 'improve') BCta('Turn the plan off', ghost: true, onTap: () => setPlan(context, on: false)),
+        PlanCalendar(week: w, picked: day.date, planOn: on, onPick: (d) => setState(() => _picked = d)),
+        // The picked day, then what's coming up: every item the same small
+        // card (DayItemCard), and a day with nothing on it says so.
+        BLab(label, note: DateFormat('EEE d MMM').format(day.date)),
+        if (day.countdown != null) CountdownDayCard(date: day.date, title: day.countdown!, onTap: () => showCountdownSheet(context)),
+        if (items.isEmpty && day.countdown == null)
+          // Nothing on: say so, and let them plan something on that day.
+          FreeDayCard(day: day, onTap: day.date.isBefore(w.today) ? null : () => showEventSheet(context, date: day.date))
+        else
+          for (final i in items) DayItemCard(day: day, item: i, onOpen: () => open(day, i)),
+        if (session != null && session.mode == 'light' && !hurt)
+          Text(day.matchDay ? 'Light today: it\'s match day.' : 'Light today: a match is close.', style: bNote),
+        const BLab('Coming up'),
+        if (later.isEmpty && trialLater == null)
+          const EmptyState(compact: true, icon: 'calendar', title: 'Nothing else this week', message: 'What you add shows here.')
+        else ...[
+          for (final (d, i) in later)
+            if (i == null)
+              CountdownDayCard(date: d.date, title: d.countdown!, onTap: () => showCountdownSheet(context))
+            else
+              DayItemCard(day: d, item: i, onOpen: () => open(d, i)),
+          if (trialLater != null) CountdownDayCard(date: trialLater, title: trialTitle!, onTap: () => showCountdownSheet(context)),
         ],
+        // The plan's own places, as the app's list (owner: bring the
+        // buttons back, same spacing every time).
+        const BLab('Your plan', list: true),
+        Panel(
+          flat: true,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+          child: Column(children: [
+            BRow(icon: 'calendar', title: 'Full schedule', sub: 'Your football and Pep\'s sessions', chevron: true, onTap: () => go(const WeekScreen())),
+            // No team days yet: the easy way to add them.
+            if (!w.days.any((d) => d.items.any((i) => i.kind == 'team' || i.kind == 'match')))
+              BRow(icon: Kinds.icon('team'), iconColor: Kinds.team, title: 'Add your team days', sub: 'Pep plans around your training and matches', chevron: true, onTap: () => go(const WeekScreen())),
+            if (on) BRow(icon: 'pep', iconColor: Kinds.pep, title: 'Sessions', sub: 'Coming up and done lately', chevron: true, onTap: () => go(const SessionsScreen())),
+          ]),
+        ),
       ],
     );
   }
+}
+
+/// The plan's on/off switch for the top of My plan: a dark pill with the
+/// word and the app's switch (TSwitch). Changing it saves at once.
+class PlanToggle extends StatelessWidget {
+  const PlanToggle({super.key, required this.on});
+
+  final bool on;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        toggled: on,
+        button: true,
+        label: on ? 'Plan on. Turn it off' : 'Plan off. Turn it on',
+        excludeSemantics: true,
+        child: Pressable(
+          onTap: () => setPlan(context, on: !on),
+          child: Glass(
+            dark: true,
+            child: Container(
+              height: 44,
+              padding: const EdgeInsets.only(left: 16, right: 8),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Text(on ? 'Plan on' : 'Plan off', style: TType.rowTitle.copyWith(fontSize: 14, color: Tk.ink)),
+                const SizedBox(width: 8),
+                IgnorePointer(child: TSwitch(value: on, onChanged: (_) {})),
+              ]),
+            ),
+          ),
+        ),
+      );
 }
 
 const _playsWords = {'friends': 'With friends', 'team': 'With a team', 'alone': 'On my own', 'starting': 'Just getting started'};
@@ -241,22 +305,3 @@ class PepDoor extends StatelessWidget {
 }
 
 
-/// The seven days of the plan with the picked day's session (WeekCard),
-/// keeping which day is picked while you look.
-class _PlanWeek extends StatefulWidget {
-  const _PlanWeek();
-
-  @override
-  State<_PlanWeek> createState() => _PlanWeekState();
-}
-
-class _PlanWeekState extends State<_PlanWeek> {
-  DateTime? _picked;
-
-  @override
-  Widget build(BuildContext context) {
-    final w = context.watch<AppState>().week;
-    if (w == null) return const SizedBox();
-    return WeekCard(week: w, picked: _picked, onPick: (d) => setState(() => _picked = d));
-  }
-}

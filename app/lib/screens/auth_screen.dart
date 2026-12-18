@@ -136,7 +136,7 @@ class _Hero extends StatelessWidget {
           Positioned(
             right: w * 0.05,
             top: y(200),
-            child: Transform.rotate(angle: 5 * math.pi / 180, child: _FloatChip(aura: Aura.pep, icon: 'eye2', small: 'Pep noticed', text: 'Scanning is sharper')),
+            child: Transform.rotate(angle: 5 * math.pi / 180, child: _FloatChip(aura: Aura.pep, icon: 'pep', small: 'Pep noticed', text: 'Scanning is sharper')),
           ),
           Positioned(
             left: w * 0.08,

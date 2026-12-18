@@ -33,6 +33,7 @@ import 'package:tracka/state/net.dart';
 import 'package:tracka/theme/theme.dart';
 
 final _today = DateTime.now();
+final _matchDay = _today.weekday - 1 >= 3 ? _today.weekday - 4 : _today.weekday + 2;
 String _d(int add) => _today.add(Duration(days: add)).toIso8601String().substring(0, 10);
 
 final Map<String, Object> fixtures = {
@@ -103,10 +104,13 @@ final Map<String, Object> fixtures = {
           'date': _d(i - _today.weekday + 1),
           'weekday': const ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'][i],
           'isToday': i == _today.weekday - 1,
-          'matchDay': i == 5,
+          // Stage 7g: the match is always 3 days away from today (before or
+          // after), so a match "today" or "soon" never depends on which
+          // weekday the tests run (the priority ladder reacts to both).
+          'matchDay': i == _matchDay,
           'items': [
             if (i == _today.weekday - 1) {'id': 'pep-x', 'kind': 'pep', 'title': 'Scanning rondo and turns', 'status': 'planned', 'durationMin': 30, 'mode': 'normal'},
-            if (i == 5) {'id': 'e1', 'kind': 'match', 'title': 'Saturday 5-a-side', 'status': 'planned', 'time': '16:00'},
+            if (i == _matchDay) {'id': 'e1', 'kind': 'match', 'title': 'Saturday 5-a-side', 'status': 'planned', 'time': '16:00'},
           ],
         },
     ],
@@ -554,3 +558,17 @@ void main() {
     }
   }
 }
+
+
+/// Stage 7g: a week with nothing today (no Pep session, no team, no match),
+/// for tests about what a goal puts first when nothing is scheduled.
+Map<String, Object> quietWeek(String goal) {
+  final w = weekFor(goal);
+  for (final d in ((w['days'] as List).cast<Map<String, dynamic>>())) {
+    if (d['isToday'] == true) (d['items'] as List).clear();
+  }
+  return w;
+}
+
+/// No videos, so no new review leads Home.
+const noReviews = <String, Object>{'/v1/videos': <Object>[]};

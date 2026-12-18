@@ -9,6 +9,7 @@ import '../config.dart';
 import '../state/app_state.dart';
 import '../state/goal_config.dart';
 import '../theme/theme.dart';
+import '../widgets/swipe_tabs.dart' show TabEdgeSwipe;
 import '../widgets/ds.dart';
 import '../widgets/pep.dart';
 import '../widgets/tour.dart';
@@ -99,7 +100,17 @@ class ShellState extends State<Shell> with SingleTickerProviderStateMixin {
     (ctx as Element).visitChildren(visit);
   }
 
-  void go(int i) {
+  /// Stage 7g: the main tabs you came through, oldest first, so back goes
+  /// to the one you were on before (not always Home).
+  final _history = <int>[];
+
+  void go(int i, {bool back = false}) {
+    if (!back && i != index) {
+      _history
+        ..remove(index)
+        ..add(index);
+      if (_history.length > 8) _history.removeAt(0);
+    }
     // Stage 7f (motion brief): each tab keeps its scroll position and state
     // when you switch away and back. Tapping the tab you're already on
     // takes it back to the top, as in most apps.
@@ -124,13 +135,22 @@ class ShellState extends State<Shell> with SingleTickerProviderStateMixin {
   DateTime? _backAt;
 
   /// Android back on the tabs (Stage 7f: the app closed far too easily).
-  /// Another tab: back takes you to the landing tab first. On the landing
-  /// tab: the first back only says "Press back again to close Tracka";
-  /// a second one within 2 seconds closes the app. Many apps do this
-  /// (handbook ch. 9, workbook): one stray swipe never throws you out.
+  /// Stage 7g: back goes to the main tab you came from (Pep → Me, back →
+  /// Pep), then the landing tab, then on the landing tab the first back
+  /// only says "Press back again to close Tracka"; a second one within 2
+  /// seconds closes the app. One stray swipe never throws you out. Pages
+  /// and sheets on top of a tab close first: they're routes above this one,
+  /// so back reaches them before it reaches here.
   void _back() {
+    while (_history.isNotEmpty) {
+      final prev = _history.removeLast();
+      if (prev != index) {
+        go(prev, back: true);
+        return;
+      }
+    }
     if (index != _landing) {
-      go(_landing);
+      go(_landing, back: true);
       return;
     }
     final now = DateTime.now();
@@ -175,7 +195,17 @@ class ShellState extends State<Shell> with SingleTickerProviderStateMixin {
     final scaffold = Scaffold(
       // The tab bar is frosted glass, so the screens scroll on under it.
       extendBody: true,
-      body: GestureDetector(
+      body: NotificationListener<TabEdgeSwipe>(
+        // Stage 7g: a swipe past the first or last inner tab (SwipeTabs)
+        // moves on to the main tab beside this one.
+        onNotification: (n) {
+          if (!s.tourPending) {
+            final next = index + (n.forward ? 1 : -1);
+            if (next >= 0 && next <= 3) go(next);
+          }
+          return true;
+        },
+        child: GestureDetector(
         behavior: HitTestBehavior.translucent,
         onHorizontalDragEnd: s.tourPending ? null : _swipe,
         child: ClipRect(
@@ -212,6 +242,7 @@ class ShellState extends State<Shell> with SingleTickerProviderStateMixin {
               ),
           ]);
         }),
+      ),
       ),
       ),
       bottomNavigationBar: TabBarT(index: index, onTab: go, onAdd: _add),
@@ -431,7 +462,7 @@ class PlusMenu extends StatelessWidget {
         : plan && test != null
             ? ('target', "Today's test: ${test.title}", 'Measures a skill you are working on', () => go(UploadScreen(drill: test.drill, title: test.title)))
             : plan && session != null
-                ? ('cone', "Today's session: ${session.title}", '${session.durationMin ?? 30} min, from your plan', () => go(SessionScreen(sessionKey: session.id)))
+                ? ('pep', "Today's session: ${session.title}", '${session.durationMin ?? 30} min, from your plan', () => go(SessionScreen(sessionKey: session.id)))
                 : null;
     final String? mark = hurt || extra != null
         ? null

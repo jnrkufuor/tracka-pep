@@ -10,6 +10,7 @@ import '../state/app_state.dart';
 import '../state/goal_config.dart';
 import '../theme/theme.dart';
 import '../widgets/board.dart';
+import '../widgets/swipe_tabs.dart';
 import '../widgets/clip_card.dart';
 import '../widgets/goal_switch.dart';
 import '../widgets/ds.dart';
@@ -203,8 +204,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ],
       ]),
       if (!me.can('shareCard')) Text('Under 18: your guardian says yes first', style: bNote),
-      UnderlineTabs<String>(options: tabs, value: current, onChanged: (v) => setState(() => tab = v)),
-      ..._tab(s, current, areas, seen),
+      // Stage 7g: swipeable tabs; each keeps its place (widgets/swipe_tabs.dart).
+      SwipeTabs<String>(
+        key: ValueKey(tabs.keys.join()),
+        tabs: tabs,
+        value: current,
+        onChanged: (v) => tab = v,
+        page: (context, t) => SwipeTabs.stack(_tab(s, t, areas, seen), gap: 14),
+      ),
     ];
     return Scaffold(
       body: SafeArea(
@@ -258,7 +265,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             videoView = 'feed';
           })),
       ('trophy', Tk.gold, 'Challenges you tried', triedCount == null ? 'Your results, private unless posted' : '$triedCount tried', () => _go(const AllChallengesScreen())),
-      if (planIsOn(s)) ('cone', Tk.green, 'Sessions done this week', sessionsDone == 1 ? '1 session' : '$sessionsDone sessions', () => _go(const SessionsScreen())),
+      if (planIsOn(s)) ('pep', Kinds.pep, 'Sessions done this week', sessionsDone == 1 ? '1 session' : '$sessionsDone sessions', () => _go(const SessionsScreen())),
     ];
     return [
       Panel(flat: true, 
@@ -311,8 +318,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
           }),
         ]),
       ),
-      UnderlineTabs<String>(options: tabs, value: current, onChanged: (v) => setState(() => tab = v)),
-      ..._tab(s, current, null, false),
+      SwipeTabs<String>(
+        key: ValueKey(tabs.keys.join()),
+        tabs: tabs,
+        value: current,
+        onChanged: (v) => tab = v,
+        page: (context, t) => SwipeTabs.stack(_tab(s, t, null, false), gap: 16),
+      ),
     ];
     return Scaffold(
       body: SafeArea(

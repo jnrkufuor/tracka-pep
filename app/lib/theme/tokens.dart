@@ -61,7 +61,7 @@ class Tk {
   static const grey = Color(0xFFD5D8CF); // settings, data, help
   // Round 10 (owner: "more variation, the colours repeat"): more icon colours.
   static const pink = Color(0xFFFF6FB5); // places, your look
-  static const indigo = Color(0xFF6C7BFF); // people, messages, your data
+  static const indigo = Color(0xFF4F7BFF); // people, messages, your data (bluer: purple is Pep's)
   static const cyan = Color(0xFF34C3F0); // targets, reading, accessibility
   static const violet = Color(0xFF8B5CFF); // Pep's discs (Tk.pep is his text colour)
 
@@ -112,7 +112,9 @@ enum Aura {
   indigo(Color(0xFF7C8BFF), Color(0xFF4552D9), Color(0xFF1E2470), Color(0xFFE0E4FF), Color(0xFFF2F4FF)),
   cyan(Color(0xFF3FD3F0), Color(0xFF1597B8), Color(0xFF0A4F63), Color(0xFFD6F7FF), Color(0xFFEFFCFF)),
   magenta(Color(0xFFE36BFF), Color(0xFFB12DD6), Color(0xFF5A1170), Color(0xFFF7DBFF), Color(0xFFFCF0FF)),
-  crimson(Color(0xFFFF5A6E), Color(0xFFC81E3A), Color(0xFF6A0A1C), Color(0xFFFFDCE1), Color(0xFFFFF0F2));
+  crimson(Color(0xFFFF5A6E), Color(0xFFC81E3A), Color(0xFF6A0A1C), Color(0xFFFFDCE1), Color(0xFFFFF0F2)),
+  // Stage 7g round 3: your trial (Kinds.trial), never a challenge colour.
+  apricot(Color(0xFFFFB15C), Color(0xFFE0751A), Color(0xFF7A3305), Color(0xFFFFE8D1), Color(0xFFFFF4EA));
 
   const Aura(this.bright, this.mid, this.deep, this.label, this.detail);
 
@@ -152,13 +154,13 @@ class Modules {
   static const _skills = {
     'Passing forward': Aura.green,
     'Weaker foot': Aura.amber,
-    'Looking around': Aura.pep,
+    'Looking around': Aura.cyan, // purple is only Pep (round 3)
   };
 
   /// Challenges: any bright aura except Pep's violet (that's Pep's job).
   /// Ten colours for challenges, in order: the weekly one is first (orange),
   /// then each card in a list takes the next, so neighbours never match.
-  static const challengeColours = [Aura.orange, Aura.teal, Aura.indigo, Aura.pink, Aura.cyan, Aura.crimson, Aura.amber, Aura.magenta, Aura.blue, Aura.red];
+  static const challengeColours = [Aura.orange, Aura.teal, Aura.indigo, Aura.pink, Aura.cyan, Aura.crimson, Aura.amber, Aura.blue, Aura.red];
   static const _challengePool = challengeColours;
 
   /// Photos (placeholders from Unsplash, see assets/PHOTOS-CREDITS.md). A
@@ -188,7 +190,9 @@ class Modules {
   static Aura challengeAt(int i) => challengeColours[i % challengeColours.length];
 
   static Aura challenge(String name) => _challenges[name] ?? _challengePool[_hash(name) % _challengePool.length];
-  static Aura skill(String name) => _skills[name] ?? Aura.values[_hash(name) % Aura.values.length];
+  // Purple is Pep's and apricot is the trial's: never a skill's colour.
+  static final _skillPool = [for (final a in Aura.values) if (a != Aura.pep && a != Aura.apricot) a];
+  static Aura skill(String name) => _skills[name] ?? _skillPool[_hash(name) % _skillPool.length];
 
   // A small, stable string hash (String.hashCode can change between runs on web).
   static int _hash(String s) => s.codeUnits.fold(7, (h, c) => (h * 31 + c) & 0x7fffffff);
@@ -378,4 +382,58 @@ class CardSize {
   static const double card = 156;
   static const double compact = 104;
   static const double tile = 68;
+}
+
+/// Stage 7g round 3 RULE "one kind, one colour, one icon, everywhere"
+/// (owner: "if it's a game, have the same colour everywhere... nothing
+/// repeating"). Every place that shows a day's thing (My plan, the
+/// schedule, the month, Home's week strip, the calendar dots) asks here,
+/// so a match is always gold with a goal, a game with friends always
+/// grass green with a ball on the move, and so on. Purple is only ever
+/// Pep: his sessions and tests use his violet and his eye.
+///
+/// Concept: a SINGLE SOURCE OF TRUTH. One table, many readers, so the
+/// screens can't drift apart (handbook ch. 9, workbook 76).
+class Kinds {
+  Kinds._();
+
+  static const pep = Tk.violet; // Pep's sessions and tests
+  static const team = Color(0xFF3D8BFF); // your team's training
+  static const school = Color(0xFF22C1C3); // school training
+  static const match = Tk.gold; // a match
+  static const game = Color(0xFF9BE15D); // a game with friends
+  static const trial = Color(0xFFFF9F43); // your trial / countdown day
+  static const rest = Color(0xFF8E938A); // rest and recovery
+  static const event = Color(0xFFB8BEC9); // anything else you add
+
+  /// The kind a week item counts as (a rest-mode session is rest).
+  static String of(String kind, {String? mode}) => switch (kind) {
+        'pep' when mode == 'rest' => 'rest',
+        'pep' || 'test' => 'pep',
+        'team' || 'school' || 'match' || 'game' || 'rest' || 'trial' => kind,
+        'countdown' => 'trial',
+        _ => 'event',
+      };
+
+  static Color colour(String kind, {String? mode}) => switch (of(kind, mode: mode)) {
+        'pep' => pep,
+        'team' => team,
+        'school' => school,
+        'match' => match,
+        'game' => game,
+        'trial' => trial,
+        'rest' => rest,
+        _ => event,
+      };
+
+  static String icon(String kind, {String? mode}) => switch (of(kind, mode: mode)) {
+        'pep' => 'pep',
+        'team' => 'users',
+        'school' => 'school',
+        'match' => 'goal',
+        'game' => 'kickabout',
+        'trial' => 'trial',
+        'rest' => 'moon',
+        _ => 'calendar',
+      };
 }

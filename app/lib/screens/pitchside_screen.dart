@@ -176,7 +176,9 @@ class _PitchsideScreenState extends State<PitchsideScreen> {
               child: const SizedBox(
                 width: 58,
                 height: 58,
-                child: Glass(strong: true, child: Center(child: TIcon('search', size: 22, color: Colors.white, stroke: 4.5))),
+                // Stage 7g: clear glass (not the white frost): the page's
+                // colours show through, a thin bright rim on top.
+                child: Glass(clear: true, child: Center(child: TIcon('search', size: 22, color: Colors.white, stroke: 4.5))),
               ),
             ),
           ),
@@ -840,7 +842,6 @@ class _ChallengeResultScreenState extends State<ChallengeResultScreen> {
                 ? 'A new best. Same set-up next time, so the numbers compare fairly.'
                 : 'Not your best this time. Film from the same spot next time, so the numbers compare fairly.',
           ),
-          const InfoNote('Pep measured this from your video. Video can be off if the camera is far away or shaky.'),
         ],
       ],
       bottom: isThisWeek ? BCta('Try again', onTap: () => openUpload(context, drill: week.drill, challenge: week.id, title: week.name)) : null,

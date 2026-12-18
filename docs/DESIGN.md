@@ -72,6 +72,58 @@ down describe the first version and apply only to the Lab (staff console).
   colour) and the card colour (warm, same as app, or any main colour;
   `CardLook`). The card's colour also shows to people with its link.
 
+## Interaction conventions (Stage 7g)
+
+Every screen inherits these. A screen overrides one only for a usability
+reason written next to the code (and listed here).
+
+- **Navigation and back** (`screens/shell.dart`): detail pages are pushed
+  on the app's navigator, above the tabs, so back closes them and you're
+  where you were, scroll included. Sheets and dialogs are routes too, so
+  back closes them first. Back on a main tab goes to the main tab you came
+  from, then the landing tab, then "Press back again to close". Each main
+  tab keeps its scroll and state (IndexedStack). `popUntil(isFirst)` only
+  after finishing a flow (an upload, a goal change, signing in), never as
+  a way back. A link or notification that opens a page directly has no
+  previous page: back from it lands on the landing tab.
+- **Tabs** (`widgets/swipe_tabs.dart`, `SwipeTabs`): every set of peer tabs.
+  Tap or swipe; the page follows your finger, the indicator moves with it,
+  a swipe can be reversed mid-way. Visited tabs stay alive (state and
+  scroll kept), the next tab is prepared, nothing heavy is preloaded. A
+  swipe past the first or last tab moves to the next main tab. Inner
+  sideways lists win the drag first. *Exception:* sign in's Phone/Email
+  switch stays tap only: it switches a form's fields, and a half-swiped
+  form is confusing.
+- **Motion** (`theme/motion.dart`): durations and curves come from
+  `Motion` (tap 120 ms, component 250, screen 340, spatial 450; `arrive`,
+  `change`, `leave`), springs from `MotionSprings`. Gestures move things
+  directly (no delay before the finger takes over); animations never
+  block a tap. `Motion.of(context, d)` and `Motion.reduced` respect
+  reduced motion: the change happens at once.
+- **Touch** (`Pressable`): anything tappable shrinks to 97% while held;
+  `Haptic` ticks on selection only when Vibrate on tap is on (off by
+  default). Touch targets are at least 44 × 44.
+- **Overlays** (`showEditSheet`): sheets slide up, close by dragging down,
+  tapping outside or back. One sheet at a time.
+- **Materials**: dark smoked `Glass(dark)` for page buttons, `Glass(strong)`
+  for buttons on photos, `Glass(clear)` only for the Pitchside search
+  button; the tab bar is the only large glass. Gradients are opaque mixes
+  of the card and a colour (see-through colours fading to the card go
+  grey); glows ease out over many steps, no hard stops. Cards don't cast
+  shadows; depth comes from the surface colour.
+- **Accessibility**: text and icons keep 4.5:1 contrast on their surface
+  (white on card colours: `CardLook` caps luminance); every control has a
+  semantics label; reduced motion as above.
+- **Performance**: lazy lists and pages (builders), `RepaintBoundary` on
+  animating parts, `const` widgets, keep-alive instead of reloading, blur
+  only on small pieces, videos play only when in view.
+- **Home priority** (`state/relevance.dart`, `resolveHome`): one item at
+  the top, picked by one ladder for every goal: safety → match today →
+  trial today → team training today → a match or trial in the next two
+  days → today's Pep session → a new review → the goal's own priority →
+  a next action. Only things the player scheduled; done items drop out.
+  Whatever is on top is not repeated below it.
+
 
 **Brief:** YesBut's design language, turned to *night-match* mode. A darker,
 sportier Tracka, still with the neon.
@@ -128,3 +180,72 @@ circle, kicking "7" body, ball) traced from the original PNG. Outputs in
 - `favicon.svg`.
 
 The same SVGs work in the Flutter app (`flutter_svg`) and in slides.
+
+## Kinds and purple (Stage 7g round 3)
+
+- One kind, one colour, one icon, everywhere: `Kinds` in
+  `theme/tokens.dart`. Pep sessions and tests violet with Pep's eye; team
+  blue (people); school teal (book); match gold (goal net); game with
+  friends grass green (ball on the move); trial apricot (clipboard with a
+  star); rest grey (moon); anything else slate (calendar). The calendar
+  dots, the schedule's legend, My plan, Home and the month all read it.
+- Purple is only ever Pep, and a purple icon is always his eye. Other
+  icons that used to be violet (vision, spot, the "Looking around"
+  module, magenta challenges) have their own colours now.
+- Major cards use the compact challenge form (`AuraCard`): the trial is
+  `TrialCard` (apricot, a ring filling over the last three weeks with the
+  real days left); Pep home's focus is an `AuraCard` in Pep's violet with
+  the small drawn `PlannerMark`, no photo (owner's picks, Round 13).
+- A trial is football too: it shows on its day, in Coming up (even when
+  it's after this week), as a calendar dot, and saving it says so.
+- Coming up lists real things only; with nothing, a compact `EmptyState`.
+  A free day is a `FreeDayCard` with a + to plan something on it.
+
+## Never twice, and changes show at once (Stage 7g round 2)
+
+- Whatever is in Home's priority slot (a match, team training, a game, a
+  session) never appears again in Your game, in any form. `_HomeCards.top`
+  holds the priority; the session card and row skip the item it shows,
+  and a match or team training always belongs to the team card.
+- What the player adds or changes in their schedule shows at once on
+  every page. Change it through `AppState.scheduleEdited()`; pages that
+  keep their own copy (Home, the schedule's other weeks, the month)
+  compare `scheduleVersion` and reload quietly, keeping what they show
+  until the new data arrives.
+
+## Pep pages (Stage 7g)
+
+Round 2 rules (owner): use the app's own parts (BPage, BLab, BRow lists,
+`EmptyState`, `BPepNote`, `BCta`); no new one-off chips, photo cards or
+notes. No "What it is / Why / How Pep checks" sections and no info notes
+at the bottom of Pep pages (the AI note stays once, in Settings › About).
+Pep reports, it doesn't cheer: no "keep working on it" lines. A photo on a
+Pep card is only a mood: `PhotoActivityCard(tint: Tk.pep)` blurs it under
+Pep's violet so the words lead.
+
+
+The four Pep pages are views of one player's development and share one
+set of parts (`app/lib/widgets/pep_parts.dart`):
+
+- **My focus**: text first, no photo. The skill in a plain card (its
+  group's icon, the name, a chip: *Seen in your videos* or *Starter
+  focus*, the latest result when there is one), Pep's note (`BPepNote`),
+  then "Train it": the session that trains it and the optional test as
+  `DayCard`s.
+- **My plan**: `PlanCalendar`, the picked day, the next three days, then
+  the plan's list (Full schedule, Sessions). EVERY item is the same small
+  `DayItemCard` (round icon in the kind's colour, when, what, one line);
+  a day with nothing on it is a `FreeDayCard`, never a gap. The plan's
+  on/off is the `PlanToggle` switch at the top right.
+- **Video feedback**: the latest clip big, Pep's note, the moments (tap to
+  open the video at that second), the link to your focus and its session,
+  then **Past reviews** (the last three as small cards, See all for every
+  one) and All tips. Day one is the app's `EmptyState` with filming tips
+  as a list.
+- **Progress**: nothing measured → the app's `EmptyState` (one test or
+  a clip); one result → a
+  starting point; more → the focus chart (`ResultsChart`, real axes,
+  dates, your first result dashed) with a 1M/3M/All range once there's
+  history; `ResultCard`s for tests and for video measurements in separate
+  sections; showing up in its own card. Changes are said in units, never
+  as "improving".

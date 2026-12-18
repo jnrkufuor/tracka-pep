@@ -22,7 +22,9 @@ HomeFacts _full(String goal, {bool minor = false, Map<String, bool> perms = cons
       hasSession: true,
       hasFocus: true,
       hasFeedback: true,
-      newReview: true,
+      // Stage 7g: a review that's already been read. A NEW one is a rung of
+      // the priority ladder and would lead for every goal (tested below).
+      newReview: false,
       measurements: 3,
       videos: 4,
       portfolio: 2,
@@ -461,6 +463,93 @@ void main() {
       for (final k in [HomeCard.session, HomeCard.progress, HomeCard.challenge, HomeCard.nearby, HomeCard.focus]) {
         expect(plan.all, isNot(contains(k)), reason: k);
       }
+    });
+  });
+
+  // Stage 7g: one priority ladder for every goal.
+  group('priority ladder', () {
+    const goals = ['discover', 'improve', 'school', 'play', 'fun'];
+    HomeFacts busy(String g, {bool match = false, bool team = false, bool session = false, bool soon = false, bool review = false, bool hurt = false, DateTime? trial, bool gameToday = false}) => HomeFacts(
+          goal: g,
+          today: _today,
+          hurt: hurt,
+          hasTeam: match || team || soon,
+          matchToday: match,
+          teamToday: team,
+          commitmentSoon: soon,
+          sessionToday: session,
+          hasSession: session,
+          planOn: session ? true : null,
+          hasGame: gameToday,
+          gameToday: gameToday,
+          trialDate: trial,
+          hasFeedback: review,
+          newReview: review,
+          hasChallenge: true,
+          hasFocus: true,
+        );
+
+    test('safety first: a hurt player gets the rest card and no other priority', () {
+      for (final g in goals) {
+        final plan = resolveHome(busy(g, hurt: true, match: true, review: true));
+        expect(plan.safety, isTrue, reason: g);
+        expect(plan.primary, isNull, reason: g);
+      }
+    });
+
+    test('a match today leads, whatever the goal, over a review and a challenge', () {
+      for (final g in goals) {
+        final plan = resolveHome(busy(g, match: true, review: true, session: true));
+        expect(plan.primary, HomeCard.team, reason: g);
+        expect(plan.why, 'match', reason: g);
+        // Nothing twice: the match isn't repeated under it.
+        expect(plan.football, isNot(contains(HomeCard.team)), reason: g);
+      }
+    });
+
+    test('a game today counts as a match', () {
+      final plan = resolveHome(busy('improve', gameToday: true, review: true));
+      expect(plan.primary, HomeCard.game);
+    });
+
+    test('trial today, then team training, then a match soon, then the session, then a new review', () {
+      expect(resolveHome(busy('school', trial: _today, team: true)).primary, HomeCard.trial);
+      expect(resolveHome(busy('improve', team: true, session: true)).primary, HomeCard.team);
+      expect(resolveHome(busy('improve', soon: true, session: true)).why, 'soon');
+      // Improve leads with the focus, which carries today's session.
+      final session = resolveHome(busy('improve', session: true, review: true));
+      expect(session.why, 'session');
+      expect(session.primary, anyOf(HomeCard.session, HomeCard.focus));
+      expect(resolveHome(busy('improve', review: true)).primary, HomeCard.feedback);
+    });
+
+    test("a card taken off in Customise never leads, even for a match", () {
+      final f = busy('improve', match: true);
+      final hidden = HomeFacts(
+        goal: f.goal, today: f.today, hasTeam: true, matchToday: true,
+        layout: const HomeLayout(hidden: [HomeCard.team]),
+      );
+      expect(resolveHome(hidden).primary, isNot(HomeCard.team));
+    });
+
+    test('a new review beats the goal\'s own priority', () {
+      for (final g in ['fun', 'academy', 'standout', 'better']) {
+        final f = _full(g);
+        final withNew = HomeFacts(
+          goal: g, today: _today, hasGame: f.hasGame, hasNearby: f.hasNearby, hasSession: f.hasSession, hasFocus: f.hasFocus, //
+          hasFeedback: true, newReview: true, measurements: 3, videos: 4, hasChallenge: true, hasCommunity: true,
+        );
+        expect(resolveHome(withNew).primary, HomeCard.feedback, reason: g);
+      }
+    });
+
+    test('Explore keeps no top card: it opens on Pitchside (safety still shows)', () {
+      expect(resolveHome(busy('looking', match: true, review: true)).primary, isNull);
+      expect(resolveHome(busy('looking', hurt: true)).safety, isTrue);
+    });
+
+    test('nothing scheduled: the goal decides, as before', () {
+      expect(resolveHome(busy('improve')).why, anyOf('goal', isNull));
     });
   });
 }

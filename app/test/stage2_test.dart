@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:tracka/screens/home_screen.dart';
+import 'package:tracka/widgets/visual_cards.dart' show TrialCard;
 import 'package:tracka/screens/onboarding_screen.dart';
 import 'package:tracka/screens/pitchside_screen.dart' show ChallengeAura;
 import 'package:tracka/screens/shell.dart';
@@ -11,7 +12,7 @@ import 'package:tracka/state/app_state.dart';
 import 'package:tracka/theme/theme.dart';
 import 'package:tracka/widgets/scout_road.dart';
 
-import 'screens_test.dart' show fixtures, meWith, readyState, sentRequests;
+import 'screens_test.dart' show fixtures, meWith, readyState, sentRequests, noReviews;
 
 /// Stage 2 (UX spec v1.1 §4, §6): goal-first onboarding and the adaptive
 /// Home, for all six goals, day one and returning, with guardian limits.
@@ -46,14 +47,19 @@ void main() {
   group('Home: one next action per goal', () {
     // (goal, day one?, what the big card shows)
     final cases = <(String, bool, Finder Function())>[
-      ('fun', false, () => find.text('GAME NEAR YOU')),
+      // Stage 7g: the returning fixtures have a review nobody has opened, and
+      // a new review is a rung of the priority ladder for every goal.
+      ('fun', false, () => find.textContaining(RegExp('review ready', caseSensitive: false))),
       ('fun', true, () => find.text('GAME NEAR YOU')),
-      ('school', false, () => find.byType(CountdownCard)),
+      // Today's Pep session outranks a new review (the ladder).
+      ('school', false, () => find.byType(TodayHero)),
       ('school', true, () => find.byType(TodayHero)),
-      ('academy', false, () => find.byType(ScoutRoad)),
-      ('academy', true, () => find.byType(ScoutRoad)),
+      ('academy', false, () => find.byType(TodayHero)),
+      // Today's Pep session outranks profile preparation (the ladder).
+      ('academy', true, () => find.byType(TodayHero)),
       ('standout', false, () => find.text('TEAM TRAINING')),
       ('standout', true, () => find.byType(TodayHero)),
+      // Steady: the focus card carries today's session.
       ('better', false, () => find.textContaining("THIS WEEK'S FOCUS")),
       // A new Steady account already has a starter focus (Stage 3 refinement 1).
       ('better', true, () => find.textContaining("THIS WEEK'S FOCUS")),
@@ -91,7 +97,7 @@ void main() {
     testWidgets('a goal never invents a trial: the countdown is only the date the player set', (tester) async {
       final noDate = _copy('/v1/progress', (m) => m.remove('countdown'));
       final s = await _pump(tester, const Shell(initialTab: 0), goal: 'school', extra: {'/v1/progress': noDate});
-      expect(find.byType(CountdownCard), findsNothing);
+      expect(find.byType(TrialCard), findsNothing);
       expect(find.byType(TodayHero), findsOneWidget);
       // ...but adding one is easy to find.
       expect(find.text('Add your trial date'), findsOneWidget);
@@ -101,7 +107,7 @@ void main() {
 
     testWidgets("under 18 without the guardian's games yes: no games offered", (tester) async {
       final noGames = _copy('/v1/games', (m) => m['canJoin'] = false);
-      final s = await _pump(tester, const Shell(initialTab: 0), goal: 'fun', extra: {'/v1/games': noGames});
+      final s = await _pump(tester, const Shell(initialTab: 0), goal: 'fun', extra: {'/v1/games': noGames, ...noReviews});
       expect(find.text('GAME NEAR YOU'), findsNothing);
       expect(find.text('Games near you'), findsNothing);
       expect(find.byType(ChallengeAura), findsWidgets); // the challenge leads instead

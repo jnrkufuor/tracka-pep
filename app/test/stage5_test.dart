@@ -94,7 +94,8 @@ void main() {
     final s = await _pump(tester, const Shell(initialTab: 0), goal: 'school', extra: {'/v1/health': {'status': 'pain'}});
     expect(find.text('Start'), findsNothing);
     expect(find.bySemanticsLabel(RegExp('^Start')), findsNothing);
-    expect(find.textContaining('rest comes first'), findsWidgets);
+    // Stage 7g: safety is the priority: the rest card takes the top slot.
+    expect(find.textContaining('Rest first'), findsWidgets);
     await _done(tester, s);
   });
 }

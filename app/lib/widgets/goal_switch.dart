@@ -10,6 +10,7 @@ import '../state/app_state.dart';
 import '../state/goal_config.dart';
 import '../state/relevance.dart';
 import '../theme/theme.dart';
+import 'board.dart';
 import 'ds.dart';
 import 'pep.dart';
 
@@ -120,48 +121,102 @@ Future<void> pickGoal(BuildContext context, {required GlobalKey anchor}) async {
 }
 
 /// Ask first, then switch. Returns true if the goal changed.
+///
+/// Stage 7g round 3 (owner): the question is Pep's own page, like "Hi, I'm
+/// Pep": Pep excited in the middle, what the new goal means in his words,
+/// then Switch goal or Keep my goal. Switch asks once more ("Are you
+/// sure?") in a sheet, then switches. No tick box.
 Future<bool> changeGoal(BuildContext context, String goal) async {
   final s = context.read<AppState>();
   final g = Goals.all[goal]!;
   final cfg = s.goalFor(goal);
   final (mode, how) = cfg == null ? ('', '') : (cfg.mode, cfg.modeText);
-  // Checked twice, on a full screen (Stage 7b). Nothing is lost: each goal
-  // keeps its own Home, and you can switch back any time.
-  final ok = await confirmTwice(
-    context,
-    eyebrow: 'Change goal',
-    title: 'Switch to "${g.$1}"?',
-    body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      const Text('This changes what you see on Home and how Pep works with you. Your videos, results and card stay as they are.',
-          style: TextStyle(fontSize: 15, height: 1.5, color: Tk.inkSoft)),
-      const SizedBox(height: 16),
-      Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(color: Tk.pepTile, borderRadius: BorderRadius.circular(Tk.rCard)),
-        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const PepFace(PepMood.asking, size: 40),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(mode.toUpperCase(), style: TType.eyebrow.copyWith(color: Tk.pep)),
-              const SizedBox(height: 4),
-              Text(how, style: const TextStyle(fontSize: 14, height: 1.45, color: Tk.ink)),
-            ]),
-          ),
-        ]),
-      ),
-    ]),
-    tick: 'I want Pep to work with me in a new way',
-    action: 'Switch goal',
-    lastTitle: 'Switch now?',
-    lastText: 'Home and Pep change to "${g.$1}". You can switch back any time.',
-    keep: 'Keep my goal',
-    // Owner: ticking and pressing "Switch goal" is enough; no second prompt.
-    askAgain: false,
-  );
+  final ok = await Navigator.of(context).push<bool>(MaterialPageRoute(
+    fullscreenDialog: true,
+    builder: (_) => _SwitchGoalPage(name: g.$1, mode: mode, how: how),
+  ));
   if (ok != true || !context.mounted) return false;
   await _apply(context, goal);
   return true;
+}
+
+class _SwitchGoalPage extends StatelessWidget {
+  const _SwitchGoalPage({required this.name, required this.mode, required this.how});
+
+  final String name;
+  final String mode;
+  final String how;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        body: SafeArea(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+                child: BRoundButton(icon: 'close', label: 'Keep my goal', onTap: () => Navigator.of(context).pop(false)),
+              ),
+            ),
+            Expanded(
+              child: ListView(padding: const EdgeInsets.fromLTRB(24, 24, 24, 24), children: [
+                const Center(child: PepFace(PepMood.excited, size: 96)),
+                const SizedBox(height: 20),
+                Text('PEP', textAlign: TextAlign.center, style: TType.eyebrow.copyWith(color: Tk.pep)),
+                const SizedBox(height: 6),
+                Text('Switch your goal to $name?', textAlign: TextAlign.center, style: Theme.of(context).textTheme.headlineLarge),
+                const SizedBox(height: 12),
+                if (mode.isNotEmpty)
+                  Text('This is $mode.', textAlign: TextAlign.center, style: TType.rowTitle.copyWith(fontSize: 16, color: Tk.pep)),
+                const SizedBox(height: 6),
+                Text(how, textAlign: TextAlign.center, style: const TextStyle(fontSize: 15, height: 1.5, color: Tk.inkSoft)),
+                const SizedBox(height: 10),
+                const Text('Your videos, results and card stay as they are.', textAlign: TextAlign.center, style: bNote),
+              ]),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                BCta('Switch goal', onTap: () async {
+                  final sure = await confirmSheet(context,
+                      title: 'Are you sure?', text: 'Home and Pep change to "$name". You can switch back any time.', action: 'Yes, switch', keep: 'Not now');
+                  if (sure && context.mounted) Navigator.of(context).pop(true);
+                }),
+                const SizedBox(height: 4),
+                TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Keep my goal')),
+              ]),
+            ),
+          ]),
+        ),
+      );
+}
+
+/// Pick a goal from a sheet (Pep with no goal: "Choose a goal"), then the
+/// same question as everywhere else ([changeGoal]).
+Future<void> pickGoalSheet(BuildContext context) async {
+  final s = context.read<AppState>();
+  final current = s.me?.profile.goal;
+  final picked = await showEditSheet<String>(
+    context,
+    title: 'Choose a goal',
+    sub: 'A goal gives you a plan, a focus and your progress.',
+    child: Builder(
+      builder: (ctx) => Column(children: [
+        for (final id in Goals.forPicker(s))
+          if (id != current)
+            BRow(
+              icon: Goals.all[id]!.$3,
+              iconColor: Goals.all[id]!.$4,
+              title: Goals.all[id]!.$1,
+              sub: Goals.all[id]!.$2,
+              chevron: true,
+              onTap: () => Navigator.of(ctx).pop(id),
+            ),
+      ]),
+    ),
+  );
+  if (picked == null || !context.mounted) return;
+  await changeGoal(context, picked);
 }
 
 /// The switch itself: everything behind blurs while Pep rearranges; then

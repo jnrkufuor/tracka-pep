@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:tracka/screens/home_screen.dart' show CountdownCard, TodayHero;
+import 'package:tracka/screens/home_screen.dart' show TodayHero;
 import 'package:tracka/screens/pep_screen.dart';
 import 'package:tracka/screens/pitchside_screen.dart' show PitchsideScreen;
 import 'package:tracka/screens/shell.dart';
@@ -14,6 +14,7 @@ import 'package:tracka/widgets/pep.dart';
 import 'package:tracka/widgets/reels_row.dart';
 import 'package:tracka/widgets/home_parts.dart' show MiniTile;
 import 'package:tracka/widgets/tour.dart' show TourKeys;
+import 'package:tracka/widgets/ds.dart' show AuraCard;
 import 'package:tracka/widgets/visual_cards.dart';
 
 import 'screens_test.dart' show fixtures, readyState;
@@ -70,8 +71,14 @@ void main() {
         expect(door('Feedback').colour, VisualTile.feedback);
         expect(door('Feedback').status, TileStatus.fresh);
         expect(door('Progress').colour, VisualTile.progress);
-        // The next step is a compact photo card, not Home's big hero.
-        expect(find.byType(PhotoActivityCard), findsOneWidget);
+        // Steady's focus is the compact aura card (round 13, Focus B); the
+        // other goals' next step stays a compact photo card. Never Home's hero.
+        if (g == 'better') {
+          expect(find.byType(AuraCard), findsWidgets);
+          expect(find.byType(PlannerMark), findsOneWidget);
+        } else {
+          expect(find.byType(PhotoActivityCard), findsOneWidget);
+        }
         expect(find.byType(TodayHero), findsNothing);
         await _done(tester, s);
       });
@@ -101,9 +108,11 @@ void main() {
   });
 
   group('Home: supporting cards in the look their content earns', () {
-    testWidgets('academy, returning: session as a photo card, focus and progress as Glow cards', (tester) async {
+    testWidgets('academy, returning: today\'s session on top (not repeated), focus and progress as tiles', (tester) async {
       final s = await _pump(tester, const Shell(initialTab: 0), goal: 'academy');
-      expect(find.byType(PhotoActivityCard), findsWidgets);
+      // Stage 7g: today's session is the priority, so it's the top card and
+      // isn't repeated in Your game.
+      expect(find.byType(TodayHero), findsOneWidget);
       // Round 7: Your game's small tiles (further down: scroll to them).
       await tester.scrollUntilVisible(find.byKey(TourKeys.progress), 300, scrollable: find.byType(Scrollable).first);
       expect(find.bySemanticsLabel(RegExp(r'^Focus\.')), findsOneWidget);
@@ -115,8 +124,14 @@ void main() {
     });
 
     testWidgets('school, returning: the trial countdown keeps its big card', (tester) async {
-      final s = await _pump(tester, const Shell(initialTab: 0), goal: 'school');
-      expect(find.byType(CountdownCard), findsOneWidget);
+      // Stage 7g: a trial in the next two days is a rung of the ladder (above
+      // today's session and a new review), so it leads with its big card.
+      final p = jsonDecode(jsonEncode(fixtures['/v1/progress'])) as Map<String, dynamic>;
+      final soon = DateTime.now().add(const Duration(days: 1));
+      (p['countdown'] as Map<String, dynamic>)['date'] = soon.toIso8601String().substring(0, 10);
+      (p['countdown'] as Map<String, dynamic>)['daysLeft'] = 1;
+      final s = await _pump(tester, const Shell(initialTab: 0), goal: 'school', extra: {'/v1/progress': p.cast<String, Object>()});
+      expect(find.byType(TrialCard), findsOneWidget);
       expect(find.byType(PhotoActivityCard), findsWidgets);
       await _done(tester, s);
     });

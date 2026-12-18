@@ -729,3 +729,60 @@ Exercises added as features were built. Each one points at real code.
    designed, and the person using the app learns the pattern once. The
    general idea: consistency is a feature, and removing duplicates is how
    you keep it.
+
+72. Stage 7g replaced every `if (tab == …)` with one `SwipeTabs`
+   component. Name three things it does that the old tabs didn't, and the
+   idea behind each.
+   *Answer:* (1) The page follows your finger (a `PageView`): *direct
+   manipulation*, so a swipe can stop or reverse at any moment. (2) The
+   indicator reads the page position every frame, so it moves *with* the
+   gesture, not after it. (3) Visited tabs are kept alive
+   (`AutomaticKeepAliveClientMixin`), so state, loaded data and scroll
+   survive a switch: *state retention* instead of rebuilding. Bonus: the
+   height follows the page, and a swipe past the last tab is passed up as a
+   `TabEdgeSwipe` notification (an *event bubbling* up the widget tree).
+
+73. Home's top card is now chosen by one *priority ladder* (safety → match
+   today → trial today → team training today → a match soon → today's
+   session → a new review → the goal's own priority). Why one ladder for
+   every goal instead of letting each goal decide?
+   *Answer:* Some things matter more than any goal: a match today is the
+   most important thing in a player's football day whether they want to be
+   discovered or just improve. Putting those rungs first, in one pure
+   function (`resolveHome`), makes the rule the same everywhere and easy to
+   test (test/relevance_test.dart › priority ladder). The goal still
+   decides when nothing scheduled is happening.
+
+74. The Pep pages (Stage 7g) all say whether a focus was *seen* in your
+   videos or is a *starter* picked from your position, and Progress never
+   says "improving". Why be so careful with the words?
+   *Answer:* A coach's credibility is only as good as its honesty about
+   evidence. Saying "Pep noticed you don't look around" when Pep never saw
+   you play is a false claim; a starter focus is a sensible guess and says
+   so. Likewise a number going up isn't always a player getting better (a
+   time going up is slower; match clips vary), so Progress shows the change
+   in plain units ("0.18 s quicker") and keeps tests apart from match clips.
+   The general idea: *evidence labelling* — every claim carries where it
+   came from, so the reader can judge how much to trust it.
+
+75. Home keeps its own copy of some data (progress, games) and the schedule
+   screen keeps other weeks. After the player adds a match, how does every
+   page show it without a pull to refresh, and why not just reload
+   everything everywhere all the time?
+   *Answer:* `AppState.scheduleEdited()` reloads the week and adds one to
+   `scheduleVersion`. Each page remembers the version it loaded for; when
+   the number changes it fetches again in the background and keeps showing
+   the old data until the new arrives, so nothing flashes empty. Reloading
+   everything constantly would waste data on slow mobile networks and
+   battery. The general idea: a *version counter* is a cheap change signal
+   (the same trick as an ETag or a cache-busting number).
+
+76. A match was gold on Home, blue-ish on the schedule and green on My
+   plan, because each screen picked its own colour. What fixes this for
+   good, and why does it matter more than it seems?
+   *Answer:* One table (`Kinds` in theme/tokens.dart) that every screen
+   asks for a kind's colour and icon. People learn colours fast: once
+   "gold with a goal" means match, they read a week at a glance, and one
+   screen breaking the rule makes them stop and think. Reserving purple for
+   Pep works the same way: it becomes a signal ("this is from Pep").
+   The general idea: a *single source of truth* for design tokens.
