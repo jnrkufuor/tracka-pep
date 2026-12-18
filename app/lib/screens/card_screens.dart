@@ -498,7 +498,6 @@ class PublicCardScreen extends StatelessWidget {
         sub: 'This is exactly what someone sees when they open your link.',
         children: [
           PlayerCardView(card: card, full: true),
-          const InfoNote('Measured by Tracka from your own videos. A guide, not a final judgement.'),
         ],
       );
 }
@@ -975,6 +974,10 @@ class CardLook {
 
   static const warm = [Color(0xFF33140F), Color(0xFFA64030), Color(0xFFC66839), Color(0xFF7E253A), Color(0xFFC9745F)];
 
+  /// Health's colour (Stage 7g round 2): all tangerine, dark enough under
+  /// white words. Not a card look the player can pick.
+  static const tangerine = [Color(0xFF2E1104), Color(0xFFB8471A), Color(0xFFD0661F), Color(0xFF8A2E0E), Color(0xFFC9662E)];
+
   static List<Color> of(String name) {
     if (!names.contains(name) || name == 'warm') return warm;
     final h = HSLColor.fromColor(MainColour.fromName(name).main);
@@ -1002,10 +1005,14 @@ class CardLook {
 /// of brick, amber, wine and rose on a dark brown, drifting slowly. Drawn as
 /// radial gradients, not a blur filter, so it stays cheap to animate.
 class WarmMesh extends StatefulWidget {
-  const WarmMesh({super.key, this.look = 'warm'});
+  const WarmMesh({super.key, this.look = 'warm', this.colours});
 
   /// "warm" or a main colour's name (see [CardLook]).
   final String look;
+
+  /// Stage 7g: any five colours (base, then four blobs), for a mesh that
+  /// isn't a card look (Health's tangerine, [CardLook.tangerine]).
+  final List<Color>? colours;
 
   @override
   State<WarmMesh> createState() => _WarmMeshState();
@@ -1022,7 +1029,7 @@ class _WarmMeshState extends State<WarmMesh> with SingleTickerProviderStateMixin
 
   @override
   Widget build(BuildContext context) => RepaintBoundary(
-        child: CustomPaint(painter: _MeshPainter(MediaQuery.of(context).disableAnimations ? const AlwaysStoppedAnimation(.5) : _t, CardLook.of(widget.look)), size: Size.infinite),
+        child: CustomPaint(painter: _MeshPainter(MediaQuery.of(context).disableAnimations ? const AlwaysStoppedAnimation(.5) : _t, widget.colours ?? CardLook.of(widget.look)), size: Size.infinite),
       );
 }
 

@@ -764,3 +764,15 @@ Exercises added as features were built. Each one points at real code.
    in plain units ("0.18 s quicker") and keeps tests apart from match clips.
    The general idea: *evidence labelling* — every claim carries where it
    came from, so the reader can judge how much to trust it.
+
+75. Home keeps its own copy of some data (progress, games) and the schedule
+   screen keeps other weeks. After the player adds a match, how does every
+   page show it without a pull to refresh, and why not just reload
+   everything everywhere all the time?
+   *Answer:* `AppState.scheduleEdited()` reloads the week and adds one to
+   `scheduleVersion`. Each page remembers the version it loaded for; when
+   the number changes it fetches again in the background and keeps showing
+   the old data until the new arrives, so nothing flashes empty. Reloading
+   everything constantly would waste data on slow mobile networks and
+   battery. The general idea: a *version counter* is a cheap change signal
+   (the same trick as an ETag or a cache-busting number).

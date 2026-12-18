@@ -139,9 +139,9 @@ void main() {
       await _done(tester, s);
     });
 
-    testWidgets('health: Keep, Simplify, Pause', (tester) async {
+    testWidgets('health: keep, make easier, pause', (tester) async {
       final s = await _pump(tester, const HealthScreen(), goal: 'academy');
-      for (final t in ['Keep', 'Simplify', 'Pause']) {
+      for (final t in ['Keep my plan', 'Make it easier', 'Pause it']) {
         expect(find.text(t), findsOneWidget);
       }
       await _done(tester, s);

@@ -842,7 +842,6 @@ class _ChallengeResultScreenState extends State<ChallengeResultScreen> {
                 ? 'A new best. Same set-up next time, so the numbers compare fairly.'
                 : 'Not your best this time. Film from the same spot next time, so the numbers compare fairly.',
           ),
-          const InfoNote('Pep measured this from your video. Video can be off if the camera is far away or shaky.'),
         ],
       ],
       bottom: isThisWeek ? BCta('Try again', onTap: () => openUpload(context, drill: week.drill, challenge: week.id, title: week.name)) : null,

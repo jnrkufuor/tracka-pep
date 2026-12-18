@@ -189,7 +189,10 @@ class CustomiseScreen extends StatelessWidget {
             value: st.cardColour == 'app' ? 'Same as app' : CardLook.label(st.cardColour),
             chevron: true,
             divider: false,
-            leading: _CardSwatch(look: st.cardLook, width: 31, height: 38, radius: 9),
+            // Owner (Stage 7g round 2): just the colour, as a circle of the
+            // card's mesh, like the app colour's circle. No card on a circle.
+            tileColor: Colors.transparent,
+            leading: _CardSwatch(look: st.cardLook, width: 38, height: 38, radius: 19),
             onTap: () => showEditSheet<void>(context, title: 'Card colour', child: const CardColourPicker()),
           ),
         ]),
@@ -269,10 +272,11 @@ class CardColourPicker extends StatelessWidget {
                     duration: Motion.of(context, Motion.select),
                     padding: const EdgeInsets.all(3),
                     decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(17),
+                      shape: BoxShape.circle,
                       border: Border.all(color: name == current ? Tk.ink : Colors.transparent, width: 2),
                     ),
-                    child: _CardSwatch(look: look, width: 64, height: 78, radius: 12),
+                    // A circle of the mesh, like the app colour's circles.
+                    child: _CardSwatch(look: look, width: 60, height: 60, radius: 30),
                   ),
                   const SizedBox(height: 6),
                   Text(label,

@@ -114,8 +114,6 @@ class ReviewView extends StatelessWidget {
           ]),
         ),
       ],
-      const SizedBox(height: 16),
-      InfoNote(r.source == 'gemini' ? InfoNote.pep : '${InfoNote.pep} These notes were written from your measurements.'),
     ]);
   }
 }
@@ -362,40 +360,32 @@ class _FeedbackState extends State<ReviewsScreen> {
       children.addAll([
         Text('${clipKind(newestAny.clipType).toUpperCase()} · ${fmt.format(newestAny.createdAt).toUpperCase()}', style: TType.eyebrow.copyWith(color: Tk.muted)),
         _Footage(video: newestAny, overlay: _Overlay(mood: PepMood.calm, title: "Pep couldn't read this one", text: newestAny.error ?? 'Film closer, from the side, with your whole body in the picture.')),
-        Align(alignment: Alignment.centerLeft, child: PepChip('Try another clip', icon: 'plus', onTap: () => openUpload(context, review: true))),
+        BCta('Try another clip', icon: 'plus', onTap: () => openUpload(context, review: true)),
       ]);
     }
 
     if (newest == null) {
       if (children.isEmpty) {
         // Day one: one photo card and three short filming tips.
+        // Day one: the app's empty state, with three short filming tips.
+        children.add(EmptyState(
+          icon: 'camera',
+          tone: StateKind.pep,
+          title: 'Show Pep how you play',
+          message: 'Send a clip and Pep tells you what went well, and one thing to work on.',
+          actionLabel: 'Send a clip',
+          onAction: () => openUpload(context, review: true),
+        ));
         children.addAll([
-          PhotoSessionCard(
-            photo: Modules.photos['keepy']!,
-            height: 380,
-            eyebrow: 'Video feedback',
-            title: 'Show Pep how you play',
-            line: 'What went well, and one thing to work on',
-            action: 'Send a clip',
-            actionIcon: 'plus',
-            onTap: () => openUpload(context, review: true),
+          const BLab('Filming tips', list: true),
+          Panel(
+            flat: true,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+            child: Column(children: [
+              for (final (icon, title, sub) in const [('camera', 'Film from the side', 'So Pep sees the whole move'), ('you', 'Whole body in frame', 'Head to feet, and the ball'), ('clock', 'Up to 3 minutes', 'One clip, one moment of play')])
+                BRow(icon: icon, title: title, sub: sub),
+            ]),
           ),
-          Row(children: [
-            for (final (i, (icon, text)) in const [('camera', 'Film from the side'), ('you', 'Whole body in frame'), ('clock', 'Up to 3 minutes')].indexed) ...[
-              if (i > 0) const SizedBox(width: 8),
-              Expanded(
-                child: Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(color: Tk.card, borderRadius: BorderRadius.circular(Tk.rTile)),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    TIcon(icon, size: 18, color: context.accent.main),
-                    const SizedBox(height: 8),
-                    Text(text, style: const TextStyle(fontSize: 12.5, height: 1.35, color: Tk.inkSoft)),
-                  ]),
-                ),
-              ),
-            ],
-          ]),
         ]);
       }
       return BPage(eyebrow: 'Pep', title: 'Video feedback', actions: [add], children: children);
@@ -441,41 +431,59 @@ class _FeedbackState extends State<ReviewsScreen> {
         ]),
       if (linked != null && session != null) DayItemCard(day: session.$1, item: session.$2, onOpen: () => go(SessionScreen(sessionKey: session.$2.id))),
       if (linked != null && session == null)
-        Align(alignment: Alignment.centerLeft, child: PepChip('Part of your focus: ${linked.areaName ?? 'My focus'}', icon: 'target', onTap: () => go(const FocusScreen()))),
-      if (earlier.isNotEmpty) ...[
-        Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
-          Expanded(child: Text('Earlier', style: TType.rowTitle.copyWith(fontSize: 19, color: Tk.ink))),
-          SeeAll('All ${ready.length}', onTap: () => go(const AllReviewsScreen())),
-        ]),
-        SizedBox(
-          height: 118,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            itemCount: earlier.length,
-            separatorBuilder: (_, __) => const SizedBox(width: 10),
-            itemBuilder: (_, i) {
-              final e = earlier[i];
-              return Pressable(
-                onTap: () => go(VideoScreen(videoId: e.id)),
-                semanticLabel: 'Review: ${e.displayTitle}',
-                child: SizedBox(
-                  width: 128,
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    BThumb(url: e.thumbnailUrl, height: 76, radius: 16),
-                    const SizedBox(height: 6),
-                    Text(e.displayTitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: TType.rowTitle.copyWith(fontSize: 13, color: Tk.ink)),
-                    Text(fmt.format(e.createdAt), style: const TextStyle(fontSize: 11.5, color: Tk.muted)),
-                  ]),
-                ),
-              );
-            },
-          ),
-        ),
-      ],
-      Align(alignment: Alignment.centerLeft, child: PepChip('All tips', icon: 'pep', onTap: () => go(const TipsScreen()))),
+        DayCard(icon: 'target', colour: context.accent.main, eyebrow: 'Part of your focus', title: linked.areaName ?? 'My focus', onTap: () => go(const FocusScreen())),
+      // Owner (Stage 7g round 2): past reviews are always easy to find. The
+      // last few as the app's small cards, and See all for every one.
+      BLab('Past reviews', link: 'See all', onLink: () => go(const AllReviewsScreen())),
+      if (earlier.isEmpty)
+        const DayCard(icon: 'pep', colour: Tk.pep, eyebrow: 'Past reviews', title: 'Only this one so far', sub: 'Every review Pep writes is kept here')
+      else
+        for (final e in earlier.take(3)) _PastReview(video: e, onTap: () => go(VideoScreen(videoId: e.id))),
+      Panel(
+        flat: true,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+        child: BRow(icon: 'pep', iconColor: Tk.pep, title: 'All tips', sub: "Everything Pep has told you, by skill", chevron: true, divider: false, onTap: () => go(const TipsScreen())),
+      ),
     ]);
     return BPage(eyebrow: 'Pep', title: 'Video feedback', actions: [add], children: children);
   }
+}
+
+/// A past review as the app's small card: the clip's picture, when, the
+/// title and Pep's one line.
+class _PastReview extends StatelessWidget {
+  const _PastReview({required this.video, required this.onTap});
+
+  final Video video;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        label: 'Review: ${video.displayTitle}',
+        excludeSemantics: true,
+        child: Pressable(
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(12, 12, 16, 12),
+            decoration: BoxDecoration(color: Tk.card, borderRadius: BorderRadius.circular(Tk.rTile)),
+            child: Row(children: [
+              ClipRRect(borderRadius: BorderRadius.circular(12), child: SizedBox(width: 56, height: 56, child: BThumb(url: video.thumbnailUrl, height: 56, radius: 0))),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('${clipKind(video.clipType)} · ${DateFormat('d MMM').format(video.createdAt)}'.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: TType.eyebrow.copyWith(color: Tk.muted, fontSize: 10)),
+                  const SizedBox(height: 2),
+                  Text(video.displayTitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: TType.rowTitle.copyWith(fontSize: 15, color: Tk.ink)),
+                  if (video.reviewNote != null) Text(video.reviewNote!, maxLines: 1, overflow: TextOverflow.ellipsis, style: bNote),
+                ]),
+              ),
+              const SizedBox(width: 8),
+              const TIcon('chevron', size: 12, color: Tk.faint),
+            ]),
+          ),
+        ),
+      );
 }
 
 /// The clip itself, big: its picture, a play button, and the times of the
@@ -713,7 +721,6 @@ class _ReviewsScreenState extends State<AllReviewsScreen> {
             }),
           ),
         ],
-        const InfoNote(InfoNote.pep),
       ],
     );
   }
@@ -807,7 +814,6 @@ class _TipsScreenState extends State<TipsScreen> {
               else if (groups.length > 2)
                 SingleChips<String>(options: {for (final g in groups) g: g}, value: _group, onChanged: (g) => setState(() => _group = g)),
               for (final t in shown) TipCard(tip: t, showClip: true),
-              const InfoNote(InfoNote.pep),
             ],
           ],
         );

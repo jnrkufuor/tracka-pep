@@ -188,10 +188,9 @@ void main() {
 
     testWidgets('My plan, Casual without a plan: an honest empty state', (tester) async {
       final s = await _pump(tester, const MyPlanScreen(), goal: 'fun', fresh: true);
-      // Stage 7g: your football only, and an offer (never forced).
+      // Stage 7g: your football only; the plan's switch at the top says off.
       expect(find.byType(PlanCalendar), findsOneWidget);
-      await _see(tester, find.text('Want sessions between your games?'));
-      expect(find.text('Want sessions between your games?'), findsOneWidget);
+      expect(find.text('Plan off'), findsOneWidget);
       await _done(tester, s);
     });
 
@@ -206,7 +205,7 @@ void main() {
     testWidgets('My focus, Steady: the test is optional', (tester) async {
       final s = await _pump(tester, const FocusScreen(), goal: 'better');
       // Round 11: the section label is in small caps (OPTIONAL TEST).
-      final optional = find.textContaining('Optional test');
+      final optional = find.textContaining(RegExp('optional test', caseSensitive: false));
       await _see(tester, optional);
       expect(optional, findsWidgets);
       await _done(tester, s);
@@ -218,8 +217,8 @@ void main() {
       // Stage 7g: said plainly that it's a starting point, not something
       // Pep saw; the related test is a small optional chip.
       expect(find.textContaining('Starter focus'), findsOneWidget);
-      await _see(tester, find.textContaining('Optional test'));
-      expect(find.textContaining('Optional test'), findsOneWidget);
+      await _see(tester, find.textContaining(RegExp('optional test', caseSensitive: false)));
+      expect(find.textContaining(RegExp('optional test', caseSensitive: false)), findsOneWidget);
       await _done(tester, s);
     });
 
@@ -256,8 +255,8 @@ void main() {
 
     testWidgets('Progress, fresh: nothing measured, nothing invented', (tester) async {
       final s = await _pump(tester, const NumbersScreen(), goal: 'better', fresh: true);
-      // Stage 7g: no empty dashboard, one way to get a starting point.
-      expect(find.textContaining(RegExp('your starting point', caseSensitive: false)), findsOneWidget);
+      // Stage 7g: no empty dashboard: the app's empty state, one action.
+      expect(find.text('Nothing measured yet'), findsOneWidget);
       expect(find.byType(ResultsChart), findsNothing);
       await _done(tester, s);
     });

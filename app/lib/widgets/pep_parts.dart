@@ -5,7 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../api/models.dart';
 import '../theme/theme.dart';
-import 'board.dart' show BChip;
+import 'board.dart' show BPepNote, bNote;
 import 'ds.dart';
 import 'pep.dart';
 
@@ -16,8 +16,9 @@ import 'pep.dart';
 /// (Pressable, JobCircle, BChip, PepFace, Tk tokens); nothing here is a new
 /// visual language. See docs/DESIGN.md › Pep pages.
 
-/// Pep speaks: his face and a short line, with an optional link under it.
-/// Not a card: a quiet line that sits between the photo cards.
+/// Pep speaks (Stage 7g round 2, owner: "follow our design guide"): this
+/// is now just the app's Pep note (BPepNote), his violet card, with the
+/// link as the card's own button. One look for Pep everywhere.
 class PepLine extends StatelessWidget {
   const PepLine(this.text, {super.key, this.link, this.onLink, this.mood = PepMood.calm});
 
@@ -27,109 +28,7 @@ class PepLine extends StatelessWidget {
   final PepMood mood;
 
   @override
-  Widget build(BuildContext context) => Semantics(
-        container: true,
-        label: 'Pep: $text',
-        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          ExcludeSemantics(child: PepFace(mood, size: 30)),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              ExcludeSemantics(child: Text(text, style: const TextStyle(fontSize: 15, height: 1.5, color: Tk.inkSoft))),
-              if (link != null && onLink != null) ...[
-                const SizedBox(height: 6),
-                Pressable(
-                  onTap: onLink,
-                  semanticLabel: link,
-                  child: Text(link!, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: context.accent.main)),
-                ),
-              ],
-            ]),
-          ),
-        ]),
-      );
-}
-
-/// A small secondary action as a dark chip ("Optional test · Head-check
-/// count", "Full schedule"). Secondary on purpose: the main action on a Pep
-/// page is always the photo card above it.
-class PepChip extends StatelessWidget {
-  const PepChip(this.text, {super.key, required this.onTap, this.icon});
-
-  final String text;
-  final String? icon;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => Pressable(
-        onTap: onTap,
-        semanticLabel: text,
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 44),
-          padding: const EdgeInsets.symmetric(horizontal: 14),
-          decoration: BoxDecoration(color: Tk.card, borderRadius: BorderRadius.circular(999)),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            if (icon != null) ...[TIcon(icon!, size: 15, color: Tk.muted), const SizedBox(width: 8)],
-            Flexible(child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: Tk.inkSoft))),
-          ]),
-        ),
-      );
-}
-
-/// A row that opens to show more (skill education, how Pep measures). The
-/// detail lives behind it so the page stays short.
-class PepMore extends StatefulWidget {
-  const PepMore({super.key, required this.title, required this.sub, required this.child, this.icon = 'help'});
-
-  final String title;
-  final String sub;
-  final String icon;
-  final Widget child;
-
-  @override
-  State<PepMore> createState() => _PepMoreState();
-}
-
-class _PepMoreState extends State<PepMore> {
-  bool open = false;
-
-  @override
-  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Semantics(
-          button: true,
-          expanded: open,
-          label: widget.title,
-          excludeSemantics: true,
-          child: Pressable(
-            onTap: () => setState(() => open = !open),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              child: Row(children: [
-                TIcon(widget.icon, size: 18, color: Tk.muted),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(widget.title, style: TType.rowTitle.copyWith(fontSize: 15, color: Tk.ink)),
-                    Text(widget.sub, style: const TextStyle(fontSize: 12.5, color: Tk.muted)),
-                  ]),
-                ),
-                AnimatedRotation(
-                  turns: open ? .25 : 0,
-                  duration: Motion.of(context, Motion.component),
-                  curve: Motion.change,
-                  child: const TIcon('chevron', size: 13, color: Tk.muted),
-                ),
-              ]),
-            ),
-          ),
-        ),
-        AnimatedSize(
-          duration: Motion.of(context, Motion.component),
-          curve: Motion.change,
-          alignment: Alignment.topCenter,
-          child: open ? Padding(padding: const EdgeInsets.only(left: 30, bottom: 12), child: widget.child) : const SizedBox(width: double.infinity),
-        ),
-      ]);
+  Widget build(BuildContext context) => BPepNote(mood: mood, text: text, chip: onLink == null ? null : link, onTap: onLink);
 }
 
 // ───────────────────────────── results
@@ -492,221 +391,103 @@ class PlanCalendar extends StatelessWidget {
   }
 }
 
-/// One thing on a day, in the look of its kind. A Pep session is the big
-/// photo card (the next thing to do); a match has a match photo; your team
-/// has a blue edge; recovery is quiet and dashed. Same data, four looks, so
-/// you can tell them apart at a glance.
+/// One thing on a day (Stage 7g, owner: "the cards should all be the
+/// same"). EVERY kind uses the same small card: a round icon in the kind's
+/// colour, when, what, one line and a chevron. Only the icon and its colour
+/// say what it is (Pep green, your team and school blue, matches and games
+/// gold, rest quiet). A schedule is for seeing what's on a day, so no photo
+/// cards and no special sizes here.
 class DayItemCard extends StatelessWidget {
-  const DayItemCard({super.key, required this.day, required this.item, required this.onOpen, this.big = false});
+  const DayItemCard({super.key, required this.day, required this.item, required this.onOpen});
 
   final WeekDay day;
   final WeekItem item;
   final VoidCallback onOpen;
 
-  /// The next session: the full photo card.
-  final bool big;
-
-  String get _when => DateFormat('EEE d MMM').format(day.date);
+  String get _when => day.isToday ? 'Today' : DateFormat('EEE d MMM').format(day.date);
 
   @override
   Widget build(BuildContext context) {
     final kind = item.kind == 'rest' || item.mode == 'rest' ? 'rest' : item.kind;
-    final meta = [if (item.time != null) item.time!, if (item.durationMin != null && item.durationMin! > 0) '${item.durationMin} min'].join(' · ');
-    switch (kind) {
-      case 'pep':
-        // What it trains, only when the server says (never a guess).
-        final String? trains = item.focus.isNotEmpty
-            ? 'Trains ${item.focus.first.name.toLowerCase()}'
-            : (item.mode == 'light' ? 'Light: keeps you fresh' : null);
-        if (big) {
-          final today = day.isToday;
-          return PhotoSessionCard(
-            photo: Modules.photoFor(item.title),
-            eyebrow: [if (today) 'Today' else _when, if (meta.isNotEmpty) meta, if (item.mode == 'light') 'Light'].join(' · '),
-            title: item.title,
-            line: trains,
-            action: item.status == 'done' ? 'Done' : (today ? 'Start' : 'See the session'),
-            done: item.status == 'done',
-            onTap: onOpen,
-          );
-        }
-        return _Row(colour: Tk.green, icon: 'cone', eyebrow: _when, title: item.title, sub: [meta, if (trains != null) trains].where((x) => x.isNotEmpty).join(' · '), onTap: onOpen);
-      case 'test':
-        return _Row(colour: Tk.green, icon: 'target', eyebrow: '$_when · Pep test', title: item.title, sub: 'A few minutes, filmed', onTap: onOpen);
-      case 'match' || 'game':
-        return Semantics(
-          button: true,
-          label: 'Match, $_when: ${item.title}',
-          excludeSemantics: true,
-          child: Pressable(
-            onTap: onOpen,
-            child: Container(
-              padding: const EdgeInsets.fromLTRB(8, 8, 14, 8),
-              decoration: BoxDecoration(color: Tk.card, borderRadius: BorderRadius.circular(Tk.rTile)),
-              child: Row(children: [
-                ClipRRect(borderRadius: BorderRadius.circular(14), child: Image.asset(Modules.photos['match']!, width: 56, height: 56, fit: BoxFit.cover)),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('MATCH', style: TType.eyebrow.copyWith(color: Tk.gold, fontSize: 10)),
-                    Text(item.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TType.rowTitle.copyWith(fontSize: 15, color: Tk.ink)),
-                    Text([_when, if (item.time != null) item.time!].join(' · '), style: const TextStyle(fontSize: 12.5, color: Tk.muted)),
-                  ]),
-                ),
-              ]),
-            ),
-          ),
-        );
-      case 'rest':
-        return Semantics(
-          label: 'Recovery, $_when',
-          child: Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(color: const Color(0xFF0B0B0B), border: Border.all(color: const Color(0xFF2A2A2A)), borderRadius: BorderRadius.circular(Tk.rTile)),
-            child: Row(children: [
-              const TIcon('clock', size: 18, color: Tk.muted),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('Recovery', style: TType.rowTitle.copyWith(fontSize: 15, color: Tk.inkSoft)),
-                  Text('$_when · rest helps your legs get stronger', style: const TextStyle(fontSize: 12.5, color: Tk.muted)),
-                ]),
-              ),
-            ]),
-          ),
-        );
-      default: // team, school, other: your own commitments, with a blue edge
-        return _Row(colour: kindColour(kind), icon: 'users', eyebrow: _when, title: item.title, sub: meta.isEmpty ? 'Pep plans around it' : '$meta · Pep plans around it', onTap: onOpen, edge: true);
-    }
-  }
-}
-
-class _Row extends StatelessWidget {
-  const _Row({required this.colour, required this.icon, required this.eyebrow, required this.title, required this.sub, required this.onTap, this.edge = false});
-
-  final Color colour;
-  final String icon;
-  final String eyebrow;
-  final String title;
-  final String sub;
-  final VoidCallback onTap;
-  final bool edge;
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-        button: true,
-        label: '$eyebrow: $title. $sub',
-        excludeSemantics: true,
-        child: Pressable(
-          onTap: onTap,
-          child: Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: Tk.card,
-              borderRadius: BorderRadius.circular(Tk.rTile),
-              border: edge ? Border(left: BorderSide(color: colour, width: 3)) : null,
-            ),
-            child: Row(children: [
-              TIcon(icon, size: 19, color: colour),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(eyebrow.toUpperCase(), style: TType.eyebrow.copyWith(color: Tk.muted, fontSize: 10)),
-                  Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TType.rowTitle.copyWith(fontSize: 15, color: Tk.ink)),
-                  Text(sub, maxLines: 2, style: const TextStyle(fontSize: 12.5, color: Tk.muted)),
-                ]),
-              ),
-              const TIcon('chevron', size: 13, color: Tk.faint),
-            ]),
-          ),
-        ),
-      );
-}
-
-/// A Pep session (or anything to do) as a photo card: the photo, a dark wash
-/// at the bottom, the when, the title, what it trains and one button. The
-/// same treatment as Home's photo cards (TodayHero, PhotoActivityCard).
-class PhotoSessionCard extends StatelessWidget {
-  const PhotoSessionCard({
-    super.key,
-    required this.photo,
-    required this.eyebrow,
-    required this.title,
-    required this.action,
-    required this.onTap,
-    this.line,
-    this.done = false,
-    this.height = 210,
-    this.actionIcon = 'play',
-  });
-
-  final String photo;
-  final String eyebrow;
-  final String title;
-  final String? line;
-  final String action;
-  final String actionIcon;
-  final bool done;
-  final double height;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final a = context.accent;
-    return Semantics(
-      button: true,
-      label: '$eyebrow: $title. ${line ?? ''} $action',
-      excludeSemantics: true,
-      child: Pressable(
-        onTap: onTap,
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(Tk.rCard),
-          child: SizedBox(
-            height: height,
-            child: Stack(fit: StackFit.expand, children: [
-              Parallax(child: Image.asset(photo, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const ColoredBox(color: Tk.card))),
-              const DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, stops: [0, .4, 1], colors: [Color(0x26000000), Color(0x59000000), Color(0xEB000000)]),
-                ),
-              ),
-              Positioned(
-                left: 18,
-                right: 18,
-                bottom: 18,
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(eyebrow.toUpperCase(), style: TType.eyebrow.copyWith(color: Colors.white70)),
-                  const SizedBox(height: 4),
-                  Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: TType.cardTitle.copyWith(fontSize: 22, height: 1.1, color: Colors.white)),
-                  if (line != null) ...[
-                    const SizedBox(height: 6),
-                    Row(children: [
-                      TIcon('target', size: 13, color: a.main),
-                      const SizedBox(width: 6),
-                      Flexible(child: Text(line!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, color: Color(0xE6FFFFFF)))),
-                    ]),
-                  ],
-                  const SizedBox(height: 12),
-                  Container(
-                    height: 40,
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    decoration: BoxDecoration(color: done ? const Color(0x33FFFFFF) : a.main, borderRadius: BorderRadius.circular(999)),
-                    child: Row(mainAxisSize: MainAxisSize.min, children: [
-                      TIcon(done ? 'check' : actionIcon, size: 14, color: done ? Colors.white : a.on, stroke: 5),
-                      const SizedBox(width: 6),
-                      Text(action, style: TType.rowTitle.copyWith(fontSize: 14, color: done ? Colors.white : a.on)),
-                    ]),
-                  ),
-                ]),
-              ),
-            ]),
-          ),
-        ),
-      ),
+    final time = [if (item.time != null) item.time!, if (item.durationMin != null && item.durationMin! > 0) '${item.durationMin} min'].join(' · ');
+    final done = item.status == 'done';
+    final (icon, label, sub) = switch (kind) {
+      // What a session trains, only when the server says (never a guess).
+      'pep' => ('cone', 'Pep session', [time, if (item.focus.isNotEmpty) 'Trains ${item.focus.first.name.toLowerCase()}' else if (item.mode == 'light') 'Light'].where((x) => x.isNotEmpty).join(' · ')),
+      'test' => ('target', 'Pep test', time.isEmpty ? 'A few minutes, filmed' : time),
+      'match' => ('ball', 'Match', time),
+      'game' => ('ball', 'Game', time),
+      'team' => ('users', 'Team training', time),
+      'school' => ('users', 'School training', time),
+      'rest' => ('clock', 'Rest', 'A light stretch if you like'),
+      _ => ('calendar', 'Event', time),
+    };
+    return DayCard(
+      icon: done ? 'check' : icon,
+      colour: kind == 'rest' ? Tk.muted : kindColour(kind),
+      eyebrow: '$_when · $label',
+      title: kind == 'rest' ? 'Rest day' : item.title,
+      sub: sub.isEmpty ? null : sub,
+      onTap: kind == 'rest' ? null : onOpen,
     );
   }
 }
 
-/// A light chip for the photo cards ("Seen in your videos").
-Widget photoChip(BuildContext context, String text, {bool lime = false}) =>
-    BChip(text, color: lime ? context.accent.on : Colors.white, background: lime ? context.accent.main : const Color(0x33FFFFFF));
+/// A day with nothing on it: still a card, never a gap (owner, Stage 7g).
+class FreeDayCard extends StatelessWidget {
+  const FreeDayCard({super.key, required this.day, this.onTap});
+
+  final WeekDay day;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => DayCard(
+        icon: 'calendar',
+        colour: Tk.muted,
+        eyebrow: day.isToday ? 'Today' : DateFormat('EEE d MMM').format(day.date),
+        title: 'Free day',
+        sub: 'Nothing planned',
+        onTap: onTap,
+      );
+}
+
+/// The one small schedule card (DayItemCard, FreeDayCard): BRow's layout
+/// (round icon tile, title, line) on the plain card, so a day reads like
+/// every other list in the app.
+class DayCard extends StatelessWidget {
+  const DayCard({super.key, required this.icon, required this.colour, required this.eyebrow, required this.title, this.sub, this.onTap});
+
+  final String icon;
+  final Color colour;
+  final String eyebrow;
+  final String title;
+  final String? sub;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final card = Container(
+      padding: const EdgeInsets.fromLTRB(14, 12, 16, 12),
+      decoration: BoxDecoration(color: Tk.card, borderRadius: BorderRadius.circular(Tk.rTile)),
+      child: Row(children: [
+        IconTile(icon: icon, color: colour, size: 40),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(eyebrow.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: TType.eyebrow.copyWith(color: Tk.muted, fontSize: 10)),
+            const SizedBox(height: 2),
+            Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TType.rowTitle.copyWith(fontSize: 15, color: Tk.ink)),
+            if (sub != null) Text(sub!, maxLines: 1, overflow: TextOverflow.ellipsis, style: bNote),
+          ]),
+        ),
+        if (onTap != null) ...[const SizedBox(width: 8), const TIcon('chevron', size: 12, color: Tk.faint)],
+      ]),
+    );
+    return Semantics(
+      button: onTap != null,
+      label: '$eyebrow: $title${sub == null ? '' : '. $sub'}',
+      excludeSemantics: true,
+      child: onTap == null ? card : Pressable(onTap: onTap, child: card),
+    );
+  }
+}

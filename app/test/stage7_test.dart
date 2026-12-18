@@ -5,7 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:tracka/api/models.dart';
 import 'package:tracka/screens/onboarding_screen.dart';
-import 'package:tracka/screens/pep_destinations.dart' show MyPlanScreen, planIsOn;
+import 'package:tracka/screens/pep_destinations.dart' show MyPlanScreen, PlanToggle, planIsOn;
 import 'package:tracka/screens/profile_screen.dart';
 import 'package:tracka/screens/shell.dart';
 import 'package:tracka/state/app_state.dart';
@@ -13,7 +13,6 @@ import 'package:tracka/state/goal_config.dart';
 import 'package:tracka/state/relevance.dart';
 import 'package:tracka/theme/theme.dart';
 import 'package:tracka/widgets/board.dart' show BCta;
-import 'package:tracka/widgets/pep_parts.dart' show PepChip;
 import 'package:tracka/widgets/goal_switch.dart';
 import 'package:tracka/widgets/scout_road.dart';
 
@@ -242,9 +241,8 @@ void main() {
       final s = await _pump(tester, const MyPlanScreen(), goal: 'improve');
       expect(planIsOn(s), isTrue);
       sentRequests.clear();
-      // Stage 7g: managing the plan is a small chip at the end.
-      await tester.scrollUntilVisible(find.text('Turn the plan off', skipOffstage: false), 200, scrollable: find.byType(Scrollable).first);
-      tester.widget<PepChip>(find.widgetWithText(PepChip, 'Turn the plan off', skipOffstage: false)).onTap();
+      // Stage 7g round 2: the plan's switch is at the top right.
+      await tester.tap(find.byType(PlanToggle));
       for (var i = 0; i < 6; i++) {
         await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 40)));
         await tester.pump(const Duration(milliseconds: 100));
@@ -259,7 +257,7 @@ void main() {
       for (final g in ['discover', 'play']) {
         final s = await _pump(tester, const MyPlanScreen(), goal: g);
         expect(planIsOn(s), isFalse, reason: g);
-        expect(find.text('Turn on my plan', skipOffstage: false), findsOneWidget, reason: g);
+        expect(find.text('Plan off', skipOffstage: false), findsOneWidget, reason: g);
         await _done(tester, s);
       }
     });

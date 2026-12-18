@@ -312,6 +312,21 @@ class AppState extends ChangeNotifier {
     _signedOut();
   }
 
+  /// Stage 7g RULE "what you add shows at once": goes up by one whenever the
+  /// player changes their schedule (an event, a trial date, the plan). Pages
+  /// that keep their own copies (Home, the schedule, the month) compare it
+  /// with the one they loaded for and fetch again in the background, keeping
+  /// what they show until the new data arrives (no blank, no going back
+  /// and in again). Concept: a VERSION COUNTER as a cheap change signal.
+  int scheduleVersion = 0;
+
+  /// After any schedule change: the week again, then tell every page.
+  Future<void> scheduleEdited() async {
+    await loadWeek();
+    scheduleVersion++;
+    notifyListeners();
+  }
+
   /// Reload the week and health. Never fatal: an older server without these
   /// routes just leaves them empty, and the rest of the app keeps working.
   Future<void> loadWeek() async {
@@ -393,7 +408,7 @@ class AppState extends ChangeNotifier {
     notifyListeners();
     // Stage 7e: a new countdown day changes the week (the day shows on the
     // calendar, the days before it go light), so fetch the week again.
-    if (changes.containsKey('countdown')) await loadWeek();
+    if (changes.containsKey('countdown')) await scheduleEdited();
   }
 
   /// Reload the library and the coach summary.

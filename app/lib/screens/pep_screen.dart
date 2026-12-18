@@ -211,12 +211,14 @@ class _PepScreenState extends State<PepScreen> {
           actionLabel: 'My plan',
           onTap: () => _go(const MyPlanScreen()),
         ),
+      // Owner (Stage 7g): the words matter here, not the photo. Blurred under
+      // Pep's tint, thinner, no extra line.
       'better' when (f?.focus.isNotEmpty ?? false) => PhotoActivityCard(
-          height: 150,
+          height: 112,
+          tint: Tk.pep,
           photo: Modules.photoFor(f!.focus.first.name),
           eyebrow: "This week's focus",
           title: f.focus.first.name,
-          details: const [('target', 'Why it matters, and how to practise it')],
           actionLabel: 'My focus',
           onTap: () => _go(const FocusScreen()),
         ),
@@ -363,7 +365,6 @@ class _PepScreenState extends State<PepScreen> {
       ],
       const BLab('Your body', list: true),
       _healthRow(s),
-      const InfoNote(InfoNote.pep),
     ];
   }
 
@@ -599,16 +600,18 @@ class _NumbersScreenState extends State<NumbersScreen> {
     final test = focus?.nextTest;
     if (n.isEmpty) {
       return BPage(eyebrow: 'Pep', title: 'Progress', children: [
-        PhotoSessionCard(
-          photo: Modules.photos['wall']!,
-          height: 340,
-          eyebrow: 'Your starting point',
-          title: test?.name ?? 'Do a Pep test',
-          line: 'A few minutes, just you and your phone',
-          action: 'Do the test',
-          onTap: test == null ? () => openUpload(context) : () => go(TestScreen(drill: test.drill, name: test.name)),
+        // Stage 7g round 2 (owner): the app's empty state, not a new card.
+        EmptyState(
+          icon: 'chart',
+          title: 'Nothing measured yet',
+          message: test == null
+              ? 'Send Pep a match clip and your first results show here.'
+              : 'Do the ${test.name.toLowerCase()} or send a match clip. Your first result becomes your starting point.',
+          actionLabel: test == null ? 'Send a clip' : 'Do the test',
+          onAction: test == null ? () => openUpload(context, review: true) : () => go(TestScreen(drill: test.drill, name: test.name)),
+          secondaryLabel: test == null ? null : 'Send a clip instead',
+          onSecondary: test == null ? null : () => openUpload(context, review: true),
         ),
-        PepLine('Or send me a match clip: I measure some skills from that too.', link: 'Send a clip', onLink: () => openUpload(context, review: true)),
       ]);
     }
     final lead = v.focusSeries.firstOrNull ?? ([...n]..sort((a, b) => b.results.length.compareTo(a.results.length))).first;
@@ -629,10 +632,8 @@ class _NumbersScreenState extends State<NumbersScreen> {
             for (final x in xs) SizedBox(width: w, child: ResultCard(n: x, onTap: () => go(NumberScreen(n: x)))),
           ]);
         });
-    Widget head(String t, String note) => Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
-          Expanded(child: Text(t, style: TType.rowTitle.copyWith(fontSize: 19, color: Tk.ink))),
-          Text(note, style: const TextStyle(fontSize: 12.5, color: Tk.muted)),
-        ]);
+    // Section titles are the app's BLab, like every other page.
+    Widget head(String t, String note) => BLab(t, note: note);
 
     final one = lead.results.length == 1;
     return BPage(
@@ -707,7 +708,6 @@ class _NumbersScreenState extends State<NumbersScreen> {
               const Text('How often you train, not how good you are.', style: TextStyle(fontSize: 12.5, color: Tk.muted)),
             ]),
           ),
-        const InfoNote('Only numbers Pep measured. Nothing here is guessed.'),
       ],
     );
   }
@@ -808,12 +808,6 @@ class NumberScreen extends StatelessWidget {
               ),
           ]),
         ),
-        InfoNote([
-          if (n.conditionsNote.isNotEmpty) '${n.conditionsNote}.' else '${n.conditionsLabel}.',
-          'Only results taken this way are compared here; tests and match videos are kept apart.',
-          if (n.results.length < 2) 'A trend needs at least two results.',
-          'Video measurements can be off. Use them as a guide.',
-        ].join(' ')),
       ],
     );
   }
@@ -939,7 +933,7 @@ class _FocusScreenState extends State<FocusScreen> {
     final s = context.watch<AppState>();
     if (failed || v == null) {
       return BPage(eyebrow: 'Pep', title: 'My focus', children: [
-        if (failed) StateView.error(onRetry: _load) else ...[const Skeleton(height: 360), const Skeleton(height: 120)],
+        if (failed) StateView.error(onRetry: _load) else ...[const Skeleton(height: 160), const Skeleton(height: 72)],
       ]);
     }
     void go(Widget page) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
@@ -979,116 +973,96 @@ class _FocusScreenState extends State<FocusScreen> {
                   if (i.kind == 'pep' && i.mode == 'normal' && i.status == 'planned') (d, i),
           ].firstOrNull
         : null;
+    // Stage 7g round 2 (owner): text first, no photo. The skill in a plain
+    // card with what it's based on as a small chip, Pep's line, then the
+    // things to do as the app's small cards (the same DayCard as My plan).
     return BPage(
       eyebrow: 'Pep',
       title: 'My focus',
+      sub: 'The one skill Pep is helping you with right now.',
       children: [
-        _FocusHero(item: first, chip: seen ? 'Seen in your videos' : (first.reason == 'position' && pos != null ? 'Starter focus · for your position' : 'Starter focus'), seen: seen, series: series),
+        _FocusCard(item: first, chip: seen ? 'Seen in your videos' : (first.reason == 'position' && pos != null ? 'Starter focus · for your position' : 'Starter focus'), seen: seen, series: series, onSeries: series == null ? null : () => go(NumberScreen(n: series))),
         PepLine(note.trim(), link: onLink == null ? null : link, onLink: onLink),
-        // The one thing to do: the session that trains it, as a photo card.
+        const BLab('Work on it'),
         if (next != null)
-          DayItemCard(day: next.$1, item: next.$2, big: true, onOpen: () => go(SessionScreen(sessionKey: next.$2.id)))
+          DayItemCard(day: next.$1, item: next.$2, onOpen: () => go(SessionScreen(sessionKey: next.$2.id)))
         else
-          PhotoSessionCard(
-            photo: Modules.photos['match']!,
+          DayCard(
+            icon: 'camera',
+            colour: context.accent.main,
             eyebrow: seen ? 'Keep Pep up to date' : 'Let Pep see it',
             title: 'Film a match clip',
-            line: 'Pep checks ${first.name.toLowerCase()} in it',
-            action: 'Send a clip',
-            actionIcon: 'plus',
+            sub: 'Pep checks ${first.name.toLowerCase()} in it',
             onTap: () => openUpload(context, review: true),
           ),
         if (v.nextTest != null)
-          Align(
-            alignment: Alignment.centerLeft,
-            child: PepChip('Optional test · ${v.nextTest!.name}', icon: 'target', onTap: () => go(TestScreen(drill: v.nextTest!.drill, name: v.nextTest!.name))),
+          DayCard(
+            icon: 'target',
+            colour: Tk.green,
+            eyebrow: 'Optional test',
+            title: v.nextTest!.name,
+            sub: 'A few minutes, filmed',
+            onTap: () => go(TestScreen(drill: v.nextTest!.drill, name: v.nextTest!.name)),
           ),
-        PepMore(
-          title: 'About this skill',
-          sub: 'What it is, and how Pep measures it',
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            if (first.what != null) Text(first.what!, style: const TextStyle(fontSize: 14.5, height: 1.5, color: Tk.inkSoft)),
-            const SizedBox(height: 10),
-            Text(
-              first.state == 'measured' ? 'Pep measures it in your videos (${first.group.toLowerCase()}), and compares you only with your own earlier results.' : "Pep hasn't measured it yet. Send a match clip and he will.",
-              style: const TextStyle(fontSize: 13.5, height: 1.5, color: Tk.muted),
-            ),
-            if (series != null) ...[
-              const SizedBox(height: 10),
-              Pressable(
-                onTap: () => go(const NumbersScreen()),
-                semanticLabel: 'See it in Progress',
-                child: Text('See it in Progress', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: context.accent.main)),
-              ),
-            ],
-          ]),
-        ),
       ],
     );
   }
 }
 
-/// The focus skill on a photo (Round 7; Stage 7f: just a quiet label and
-/// the name at the bottom, nothing else on the picture).
-class _FocusHero extends StatelessWidget {
-  const _FocusHero({required this.item, this.chip, this.seen = false, this.series});
+/// The focus skill as a plain card (Stage 7g round 2): the group's icon,
+/// the group and the name, a small chip that says what it's based on, and
+/// (only with real results) the latest result with its little line.
+class _FocusCard extends StatelessWidget {
+  const _FocusCard({required this.item, required this.chip, required this.seen, this.series, this.onSeries});
 
   final AreaLine item;
 
-  /// Stage 7g: what this focus is based on ("Seen in your videos", "Starter
-  /// focus"), so a starting point is never mistaken for something Pep saw.
-  final String? chip;
+  /// What this focus is based on, so a starting point is never mistaken for
+  /// something Pep saw.
+  final String chip;
   final bool seen;
-
-  /// The results that measure it: a small preview inside the photo, only
-  /// when there are real results.
   final NumberSeries? series;
+  final VoidCallback? onSeries;
 
   @override
   Widget build(BuildContext context) {
+    final a = context.accent;
     final n = series;
-    return Semantics(
-      container: true,
-      label: '${chip ?? ''}. ${item.group}: ${item.name}${n == null ? '' : '. Latest ${n.show(n.latest)} ${n.unit}, ${n.conditionsLabel}'}',
-      excludeSemantics: true,
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(Tk.rCard),
-        child: SizedBox(
-          height: n == null ? 340 : 380,
-          child: Stack(fit: StackFit.expand, children: [
-            Parallax(child: Image.asset(Modules.photoFor(item.name), fit: BoxFit.cover, errorBuilder: (_, __, ___) => const ColoredBox(color: Tk.card))),
-            const DecoratedBox(
-              decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, stops: [.25, .55, 1], colors: [Color(0x14000000), Color(0x59000000), Color(0xEB000000)])),
-            ),
-            Positioned(
-              left: 18,
-              right: 18,
-              bottom: 18,
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                if (chip != null) ...[photoChip(context, chip!, lime: seen), const SizedBox(height: 10)],
-                Text(item.group.toUpperCase(), style: TType.eyebrow.copyWith(color: Colors.white70)),
-                const SizedBox(height: 4),
-                Text(item.name, style: TType.cardTitle.copyWith(fontSize: 26, height: 1.08, color: Colors.white)),
-                if (n != null) ...[
-                  const SizedBox(height: 12),
-                  Container(height: 1, color: const Color(0x2EFFFFFF)),
-                  const SizedBox(height: 12),
-                  Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                    Expanded(
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text(n.show(n.latest), style: TType.stat.copyWith(fontSize: 28, color: Colors.white)),
-                        const SizedBox(height: 2),
-                        Text('${n.unit.isEmpty ? n.label.toLowerCase() : n.unit} · ${n.conditionsLabel.toLowerCase()}', style: const TextStyle(fontSize: 12, color: Color(0xCCFFFFFF))),
-                      ]),
-                    ),
-                    SizedBox(width: 96, child: MiniSpark([for (final r in n.results) r.value], height: 34)),
-                  ]),
-                ],
-              ]),
-            ),
-          ]),
-        ),
-      ),
+    return Container(
+      padding: const EdgeInsets.fromLTRB(18, 18, 18, 18),
+      decoration: BoxDecoration(color: Tk.card, borderRadius: BorderRadius.circular(Tk.rCard)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          IconTile(icon: _areaIcon(item.group), color: a.main, size: 48),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(item.group.toUpperCase(), style: TType.eyebrow.copyWith(color: Tk.muted, fontSize: 10.5)),
+              const SizedBox(height: 3),
+              Text(item.name, style: TType.cardTitle.copyWith(fontSize: 22, color: Tk.ink)),
+            ]),
+          ),
+        ]),
+        const SizedBox(height: 14),
+        BChip(chip, color: seen ? a.on : Tk.inkSoft, background: seen ? a.main : const Color(0x1AFFFFFF)),
+        if (n != null) ...[
+          const SizedBox(height: 16),
+          Pressable(
+            onTap: onSeries,
+            semanticLabel: 'Latest ${n.show(n.latest)} ${n.unit}. See it in Progress',
+            child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(n.show(n.latest) + (n.unit.isEmpty ? '' : ' ${n.unit}'), style: TType.stat.copyWith(fontSize: 26, color: Tk.ink)),
+                  const SizedBox(height: 2),
+                  Text('Latest · ${n.conditionsLabel}', style: bNote),
+                ]),
+              ),
+              SizedBox(width: 96, child: MiniSpark([for (final r in n.results) r.value], height: 34)),
+            ]),
+          ),
+        ],
+      ]),
     );
   }
 }

@@ -120,12 +120,14 @@ class _HomeScreenState extends State<HomeScreen> {
   /// plan state), and Improve's Focus and Today never showed.
   String? _loadedGoal;
   String? _loadedCountdown;
+  int? _loadedSchedule;
 
   Future<void> _load() async {
     final api = context.read<AppState>().api;
     _loadedGoal = context.read<AppState>().me?.profile.goal;
     final cd = context.read<AppState>().settings.countdown;
     _loadedCountdown = '${cd?['title']}|${cd?['date']}';
+    _loadedSchedule = context.read<AppState>().scheduleVersion;
     Future<T?> get<T>(Future<T> Function() f) async {
       try {
         return await f();
@@ -312,9 +314,10 @@ class _HomeScreenState extends State<HomeScreen> {
     // Stage 7e: the same for a new countdown day (the card, the order and
     // the tiles all follow it).
     final countdownKey = '${s.settings.countdown?['title']}|${s.settings.countdown?['date']}';
-    if (_loaded && (goal != _loadedGoal || countdownKey != _loadedCountdown)) {
+    if (_loaded && (goal != _loadedGoal || countdownKey != _loadedCountdown || s.scheduleVersion != _loadedSchedule)) {
       _loadedGoal = goal;
       _loadedCountdown = countdownKey;
+      _loadedSchedule = s.scheduleVersion;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _load();
       });
@@ -377,6 +380,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
     final plan = resolveHome(facts);
     final cards = _HomeCards(this, s, myGame: myGame, ready: ready, dayOne: dayOne);
+    cards.top = plan.safety ? null : plan.primary;
 
     final children = <Widget>[
       if (s.offline) const OfflineBanner(),
@@ -478,6 +482,24 @@ class _HomeCards {
   final Game? myGame;
   final Video? ready;
   final bool dayOne;
+
+  /// Stage 7g RULE "nothing twice": the card in the priority slot. Your game
+  /// never repeats what it shows (the same match, training, game or
+  /// session), in any form: photo card, row or tile.
+  String? top;
+
+  /// Your team's football (a match or team training) belongs to the team
+  /// card; when that card is the priority, nothing else may show it.
+  bool _teamOnTop(WeekItem it) => (top == HomeCard.team) && (it.kind == 'team' || it.kind == 'match');
+
+  /// The item the priority card is about, when it's one of the week's items.
+  WeekItem? get _topItem => switch (top) {
+        HomeCard.team => s.week == null ? null : nextTeam(s.week!)?.$2,
+        HomeCard.session => s.week == null ? null : _todayItem(s.week!).$1,
+        HomeCard.focus => focusSession(),
+        _ => null,
+      };
+  bool _onTop(WeekItem it) => _teamOnTop(it) || (_topItem?.id == it.id);
 
   BuildContext get context => h.context;
   void _go(Widget page) => h._go(page);
@@ -789,7 +811,7 @@ class _HomeCards {
           day = n?.$1;
         }
         final it = item;
-        if (it == null || it.kind == 'rest' || it.mode == 'rest' || it.kind == 'team') return null;
+        if (it == null || it.kind == 'rest' || it.mode == 'rest' || it.kind == 'team' || _onTop(it)) return null;
         final isToday = day?.isToday ?? true;
         final done = it.status == 'done';
         final when = isToday ? 'Today' : DateFormat('EEEE').format(day!.date);
@@ -1097,6 +1119,9 @@ class _HomeCards {
         if (w == null) return null;
         final hurt = const ['pain', 'injured'].contains(s.health?.status ?? w.health);
         final (item, kind) = _todayItem(w);
+        // A match or team training is the team card's (never twice), and
+        // anything the priority card already shows stays there.
+        if (item != null && (item.kind == 'team' || item.kind == 'match' || _onTop(item))) return null;
         final rest = item == null || kind == 'rest' || item.mode == 'rest';
         return (
           icon: 'cone',

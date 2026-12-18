@@ -12,6 +12,7 @@ import '../widgets/swipe_tabs.dart';
 import '../widgets/ds.dart';
 import '../widgets/home_parts.dart' show scheduleColour;
 import '../widgets/pep.dart';
+import 'card_screens.dart' show CardLook, WarmMesh;
 import 'home_screen.dart' show showCountdownSheet;
 import 'pitchside_screen.dart' show ChallengeRecordScreen;
 import 'upload_screen.dart';
@@ -110,6 +111,7 @@ class _WeekScreenState extends State<WeekScreen> {
   bool _loading = false;
   String? _error;
   bool _month = false; // Stage 7b: the month at a glance
+  int? _seen; // AppState.scheduleVersion this page last loaded for
 
   /// This week's challenge (round 10): its last day shows on the schedule,
   /// the same as on Home's week strip, so the two always agree.
@@ -147,6 +149,18 @@ class _WeekScreenState extends State<WeekScreen> {
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
+    // Something was added or changed: a week other than this one is
+    // fetched again quietly (this week is AppState's own, already fresh).
+    _seen ??= s.scheduleVersion;
+    if (_seen != s.scheduleVersion) {
+      _seen = s.scheduleVersion;
+      final start = _start;
+      if (start != null) {
+        s.api.week(start: start).then((w) {
+          if (mounted && _start == start) setState(() => _other = w);
+        }).catchError((_) {});
+      }
+    }
     final w = _other ?? s.week;
     final a = context.accent;
     if (w == null) {
@@ -874,63 +888,85 @@ class HealthScreen extends StatelessWidget {
       }
     }
 
-    Widget step(int n, String t, String d, {bool last = false}) => Container(
-          padding: const EdgeInsets.symmetric(vertical: 11),
-          decoration: last ? null : const BoxDecoration(border: Border(bottom: BorderSide(color: Color(0xFF2E2508)))),
+    // Stage 7g round 2 (owner): one tangerine card on the moving mesh, no
+    // lines between the steps; the plan below is the app's list.
+    Widget step(int n, String t, String d) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 9),
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Container(
-              width: 24,
-              height: 24,
+              width: 28,
+              height: 28,
               alignment: Alignment.center,
-              decoration: const BoxDecoration(color: Color(0xFF2A2205), shape: BoxShape.circle),
-              child: Text('$n', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Tk.gold)),
+              decoration: const BoxDecoration(color: Color(0x33FFFFFF), shape: BoxShape.circle),
+              child: Text('$n', style: const TextStyle(fontFamily: TType.display, fontSize: 13, fontWeight: FontWeight.w600, color: Colors.white)),
             ),
             const SizedBox(width: 12),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(t, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Tk.ink)),
+                Text(t, style: const TextStyle(fontFamily: TType.display, fontSize: 15.5, fontWeight: FontWeight.w600, color: Colors.white)),
                 const SizedBox(height: 2),
-                Text(d, style: const TextStyle(fontSize: 12.5, height: 1.4, color: Color(0xFFD8C998))),
+                Text(d, style: const TextStyle(fontSize: 13, height: 1.4, color: Color(0xE6FFFFFF))),
               ]),
             ),
           ]),
         );
+    const plans = {
+      'keep': ('Keep my plan', "Change this any time. When you're back, I start you slowly.", 'check'),
+      'easier': ('Make it easier', 'Shorter sessions, no sprints, no tests. Follow what your doctor or physio says first.', 'heart'),
+      'pause': ('Pause it', "Nothing new until you say you're ready. Your progress is safe.", 'clock'),
+    };
     return BPage(
       eyebrow: 'Pep',
       title: 'Health',
       sub: 'What to do if something hurts, and who can help. Pep is a guide, not a doctor.',
       children: [
-        Container(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
-          decoration: BoxDecoration(color: Tk.goldTile, borderRadius: BorderRadius.circular(Tk.rCard)),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Padding(
-              padding: EdgeInsets.fromLTRB(0, 12, 0, 6),
-              child: Row(children: [
-                TIcon('shield', size: 18, color: Tk.gold),
-                SizedBox(width: 10),
-                Flexible(child: Text('If something hurts', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Color(0xFFF0DFAE)))),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(Tk.rCard),
+          child: Stack(children: [
+            const Positioned.fill(child: WarmMesh(colours: CardLook.tangerine)),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 18, 18, 14),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Row(children: [
+                  TIcon('shield', size: 20, color: Colors.white),
+                  SizedBox(width: 10),
+                  Flexible(child: Text('If something hurts', style: TextStyle(fontFamily: TType.display, fontSize: 20, fontWeight: FontWeight.w600, color: Colors.white))),
+                ]),
+                const SizedBox(height: 8),
+                step(1, 'Stop and rest', "Don't play through pain."),
+                step(2, 'Tell an adult', 'A parent, guardian or your coach.'),
+                step(3, 'See a doctor or physio', "If it's swollen, you can't put weight on it, or it still hurts after a few days."),
+                const SizedBox(height: 8),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(color: const Color(0x2E000000), borderRadius: BorderRadius.circular(Tk.rTile)),
+                  child: const Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    TIcon('info', size: 16, color: Colors.white),
+                    SizedBox(width: 10),
+                    Expanded(child: Text("If it's serious, like a head injury or a lot of pain, get help straight away.", style: TextStyle(fontSize: 13, height: 1.4, fontWeight: FontWeight.w600, color: Colors.white))),
+                  ]),
+                ),
               ]),
             ),
-            step(1, 'Stop and rest', "Don't play through pain."),
-            step(2, 'Tell an adult', 'A parent, guardian or your coach.'),
-            step(3, 'See a doctor or physio', "If it's swollen, you can't put weight on it, or it still hurts after a few days.", last: true),
           ]),
         ),
-        const SafetyNote("If it's serious, like a head injury or a lot of pain, get help straight away.", icon: 'info'),
         const BLab('Your plan while you recover', list: true),
         Panel(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            BSeg<String>(options: const {'keep': 'Keep', 'easier': 'Simplify', 'pause': 'Pause'}, value: plan, onChanged: set),
-            const SizedBox(height: 12),
-            Text(
-              switch (plan) {
-                'easier' => 'Shorter sessions, no sprints, no tests. Follow what your doctor or physio says first.',
-                'pause' => "Nothing new until you say you're ready. Your progress is safe.",
-                _ => "Change this any time. When you're back, I start you slowly.",
-              },
-              style: bNote.copyWith(fontSize: 12.5),
-            ),
+          flat: true,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+          child: Column(children: [
+            for (final e in plans.entries)
+              Semantics(
+                selected: e.key == plan,
+                child: BRow(
+                  icon: e.value.$3,
+                  iconColor: e.key == plan ? context.accent.main : Tk.grey,
+                  title: e.value.$1,
+                  sub: e.value.$2,
+                  trailing: e.key == plan ? TIcon('check', size: 16, color: context.accent.main) : null,
+                  onTap: e.key == plan ? null : () => set(e.key),
+                ),
+              ),
           ]),
         ),
         const BLab('Food and water', list: true),
@@ -1116,7 +1152,7 @@ Future<void> showEventSheet(BuildContext context, {String? eventId, String? init
     if (existing == null || !ready()) return;
     try {
       await s.api.updateEvent(existing.id, body());
-      await s.loadWeek();
+      await s.scheduleEdited();
     } catch (e) {
       if (context.mounted) showToast(context, "Couldn't save that", detail: '$e', ok: false, aboveTabs: false);
     }
@@ -1212,7 +1248,7 @@ Future<void> showEventSheet(BuildContext context, {String? eventId, String? init
                       setState(() => saving = true);
                       try {
                         await s.api.addEvent({'kind': kind, ...body()});
-                        await s.loadWeek();
+                        await s.scheduleEdited();
                         if (ctx.mounted) Navigator.of(ctx).pop();
                         if (context.mounted) showToast(context, 'Added', detail: 'Pep has fitted your week around it.');
                       } catch (e) {
@@ -1234,7 +1270,7 @@ Future<void> showEventSheet(BuildContext context, {String? eventId, String? init
                 if (!sure) return;
                 try {
                   await s.api.deleteEvent(existing.id);
-                  await s.loadWeek();
+                  await s.scheduleEdited();
                   if (ctx.mounted) Navigator.of(ctx).pop();
                   if (context.mounted) showToast(context, 'Removed', detail: 'Pep has fitted your week again.');
                 } catch (e) {
@@ -1274,6 +1310,7 @@ class _MonthViewState extends State<MonthView> {
   late DateTime _first = DateTime(widget.around.year, widget.around.month);
   final Map<DateTime, WeekDay> _days = {};
   bool _loading = false;
+  int? _seen;
 
   @override
   void initState() {
@@ -1312,6 +1349,15 @@ class _MonthViewState extends State<MonthView> {
 
   @override
   Widget build(BuildContext context) {
+    // Same rule as the schedule: a change refreshes the month in place.
+    final version = context.watch<AppState>().scheduleVersion;
+    _seen ??= version;
+    if (_seen != version) {
+      _seen = version;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _load();
+      });
+    }
     final a = context.accent;
     final today = DateUtils.dateOnly(DateTime.now());
     Color? colour(String kind) => scheduleColour(kind, team: a.main);

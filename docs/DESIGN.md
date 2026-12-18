@@ -181,26 +181,49 @@ circle, kicking "7" body, ball) traced from the original PNG. Outputs in
 
 The same SVGs work in the Flutter app (`flutter_svg`) and in slides.
 
+## Never twice, and changes show at once (Stage 7g round 2)
+
+- Whatever is in Home's priority slot (a match, team training, a game, a
+  session) never appears again in Your game, in any form. `_HomeCards.top`
+  holds the priority; the session card and row skip the item it shows,
+  and a match or team training always belongs to the team card.
+- What the player adds or changes in their schedule shows at once on
+  every page. Change it through `AppState.scheduleEdited()`; pages that
+  keep their own copy (Home, the schedule's other weeks, the month)
+  compare `scheduleVersion` and reload quietly, keeping what they show
+  until the new data arrives.
+
 ## Pep pages (Stage 7g)
+
+Round 2 rules (owner): use the app's own parts (BPage, BLab, BRow lists,
+`EmptyState`, `BPepNote`, `BCta`); no new one-off chips, photo cards or
+notes. No "What it is / Why / How Pep checks" sections and no info notes
+at the bottom of Pep pages (the AI note stays once, in Settings › About).
+Pep reports, it doesn't cheer: no "keep working on it" lines. A photo on a
+Pep card is only a mood: `PhotoActivityCard(tint: Tk.pep)` blurs it under
+Pep's violet so the words lead.
+
 
 The four Pep pages are views of one player's development and share one
 set of parts (`app/lib/widgets/pep_parts.dart`):
 
-- **My focus**: the skill on a photo card (labelled *Seen in your videos*
-  or *Starter focus*), a small preview of its results inside the card when
-  there are any, Pep's one line on why, the session that trains it as the
-  photo card to act on, the test as an optional chip, and the details
-  behind "About this skill".
-- **My plan**: `PlanCalendar` (the week, a dot per kind of day), the picked
-  day in `DayItemCard`s (a Pep session as the photo card, a match with its
-  photo, your team with a blue edge, recovery quiet), what's coming up, and
-  small `PepChip`s for the schedule and preferences. Plan off shows your
-  football only and an offer.
-- **Video feedback**: the latest clip big, Pep's line, the moments (tap to
+- **My focus**: text first, no photo. The skill in a plain card (its
+  group's icon, the name, a chip: *Seen in your videos* or *Starter
+  focus*, the latest result when there is one), Pep's note (`BPepNote`),
+  then "Work on it": the session that trains it and the optional test as
+  `DayCard`s.
+- **My plan**: `PlanCalendar`, the picked day, the next three days, then
+  the plan's list (Full schedule, Sessions). EVERY item is the same small
+  `DayItemCard` (round icon in the kind's colour, when, what, one line);
+  a day with nothing on it is a `FreeDayCard`, never a gap. The plan's
+  on/off is the `PlanToggle` switch at the top right.
+- **Video feedback**: the latest clip big, Pep's note, the moments (tap to
   open the video at that second), the link to your focus and its session,
-  earlier reviews in a row, + at the top to send another. Watching, couldn't
-  read it, and not enough in the clip each have their own state.
-- **Progress**: nothing measured → one test to start; one result → a
+  then **Past reviews** (the last three as small cards, See all for every
+  one) and All tips. Day one is the app's `EmptyState` with filming tips
+  as a list.
+- **Progress**: nothing measured → the app's `EmptyState` (one test or
+  a clip); one result → a
   starting point; more → the focus chart (`ResultsChart`, real axes,
   dates, your first result dashed) with a 1M/3M/All range once there's
   history; `ResultCard`s for tests and for video measurements in separate

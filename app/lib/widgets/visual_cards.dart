@@ -1,3 +1,5 @@
+import 'dart:ui' show ImageFilter, TileMode;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/theme.dart';
@@ -42,7 +44,13 @@ class PhotoActivityCard extends StatelessWidget {
     this.icon = 'chevron',
     this.actionLabel = 'Open',
     this.height = CardSize.card,
+    this.tint,
   });
+
+  /// Stage 7g: a TEXT-LED photo card. The photo is only a mood: heavily
+  /// blurred under a wash of [tint] (Pep's violet on Pep's own cards), so
+  /// the words lead. Null: the plain photo card.
+  final Color? tint;
 
   /// A bundled photo (assets/photos), used when there's no [url] or it fails.
   final String? photo;
@@ -78,7 +86,13 @@ class PhotoActivityCard extends StatelessWidget {
             height: height,
             child: Stack(fit: StackFit.expand, children: [
               // Stage 7f: the photo drifts a little as the page scrolls.
-              Parallax(child: url != null ? Image.network(url!, fit: BoxFit.cover, errorBuilder: (_, __, ___) => fallback) : fallback),
+              if (tint == null)
+                Parallax(child: url != null ? Image.network(url!, fit: BoxFit.cover, errorBuilder: (_, __, ___) => fallback) : fallback)
+              else ...[
+                // Blurred once, not every frame: no parallax under a blur.
+                ImageFiltered(imageFilter: ImageFilter.blur(sigmaX: 22, sigmaY: 22, tileMode: TileMode.decal), child: fallback),
+                ColoredBox(color: Color.lerp(Tk.bg, tint!, 0.55)!.withValues(alpha: 0.78)),
+              ],
               // A 25% veil (Stage 7b) so the photo still brings the life, and a soft
               // shade rising from the bottom behind the words only, so white
               // type stays readable on bright grass, kits and sky.

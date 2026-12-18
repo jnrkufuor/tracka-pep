@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 import '../api/models.dart';
 import '../theme/theme.dart';
 import 'board.dart';
-import 'swipe_tabs.dart';
 import 'ds.dart';
 
 /// Me › Growth: "What scouts look for", group by group (canvas: Me, and the
@@ -130,8 +129,9 @@ String _groupIcon(String group) => switch (group.toLowerCase()) {
 /// then one card: your number big with what it counts under it (sentence
 /// case) and a small floating line that only shows the way it's going; your
 /// level as Pep's five bands lit up to where you are; one line on how to go
-/// up; how sure Pep is and how many videos it's from. Then tabs: What it is,
-/// Why, How Pep checks (no line under them; each tab as wide as its word).
+/// up; how sure Pep is and how many videos it's from. Stage 7g (owner): no
+/// What it is / Why / How Pep checks sections anywhere, and no lines that
+/// coach or motivate ("keep working on it"). Pep reports; it doesn't cheer.
 ///
 /// Colour: the card glows in a colour that walks along the colour wheel
 /// towards your main colour as your level rises ([levelColour]): far from it
@@ -220,8 +220,6 @@ class SkillScreen extends StatefulWidget {
 }
 
 class _SkillScreenState extends State<SkillScreen> {
-  late String tab = widget.item.measured ? 'what' : 'how';
-
   @override
   Widget build(BuildContext context) {
     final a = context.accent;
@@ -231,20 +229,6 @@ class _SkillScreenState extends State<SkillScreen> {
     // number but no level for it yet, it starts on the first step, Low.
     final level = band == null ? (item.measured ? 0 : -1) : SkillScreen.levels.indexOf(band);
     final colour = level < 0 ? a.main : SkillScreen.levelColour(a.main, level);
-    final tabs = {
-      if (item.what != null) 'what': 'What it is',
-      if (item.why != null) 'why': 'Why',
-      'how': 'How Pep checks',
-    };
-    final open = tabs.containsKey(tab) ? tab : tabs.keys.first;
-    String body(String open) => switch (open) {
-      'what' => item.what!,
-      'why' => item.why!,
-      _ => item.state == 'coming_later' || item.state == 'cant_see'
-          ? "Pep can't measure this from video yet. Until then, ask your coach how you're doing."
-          : item.howToMeasure ?? 'Film a match or do a test and Pep will start measuring it.',
-    };
-
     return BPage(
       gap: 16,
       children: [
@@ -262,19 +246,6 @@ class _SkillScreenState extends State<SkillScreen> {
         ]),
         Text(item.name, style: Theme.of(context).textTheme.headlineLarge),
         if (item.measured) _ResultCard(item: item, colour: colour, level: level) else _NotYetCard(item: item, onFilm: widget.onFilm),
-        // Stage 7g: swipeable tabs (widgets/swipe_tabs.dart).
-        SwipeTabs<String>(
-          tabs: tabs,
-          initial: open,
-          onChanged: (v) => tab = v,
-          scroll: true,
-          line: false,
-          gap: 16,
-          page: (context, t) => SwipeTabs.stack([
-            Text(body(t), style: const TextStyle(fontSize: 15, height: 1.55, color: Tk.inkSoft)),
-            if (t == 'how') const InfoNote(InfoNote.measured),
-          ], gap: 16),
-        ),
       ],
     );
   }
@@ -300,7 +271,6 @@ class _ResultCard extends StatelessWidget {
       Confidence.low => 'Low',
     };
     final levels = SkillScreen.levels;
-    final next = level >= 0 && level < levels.length - 1 ? levels[level + 1].word : null;
     final showTrend = item.measurements >= 2 && item.trend != 'new';
     Widget stat(String label, String value) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(label.toUpperCase(), style: TType.eyebrow.copyWith(color: Tk.muted, fontSize: 10.5)),
@@ -372,10 +342,6 @@ class _ResultCard extends StatelessWidget {
               ),
             ],
           ]),
-          if (next != null) ...[
-            const SizedBox(height: 12),
-            Text('Keep working on it to reach $next.', style: bNote),
-          ],
           const SizedBox(height: 16),
           Row(children: [
             stat('Confidence', conf),
@@ -447,24 +413,15 @@ class _NotYetCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Stage 7g (owner): the app's one empty state, with its button, not a
+    // card of its own (docs/DESIGN.md › Empty states).
     final canFilm = item.state != 'coming_later' && item.state != 'cant_see';
-    return Container(
-      padding: const EdgeInsets.fromLTRB(18, 20, 18, 18),
-      decoration: BoxDecoration(color: Tk.card, borderRadius: BorderRadius.circular(28), border: Border.all(color: const Color(0xFF242424))),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          IconTile(icon: canFilm ? 'camera' : 'info', color: canFilm ? context.accent.main : Tk.grey, size: 48),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(canFilm ? 'Not measured yet' : item.stateLabel, style: TType.cardTitle.copyWith(fontSize: 21, color: Tk.ink)),
-              const SizedBox(height: 3),
-              Text(canFilm ? 'One video and your result shows here.' : 'Ask your coach how you are doing for now.', style: bNote),
-            ]),
-          ),
-        ]),
-        if (canFilm && onFilm != null) ...[const SizedBox(height: 16), BCta('Film it', icon: 'camera', onTap: onFilm)],
-      ]),
+    return EmptyState(
+      icon: canFilm ? 'camera' : 'info',
+      title: canFilm ? 'Not measured yet' : item.stateLabel,
+      message: canFilm ? 'One video and your result shows here.' : 'Ask your coach how you are doing for now.',
+      actionLabel: canFilm && onFilm != null ? 'Film it' : null,
+      onAction: canFilm ? onFilm : null,
     );
   }
 }
