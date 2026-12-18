@@ -45,6 +45,21 @@ void main() {
       expect(missing, isEmpty);
     });
 
+    // An icon on a coloured background is always the solid weight (user
+    // review, Stage 7h). JobCircle.on() is the colour for "a glyph on a job
+    // colour", so any TIcon using it must also say solid: true.
+    test('icons on coloured circles are solid', () {
+      final call = RegExp(r'TIcon\([^;]*?JobCircle\.on\([^)]*\)[^)]*\)');
+      final outline = <String>[];
+      for (final f in Directory('lib').listSync(recursive: true).whereType<File>()) {
+        if (!f.path.endsWith('.dart') || f.path.endsWith('.g.dart')) continue;
+        for (final m in call.allMatches(f.readAsStringSync())) {
+          if (!m.group(0)!.contains('solid:')) outline.add('${f.path}: ${m.group(0)}');
+        }
+      }
+      expect(outline, isEmpty);
+    });
+
     testWidgets('draws at phone sizes without errors, outline and solid', (tester) async {
       await tester.pumpWidget(MaterialApp(
         home: Wrap(children: [

@@ -391,7 +391,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 height: 40,
                 alignment: Alignment.center,
                 decoration: const BoxDecoration(color: Color(0x26FFFFFF), shape: BoxShape.circle),
-                child: TIcon(ic, size: 16, color: Colors.white),
+                child: TIcon(ic, size: 16, color: Colors.white, solid: true),
               ),
               const SizedBox(width: 14),
               Expanded(
@@ -1057,7 +1057,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 height: 30,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(shape: BoxShape.circle, color: a.main, boxShadow: [BoxShadow(color: a.main.withValues(alpha: .18), spreadRadius: 6)]),
-                child: TIcon('pin', size: 14, color: a.on),
+                child: TIcon('pin', size: 14, color: a.on, solid: true),
               ),
               "You're here",
               // No club, position or level is ever assumed for an Explorer.
@@ -1096,7 +1096,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 height: 30,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(color: Tk.gold, borderRadius: BorderRadius.circular(9)),
-                child: const TIcon('flag', size: 14, color: Colors.black),
+                child: const TIcon('flag', size: 14, color: Colors.black, solid: true),
               ),
               explorer ? 'A goal, if you want one' : goal?.$3 ?? 'Find your goal',
               explorer ? 'Tell Pep any time' : 'Your goal',

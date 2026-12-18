@@ -1614,7 +1614,7 @@ class EmptyState extends StatelessWidget {
                 height: ring,
                 alignment: Alignment.center,
                 decoration: JobCircle.of(fg),
-                child: TIcon(icon, size: ring * .42, color: JobCircle.on(fg)),
+                child: TIcon(icon, size: ring * .42, color: JobCircle.on(fg), solid: true),
               ),
             ]),
           ),

@@ -232,7 +232,7 @@ class VisualTile extends StatelessWidget {
       // Round 9: a solid circle of the card's colour, icon in white.
       decoration: JobCircle.of(colour),
       // Pep himself is always alive (he breathes), like everywhere else.
-      child: pep != null ? PepFace(pep!, size: size * .62, color: Colors.white) : TIcon(icon, size: size * .42, color: JobCircle.on(colour)),
+      child: pep != null ? PepFace(pep!, size: size * .62, color: Colors.white) : TIcon(icon, size: size * .42, color: JobCircle.on(colour), solid: true),
     );
     final words = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
       if (eyebrow != null) ...[

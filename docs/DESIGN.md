@@ -196,8 +196,9 @@ for the adapted shapes). Build: `scripts/build_touchline.py` writes
   never leaving a loose fragment), and in the same place in the outline
   and the solid version.
 - **Two weights**: outline for controls, inactive tabs and anything you
-  act on; solid for the open tab, coloured feature circles (`IconTile`
-  draws solid) and an action that's on (respected, saved). A name ending
+  act on; solid for the open tab, any icon on a coloured background
+  (job circles, `IconTile`, Pep's doors, frosted circles on a coloured
+  card) and an action that's on (respected, saved, filters set). A name ending
   in `-on` is solid; `TIcon(solid: true)` asks for it directly.
 - **Pep is not an icon**: `pep` keeps his own eye and colours.
 - **Adding an icon**: look in the master sheet first. If nothing fits,
