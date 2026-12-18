@@ -1006,8 +1006,8 @@ class _FocusScreenState extends State<FocusScreen> {
           ),
         if (v.nextTest != null)
           DayCard(
-            icon: 'target',
-            colour: Tk.green,
+            icon: Kinds.icon('test'),
+            colour: Kinds.pep,
             eyebrow: 'Optional test',
             title: v.nextTest!.name,
             onTap: () => go(TestScreen(drill: v.nextTest!.drill, name: v.nextTest!.name)),
