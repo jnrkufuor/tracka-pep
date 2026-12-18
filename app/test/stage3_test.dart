@@ -234,8 +234,9 @@ void main() {
     testWidgets('Progress: tests and match videos are separate, each labelled', (tester) async {
       final s = await _pump(tester, const NumbersScreen(), goal: 'school');
       // Stage 7g: tests and videos in their own sections, each labelled.
-      await _see(tester, find.text('Tests'));
       expect(find.textContaining(RegExp('pep test', caseSensitive: false)), findsWidgets);
+      await _see(tester, find.text('From your videos'));
+      expect(find.text('From your videos'), findsOneWidget);
       await _done(tester, s);
     });
 
@@ -247,8 +248,9 @@ void main() {
       });
       final s = await _pump(tester, const NumbersScreen(), goal: 'school', extra: {'/v1/progress': one});
       expect(find.text('Progress'), findsOneWidget);
-      // Round 11: "Starting point" in the list, "Baseline" on its own page.
-      expect(find.textContaining('Starting point'), findsWidgets);
+      // A starting point, never a change (Stage 7g).
+      expect(find.textContaining(RegExp('starting point', caseSensitive: false)), findsWidgets);
+      expect(find.byType(ResultsChart), findsNothing);
       await _done(tester, s);
     });
 
