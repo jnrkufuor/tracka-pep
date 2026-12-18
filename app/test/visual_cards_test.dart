@@ -101,9 +101,11 @@ void main() {
   });
 
   group('Home: supporting cards in the look their content earns', () {
-    testWidgets('academy, returning: session as a photo card, focus and progress as Glow cards', (tester) async {
+    testWidgets('academy, returning: today\'s session on top (not repeated), focus and progress as tiles', (tester) async {
       final s = await _pump(tester, const Shell(initialTab: 0), goal: 'academy');
-      expect(find.byType(PhotoActivityCard), findsWidgets);
+      // Stage 7g: today's session is the priority, so it's the top card and
+      // isn't repeated in Your game.
+      expect(find.byType(TodayHero), findsOneWidget);
       // Round 7: Your game's small tiles (further down: scroll to them).
       await tester.scrollUntilVisible(find.byKey(TourKeys.progress), 300, scrollable: find.byType(Scrollable).first);
       expect(find.bySemanticsLabel(RegExp(r'^Focus\.')), findsOneWidget);
