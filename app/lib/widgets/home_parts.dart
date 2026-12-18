@@ -23,14 +23,10 @@ import 'ds.dart';
 /// One colour per kind of thing, everywhere the schedule shows (Stage 7f:
 /// Home's week strip, the week list and the month all match the legend):
 /// Pep purple, team your colour, matches and games gold, school stone.
-Color? scheduleColour(String kind, {required Color team, String? mode}) => switch (kind) {
-      'pep' when mode == 'rest' => null,
-      'pep' || 'test' => Tk.pep,
-      'team' => team,
-      'match' || 'game' || 'other' || 'countdown' => Tk.gold,
-      'school' => Tk.stone,
-      _ => null,
-    };
+/// Stage 7g round 3: every kind's colour comes from [Kinds] ([team] is
+/// kept so callers needn't change). Null for rest: nothing to show.
+Color? scheduleColour(String kind, {required Color team, String? mode}) =>
+    Kinds.of(kind, mode: mode) == 'rest' ? null : Kinds.colour(kind, mode: mode);
 
 /// A thing on the week, as (colour, words), for the week strip. Null for
 /// rest days (nothing to show).

@@ -19,6 +19,7 @@ import 'home_screen.dart' show openUpload, showCountdownSheet;
 import 'video_screen.dart' show VideoScreen;
 import 'pep_destinations.dart';
 import 'pitchside_screen.dart' show AllChallengesScreen;
+import '../widgets/goal_switch.dart' show pickGoalSheet;
 import 'profile_screen.dart' show EditProfileScreen;
 import 'review_screens.dart';
 import 'training_screens.dart';
@@ -238,7 +239,7 @@ class _PepScreenState extends State<PepScreen> {
         ),
       _ => Panel(flat: true, 
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
-          child: BRow(icon: 'cone', iconColor: Tk.green, title: 'Nothing planned for now', sub: 'See your plan', chevron: true, divider: false, onTap: () => _go(const MyPlanScreen())),
+          child: BRow(icon: 'calendar', iconColor: Kinds.event, title: 'Nothing planned for now', sub: 'See your plan', chevron: true, divider: false, onTap: () => _go(const MyPlanScreen())),
         ),
     };
 
@@ -453,8 +454,9 @@ class _PepScreenState extends State<PepScreen> {
         const SizedBox(height: 6),
         Text("Hi, I'm Pep", textAlign: TextAlign.center, style: Theme.of(context).textTheme.headlineLarge),
         const SizedBox(height: 6),
+        // Round 3 (owner): plain, natural words, like a person.
         const Text(
-          "Looking around is all you need. If you'd like, I can watch one video and tell you one thing that went well and one to try. No goal needed, and it stays private.",
+          "I'm a guide who helps you get better at football. Send me a video and I'll tell you what went well and one thing to try. It stays private.",
           textAlign: TextAlign.center,
           style: TextStyle(fontSize: 13.5, height: 1.45, color: Tk.muted),
         ),
@@ -480,14 +482,20 @@ class _PepScreenState extends State<PepScreen> {
           wide: true,
           icon: 'pep',
           colour: VisualTile.feedback,
-          eyebrow: s.isNewReview(ready.first) ? 'Review ready' : 'Reviewed',
-          title: 'Your video feedback',
+          eyebrow: s.isNewReview(ready.first) ? 'Review ready' : 'Pep',
+          title: 'Reviewed videos',
           sub: '${ready.length} ${ready.length == 1 ? 'review' : 'reviews'} · ${ready.first.displayTitle}',
           fresh: s.isNewReview(ready.first),
           onTap: () => _go(const ReviewsScreen()),
         ),
-      Center(child: TextButton(onPressed: () => _go(const EditProfileScreen()), child: const Text('Choose a goal'))),
-      const Text('A goal gives you a plan, focus and progress. You can keep browsing without one.', textAlign: TextAlign.center, style: bNote),
+      // Want more from Pep: a goal. A real button with an icon, lower down,
+      // opening the goal list in a sheet.
+      const SizedBox(height: 12),
+      Column(children: [
+        const Text('Want to get more out of me? Choose a goal.', textAlign: TextAlign.center, style: TextStyle(fontSize: 14, height: 1.45, color: Tk.inkSoft)),
+        const SizedBox(height: 12),
+        BGhostChip(icon: 'flag', label: 'Choose a goal', onTap: () => pickGoalSheet(context)),
+      ]),
     ];
   }
 }
@@ -979,9 +987,9 @@ class _FocusScreenState extends State<FocusScreen> {
     return BPage(
       eyebrow: 'Pep',
       title: 'My focus',
-      sub: 'The one skill Pep is helping you with right now.',
+      sub: 'The skill Pep is helping you develop right now.',
       children: [
-        _FocusCard(item: first, chip: seen ? 'Seen in your videos' : (first.reason == 'position' && pos != null ? 'Starter focus · for your position' : 'Starter focus'), seen: seen, series: series, onSeries: series == null ? null : () => go(NumberScreen(n: series))),
+        _FocusCard(item: first, chip: seen ? 'Seen in your videos' : 'Starter focus', seen: seen, series: series, onSeries: series == null ? null : () => go(NumberScreen(n: series))),
         PepLine(note.trim(), link: onLink == null ? null : link, onLink: onLink),
         const BLab('Train it'),
         if (next != null)
@@ -992,7 +1000,6 @@ class _FocusScreenState extends State<FocusScreen> {
             colour: context.accent.main,
             eyebrow: seen ? 'Keep Pep up to date' : 'Let Pep see it',
             title: 'Film a match clip',
-            sub: 'Pep checks ${first.name.toLowerCase()} in it',
             onTap: () => openUpload(context, review: true),
           ),
         if (v.nextTest != null)
@@ -1001,7 +1008,6 @@ class _FocusScreenState extends State<FocusScreen> {
             colour: Tk.green,
             eyebrow: 'Optional test',
             title: v.nextTest!.name,
-            sub: 'A few minutes, filmed',
             onTap: () => go(TestScreen(drill: v.nextTest!.drill, name: v.nextTest!.name)),
           ),
       ],
@@ -1040,11 +1046,13 @@ class _FocusCard extends StatelessWidget {
               Text(item.group.toUpperCase(), style: TType.eyebrow.copyWith(color: Tk.muted, fontSize: 10.5)),
               const SizedBox(height: 3),
               Text(item.name, style: TType.cardTitle.copyWith(fontSize: 22, color: Tk.ink)),
+              // What it's based on, as a quiet line in the same column
+              // (owner, round 3: no pill, nothing out of line).
+              const SizedBox(height: 4),
+              Text(chip, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: seen ? a.main : Tk.muted)),
             ]),
           ),
         ]),
-        const SizedBox(height: 14),
-        BChip(chip, color: seen ? a.on : Tk.inkSoft, background: seen ? a.main : const Color(0x1AFFFFFF)),
         if (n != null) ...[
           const SizedBox(height: 16),
           Pressable(

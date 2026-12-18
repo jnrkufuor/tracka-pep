@@ -369,7 +369,7 @@ class _FeedbackState extends State<ReviewsScreen> {
         // Day one: one photo card and three short filming tips.
         // Day one: the app's empty state, with three short filming tips.
         children.add(EmptyState(
-          icon: 'camera',
+          icon: 'pep',
           tone: StateKind.pep,
           title: 'Show Pep how you play',
           message: 'Send a clip and Pep tells you what went well, and one thing to work on.',

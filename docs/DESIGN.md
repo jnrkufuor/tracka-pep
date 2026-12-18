@@ -181,6 +181,22 @@ circle, kicking "7" body, ball) traced from the original PNG. Outputs in
 
 The same SVGs work in the Flutter app (`flutter_svg`) and in slides.
 
+## Kinds and purple (Stage 7g round 3)
+
+- One kind, one colour, one icon, everywhere: `Kinds` in
+  `theme/tokens.dart`. Pep sessions and tests violet with Pep's eye; team
+  blue (people); school teal (book); match gold (goal net); game with
+  friends grass green (ball on the move); trial apricot (clipboard with a
+  star); rest grey (moon); anything else slate (calendar). The calendar
+  dots, the schedule's legend, My plan, Home and the month all read it.
+- Purple is only ever Pep, and a purple icon is always his eye. Other
+  icons that used to be violet (vision, spot, the "Looking around"
+  module, magenta challenges) have their own colours now.
+- A trial is football too: it shows on its day, in Coming up (even when
+  it's after this week), as a calendar dot, and saving it says so.
+- Coming up lists real things only; with nothing, a compact `EmptyState`.
+  A free day is a `FreeDayCard` with a + to plan something on it.
+
 ## Never twice, and changes show at once (Stage 7g round 2)
 
 - Whatever is in Home's priority slot (a match, team training, a game, a

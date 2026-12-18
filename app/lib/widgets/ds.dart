@@ -261,9 +261,11 @@ class IconJobs {
         'calendar' || 'clock' || 'share' || 'pitch' => Tk.blue, // time and events, Pitchside
         'pin' || 'palette' => Tk.pink, // places, your look
         'users' || 'mail' || 'download' => Tk.indigo, // people, messages, your data
-        'target' || 'text' || 'globe' => Tk.cyan, // aims, reading, the world
-        // Anything Pep did or saw (a review, feedback): Pep's own colour.
-        'pep' || 'mind' || 'vision' || 'eye2' || 'spot' => Tk.pep,
+        'target' || 'text' || 'globe' || 'mind' || 'vision' || 'eye2' => Tk.cyan, // aims, reading the game, the world
+        'spot' => Tk.pink, // your look
+        // Round 3 RULE: purple is only ever Pep, and only with his eye. Any
+        // other icon that was violet (vision, spot...) now has its own colour.
+        'pep' => Tk.pep,
         'hurt' || 'heart' || 'trash' => Tk.red,
         'shield' || 'help' => Tk.teal, // privacy, safety, help
         'info' => Tk.amber,

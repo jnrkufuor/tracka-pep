@@ -776,3 +776,13 @@ Exercises added as features were built. Each one points at real code.
    everything constantly would waste data on slow mobile networks and
    battery. The general idea: a *version counter* is a cheap change signal
    (the same trick as an ETag or a cache-busting number).
+
+76. A match was gold on Home, blue-ish on the schedule and green on My
+   plan, because each screen picked its own colour. What fixes this for
+   good, and why does it matter more than it seems?
+   *Answer:* One table (`Kinds` in theme/tokens.dart) that every screen
+   asks for a kind's colour and icon. People learn colours fast: once
+   "gold with a goal" means match, they read a week at a glance, and one
+   screen breaking the rule makes them stop and think. Reserving purple for
+   Pep works the same way: it becomes a signal ("this is from Pep").
+   The general idea: a *single source of truth* for design tokens.

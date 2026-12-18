@@ -265,7 +265,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             videoView = 'feed';
           })),
       ('trophy', Tk.gold, 'Challenges you tried', triedCount == null ? 'Your results, private unless posted' : '$triedCount tried', () => _go(const AllChallengesScreen())),
-      if (planIsOn(s)) ('cone', Tk.green, 'Sessions done this week', sessionsDone == 1 ? '1 session' : '$sessionsDone sessions', () => _go(const SessionsScreen())),
+      if (planIsOn(s)) ('pep', Kinds.pep, 'Sessions done this week', sessionsDone == 1 ? '1 session' : '$sessionsDone sessions', () => _go(const SessionsScreen())),
     ];
     return [
       Panel(flat: true, 

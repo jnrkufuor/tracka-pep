@@ -285,12 +285,7 @@ class ResultCard extends StatelessWidget {
 
 /// One colour per kind of day, the same in the calendar dots and the cards:
 /// Pep sessions green, your team blue, matches gold, rest grey.
-Color kindColour(String kind) => switch (kind) {
-      'pep' || 'test' => Tk.green,
-      'team' || 'school' => Tk.blue,
-      'match' || 'game' => Tk.gold,
-      _ => Tk.off,
-    };
+Color kindColour(String kind) => Kinds.colour(kind);
 
 /// The week as a compact calendar you can tap (My plan). Each day shows its
 /// date and a dot per kind of thing on it; the picked day is in the main
@@ -306,12 +301,13 @@ class PlanCalendar extends StatelessWidget {
   final bool planOn;
 
   static List<String> kindsOn(WeekDay d, {bool planOn = true}) {
-    final out = <String>[];
+    // Your trial or countdown day is football too: it always shows.
+    final out = <String>[if (d.countdown != null) 'trial'];
     for (final i in d.items) {
       if (i.status == 'skipped') continue;
       final k = i.kind == 'rest' || i.mode == 'rest' ? 'rest' : i.kind;
       if (!planOn && (k == 'pep' || k == 'rest' || k == 'test')) continue;
-      final dot = switch (k) { 'pep' || 'test' => 'pep', 'team' || 'school' => 'team', 'match' || 'game' => 'match', 'rest' => 'rest', _ => 'team' };
+      final dot = Kinds.of(k);
       if (!out.contains(dot)) out.add(dot);
     }
     return out;
@@ -321,11 +317,6 @@ class PlanCalendar extends StatelessWidget {
   Widget build(BuildContext context) {
     final a = context.accent;
     final month = DateFormat('MMMM').format(week.days[3].date);
-    Widget legend(String k, String t) => Row(mainAxisSize: MainAxisSize.min, children: [
-          Container(width: 6, height: 6, decoration: BoxDecoration(color: kindColour(k), shape: BoxShape.circle)),
-          const SizedBox(width: 5),
-          Text(t, style: const TextStyle(fontSize: 11, color: Tk.muted)),
-        ]);
     return Container(
       padding: const EdgeInsets.fromLTRB(10, 14, 10, 12),
       decoration: BoxDecoration(color: Tk.card, borderRadius: BorderRadius.circular(Tk.rCard)),
@@ -379,13 +370,6 @@ class PlanCalendar extends StatelessWidget {
               }),
             ),
         ]),
-        const SizedBox(height: 12),
-        Wrap(alignment: WrapAlignment.center, spacing: 14, runSpacing: 6, children: [
-          if (planOn) legend('pep', 'Pep'),
-          legend('team', 'Team'),
-          legend('match', 'Match'),
-          if (planOn) legend('rest', 'Rest'),
-        ]),
       ]),
     );
   }
@@ -394,8 +378,8 @@ class PlanCalendar extends StatelessWidget {
 /// One thing on a day (Stage 7g, owner: "the cards should all be the
 /// same"). EVERY kind uses the same small card: a round icon in the kind's
 /// colour, when, what, one line and a chevron. Only the icon and its colour
-/// say what it is (Pep green, your team and school blue, matches and games
-/// gold, rest quiet). A schedule is for seeing what's on a day, so no photo
+/// say what it is, from the one table [Kinds] (Pep violet with his eye, a
+/// match gold with a goal, a game grass green, team blue, school teal...). A schedule is for seeing what's on a day, so no photo
 /// cards and no special sizes here.
 class DayItemCard extends StatelessWidget {
   const DayItemCard({super.key, required this.day, required this.item, required this.onOpen});
@@ -411,21 +395,28 @@ class DayItemCard extends StatelessWidget {
     final kind = item.kind == 'rest' || item.mode == 'rest' ? 'rest' : item.kind;
     final time = [if (item.time != null) item.time!, if (item.durationMin != null && item.durationMin! > 0) '${item.durationMin} min'].join(' · ');
     final done = item.status == 'done';
-    final (icon, label, sub) = switch (kind) {
-      // What a session trains, only when the server says (never a guess).
-      'pep' => ('cone', 'Pep session', [time, if (item.focus.isNotEmpty) 'Trains ${item.focus.first.name.toLowerCase()}' else if (item.mode == 'light') 'Light'].where((x) => x.isNotEmpty).join(' · ')),
-      'test' => ('target', 'Pep test', time.isEmpty ? 'A few minutes, filmed' : time),
-      'match' => ('ball', 'Match', time),
-      'game' => ('ball', 'Game', time),
-      'team' => ('users', 'Team training', time),
-      'school' => ('users', 'School training', time),
-      'rest' => ('clock', 'Rest', 'A light stretch if you like'),
-      _ => ('calendar', 'Event', time),
+    final label = switch (Kinds.of(kind)) {
+      'pep' => kind == 'test' ? 'Pep test' : 'Pep session',
+      'match' => 'Match',
+      'game' => 'Game',
+      'team' => 'Team training',
+      'school' => 'School training',
+      'rest' => 'Rest',
+      _ => 'Event',
     };
+    // One short line at most: the time (and what a session trains, when
+    // the server says so). No extra explanations (owner, round 3).
+    final sub = switch (kind) {
+      'pep' => [time, if (item.focus.isNotEmpty) 'Trains ${item.focus.first.name.toLowerCase()}' else if (item.mode == 'light') 'Light'].where((x) => x.isNotEmpty).join(' · '),
+      'rest' => '',
+      _ => time,
+    };
+    final icon = Kinds.icon(kind);
     return DayCard(
       icon: done ? 'check' : icon,
-      colour: kind == 'rest' ? Tk.muted : kindColour(kind),
-      eyebrow: '$_when · $label',
+      colour: Kinds.colour(kind),
+      // "Match" titled "Match" says it once, not twice.
+      eyebrow: item.title.toLowerCase() == label.toLowerCase() ? _when : '$_when · $label',
       title: kind == 'rest' ? 'Rest day' : item.title,
       sub: sub.isEmpty ? null : sub,
       onTap: kind == 'rest' ? null : onOpen,
@@ -434,6 +425,7 @@ class DayItemCard extends StatelessWidget {
 }
 
 /// A day with nothing on it: still a card, never a gap (owner, Stage 7g).
+/// With [onTap] it offers to plan something: a + at the end.
 class FreeDayCard extends StatelessWidget {
   const FreeDayCard({super.key, required this.day, this.onTap});
 
@@ -443,19 +435,47 @@ class FreeDayCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => DayCard(
         icon: 'calendar',
-        colour: Tk.muted,
+        colour: Kinds.event,
         eyebrow: day.isToday ? 'Today' : DateFormat('EEE d MMM').format(day.date),
         title: 'Free day',
-        sub: 'Nothing planned',
+        sub: onTap == null ? null : 'Tap to plan an event',
+        trailing: onTap == null ? null : 'plus',
         onTap: onTap,
       );
+}
+
+/// Your trial or countdown day (Stage 7g round 3): the same small card, in
+/// the trial's colour and icon, on its day and in what's coming up.
+class CountdownDayCard extends StatelessWidget {
+  const CountdownDayCard({super.key, required this.date, required this.title, this.onTap});
+
+  final DateTime date;
+  final String title;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final today = DateUtils.isSameDay(date, DateTime.now());
+    final days = DateUtils.dateOnly(date).difference(DateUtils.dateOnly(DateTime.now())).inDays;
+    return DayCard(
+      icon: Kinds.icon('trial'),
+      colour: Kinds.trial,
+      eyebrow: '${today ? 'Today' : DateFormat('EEE d MMM').format(date)} · Trial',
+      title: title,
+      sub: today ? "It's today" : (days == 1 ? 'Tomorrow' : 'In $days days'),
+      onTap: onTap,
+    );
+  }
 }
 
 /// The one small schedule card (DayItemCard, FreeDayCard): BRow's layout
 /// (round icon tile, title, line) on the plain card, so a day reads like
 /// every other list in the app.
 class DayCard extends StatelessWidget {
-  const DayCard({super.key, required this.icon, required this.colour, required this.eyebrow, required this.title, this.sub, this.onTap});
+  const DayCard({super.key, required this.icon, required this.colour, required this.eyebrow, required this.title, this.sub, this.onTap, this.trailing});
+
+  /// The icon at the end instead of the chevron ('plus' on a free day).
+  final String? trailing;
 
   final String icon;
   final Color colour;
@@ -480,7 +500,7 @@ class DayCard extends StatelessWidget {
             if (sub != null) Text(sub!, maxLines: 1, overflow: TextOverflow.ellipsis, style: bNote),
           ]),
         ),
-        if (onTap != null) ...[const SizedBox(width: 8), const TIcon('chevron', size: 12, color: Tk.faint)],
+        if (onTap != null) ...[const SizedBox(width: 8), TIcon(trailing ?? 'chevron', size: trailing == null ? 12 : 16, color: trailing == null ? Tk.faint : Tk.ink)],
       ]),
     );
     return Semantics(

@@ -202,10 +202,13 @@ class _WeekScreenState extends State<WeekScreen> {
                 )
               : SwipeTabs.stack([
                   Wrap(spacing: 14, runSpacing: 8, children: [
-                    legend(Tk.pep, 'Pep'),
-                    legend(a.main, 'Team'),
-                    legend(Tk.gold, 'Match or event'),
-                    legend(Tk.stone, 'School'),
+                    // The one table of kinds (theme/tokens.dart, Kinds).
+                    legend(Kinds.pep, 'Pep'),
+                    legend(Kinds.team, 'Team'),
+                    legend(Kinds.school, 'School'),
+                    legend(Kinds.match, 'Match'),
+                    legend(Kinds.game, 'Game'),
+                    legend(Kinds.trial, 'Trial'),
                     if (_challenge != null) legend(Tk.orange, 'Challenge'),
                   ]),
                   Row(children: [
@@ -224,11 +227,6 @@ class _WeekScreenState extends State<WeekScreen> {
         // all opened the same sheet).
         const SizedBox(height: 4),
         BCta('Add to your schedule', ghost: true, onTap: () => add('team')),
-        const BPepNote(
-          mood: PepMood.reading,
-          title: 'I plan around your life',
-          text: 'Add school, team training and matches. I put my sessions in the free time and keep the day before a match easy.',
-        ),
       ],
     );
   }
@@ -300,8 +298,8 @@ class _DayBlock extends StatelessWidget {
       if (day.countdown != null) ...[
         BBlock(
           title: day.countdown!,
-          sub: 'Your countdown day',
-          edge: Tk.gold,
+          sub: 'Your trial day',
+          edge: Kinds.trial,
           fill: Tk.field,
           faded: past,
           onTap: () async {
@@ -1022,8 +1020,9 @@ class SessionsScreen extends StatelessWidget {
             child: Column(children: [
               for (final (k, (d, i)) in coming.indexed)
                 BRow(
-                  // Sessions are green, tests blue (IconJobs).
-                  icon: i.kind == 'test' ? 'target' : 'cone',
+                  // Pep's sessions and tests: his eye, his colour (Kinds).
+                  icon: Kinds.icon(i.kind),
+                  iconColor: Kinds.pep,
                   title: i.title,
                   sub: [d.weekday, if ((i.durationMin ?? 0) > 0) '${i.durationMin} min', if (i.mode == 'light') 'easy before the match', if (i.kind == 'test') "I'll time you"].join(' · '),
                   divider: k < coming.length - 1,
@@ -1117,7 +1116,7 @@ class TrainingCard extends StatelessWidget {
 /// Add or change your own football: team training, matches, school, games.
 /// Pep fits its sessions around these. Adding has its own button; changing an
 /// existing one saves as you go (the edit-sheet rule), with Remove at the end.
-Future<void> showEventSheet(BuildContext context, {String? eventId, String? initialKind}) async {
+Future<void> showEventSheet(BuildContext context, {String? eventId, String? initialKind, DateTime? date}) async {
   final String? kindArg = initialKind;
   final s = context.read<AppState>();
   FootballEvent? found;
@@ -1134,8 +1133,9 @@ Future<void> showEventSheet(BuildContext context, {String? eventId, String? init
   var saving = false;
   const names = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
   // Stage 7f: every week (on some days) or just once (on one date).
-  var once = existing?.onDate != null;
-  var onDate = existing?.onDate ?? DateUtils.dateOnly(DateTime.now());
+  // Planning a free day (My plan): just that day, once.
+  var once = existing?.onDate != null || date != null;
+  var onDate = existing?.onDate ?? (date == null ? DateUtils.dateOnly(DateTime.now()) : DateUtils.dateOnly(date));
 
   bool ready() => once || days.isNotEmpty;
 
@@ -1166,9 +1166,18 @@ Future<void> showEventSheet(BuildContext context, {String? eventId, String? init
           const BLab('What is it?', list: true),
           const SizedBox(height: 8),
           SingleChips<String>(
-            options: const {'team': 'Team training', 'match': 'Match', 'school': 'School training', 'game': 'Game with friends', 'other': 'Another event'},
+            // Stage 7g round 3: a trial lives here too, so there's one place
+            // to add anything. It opens the trial's own sheet (one date).
+            options: {'team': 'Team training', 'match': 'Match', 'school': 'School training', 'game': 'Game with friends', if (existing == null) 'trial': 'Trial', 'other': 'Another event'},
             value: kind,
-            onChanged: (v) => setState(() => kind = v),
+            onChanged: (v) {
+              if (v == 'trial') {
+                Navigator.of(ctx).pop();
+                showCountdownSheet(context, kind: 'trial', date: once ? onDate : null);
+                return;
+              }
+              setState(() => kind = v);
+            },
             scroll: false,
           ),
           const SizedBox(height: 20),
@@ -1392,7 +1401,7 @@ class _MonthViewState extends State<MonthView> {
                 // plan drawn back over weeks before you had one).
                 final past = d.isBefore(today);
                 final kinds = {
-                  if (_days[d]?.countdown != null) Tk.gold,
+                  if (_days[d]?.countdown != null) Kinds.trial,
                   if (widget.challenge != null && DateUtils.isSameDay(widget.challenge!.endsOn, d)) Tk.orange,
                   for (final i in _days[d]?.items ?? const <WeekItem>[])
                     if (i.mode != 'rest' && (!past || i.status == 'done')) colour(i.kind),

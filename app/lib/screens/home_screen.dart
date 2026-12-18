@@ -1124,8 +1124,8 @@ class _HomeCards {
         if (item != null && (item.kind == 'team' || item.kind == 'match' || _onTop(item))) return null;
         final rest = item == null || kind == 'rest' || item.mode == 'rest';
         return (
-          icon: 'cone',
-          colour: Tk.green,
+          icon: rest ? Kinds.icon('rest') : Kinds.icon('pep'),
+          colour: rest ? Kinds.rest : Kinds.pep,
           title: item == null ? 'Plan your week' : rest ? (hurt ? 'Resting' : 'Rest day') : item.title,
           sub: item == null
               ? 'Pep fits sessions around your football'
@@ -2242,12 +2242,12 @@ String countdownLine(int daysLeft, {String? health}) {
 }
 
 /// Set (or clear) the day the countdown card counts down to.
-Future<void> showCountdownSheet(BuildContext context) {
+Future<void> showCountdownSheet(BuildContext context, {String? kind, DateTime? date}) {
   final s = context.read<AppState>();
   final cur = (s.settings.countdown ?? const {});
   final title = TextEditingController(text: cur['title'] as String? ?? '');
-  var kind = cur['kind'] as String? ?? 'school';
-  var day = DateTime.tryParse(cur['date'] as String? ?? '') ?? DateUtils.dateOnly(DateTime.now()).add(const Duration(days: 14));
+  var kind0 = kind ?? cur['kind'] as String? ?? 'school';
+  var day = date ?? DateTime.tryParse(cur['date'] as String? ?? '') ?? DateUtils.dateOnly(DateTime.now()).add(const Duration(days: 14));
   return showEditSheet<void>(
     context,
     title: 'Count down to a day',
@@ -2256,8 +2256,8 @@ Future<void> showCountdownSheet(BuildContext context) {
         TextField(controller: title, maxLength: 60, decoration: const InputDecoration(labelText: 'What is it?', hintText: 'School team trials')),
         SingleChips<String>(
           options: const {'school': 'School team', 'academy': 'Academy', 'trial': 'Trial', 'match': 'Big match', 'other': 'Other'},
-          value: kind,
-          onChanged: (v) => set(() => kind = v),
+          value: kind0,
+          onChanged: (v) => set(() => kind0 = v),
           scroll: false,
         ),
         const SizedBox(height: 14),
@@ -2278,8 +2278,20 @@ Future<void> showCountdownSheet(BuildContext context) {
         const SizedBox(height: 18),
         BCta('Save', onTap: () async {
           final t = title.text.trim();
-          await s.saveSettings({'countdown': {'title': t, 'date': DateFormat('yyyy-MM-dd').format(day), 'kind': kind}});
+          // Round 3 (owner: "I added a trial and got nothing"): say it's
+          // saved and where it shows. scheduleEdited (via saveSettings)
+          // puts it on My plan, the schedule and Home at once.
+          final name = t.isEmpty ? 'Your trial' : t;
+          try {
+            await s.saveSettings({'countdown': {'title': name, 'date': DateFormat('yyyy-MM-dd').format(day), 'kind': kind0}});
+          } catch (e) {
+            if (ctx.mounted) showToast(ctx, "Couldn't save it", detail: '$e', ok: false, aboveTabs: false);
+            return;
+          }
           if (ctx.mounted) Navigator.of(ctx).pop();
+          if (context.mounted) {
+            showToast(context, '$name added for ${DateFormat('EEE d MMM').format(day)}', detail: "It's on My plan and your schedule. Pep keeps the days before it light.", aboveTabs: false);
+          }
         }),
         if ((cur['title'] as String? ?? '').isNotEmpty)
           TextButton(

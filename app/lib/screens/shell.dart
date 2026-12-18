@@ -462,7 +462,7 @@ class PlusMenu extends StatelessWidget {
         : plan && test != null
             ? ('target', "Today's test: ${test.title}", 'Measures a skill you are working on', () => go(UploadScreen(drill: test.drill, title: test.title)))
             : plan && session != null
-                ? ('cone', "Today's session: ${session.title}", '${session.durationMin ?? 30} min, from your plan', () => go(SessionScreen(sessionKey: session.id)))
+                ? ('pep', "Today's session: ${session.title}", '${session.durationMin ?? 30} min, from your plan', () => go(SessionScreen(sessionKey: session.id)))
                 : null;
     final String? mark = hurt || extra != null
         ? null

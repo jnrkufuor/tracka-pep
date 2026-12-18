@@ -322,6 +322,14 @@ LINE_ICONS: dict[str, str] = {
     "users": '<circle cx="18" cy="17" r="6"/><path d="M6 38 A12 12 0 0 1 30 38"/><circle cx="33" cy="19" r="5"/><path d="M33 29 A10 10 0 0 1 42 38"/>',
     "vision": '<path d="M5 24 C11 14 17 11 24 11 S37 14 43 24 C37 34 31 37 24 37 S11 34 5 24 Z"/><circle cx="24" cy="24" r="5" fill="C" stroke="none"/>',
     "you": '<circle cx="24" cy="17" r="7"/><path d="M10 40 A14 13 0 0 1 38 40"/>',
+    # Stage 7g round 3: one icon per kind of day (owner: "get icons for the
+    # games"), so a match, a game with friends, school, rest and a trial
+    # each read at a glance. Pep's own items use his eye ("pep").
+    "goal": '<path d="M5 39 V11 H43 V39"/><path d="M14 11 V31 M24 11 V31 M34 11 V31 M5 21 H43 M5 31 H43" stroke-width="2"/>',
+    "kickabout": '<circle cx="29" cy="25" r="13"/><polygon points="29,19 34.7,23.1 32.5,29.9 25.5,29.9 23.3,23.1" fill="C" stroke="none"/><path d="M3 18 H11 M5 26 H12 M3 34 H13"/>',
+    "school": '<path d="M24 13 C18 9 11 9 5 11 V39 C11 37 18 37 24 41 C30 37 37 37 43 39 V11 C37 9 30 9 24 13 Z"/><path d="M24 13 V41"/>',
+    "moon": '<path d="M31 7 A17 17 0 1 0 41 33 A14 14 0 0 1 31 7 Z"/>',
+    "trial": '<rect x="10" y="10" width="28" height="32"/><path d="M18 6 H30 V13 H18 Z" fill="C" stroke="none"/><polygon points="24,19 26.6,24.6 32.6,25.2 28.1,29.2 29.4,35.1 24,32 18.6,35.1 19.9,29.2 15.4,25.2 21.4,24.6" fill="C" stroke="none"/>',
     # Filled versions for the open tab in the navbar (feedback 8): same outline,
     # solid inside; the door and the play mark are cut out (evenodd).
     "home-on": '<path d="M9 22 L24 9 L39 22 V39 H28 V29 H20 V39 H9 Z" fill="C"/>',
