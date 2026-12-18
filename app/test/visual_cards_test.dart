@@ -115,7 +115,13 @@ void main() {
     });
 
     testWidgets('school, returning: the trial countdown keeps its big card', (tester) async {
-      final s = await _pump(tester, const Shell(initialTab: 0), goal: 'school');
+      // Stage 7g: a trial in the next two days is a rung of the ladder (above
+      // today's session and a new review), so it leads with its big card.
+      final p = jsonDecode(jsonEncode(fixtures['/v1/progress'])) as Map<String, dynamic>;
+      final soon = DateTime.now().add(const Duration(days: 1));
+      (p['countdown'] as Map<String, dynamic>)['date'] = soon.toIso8601String().substring(0, 10);
+      (p['countdown'] as Map<String, dynamic>)['daysLeft'] = 1;
+      final s = await _pump(tester, const Shell(initialTab: 0), goal: 'school', extra: {'/v1/progress': p.cast<String, Object>()});
       expect(find.byType(CountdownCard), findsOneWidget);
       expect(find.byType(PhotoActivityCard), findsWidgets);
       await _done(tester, s);

@@ -16,7 +16,7 @@ import 'package:tracka/widgets/board.dart' show BCta;
 import 'package:tracka/widgets/goal_switch.dart';
 import 'package:tracka/widgets/scout_road.dart';
 
-import 'screens_test.dart' show fixtures, meWith, readyState, sentRequests;
+import 'screens_test.dart' show fixtures, meWith, noReviews, quietWeek, readyState, sentRequests;
 
 /// Stage 7, launch scope: three launch journeys and Explore, offered from a
 /// list the server sends. The six goals before them keep working for the
@@ -207,7 +207,8 @@ void main() {
 
   group('goal switching and existing accounts', () {
     testWidgets('an academy account keeps its goal, listed first, plus the offered ones', (tester) async {
-      final s = await _pump(tester, const Shell(initialTab: 0), goal: 'academy');
+      // Nothing scheduled today and no new review, so the goal decides.
+      final s = await _pump(tester, const Shell(initialTab: 0), goal: 'academy', extra: {...noReviews, '/v1/week': quietWeek('academy')});
       expect(Goals.forPicker(s), ['academy', 'discover', 'improve', 'play', 'looking']);
       expect(s.me!.profile.goal, 'academy');
       // Its Home is unchanged: the academy pathway still leads.
@@ -216,7 +217,7 @@ void main() {
     });
 
     testWidgets('a launch account on a server that hides its goal keeps it', (tester) async {
-      final s = await _pump(tester, const Shell(initialTab: 0), goal: 'discover', extra: {'/v1/meta': _meta(['improve', 'looking'])});
+      final s = await _pump(tester, const Shell(initialTab: 0), goal: 'discover', extra: {'/v1/meta': _meta(['improve', 'looking']), ...noReviews});
       expect(Goals.forPicker(s), ['discover', 'improve', 'looking']);
       expect(find.text('Your player profile'), findsOneWidget);
       await _done(tester, s);

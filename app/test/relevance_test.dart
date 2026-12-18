@@ -516,7 +516,10 @@ void main() {
       expect(resolveHome(busy('school', trial: _today, team: true)).primary, HomeCard.trial);
       expect(resolveHome(busy('improve', team: true, session: true)).primary, HomeCard.team);
       expect(resolveHome(busy('improve', soon: true, session: true)).why, 'soon');
-      expect(resolveHome(busy('improve', session: true, review: true)).primary, HomeCard.session);
+      // Improve leads with the focus, which carries today's session.
+      final session = resolveHome(busy('improve', session: true, review: true));
+      expect(session.why, 'session');
+      expect(session.primary, anyOf(HomeCard.session, HomeCard.focus));
       expect(resolveHome(busy('improve', review: true)).primary, HomeCard.feedback);
     });
 

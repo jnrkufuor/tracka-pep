@@ -151,7 +151,10 @@ void main() {
     testWidgets('Activity links to existing records', (tester) async {
       final s = await _pump(tester, const ProfileScreen(), goal: 'school');
       await tester.tap(find.text('Activity').first);
-      await tester.pump(const Duration(milliseconds: 400));
+      // Stage 7g: the tabs slide to the page (SwipeTabs); let it arrive.
+      for (var i = 0; i < 6; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
       await _see(tester, find.text('Saved posts'));
       for (final t in ['Saved posts', 'Following feed', 'Your posts on Pitchside', 'Challenges you tried', 'Sessions done this week']) {
         await _see(tester, find.text(t));
@@ -241,8 +244,8 @@ void main() {
 
   testWidgets('countdown advice respects pain', (tester) async {
     final s = await _pump(tester, const Shell(initialTab: 0), goal: 'school', extra: {'/v1/health': {'status': 'pain'}});
-    await _see(tester, find.textContaining('rest comes first'));
-    expect(find.textContaining('rest comes first'), findsOneWidget);
+    // Stage 7g: safety is Home's priority; nothing asks to prepare.
+    expect(find.textContaining('Rest first'), findsOneWidget);
     expect(find.textContaining('Prepare for what the coaches'), findsNothing);
     await _done(tester, s);
   });
