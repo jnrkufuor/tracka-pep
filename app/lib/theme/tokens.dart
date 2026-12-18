@@ -176,6 +176,11 @@ class Modules {
     'team': 'assets/photos/team.jpg',
   };
 
+  /// The photo in the circle of the skill in focus (owner, round 13: "a
+  /// minimal one" from Pexels or Unsplash, not an icon). A ball on grass, the
+  /// calmest picture we have; swap the file when a chosen one arrives.
+  static const focusPhoto = 'assets/photos/keepy-ups.jpg';
+
   static String photoFor(String name) {
     final n = name.toLowerCase();
     if (n.contains('wall') || n.contains('pass')) return photos['wall']!;

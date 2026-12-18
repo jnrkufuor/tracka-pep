@@ -197,26 +197,26 @@ class _PepScreenState extends State<PepScreen> {
             _ => PepScreen.weekLine(w),
           };
 
-    // The one next step, small: Home already shows the big card. A compact
-    // photo card (visual_cards.dart), half the height of Home's hero.
-    final next = w?.nextSession;
-    final firstTeam = team.firstOrNull;
-    String day(WeekDay d) => d.isToday ? 'Today' : DateFormat('EEEE').format(d.date);
+    // The one next step, small: Home already shows the big card. Owner,
+    // after round 13: the compact aura card (the challenge form: round
+    // photo, eyebrow, title, one line) for every goal, not a photo card.
     final Widget nextCard = switch (goal) {
-      'standout' when firstTeam != null => PhotoActivityCard(
-          height: 150,
-          photo: Modules.photos[firstTeam.$2.kind == 'match' ? 'match' : 'team'],
-          eyebrow: firstTeam.$2.kind == 'match' ? 'Next: your match' : 'Next: team training',
+      // The team's day in the team's blue: purple is only Pep.
+      'standout' when firstTeam != null => AuraCard(
+          aura: Aura.blue,
+          image: Modules.photos[firstTeam.$2.kind == 'match' ? 'match' : 'team'],
+          label: firstTeam.$2.kind == 'match' ? 'Next: your match' : 'Next: team training',
           title: firstTeam.$2.title,
           details: [('calendar', [day(firstTeam.$1), if (firstTeam.$2.time != null) firstTeam.$2.time!].join(' · ')), ('pep', 'Pep adds nothing on team days')],
-          actionLabel: 'My plan',
           onTap: () => _go(const MyPlanScreen()),
         ),
       // Round 3 (owner's pick, Focus B): the compact aura card in Pep's
-      // violet with a small drawn planner. The one line only when it's true.
+      // violet, a little taller, with a minimal photo in the circle. The one
+      // line only when it's true.
       'better' when (f?.focus.isNotEmpty ?? false) => AuraCard(
           aura: Aura.pep,
-          leading: const PlannerMark(),
+          image: Modules.focusPhoto,
+          roomy: true,
           label: "This week's focus",
           title: f!.focus.first.name,
           details: [
@@ -225,18 +225,16 @@ class _PepScreenState extends State<PepScreen> {
           ],
           onTap: () => _go(const FocusScreen()),
         ),
-      _ when next != null => PhotoActivityCard(
-          height: 150,
-          photo: Modules.photoFor(next.$2.title),
-          eyebrow: 'Next session',
+      _ when next != null => AuraCard(
+          aura: Aura.pep,
+          image: Modules.photoFor(next.$2.title),
+          label: 'Next session',
           title: next.$2.title,
           details: [
             ('calendar', day(next.$1)),
             if ((next.$2.durationMin ?? 0) > 0) ('clock', '${next.$2.durationMin} min'),
             if (next.$2.mode == 'light') ('heart', 'light'),
           ],
-          icon: 'play',
-          actionLabel: 'Start',
           onTap: () => _go(SessionScreen(sessionKey: next.$2.id)),
         ),
       _ => Panel(flat: true, 
@@ -1032,47 +1030,36 @@ class _FocusCard extends StatelessWidget {
   final NumberSeries? series;
   final VoidCallback? onSeries;
 
+  // Owner, after round 13: the same compact card as Pep's tab (Focus B, in
+  // Pep's violet, a little taller), with a minimal photo in the circle
+  // instead of the skill's icon. What it's based on stays a quiet line under
+  // the title; the latest number, when there is one, sits under it.
   @override
   Widget build(BuildContext context) {
-    final a = context.accent;
     final n = series;
-    return Container(
-      padding: const EdgeInsets.fromLTRB(18, 18, 18, 18),
-      decoration: BoxDecoration(color: Tk.card, borderRadius: BorderRadius.circular(Tk.rCard)),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          IconTile(icon: _areaIcon(item.group), color: a.main, size: 48),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(item.group.toUpperCase(), style: TType.eyebrow.copyWith(color: Tk.muted, fontSize: 10.5)),
-              const SizedBox(height: 3),
-              Text(item.name, style: TType.cardTitle.copyWith(fontSize: 22, color: Tk.ink)),
-              // What it's based on, as a quiet line in the same column
-              // (owner, round 3: no pill, nothing out of line).
-              const SizedBox(height: 4),
-              Text(chip, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: seen ? a.main : Tk.muted)),
-            ]),
-          ),
-        ]),
-        if (n != null) ...[
-          const SizedBox(height: 16),
-          Pressable(
-            onTap: onSeries,
-            semanticLabel: 'Latest ${n.show(n.latest)} ${n.unit}. See it in Progress',
-            child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(n.show(n.latest) + (n.unit.isEmpty ? '' : ' ${n.unit}'), style: TType.stat.copyWith(fontSize: 26, color: Tk.ink)),
-                  const SizedBox(height: 2),
-                  Text('Latest · ${n.conditionsLabel}', style: bNote),
-                ]),
-              ),
-              SizedBox(width: 96, child: MiniSpark([for (final r in n.results) r.value], height: 34)),
-            ]),
-          ),
-        ],
-      ]),
+    return AuraCard(
+      aura: Aura.pep,
+      image: Modules.focusPhoto,
+      roomy: true,
+      label: item.group,
+      title: item.name,
+      sub: chip,
+      body: n == null
+          ? null
+          : Pressable(
+              onTap: onSeries,
+              semanticLabel: 'Latest ${n.show(n.latest)} ${n.unit}. See it in Progress',
+              child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(n.show(n.latest) + (n.unit.isEmpty ? '' : ' ${n.unit}'), style: TType.stat.copyWith(fontSize: 26, color: Colors.white)),
+                    const SizedBox(height: 2),
+                    Text('Latest · ${n.conditionsLabel}', style: TextStyle(fontSize: 13, color: Aura.pep.detail)),
+                  ]),
+                ),
+                SizedBox(width: 96, child: MiniSpark([for (final r in n.results) r.value], height: 34, colour: Colors.white)),
+              ]),
+            ),
     );
   }
 }

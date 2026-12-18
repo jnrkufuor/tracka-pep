@@ -516,6 +516,7 @@ class AuraCard extends StatelessWidget {
     this.onTap,
     this.big = false,
     this.leading,
+    this.roomy = false,
   });
 
   final Aura aura;
@@ -544,9 +545,14 @@ class AuraCard extends StatelessWidget {
   /// The big version (challenge of the week, next Pep test): photo 88, title 26.
   final bool big;
 
+  /// A little taller than the standard card (photo 72, more air above and
+  /// below), for the skill in focus (owner: "increase the height slightly").
+  /// Concept: ONE CARD, A FEW SIZES: a size step, not a new card.
+  final bool roomy;
+
   @override
   Widget build(BuildContext context) {
-    final photo = big ? 88.0 : 64.0;
+    final photo = big ? 88.0 : (roomy ? 72.0 : 64.0);
     final round = leading != null ? SizedBox(width: photo, height: photo, child: leading) : ClipOval(
       child: SizedBox(
         width: photo,
@@ -573,7 +579,7 @@ class AuraCard extends StatelessWidget {
     ]);
     final card = Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(18),
+      padding: EdgeInsets.symmetric(horizontal: 18, vertical: roomy ? 24 : 18),
       decoration: BoxDecoration(gradient: aura.gradient, borderRadius: BorderRadius.circular(Tk.rCard)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [

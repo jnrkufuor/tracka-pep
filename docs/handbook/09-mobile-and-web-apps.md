@@ -798,3 +798,13 @@ Exercises added as features were built. Each one points at real code.
    start-up on cheap Android phones with little storage. Checking the
    result pixel by pixel against the originals (at most 4 pixels differ in
    a 96 px icon) is how we know "smaller" didn't mean "worse".
+
+78. The trial, Pep's next step and the skill in focus used to be three
+   different cards: a tile, a photo card and a plain card. Now all three
+   are the same `AuraCard`, and the focus one only adds `roomy: true` to
+   be a little taller. Why add a size flag instead of a new "FocusCard"?
+   *Answer:* A new card would be a fourth look the player has to learn, and
+   a fourth thing to keep in step when the design changes. One card with a
+   few sizes (a *variant*, the same idea as `big`) keeps every major card
+   reading the same: round picture, eyebrow, title, one line. The size says
+   how important it is; the shape says what kind of thing it is.

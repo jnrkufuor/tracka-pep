@@ -362,7 +362,8 @@ enum TileStatus { empty, some, fresh }
 /// major cards in the compact challenge form ([AuraCard]), without the
 /// clutter. Trial: option C, a ring that fills as the day gets close, with
 /// the real days left in it. Focus: option B, Pep's violet (Pep picked it)
-/// with a very small drawn planner mark, no photo.
+/// with a minimal photo in the circle (the planner mark was replaced at the
+/// owner's request).
 
 /// Your trial as the compact aura card, with the countdown ring.
 class TrialCard extends StatelessWidget {
@@ -435,43 +436,3 @@ class _RingPainter extends CustomPainter {
   bool shouldRepaint(_RingPainter old) => old.f != f;
 }
 
-/// A very small drawn planner (no photo): a page, three lines and a tick,
-/// in white on a soft circle. Concept: an ICON-SCALE ILLUSTRATION says
-/// "plan" without the noise or the stock-photo look of a picture.
-class PlannerMark extends StatelessWidget {
-  const PlannerMark({super.key});
-
-  @override
-  Widget build(BuildContext context) => Container(
-        decoration: const BoxDecoration(shape: BoxShape.circle, color: Color(0x2EFFFFFF)),
-        alignment: Alignment.center,
-        child: CustomPaint(size: const Size(30, 34), painter: _PlannerPainter()),
-      );
-}
-
-class _PlannerPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size s) {
-    final p = Paint()
-      ..color = Colors.white
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.2
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
-    canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(1, 3, s.width - 2, s.height - 4), const Radius.circular(4)), p);
-    for (final x in [s.width * .33, s.width * .67]) {
-      canvas.drawLine(Offset(x, 0), Offset(x, 6), p);
-    }
-    for (final y in [.42, .6, .78]) {
-      canvas.drawLine(Offset(s.width * .26, s.height * y), Offset(s.width * (y == .42 ? .5 : .74), s.height * y), p);
-    }
-    final tick = Path()
-      ..moveTo(s.width * .58, s.height * .42)
-      ..lineTo(s.width * .66, s.height * .49)
-      ..lineTo(s.width * .8, s.height * .34);
-    canvas.drawPath(tick, p);
-  }
-
-  @override
-  bool shouldRepaint(_PlannerPainter old) => false;
-}

@@ -797,6 +797,13 @@ class _HomeCards {
   /// or nothing to show, and the row takes over).
   Widget? _photoCard(String id) {
     switch (id) {
+      // Owner, after round 13: the trial in Your game is the same compact
+      // card as Home's priority (Trial C, the countdown ring), not a tile.
+      case HomeCard.trial: {
+        final c = h.progress?.countdown;
+        if (c == null) return null;
+        return TrialCard(title: c.title, date: c.date, daysLeft: c.daysLeft, onTap: () => showCountdownSheet(context));
+      }
       case HomeCard.session: {
         final w = s.week;
         if (w == null) return null;
@@ -966,22 +973,6 @@ class _HomeCards {
               sub: '',
               tag: pep.isEmpty ? null : '$done / ${pep.length}',
               onTap: () => _go(const WeekScreen()),
-            );
-      }
-      case HomeCard.trial: {
-        final c = p?.countdown;
-        if (c == null) return null;
-        return (wide) => VisualTile(
-              wide: wide,
-              compact: !wide,
-              // The trial's own icon and colour, everywhere (Kinds).
-              icon: Kinds.icon('trial'),
-              colour: Kinds.trial,
-              eyebrow: 'Your trial',
-              title: c.title,
-              sub: '',
-              tag: c.daysLeft == 0 ? 'Today' : (c.daysLeft == 1 ? '1 day' : '${c.daysLeft} days'),
-              onTap: () => showCountdownSheet(context),
             );
       }
       case HomeCard.saved: {

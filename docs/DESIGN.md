@@ -223,8 +223,11 @@ for the adapted shapes). Build: `scripts/build_touchline.py` writes
   module, magenta challenges) have their own colours now.
 - Major cards use the compact challenge form (`AuraCard`): the trial is
   `TrialCard` (apricot, a ring filling over the last three weeks with the
-  real days left); Pep home's focus is an `AuraCard` in Pep's violet with
-  the small drawn `PlannerMark`, no photo (owner's picks, Round 13).
+  real days left), on Home's priority and in Your game alike. Pep's top
+  card is always an `AuraCard`: the next session in Pep's violet, a team
+  day in blue, and the skill in focus in violet, `roomy` (a little taller)
+  with a minimal photo in the circle (`Modules.focusPhoto`). My focus opens
+  with the same focus card (owner's picks, Round 13 and after).
 - A trial is football too: it shows on its day, in Coming up (even when
   it's after this week), as a calendar dot, and saving it says so.
 - Coming up lists real things only; with nothing, a compact `EmptyState`.
