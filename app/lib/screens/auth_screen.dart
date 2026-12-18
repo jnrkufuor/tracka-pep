@@ -570,7 +570,7 @@ class _FloatChip extends StatelessWidget {
             clipBehavior: Clip.antiAlias,
             alignment: Alignment.center,
             decoration: const BoxDecoration(color: Color(0x33FFFFFF), shape: BoxShape.circle),
-            child: photo != null ? Image.asset(photo!, width: 34, height: 34, fit: BoxFit.cover) : TIcon(icon ?? 'pep', size: 15, color: Colors.white),
+            child: photo != null ? Image.asset(photo!, width: 34, height: 34, fit: BoxFit.cover) : TIcon(icon ?? 'pep', size: 15, color: Colors.white, solid: true),
           ),
           const SizedBox(width: 10),
           Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [

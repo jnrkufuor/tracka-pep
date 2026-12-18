@@ -181,6 +181,35 @@ circle, kicking "7" body, ball) traced from the original PNG. Outputs in
 
 The same SVGs work in the Flutter app (`flutter_svg`) and in slides.
 
+## Touchline: Tracka's icons (Stage 7h)
+
+Touchline is the one icon language for Tracka, now and for every future
+feature. Source: `design/touchline/` (SVGs, manifest, Phosphor MIT licence
+for the adapted shapes). Build: `scripts/build_touchline.py` writes
+`app/lib/widgets/touchline.g.dart`. Code: `widgets/touchline.dart`, drawn by
+`TIcon`.
+
+- **Look**: premium, athletic, minimal; shapes from pitch markings; 24 x 24
+  grid, ~1.75 px lines, transparent backgrounds, colour inherited.
+- **Signature**: one small 45-degree cut per icon, about 1.9 px wide, placed
+  on a straight run of line where it reads clearly (never on a thin end,
+  never leaving a loose fragment), and in the same place in the outline
+  and the solid version.
+- **Two weights**: outline for controls, inactive tabs and anything you
+  act on; solid for the open tab, any icon on a coloured background
+  (job circles, `IconTile`, Pep's doors, frosted circles on a coloured
+  card) and an action that's on (respected, saved, filters set). A name ending
+  in `-on` is solid; `TIcon(solid: true)` asks for it directly.
+- **Pep is not an icon**: `pep` keeps his own eye and colours.
+- **Adding an icon**: look in the master sheet first. If nothing fits,
+  draw it in `build_touchline.py` (same grid, weight and cut; football
+  metaphors first), run the script, and if older code calls it something
+  else, add the word to `Touchline.names`. Never use a Material or
+  Cupertino icon. `test/touchline_test.dart` fails on any icon name the
+  app writes that Touchline can't draw.
+- **New in Tracka's set** (drawn to match): ball, kickabout (a game with
+  friends), goal-net (a match), check, chevron, info, jump, offline, streak.
+
 ## Kinds and purple (Stage 7g round 3)
 
 - One kind, one colour, one icon, everywhere: `Kinds` in

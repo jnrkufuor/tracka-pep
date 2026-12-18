@@ -39,6 +39,12 @@ Guidance for AI coding assistants working in this repo.
   benchmark and report the before/after numbers.
 - **Numbers come from measurement, never from the LLM.** The coach adds
   words, moments and `ai_observed` skills only.
+- **Icons are Touchline** (`docs/DESIGN.md` › Touchline): every icon is
+  drawn by `TIcon` from `widgets/touchline.dart`; outline for controls and
+  inactive tabs, solid for open tabs, feature circles and actions that are
+  on; Pep keeps his own eye. Need a new icon? Check the set, then draw it in
+  `scripts/build_touchline.py` (24 grid, 1.75 px, the 45-degree cut) and run
+  it. Never add Material/Cupertino icons.
 - **Brand**: edit `scripts/build_brand.py`, then run it. Don't hand-edit
   generated files in `web/assets/brand`, `web/assets/icons`, `icons.js`,
   `app/assets/brand` or `app/lib/widgets/loopy_icons.g.dart`.

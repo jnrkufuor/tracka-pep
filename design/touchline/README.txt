@@ -1,0 +1,2 @@
+Tracka Touchline • 100 matched icon pairs
+Open Touchline.html locally in a browser to filter and preview 16–56px. Select any glyph to save its SVG. Ink inherits currentColor. For Flutter tint the SVG using the existing icon theme and srcIn. Keep Pep as the existing character. Preview lime is an example selected state. Geometry includes transparent diagonal cuts. Source artwork includes adaptations of Phosphor Icons under the bundled MIT license. The gallery and SVGs are standalone.

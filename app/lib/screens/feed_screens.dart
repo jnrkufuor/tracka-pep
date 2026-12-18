@@ -793,7 +793,7 @@ class _SearchScreenState extends State<SearchScreen> {
                   padding: const EdgeInsets.symmetric(horizontal: 12),
                   decoration: BoxDecoration(color: filters.isEmpty ? Tk.field : context.accent.main, borderRadius: BorderRadius.circular(999)),
                   child: Row(children: [
-                    TIcon('settings', size: 14, color: filters.isEmpty ? Tk.ink : context.accent.on),
+                    TIcon('settings', size: 14, color: filters.isEmpty ? Tk.ink : context.accent.on, solid: filters.isNotEmpty),
                     const SizedBox(width: 6),
                     Text(filters.isEmpty ? 'Filters' : 'Filters ${filters.length}', style: TextStyle(fontFamily: TType.display, fontSize: 13, fontWeight: FontWeight.w600, color: filters.isEmpty ? Tk.ink : context.accent.on)),
                   ]),

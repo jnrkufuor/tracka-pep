@@ -786,3 +786,15 @@ Exercises added as features were built. Each one points at real code.
    screen breaking the rule makes them stop and think. Reserving purple for
    Pep works the same way: it becomes a signal ("this is from Pep").
    The general idea: a *single source of truth* for design tokens.
+
+77. The Touchline SVGs arrived at 2.8 MB for 200 icons, because every curve
+   was stored as thousands of tiny steps. The build script brings them to
+   about 220 KB and they look the same. How, and why does the size matter
+   on a phone?
+   *Answer:* It flattens each outline into points, then keeps only the
+   points that change the shape by more than about 0.03 px (the
+   Ramer-Douglas-Peucker algorithm), and rounds to one decimal. The app
+   ships every icon inside its code, so 2.8 MB more would slow installs and
+   start-up on cheap Android phones with little storage. Checking the
+   result pixel by pixel against the originals (at most 4 pixels differ in
+   a 96 px icon) is how we know "smaller" didn't mean "worse".
