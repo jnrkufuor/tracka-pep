@@ -983,7 +983,7 @@ class _FocusScreenState extends State<FocusScreen> {
       children: [
         _FocusCard(item: first, chip: seen ? 'Seen in your videos' : (first.reason == 'position' && pos != null ? 'Starter focus · for your position' : 'Starter focus'), seen: seen, series: series, onSeries: series == null ? null : () => go(NumberScreen(n: series))),
         PepLine(note.trim(), link: onLink == null ? null : link, onLink: onLink),
-        const BLab('Work on it'),
+        const BLab('Train it'),
         if (next != null)
           DayItemCard(day: next.$1, item: next.$2, onOpen: () => go(SessionScreen(sessionKey: next.$2.id)))
         else

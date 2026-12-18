@@ -210,7 +210,7 @@ set of parts (`app/lib/widgets/pep_parts.dart`):
 - **My focus**: text first, no photo. The skill in a plain card (its
   group's icon, the name, a chip: *Seen in your videos* or *Starter
   focus*, the latest result when there is one), Pep's note (`BPepNote`),
-  then "Work on it": the session that trains it and the optional test as
+  then "Train it": the session that trains it and the optional test as
   `DayCard`s.
 - **My plan**: `PlanCalendar`, the picked day, the next three days, then
   the plan's list (Full schedule, Sessions). EVERY item is the same small
