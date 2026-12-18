@@ -9,6 +9,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 
 import '../theme/theme.dart';
 import 'line_icons.g.dart';
+import 'touchline.dart';
 
 // The design system's shared pieces, built once and used on every screen.
 //
@@ -26,30 +27,48 @@ import 'line_icons.g.dart';
 /// Decorative by default: give [semanticLabel] when the icon is the only
 /// thing that says what a button does.
 class TIcon extends StatelessWidget {
-  const TIcon(this.name, {super.key, this.size = 20, this.color, this.stroke = 4, this.semanticLabel});
+  const TIcon(this.name, {super.key, this.size = 20, this.color, this.stroke = 4, this.semanticLabel, this.solid = false});
 
   final String name;
   final double size;
   final Color? color;
+
+  /// Only for the few icons Touchline doesn't draw (Pep). For Touchline a
+  /// heavy stroke (5 or more) asks for the solid weight instead.
   final double stroke;
   final String? semanticLabel;
 
-  /// Every icon name the pack has (handy in tests and pickers).
-  static Iterable<String> get names => linePaths.keys;
+  /// Touchline's solid weight (feature cards, open tabs, actions that are
+  /// on). Outline otherwise. A name ending in "-on" is solid too.
+  final bool solid;
+
+  /// Every icon name the app can draw (handy in tests and pickers).
+  static Iterable<String> get names => {...Touchline.all, ...Touchline.names.keys, ...Touchline.own};
 
   @override
   Widget build(BuildContext context) {
     final c = color ?? IconTheme.of(context).color ?? Tk.ink;
     final hex = '#${(c.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0')}';
-    final body = (linePaths[name] ?? linePaths['info']!).replaceAll('"C"', '"$hex"');
-    final svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none" stroke="$hex" '
-        'stroke-width="$stroke" stroke-linecap="square" stroke-linejoin="miter">$body</svg>';
-    return SvgPicture.string(
-      svg,
-      width: size,
-      height: size,
-      semanticsLabel: semanticLabel,
-      excludeFromSemantics: semanticLabel == null,
+    // Touchline draws every icon but Pep (widgets/touchline.dart).
+    final tl = Touchline.resolve(name);
+    final String svg;
+    if (tl != null) {
+      svg = Touchline.svg(tl.$1, solid: solid || tl.$2 || stroke >= 5, hex: hex);
+    } else {
+      final body = (linePaths[name] ?? linePaths['info']!).replaceAll('"C"', '"$hex"');
+      svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none" stroke="$hex" '
+          'stroke-width="$stroke" stroke-linecap="square" stroke-linejoin="miter">$body</svg>';
+    }
+    // Colour changes repaint, never re-layout (RepaintBoundary keeps a list
+    // of icons cheap while one animates).
+    return RepaintBoundary(
+      child: SvgPicture.string(
+        svg,
+        width: size,
+        height: size,
+        semanticsLabel: semanticLabel,
+        excludeFromSemantics: semanticLabel == null,
+      ),
     );
   }
 }
@@ -333,7 +352,8 @@ class IconTile extends StatelessWidget {
       height: size,
       decoration: background == null ? JobCircle.of(c) : BoxDecoration(color: background, shape: BoxShape.circle),
       alignment: Alignment.center,
-      child: TIcon(icon, size: size * 0.48, color: background == null ? JobCircle.on(c) : c),
+      // Touchline: feature circles use the solid weight.
+      child: TIcon(icon, size: size * 0.48, color: background == null ? JobCircle.on(c) : c, solid: true),
     );
   }
 }

@@ -32,7 +32,7 @@ void main() {
     test('every icon the app asks for exists in the generated line pack', () {
       const used = ['home', 'clip', 'pep', 'you', 'plus', 'check', 'close', 'info', 'hurt', 'nosignal', 'trophy', 'pin', 'flag'];
       for (final n in used) {
-        expect(TIcon.names, contains(n), reason: 'run scripts/build_brand.py after adding "$n" there');
+        expect(TIcon.names, contains(n), reason: 'add "$n" to Touchline (scripts/build_touchline.py)');
       }
     });
 
